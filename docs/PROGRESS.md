@@ -3,6 +3,30 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-15 01:35 PKT — Final validation GREEN, all work committed
+
+**Final validation (priority 7): everything green.**
+`make lint` 0 · API suite **146 passed, 1 skipped** · web tests
+**30 passed** · Playwright E2E **18/18** · `make eval` (v1, 200
+cases) all gates pass · `make eval-rw` (98 cases) all gates pass ·
+`pnpm build` (production) exits 0. Commits `bb88d02`, `2610c0f`,
+`f9519b4`, `187eef5` (local only, no remote). Working tree clean.
+
+**One real bug found by the final full-suite run and fixed:**
+the MCP server hashed audit rows over the inner payload only, while
+the API hashes the full envelope — so any MCP read broke the chain
+the verify endpoint checks (`verify_chain` now returns intact over
+mixed API+MCP rows; the MCP chain test verifies with the contract
+formula). Full write-up in the final report:
+`docs/final-validation-report-2026-11-15.md`.
+
+**Environment note:** the VM was replaced ~01:06 PKT mid-validation
+(PostgreSQL binaries + `postgres` user wiped; `.pgdata` survived).
+Recovered by reinstalling postgresql-16 16.15 + `chmod 711
+/home/hatch`; recovery steps added to AGENTS.md. The E2E run also
+needed `make db-reset` first (pytest's conftest leaves the test DB
+in the state where `db-start.sh` exits 3 — known quirk).
+
 ## 2026-11-15 01:00 PKT — Real-world eval GREEN, security done, ADR-005 decided (priorities 3–5)
 
 **Real-world eval (priority 3): all measured gates PASS.**
