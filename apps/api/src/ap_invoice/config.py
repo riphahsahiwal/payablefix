@@ -28,7 +28,14 @@ class Settings(BaseSettings):
     storage_dir: str = str(_ROOT / "storage" / "invoice-originals")
     jwt_secret: str = "dev-only-secret-change-me"
     jwt_expiry_hours: int = 8
-    # Origins allowed to call the API from a browser (CORS). The web app
+    # OCR engine for scanned PDFs / images. "rapidocr" (default) runs the
+    # PP-OCR models locally via ONNX Runtime (rapidocr-onnxruntime).
+    # "paddleocr" runs the real PaddleOCR package where PaddlePaddle
+    # works; "text_layer" disables OCR (scanned docs go to manual entry).
+    # The engine only supplies text + word boxes + scores; the same
+    # deterministic parser and matching rules apply, and low OCR scores
+    # cap field confidence so uncertain fields force human review.
+    ocr_engine: str = "rapidocr"
     # runs on :3000 locally; production sets this to the deployed web
     # origin(s), comma-separated, e.g. "https://app.example.com".
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"

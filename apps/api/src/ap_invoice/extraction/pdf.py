@@ -1,10 +1,10 @@
-"""PDF invoice extraction via the text layer.
+"""PDF invoice extraction via the text layer, with OCR fallback.
 
 Primary engine: pdfplumber (``extract_text`` + ``extract_words`` for
 bounding boxes). Fallback: PyMuPDF (``get_text`` + ``get_text("words")``).
-A PDF with no readable text (scanned image) raises
-:class:`ExtractionError` — OCR is not in the MVP path (contract §4;
-PaddleOCR runtime + token required, see role brief).
+A PDF with no readable text (scanned image) falls back to the configured
+OCR engine (``OCR_ENGINE=paddleocr``); with the default ``text_layer``
+engine it raises :class:`ExtractionError` — the manual-entry path.
 """
 
 from __future__ import annotations
@@ -90,6 +90,14 @@ def extract_invoice_pdf(path: Path | str) -> InvoiceExtraction:
         except Exception as exc:
             raise ExtractionError(f"could not read PDF text layer: {exc}") from exc
     if not any(page.strip() for page in pages):
+        # No text layer: scanned PDF. OCR fallback when an engine is
+        # configured; otherwise the same ExtractionError as before, which
+        # the service maps to the manual-entry path.
+        from ap_invoice.config import settings
+        from ap_invoice.extraction.ocr import extract_invoice_ocr
+
+        if settings.ocr_engine.strip().lower() not in ("", "text_layer", "none"):
+            return extract_invoice_ocr(pdf_path)
         raise ExtractionError(
             "no readable text in PDF (scanned image? OCR is not enabled in the MVP text-layer path)"
         )

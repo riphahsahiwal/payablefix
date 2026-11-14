@@ -67,6 +67,7 @@ def _apply_migrations() -> None:
             "20261114120000_v1_core_schema.sql",
             "20261114130001_tenant_settings.sql",
             "20261114130002_fix_memberships_rls.sql",
+            "20261114130003_explanation_source.sql",
         ):
             cur.execute((MIGRATIONS / name).read_text())
 

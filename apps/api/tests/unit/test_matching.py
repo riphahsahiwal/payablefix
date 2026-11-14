@@ -125,6 +125,25 @@ def test_match_exact_clear():
     assert result.findings == []
 
 
+def test_match_no_lines_never_clears():
+    """Zero parsed line items never auto-clear, even with consistent
+    header totals. Without lines no qty/price check runs, so a
+    header-consistent invoice would otherwise clear unverified —
+    the exact uncertain-extraction case that must force review."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice([]),
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [_contract("RB-100", "1000")],
+        [],
+        Tolerances(),
+    )
+    assert result.outcome == "exception"
+    assert "LOW_CONFIDENCE_FIELD" in _codes(result)
+    assert result.findings[0].evidence["field"] == "lines"
+
+
 def test_match_qty_within_tolerance_clears():
     """1% over received quantity is within the 2% qty tolerance."""
     po_line = _po_line(1, "RB-100", "100", "1000")

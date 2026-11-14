@@ -31,6 +31,17 @@ dev = [
   "pip-audit>=2.7",
 ]
 
+# OCR for scanned PDFs / images: RapidOCR runs the PP-OCR models locally
+# via ONNX Runtime (verified working 2026-11-15). The real `paddleocr`
+# package + `paddlepaddle` are NOT in this extra: PaddlePaddle 3.3.1
+# fails at inference on this VM (OneDNN/PIR NotImplementedError; both
+# FLAGS_use_onednn=0 and FLAGS_enable_pir_api=0 tried, no effect).
+# The `paddleocr` engine value stays supported in extraction/ocr.py for
+# environments where PaddlePaddle works.
+ocr = [
+  "rapidocr-onnxruntime==1.4.4",
+]
+
 [tool.uv]
 package = false
 # Note (2026-11-14): package = false is deliberate. uv's isolated editable

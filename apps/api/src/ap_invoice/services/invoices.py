@@ -85,6 +85,10 @@ def _extract_file(path: Path, ext: str) -> dict[str, Any]:
             from ap_invoice.extraction.text import extract_invoice_txt
 
             result = extract_invoice_txt(path)
+        elif ext in (".png", ".jpg", ".jpeg"):
+            from ap_invoice.extraction.image import extract_invoice_image
+
+            result = extract_invoice_image(path)
         else:
             from ap_invoice.extraction.pdf import extract_invoice_pdf
 

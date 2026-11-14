@@ -266,6 +266,22 @@ def match_invoice(
     _check_totals(invoice, po, po_lines_by_sku, tolerances, findings)
     _check_confidence(invoice, tolerances, findings)
 
+    # Empty-line guard (2026-11-15, found live via OCR): an invoice with
+    # NO parsed line items must never match "clear". Without lines, no
+    # qty/price check runs and the header totals can be internally
+    # consistent while nothing was verified — exactly the uncertain
+    # extraction that must force human review, never auto-approval.
+    if not invoice.lines:
+        findings.append(
+            _finding(
+                REASON_LOW_CONFIDENCE,
+                {
+                    "field": "lines",
+                    "detail": "no line items extracted",
+                },
+            )
+        )
+
     outcome = "clear" if not findings else "exception"
     return MatchResult(outcome=outcome, findings=findings)
 

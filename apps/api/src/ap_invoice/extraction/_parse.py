@@ -48,9 +48,14 @@ _CURRENCY_LABEL = re.compile(r"Currency\s*:\s*([A-Za-z]{3})\b", re.IGNORECASE)
 _CURRENCY_ANY = re.compile(r"\b(PKR|USD|EUR|GBP|AED|INR)\b")
 _AMOUNT = r"([\d,]+(?:\.\d{1,4})?)"
 _SUBTOTAL = re.compile(r"^Subtotal\s*:\s*" + _AMOUNT, re.IGNORECASE)
+# OCR-tolerant label variants: lowercase L read as digit 1 ("Tota1").
+# Used only when the strict label finds nothing; see the GUESSED
+# confidence rule in the amount sections below.
+_SUBTOTAL_FUZZY = re.compile(r"^Subtota[l1]\s*:\s*" + _AMOUNT, re.IGNORECASE)
 _TAX = re.compile(r"^Tax(?:\s*\(\s*(\d+(?:\.\d+)?)\s*%\s*\))?\s*:\s*" + _AMOUNT, re.IGNORECASE)
 _TOTAL = re.compile(r"^(?:Grand\s+)?Total\s*:\s*" + _AMOUNT, re.IGNORECASE)
-_TABLE_HEADER = re.compile(r"\bSKU\b", re.IGNORECASE)
+_TOTAL_FUZZY = re.compile(r"^(?:Grand\s+)?Tota[l1]\s*:\s*" + _AMOUNT, re.IGNORECASE)
+_TABLE_HEADER = re.compile(r"SKU(?![A-Za-z])", re.IGNORECASE)
 _TABLE_END = re.compile(
     r"^(Subtotal|Tax|Total|Grand\s+Total|Amount\s+Due|Balance)\b", re.IGNORECASE
 )
@@ -131,6 +136,35 @@ def _find_bbox(
 def _parse_line_row(text: str, line_no: int) -> ExtractedLine | None:
     """Parse one line-item row (pipe-delimited or whitespace columns)."""
     parts = [p.strip() for p in text.split("|")]
+    if len(parts) == 5 and parts[4].rstrip().endswith("%"):
+        # OCR variant: the separator between SKU and description was
+        # lost, so the first cell holds both ("PAP-A4 PaperA4ream
+        # |166|950.00|157700.00|18%") and the last cell is the tax rate,
+        # not an amount. Split the first cell on whitespace: first
+        # token is the SKU, the rest is the description. If the first
+        # cell is a single token the amount is genuinely missing — fall
+        # through to the standard branch, which rejects the row.
+        head = parts[0].split(None, 1)
+        if len(head) == 2:
+            sku, description = head[0], head[1]
+            qty = _num(parts[1])
+            unit_price = _money(parts[2])
+            amount = _money(parts[3])
+            tax_rate = None
+            rate = _num(parts[4].rstrip("%"))
+            if rate is not None:
+                tax_rate = (rate / Decimal(100)).quantize(Decimal("0.0001"))
+            if qty is None or unit_price is None or amount is None or not sku:
+                return None
+            return ExtractedLine(
+                line_no=line_no,
+                sku=sku,
+                description=description or None,
+                qty=qty,
+                unit_price=unit_price,
+                amount=amount,
+                tax_rate=tax_rate,
+            )
     if len(parts) >= 5:
         sku, description = parts[0], parts[1]
         qty = _num(parts[2])
@@ -295,7 +329,18 @@ def parse_invoice_text(
                 set_field("subtotal", value, EXACT, bbox_text=match.group(1))
             break
     else:
-        confidence["subtotal"] = MISSING
+        # Fuzzy label ("Subtota1"): GUESSED, never EXACT — the engine
+        # struggled with that line, so the amount forces human review
+        # (0.5 < 0.70 threshold) instead of auto-matching.
+        for line in lines:
+            match = _SUBTOTAL_FUZZY.match(line)
+            if match:
+                value = _money(match.group(1))
+                if value is not None:
+                    set_field("subtotal", value, GUESSED, bbox_text=match.group(1))
+                break
+        else:
+            confidence["subtotal"] = MISSING
     for line in lines:
         match = _TAX.match(line)
         if match:
@@ -317,7 +362,16 @@ def parse_invoice_text(
                 set_field("total", value, EXACT, bbox_text=match.group(1))
             break
     else:
-        confidence["total"] = MISSING
+        # Fuzzy label ("Tota1"): GUESSED — see the subtotal note above.
+        for line in lines:
+            match = _TOTAL_FUZZY.match(line)
+            if match:
+                value = _money(match.group(1))
+                if value is not None:
+                    set_field("total", value, GUESSED, bbox_text=match.group(1))
+                break
+        else:
+            confidence["total"] = MISSING
 
     # --- Line items --------------------------------------------------------
     in_table = False
