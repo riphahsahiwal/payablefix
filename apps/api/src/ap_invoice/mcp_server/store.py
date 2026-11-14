@@ -173,7 +173,17 @@ def _audit_tool_call(
     entity_id: UUID | None,
     input_ids: dict[str, Any],
 ) -> None:
-    """Append one ``mcp_tool_call`` audit row (same txn as the read)."""
+    """Append one ``mcp_tool_call`` audit row (same txn as the read).
+
+    The hash covers the full envelope — tenant, actor, event type,
+    entity, payload — exactly as ``services.audit_log.write_audit``
+    does, so the product's ``verify_chain`` verifies MCP rows too.
+    (Before this fix the MCP store hashed only the inner payload, so
+    any MCP read silently broke the chain the verify endpoint checks:
+    the endpoint recomputes the envelope, the row carried a
+    payload-only hash. Found by the full-suite run 2026-11-15, when
+    the new security tests' API-written rows exposed the mismatch.)
+    """
     payload = {"actor": "mcp", "tool": tool, "input": _jsonable(input_ids)}
     with conn.cursor() as cur:
         cur.execute(
@@ -182,7 +192,15 @@ def _audit_tool_call(
         )
         row = cur.fetchone()
         prev_hash = str(row["hash"]) if row else None
-        digest = _chain_hash(prev_hash, _canonical_json(payload))
+        envelope = {
+            "tenant_id": str(tenant_id),
+            "actor_id": None,
+            "event_type": "mcp_tool_call",
+            "entity_type": entity_type,
+            "entity_id": str(entity_id) if entity_id else None,
+            "payload": payload,
+        }
+        digest = _chain_hash(prev_hash, _canonical_json(envelope))
         cur.execute(
             "INSERT INTO public.audit_events "
             "(tenant_id, actor_id, event_type, entity_type, entity_id, "

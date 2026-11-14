@@ -410,6 +410,7 @@ def test_tool_call_writes_audit_row_and_chain_verifies(
     Id-based (not count-based): other suites share this database and may
     append audit rows concurrently; the chain must verify regardless.
     """
+    from ap_invoice.domain.audit import canonical_json, chain_hash
     from ap_invoice.mcp_server import store
 
     tenant_id = mcp_db["tenant_demo"]
@@ -420,7 +421,8 @@ def test_tool_call_writes_audit_row_and_chain_verifies(
 
     with psycopg.connect(TEST_DATABASE_URL) as conn, conn.cursor() as cur:
         cur.execute(
-            "SELECT id, prev_hash, hash, payload FROM public.audit_events "
+            "SELECT id, tenant_id, actor_id, event_type, entity_type,"
+            " entity_id, payload, prev_hash, hash FROM public.audit_events "
             "WHERE tenant_id = %s ORDER BY id ASC",
             (str(tenant_id),),
         )
@@ -428,17 +430,37 @@ def test_tool_call_writes_audit_row_and_chain_verifies(
     assert rows, "no audit rows found for the demo tenant"
     new_rows = [row for row in rows if row[0] > before_max_id]
     assert any(
-        row[3].get("tool") == "get_invoice"
-        and row[3].get("actor") == "mcp"
-        and row[3].get("input") == {"invoice_id": str(INVOICE_DEMO)}
+        row[6].get("tool") == "get_invoice"
+        and row[6].get("actor") == "mcp"
+        and row[6].get("input") == {"invoice_id": str(INVOICE_DEMO)}
         for row in new_rows
     ), "no mcp_tool_call audit row for this get_invoice call"
+    # The chain is verified with the contract's envelope formula
+    # (DATABASE.md §4) — the same one write_audit and verify_chain use.
+    # Rows from other suites (API-written) are in this table too, and
+    # they hash the envelope, not the bare payload.
     prev: str | None = None
-    for _row_id, row_prev, row_hash, payload in rows:
+    for (
+        _row_id,
+        row_tenant,
+        row_actor,
+        row_event,
+        row_entity_type,
+        row_entity_id,
+        payload,
+        row_prev,
+        row_hash,
+    ) in rows:
         assert row_prev == prev
-        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
-        expected = hashlib.sha256(((prev or "") + canonical).encode()).hexdigest()
-        assert row_hash == expected
+        envelope = {
+            "tenant_id": str(row_tenant),
+            "actor_id": str(row_actor) if row_actor else None,
+            "event_type": row_event,
+            "entity_type": row_entity_type,
+            "entity_id": str(row_entity_id) if row_entity_id else None,
+            "payload": payload,
+        }
+        assert row_hash == chain_hash(prev, canonical_json(envelope))
         prev = row_hash
 
 
