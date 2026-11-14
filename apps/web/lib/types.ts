@@ -1,0 +1,164 @@
+/** Shared API types, derived from API.md §4–§5 and
+ *  docs/implementation-contract.md §5. Fields the backend may omit are
+ *  optional so the UI degrades instead of crashing while the API lands. */
+
+export type InvoiceStatus =
+  | "uploaded"
+  | "extracting"
+  | "matched"
+  | "exception"
+  | "approved"
+  | "rejected"
+  | "posted"
+  | "failed";
+
+export type ExceptionStatus = "open" | "approved" | "rejected";
+
+export interface InvoiceLine {
+  line_no: number;
+  sku?: string | null;
+  description?: string | null;
+  qty?: string | null;
+  unit_price?: string | null;
+  amount?: string | null;
+  tax_rate?: string | null;
+  field_confidence?: Record<string, number>;
+}
+
+export interface MatchInfo {
+  outcome?: string;
+  engine_version?: string;
+  rules_version?: string;
+  findings?: Finding[];
+}
+
+export interface Finding {
+  reason_code: string;
+  severity: "low" | "medium" | "high";
+  variance_amount?: string | null;
+  evidence?: Record<string, unknown>;
+}
+
+export interface Invoice {
+  id: string;
+  status: InvoiceStatus | string;
+  vendor?: { id?: string; name?: string } | null;
+  vendor_id?: string | null;
+  invoice_number?: string | null;
+  invoice_date?: string | null;
+  po_number?: string | null;
+  currency?: string | null;
+  subtotal?: string | null;
+  tax_total?: string | null;
+  total?: string | null;
+  lines?: InvoiceLine[];
+  match?: MatchInfo | null;
+  field_confidence?: Record<string, number>;
+  field_bbox?: Record<string, { page: number; x0: number; y0: number; x1: number; y1: number }>;
+  raw_text?: string | null;
+  file_sha256?: string | null;
+  duplicate_of?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface ApiException {
+  id: string;
+  invoice_id?: string | null;
+  reason_code: string;
+  severity: "low" | "medium" | "high";
+  variance_amount?: string | null;
+  evidence?: Record<string, unknown>;
+  agent_explanation?: string | null;
+  explanation_source?: string | null;
+  proposed_action?: string | null;
+  status: ExceptionStatus | string;
+  created_at?: string | null;
+}
+
+export interface Vendor {
+  id: string;
+  name: string;
+  tax_id?: string | null;
+  currency?: string | null;
+}
+
+export interface PurchaseOrder {
+  id: string;
+  po_number: string;
+  vendor_id?: string | null;
+  vendor_name?: string | null;
+  currency?: string | null;
+  status?: string | null;
+  total?: string | null;
+  lines?: Array<{
+    line_no: number;
+    sku?: string | null;
+    qty?: string | null;
+    unit_price?: string | null;
+  }>;
+}
+
+export interface GoodsReceipt {
+  id: string;
+  grn_number?: string | null;
+  po_number?: string | null;
+  po_id?: string | null;
+  received_date?: string | null;
+  lines?: Array<{ po_line_id?: string | null; sku?: string | null; qty_received?: string | null }>;
+}
+
+export interface Contract {
+  id: string;
+  contract_no?: string;
+  vendor_id?: string | null;
+  vendor_name?: string | null;
+  valid_from?: string | null;
+  valid_to?: string | null;
+  prices?: Array<{
+    sku?: string | null;
+    agreed_unit_price?: string | null;
+    clause_ref?: string | null;
+  }>;
+}
+
+export interface AuditEvent {
+  id: number;
+  event_type: string;
+  actor?: string | null;
+  actor_id?: string | null;
+  entity_type?: string | null;
+  entity_id?: string | null;
+  payload?: Record<string, unknown>;
+  hash?: string | null;
+  prev_hash?: string | null;
+  created_at?: string | null;
+}
+
+export interface MetricsSummary {
+  counts_by_status?: Record<string, number>;
+  total_invoices?: number;
+  exception_rate?: number;
+  open_by_reason?: Record<string, number>;
+  open_exceptions?: number;
+  flagged_savings?: string | number | null;
+}
+
+export interface Settings {
+  price_tolerance_pct?: string | number | null;
+  qty_tolerance_pct?: string | number | null;
+  amount_tolerance?: string | number | null;
+  confidence_threshold?: string | number | null;
+}
+
+export interface Page<T> {
+  items: T[];
+  next_cursor: string | null;
+}
+
+export interface Me {
+  id: string;
+  email: string;
+  role: string;
+  approval_limit?: string | number | null;
+}

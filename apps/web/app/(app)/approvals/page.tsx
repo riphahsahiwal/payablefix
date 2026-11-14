@@ -1,0 +1,93 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
+
+import { ApiError, formatMoney, listExceptions } from "../../../lib/api";
+import { useAuth } from "../../../lib/auth";
+import { EmptyState } from "../../../components/EmptyState";
+import { LoadingSkeleton } from "../../../components/LoadingSkeleton";
+import { StatusBadge } from "../../../components/StatusBadge";
+
+/** Approvals — my pending decisions (DESIGN.md §6). Open exceptions
+ *  awaiting an approver, with the signed-in user's approval limit shown
+ *  so it is clear which items they can decide. */
+export default function ApprovalsPage() {
+  const { user } = useAuth();
+  const { data, isPending, isError, error } = useQuery({
+    queryKey: ["exceptions", "open"],
+    queryFn: () => listExceptions({ status: "open", limit: 100 }),
+  });
+
+  if (isPending) {
+    return (
+      <main>
+        <h1>Approvals</h1>
+        <LoadingSkeleton />
+      </main>
+    );
+  }
+  if (isError) {
+    return (
+      <main>
+        <h1>Approvals</h1>
+        <div className="error-box" role="alert">
+          Pending approvals could not be loaded.
+          {error instanceof ApiError && error.requestId ? ` Request ${error.requestId}.` : ""}
+        </div>
+      </main>
+    );
+  }
+
+  const items = data.items;
+  return (
+    <main>
+      <h1>Approvals</h1>
+      <p className="muted">
+        {user
+          ? `Signed in as ${user.email} (${user.role})` +
+            (user.approval_limit
+              ? ` — your approval limit is ${String(user.approval_limit)}`
+              : " — no approval limit recorded (admins are unlimited)")
+          : ""}
+        . Approving an exception you uploaded or edited is blocked by segregation of duties.
+      </p>
+      {items.length === 0 ? (
+        <EmptyState message="Nothing is waiting for your decision." />
+      ) : (
+        <table aria-live="polite">
+          <thead>
+            <tr>
+              <th scope="col">Reason</th>
+              <th scope="col">Severity</th>
+              <th scope="col">Invoice</th>
+              <th scope="col">Variance</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((exc) => (
+              <tr key={exc.id}>
+                <td>
+                  <Link href={`/exceptions/${exc.id}`}>{exc.reason_code}</Link>
+                </td>
+                <td>{exc.severity}</td>
+                <td>
+                  {exc.invoice_id ? (
+                    <Link href={`/invoices/${exc.invoice_id}`}>{exc.invoice_id.slice(0, 12)}…</Link>
+                  ) : (
+                    "—"
+                  )}
+                </td>
+                <td className="amount">{formatMoney(exc.variance_amount)}</td>
+                <td>
+                  <StatusBadge status={exc.status} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </main>
+  );
+}

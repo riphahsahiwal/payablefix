@@ -1,0 +1,109 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { installFetchMock, navMocks, renderPage } from "./helpers";
+import ExceptionDetailPage from "../app/(app)/exceptions/[id]/page";
+
+const EXCEPTION = {
+  id: "exc-1",
+  invoice_id: "inv-1",
+  reason_code: "PRICE_ABOVE_CONTRACT",
+  severity: "high",
+  variance_amount: "150000.0000",
+  evidence: {
+    invoice_unit_price: "12500.0000",
+    contract_price: "11000.0000",
+    contract_ref: "C-2026-04 cl.5.2",
+    valid_from: "2026-01-01",
+    valid_to: "2026-12-31",
+  },
+  agent_explanation: "Unit price 12,500 exceeds contract price 11,000 (+13.6%) for RB-12MM.",
+  explanation_source: "template",
+  proposed_action: "Request credit note for 150,000 from vendor.",
+  status: "open",
+  created_at: "2026-11-14T10:00:00Z",
+};
+
+const INVOICE = {
+  id: "inv-1",
+  status: "exception",
+  vendor: { id: "v1", name: "Alpha Steel Ltd" },
+  invoice_number: "AS-2291",
+  currency: "PKR",
+};
+
+describe("Exception detail page", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    navMocks.pathname = "/exceptions/exc-1";
+    navMocks.params = { id: "exc-1" };
+  });
+
+  it("shows the template banner, explanation, and contract evidence", async () => {
+    const fetchMock = installFetchMock();
+    fetchMock.routes.push({
+      match: (url) => url.includes("/exceptions/exc-1"),
+      response: EXCEPTION,
+    });
+    fetchMock.routes.push({
+      match: (url) => url.includes("/invoices/inv-1"),
+      response: INVOICE,
+    });
+
+    renderPage(<ExceptionDetailPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/AI explanations are unavailable/i)).toBeDefined();
+      expect(screen.getByText(/Unit price 12,500 exceeds contract price 11,000/)).toBeDefined();
+      expect(screen.getByText(/Request credit note for 150,000/)).toBeDefined();
+      expect(screen.getAllByText("Alpha Steel Ltd").length).toBeGreaterThan(0);
+    });
+    // Contract evidence lives on the Contract tab, not the default PO tab.
+    fireEvent.click(screen.getByRole("tab", { name: "Contract" }));
+    expect(screen.getAllByText("Contract Price").length).toBe(1);
+    expect(screen.getByText(/11,000.00/)).toBeDefined();
+  });
+
+  it("blocks submission without a reason and shows segregation errors", async () => {
+    const fetchMock = installFetchMock();
+    fetchMock.routes.push({
+      match: (url) => url.includes("/exceptions/exc-1") && !url.includes("/decision"),
+      response: EXCEPTION,
+    });
+    fetchMock.routes.push({
+      match: (url) => url.includes("/invoices/inv-1"),
+      response: INVOICE,
+    });
+    fetchMock.routes.push({
+      match: (url) => url.includes("/decision"),
+      response: {
+        error: {
+          code: "SEGREGATION_OF_DUTIES",
+          message: "Approver cannot be the uploader.",
+          request_id: "req_2",
+        },
+      },
+      status: 403,
+    });
+
+    renderPage(<ExceptionDetailPage />);
+    await waitFor(() => {
+      expect(screen.getByText(/Unit price 12,500/)).toBeDefined();
+    });
+
+    // No reason yet: refused client-side.
+    fireEvent.click(screen.getByRole("button", { name: /Submit decision/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/A reason is required/i)).toBeDefined();
+    });
+
+    // With a reason: the API 403 is translated into plain language.
+    fireEvent.change(screen.getByLabelText(/Reason \(required\)/i), {
+      target: { value: "Vendor agreed a credit note." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Submit decision/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/you uploaded or edited the invoice/i)).toBeDefined();
+    });
+  });
+});

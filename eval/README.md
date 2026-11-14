@@ -1,18 +1,23 @@
-# Eval harness — NOT IMPLEMENTED yet (Phase 1, M1)
+# Eval harness (M1 — implemented 2026-11-14)
 
-Per TESTING.md §7 and PLAN.md Phase 1, this directory will hold:
+Per TESTING.md §7 and PLAN.md Phase 1.
 
-- `generator/` — synthetic invoice generator (PDF + clean/noisy/rotated
-  variants) from POs/GRNs/contracts with injected faults (duplicates, price
-  above contract, qty above GRN, tax/total mismatch, unknown vendor,
-  missing PO).
-- `datasets/` — `dev` split (tuning) and `frozen_test` split (never tuned
-  on, versioned by hash).
-- `runners/` — metric runners: field precision/recall/F1, line-item
-  accuracy, per-reason-code precision/recall, **false auto-approval rate
-  (must be 0)**, duplicate recall, overbilling recall, latency, LLM cost.
-- `reports/` — `eval/reports/<date>.md` + JSON, with dataset version,
-  confidence intervals, failure gallery and known limitations.
+- `generator.py` — deterministic synthetic invoice generator (reportlab,
+  seed 42): 200 frozen cases (8 faults × 25: clean, duplicate,
+  price-above-contract, qty-above-grn, tax-mismatch, total-mismatch,
+  unknown-vendor, missing-po) + `labels.json` with ground truth, fault
+  type, expected reason codes, and match context (PO / GRNs / contract
+  prices / duplicate links). Also `--samples` for 5 clean sample PDFs.
+- `datasets/` — generated, gitignored: `frozen_test/` (200 PDFs +
+  `labels.json`), `samples/` (5 clean PDFs for upload smoke tests).
+- `runner.py` — runs extraction + the deterministic match engine over
+  the frozen set and computes field F1, line-item accuracy, per-reason
+  precision/recall, duplicate recall, overbilling recall, and the
+  **false auto-approval rate (hard gate: must be 0)**.
+- `reports/` — generated, gitignored: `<YYYY-MM-DD>.md` + `.json`.
 
-Until the generator and frozen set exist, `make eval` fails with a clear
-NOT IMPLEMENTED message instead of reporting fake results.
+Run with `make eval` (regenerate the dataset first with
+`uv run python eval/generator.py` if `datasets/frozen_test` is missing).
+If `ap_invoice.domain.matching` is not present yet, the runner runs in
+extraction-only mode and reports match metrics as BLOCKED — never as
+passing. Exit code 1 when any measured gate fails.

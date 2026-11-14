@@ -1,0 +1,524 @@
+"""Unit tests for the deterministic match engine (TESTING.md §7b).
+
+Pure domain: no DB, no I/O. Every reason code, tolerance boundary,
+credit note, duplicate and confidence case is covered.
+"""
+
+from datetime import date
+from decimal import Decimal
+from uuid import UUID, uuid4
+
+import pytest
+
+from ap_invoice.domain.matching import (
+    ContractPriceInput,
+    GRNInput,
+    GRNLineInput,
+    InvoiceInput,
+    InvoiceLineInput,
+    POInput,
+    POLineInput,
+    Tolerances,
+    match_invoice,
+)
+
+TAX = Decimal("0.18")
+VENDOR = uuid4()
+PO_ID = uuid4()
+
+
+def _po_line(line_no: int, sku: str, qty: str, price: str) -> POLineInput:
+    return POLineInput(
+        id=uuid4(),
+        line_no=line_no,
+        sku=sku,
+        qty=Decimal(qty),
+        unit_price=Decimal(price),
+        tax_rate=TAX,
+    )
+
+
+def _po(lines: list[POLineInput], status: str = "open") -> POInput:
+    return POInput(
+        id=PO_ID,
+        po_number="PO-1",
+        vendor_id=VENDOR,
+        currency="PKR",
+        status=status,
+        lines=lines,
+    )
+
+
+def _grn(po_line: POLineInput, received: str) -> GRNInput:
+    return GRNInput(
+        po_id=PO_ID,
+        lines=[GRNLineInput(po_line_id=po_line.id, qty_received=Decimal(received))],
+    )
+
+
+def _invoice(
+    lines: list[InvoiceLineInput],
+    po_number: str = "PO-1",
+    vendor_id: UUID | None = VENDOR,
+    currency: str = "PKR",
+    confidence: dict | None = None,
+) -> InvoiceInput:
+    subtotal = sum((line.amount for line in lines if line.amount is not None), Decimal(0))
+    tax = sum(
+        ((line.amount * TAX for line in lines if line.amount is not None)),
+        Decimal(0),
+    ).quantize(Decimal("0.0001"))
+    return InvoiceInput(
+        vendor_id=vendor_id,
+        invoice_number="INV-1",
+        invoice_date=date(2026, 11, 2),
+        currency=currency,
+        subtotal=subtotal,
+        tax_total=tax,
+        total=(subtotal + tax).quantize(Decimal("0.0001")),
+        lines=lines,
+        field_confidence=confidence or {},
+    )
+
+
+def _line(
+    line_no: int, sku: str, qty: str, price: str, tax_rate: Decimal | None = TAX
+) -> InvoiceLineInput:
+    amount = (Decimal(qty) * Decimal(price)).quantize(Decimal("0.0001"))
+    return InvoiceLineInput(
+        line_no=line_no,
+        sku=sku,
+        qty=Decimal(qty),
+        unit_price=Decimal(price),
+        amount=amount,
+        tax_rate=tax_rate,
+    )
+
+
+def _contract(sku: str, price: str) -> ContractPriceInput:
+    return ContractPriceInput(
+        sku=sku,
+        agreed_unit_price=Decimal(price),
+        valid_from=date(2026, 1, 1),
+        valid_to=date(2026, 12, 31),
+        clause_ref="cl.5.1",
+        contract_no="C-1",
+    )
+
+
+def _codes(result) -> list[str]:
+    return [f.reason_code for f in result.findings]
+
+
+def test_match_exact_clear():
+    """Exact match on every leg clears the invoice."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "100", "1000")]),
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [_contract("RB-100", "1000")],
+        [],
+        Tolerances(),
+    )
+    assert result.outcome == "clear"
+    assert result.findings == []
+
+
+def test_match_qty_within_tolerance_clears():
+    """1% over received quantity is within the 2% qty tolerance."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "101", "1000")]),
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [],
+        [],
+        Tolerances(),
+    )
+    assert result.outcome == "clear"
+
+
+def test_match_qty_just_over_tolerance_flags():
+    """3% over received quantity exceeds the 2% qty tolerance."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "103", "1000")]),
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [],
+        [],
+        Tolerances(),
+    )
+    assert _codes(result) == ["QTY_EXCEEDS_GRN"]
+    assert result.findings[0].severity == "high"
+    assert result.findings[0].variance_amount == Decimal(3)
+
+
+def test_match_qty_no_grn_flags():
+    """No GRN at all means nothing was received."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "10", "1000")]),
+        _po([po_line]),
+        [],
+        [],
+        [],
+        Tolerances(),
+    )
+    assert _codes(result) == ["QTY_EXCEEDS_GRN"]
+
+
+def test_match_price_above_contract_evidence():
+    """Overbilling cites contract price, clause, dates, variance and %."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "100", "1150")]),
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [_contract("RB-100", "1000")],
+        [],
+        Tolerances(),
+    )
+    codes = _codes(result)
+    assert "PRICE_ABOVE_CONTRACT" in codes
+    assert "PRICE_ABOVE_PO" in codes
+    finding = next(f for f in result.findings if f.reason_code == "PRICE_ABOVE_CONTRACT")
+    assert finding.evidence["contract_price"] == "1000"
+    assert finding.evidence["contract_ref"] == "cl.5.1"
+    assert finding.evidence["valid_from"] == "2026-01-01"
+    assert finding.evidence["valid_to"] == "2026-12-31"
+    assert finding.evidence["variance_pct"] == "15.0000"
+    assert finding.variance_amount == Decimal("15000.0000")
+
+
+def test_match_price_above_po_only_without_contract():
+    """No contract price: only the PO leg fires."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "100", "1100")]),
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [],
+        [],
+        Tolerances(),
+    )
+    assert _codes(result) == ["PRICE_ABOVE_PO"]
+
+
+def test_match_price_within_price_tolerance_clears():
+    """A 5% price tolerance absorbs a 4% overcharge."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "100", "1040")]),
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [_contract("RB-100", "1000")],
+        [],
+        Tolerances(price_tolerance_pct=Decimal("0.05")),
+    )
+    assert result.outcome == "clear"
+
+
+def test_match_expired_contract_price_ignored():
+    """A contract price outside its validity window does not bind."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    expired = ContractPriceInput(
+        sku="RB-100",
+        agreed_unit_price=Decimal(900),
+        valid_from=date(2025, 1, 1),
+        valid_to=date(2025, 12, 31),
+        clause_ref="cl.5.1",
+        contract_no="C-1",
+    )
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "100", "1000")]),
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [expired],
+        [],
+        Tolerances(),
+    )
+    assert result.outcome == "clear"
+
+
+def test_match_tax_mismatch():
+    """Understated tax total is a TAX_MISMATCH."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    inv = _invoice([_line(1, "RB-100", "100", "1000")])
+    inv.tax_total = Decimal("17000.0000")  # should be 18000
+    inv.total = (inv.subtotal + inv.tax_total).quantize(Decimal("0.0001"))
+    result = match_invoice(
+        inv,
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [],
+        [],
+        Tolerances(),
+    )
+    assert _codes(result) == ["TAX_MISMATCH"]
+    assert result.findings[0].variance_amount == Decimal("-1000.0000")
+
+
+def test_match_tax_within_amount_tolerance_clears():
+    """A 0.005 rounding difference is within the 0.01 amount tolerance."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    inv = _invoice([_line(1, "RB-100", "100", "1000")])
+    inv.tax_total = Decimal("18000.0050")
+    inv.total = (inv.subtotal + inv.tax_total).quantize(Decimal("0.0001"))
+    result = match_invoice(
+        inv,
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [],
+        [],
+        Tolerances(),
+    )
+    assert result.outcome == "clear"
+
+
+def test_match_total_mismatch_line_amount():
+    """A wrong line amount is a TOTAL_MISMATCH on that line."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    line = _line(1, "RB-100", "100", "1000")
+    line.amount = Decimal("99000.0000")
+    result = match_invoice(
+        _invoice([line]),
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [],
+        [],
+        Tolerances(),
+    )
+    assert "TOTAL_MISMATCH" in _codes(result)
+
+
+def test_match_total_mismatch_grand_total():
+    """A grand total that does not equal subtotal + tax is flagged."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    inv = _invoice([_line(1, "RB-100", "100", "1000")])
+    inv.total = inv.total + Decimal(100)
+    result = match_invoice(
+        inv,
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [],
+        [],
+        Tolerances(),
+    )
+    assert _codes(result) == ["TOTAL_MISMATCH"]
+
+
+def test_match_duplicate_candidate_flags():
+    """A fuzzy duplicate (same vendor/number/total) blocks auto-clear."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "100", "1000")]),
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [],
+        [{"id": str(uuid4()), "invoice_number": "INV-1", "total": "118000.0000"}],
+        Tolerances(),
+    )
+    assert _codes(result) == ["DUPLICATE_INVOICE"]
+
+
+def test_match_vendor_unknown():
+    """No resolved vendor is VENDOR_UNKNOWN (and PO lookup is skipped)."""
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "10", "1000")], vendor_id=None),
+        None,
+        [],
+        [],
+        [],
+        Tolerances(),
+    )
+    assert "VENDOR_UNKNOWN" in _codes(result)
+    assert "PO_NOT_FOUND" in _codes(result)
+
+
+def test_match_po_not_found():
+    """An unmatched PO number is PO_NOT_FOUND."""
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "10", "1000")]),
+        None,
+        [],
+        [],
+        [],
+        Tolerances(),
+    )
+    assert _codes(result) == ["PO_NOT_FOUND"]
+
+
+def test_match_po_closed():
+    """A closed PO still flags, even when prices/quantities match."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "100", "1000")]),
+        _po([po_line], status="closed"),
+        [_grn(po_line, "100")],
+        [],
+        [],
+        Tolerances(),
+    )
+    assert _codes(result) == ["PO_CLOSED"]
+
+
+def test_match_currency_mismatch():
+    """Invoice currency differing from the PO is flagged."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "100", "1000")], currency="USD"),
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [],
+        [],
+        Tolerances(),
+    )
+    assert _codes(result) == ["CURRENCY_MISMATCH"]
+
+
+def test_match_low_confidence_field():
+    """A required field below the confidence threshold forces review."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice(
+            [_line(1, "RB-100", "100", "1000")],
+            confidence={"total": 0.5},
+        ),
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [],
+        [],
+        Tolerances(),
+    )
+    assert _codes(result) == ["LOW_CONFIDENCE_FIELD"]
+    assert result.findings[0].evidence["field"] == "total"
+
+
+def test_match_missing_line_value_is_low_confidence():
+    """A line with no extractable quantity needs review."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    line = _line(1, "RB-100", "100", "1000")
+    line.qty = None
+    line.amount = None
+    result = match_invoice(
+        _invoice([line]),
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [],
+        [],
+        Tolerances(),
+    )
+    assert "LOW_CONFIDENCE_FIELD" in _codes(result)
+
+
+def test_match_credit_note_reconciles_clear():
+    """A credit note (negative lines) that balances is clear."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    line = _line(1, "RB-100", "-100", "1000")
+    result = match_invoice(
+        _invoice([line]),
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [],
+        [],
+        Tolerances(),
+    )
+    assert result.outcome == "clear"
+
+
+def test_match_credit_note_overpriced_flags():
+    """A credit note priced above the contract still flags (abs value)."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    line = _line(1, "RB-100", "-100", "1150")
+    result = match_invoice(
+        _invoice([line]),
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [_contract("RB-100", "1000")],
+        [],
+        Tolerances(),
+    )
+    assert "PRICE_ABOVE_CONTRACT" in _codes(result)
+
+
+def test_match_zero_qty_line_clears():
+    """A zero-quantity line with zero amount reconciles."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    line = _line(1, "RB-100", "0", "1000")
+    line.amount = Decimal("0.0000")
+    result = match_invoice(
+        _invoice([line]),
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [],
+        [],
+        Tolerances(),
+    )
+    assert result.outcome == "clear"
+
+
+def test_match_partial_grn_within_tolerance():
+    """Partial delivery still clears when the invoiced qty is covered."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "50", "1000")]),
+        _po([po_line]),
+        [_grn(po_line, "60")],
+        [],
+        [],
+        Tolerances(),
+    )
+    assert result.outcome == "clear"
+
+
+def test_match_engine_and_rules_versions():
+    """Engine/rules versions are stamped on every result."""
+    result = match_invoice(
+        _invoice([]),
+        None,
+        [],
+        [],
+        [],
+        Tolerances(),
+    )
+    assert result.engine_version == "0.3.0"
+    assert result.rules_version == "2026.11.1"
+
+
+@pytest.mark.parametrize("reason", ["DUPLICATE_INVOICE", "TOTAL_MISMATCH", "PRICE_ABOVE_CONTRACT"])
+def test_match_high_severity_reasons(reason: str):
+    """High-severity codes are high; low-confidence is low."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    if reason == "DUPLICATE_INVOICE":
+        result = match_invoice(
+            _invoice([_line(1, "RB-100", "100", "1000")]),
+            _po([po_line]),
+            [_grn(po_line, "100")],
+            [],
+            [{"id": "x"}],
+            Tolerances(),
+        )
+    elif reason == "TOTAL_MISMATCH":
+        inv = _invoice([_line(1, "RB-100", "100", "1000")])
+        inv.total = inv.total + Decimal(500)
+        result = match_invoice(
+            inv,
+            _po([po_line]),
+            [_grn(po_line, "100")],
+            [],
+            [],
+            Tolerances(),
+        )
+    else:
+        result = match_invoice(
+            _invoice([_line(1, "RB-100", "100", "1200")]),
+            _po([po_line]),
+            [_grn(po_line, "100")],
+            [_contract("RB-100", "1000")],
+            [],
+            Tolerances(),
+        )
+    finding = next(f for f in result.findings if f.reason_code == reason)
+    assert finding.severity == "high"

@@ -1,0 +1,281 @@
+"""Integration fixtures: real local Postgres (ap_invoice_test).
+
+The schema is rebuilt from the migration files once per session; each
+test starts from a truncated DB with the demo tenant + users + a small
+master-data set. No mocks of the database (TESTING.md §5).
+"""
+
+from pathlib import Path
+from uuid import UUID, uuid4
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+
+from ap_invoice.api.deps import rate_limiter
+from ap_invoice.auth import hash_password
+from ap_invoice.config import settings
+from ap_invoice.db import close_pool, get_conn, set_rls_context
+from ap_invoice.main import app
+
+ROOT = Path(__file__).resolve().parents[4]
+MIGRATIONS = ROOT / "supabase" / "migrations"
+TEST_DSN = "postgresql://postgres:postgres@127.0.0.1:5432/ap_invoice_test"
+
+DEMO_TENANT = UUID("11111111-1111-4111-8111-111111111111")
+OTHER_TENANT = UUID("22222222-2222-4222-8222-222222222222")
+CLERK = UUID("33333333-3333-4333-8333-333333333331")
+APPROVER = UUID("33333333-3333-4333-8333-333333333332")
+ADMIN = UUID("33333333-3333-4333-8333-333333333333")
+VIEWER = UUID("33333333-3333-4333-8333-333333333334")
+OTHER_USER = UUID("33333333-3333-4333-8333-333333333335")
+
+TABLES = [
+    "approvals",
+    "exceptions",
+    "match_results",
+    "extraction_runs",
+    "invoice_lines",
+    "invoices",
+    "erp_postings",
+    "audit_events",
+    "grn_lines",
+    "goods_receipts",
+    "po_lines",
+    "purchase_orders",
+    "contract_prices",
+    "contracts",
+    "vendors",
+    "tenant_settings",
+    "memberships",
+    "tenants",
+    "llm_calls",
+    "jobs",
+]
+
+
+def _apply_migrations() -> None:
+    with psycopg.connect(TEST_DSN, autocommit=True) as conn, conn.cursor() as cur:
+        cur.execute("DROP SCHEMA IF EXISTS public CASCADE")
+        # The auth stub lives in its own schema; public-only drops
+        # leave auth.users behind and the stub then fails to create.
+        cur.execute("DROP SCHEMA IF EXISTS auth CASCADE")
+        cur.execute("CREATE SCHEMA public")
+        cur.execute('CREATE EXTENSION IF NOT EXISTS "pgcrypto"')
+        for name in (
+            "20261114130000_auth_stub.sql",
+            "20261114120000_v1_core_schema.sql",
+            "20261114130001_tenant_settings.sql",
+            "20261114130002_fix_memberships_rls.sql",
+        ):
+            cur.execute((MIGRATIONS / name).read_text())
+
+
+def _seed_base(conn: psycopg.Connection) -> None:
+    pw = hash_password("demo1234")
+    with conn.cursor() as cur:
+        for tenant_id, name in (
+            (DEMO_TENANT, "Demo Traders"),
+            (OTHER_TENANT, "Other Traders"),
+        ):
+            cur.execute(
+                "INSERT INTO public.tenants (id, name, is_synthetic) VALUES (%s, %s, true)",
+                (tenant_id, name),
+            )
+        for user_id, email in (
+            (CLERK, "clerk@demo.test"),
+            (APPROVER, "approver@demo.test"),
+            (ADMIN, "admin@demo.test"),
+            (VIEWER, "viewer@demo.test"),
+            (OTHER_USER, "other@demo.test"),
+        ):
+            cur.execute(
+                "INSERT INTO auth.users (id, email, password_hash) VALUES (%s, %s, %s)",
+                (user_id, email, pw),
+            )
+        for user_id, role, limit in (
+            (CLERK, "ap_clerk", None),
+            (APPROVER, "approver", "500000.00"),
+            (ADMIN, "admin", None),
+            (VIEWER, "viewer", None),
+        ):
+            cur.execute(
+                "INSERT INTO public.memberships"
+                " (user_id, tenant_id, role, approval_limit)"
+                " VALUES (%s, %s, %s, %s)",
+                (user_id, DEMO_TENANT, role, limit),
+            )
+        cur.execute(
+            "INSERT INTO public.memberships (user_id, tenant_id, role) VALUES (%s, %s, 'admin')",
+            (OTHER_USER, OTHER_TENANT),
+        )
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _db_schema():
+    _apply_migrations()
+    yield
+    close_pool()
+
+
+@pytest.fixture(autouse=True)
+def _reset_db():
+    with get_conn() as conn:
+        set_rls_context(conn, ADMIN)
+        with conn.cursor() as cur:
+            cur.execute(
+                "TRUNCATE " + ", ".join(f"public.{t}" for t in TABLES) + " RESTART IDENTITY CASCADE"
+            )
+            cur.execute("TRUNCATE auth.users CASCADE")
+        _seed_base(conn)
+    rate_limiter._hits.clear()
+    yield
+
+
+@pytest.fixture()
+def client(tmp_path, monkeypatch):
+    """Test client with uploads isolated to a temp storage dir."""
+    monkeypatch.setattr(settings, "storage_dir", str(tmp_path / "storage"))
+    return TestClient(app, raise_server_exceptions=False)
+
+
+@pytest.fixture()
+def tokens(client):
+    """Bearer tokens for the four demo users."""
+    out = {}
+    for email in (
+        "clerk@demo.test",
+        "approver@demo.test",
+        "admin@demo.test",
+        "viewer@demo.test",
+        "other@demo.test",
+    ):
+        resp = client.post(
+            "/api/v1/auth/login",
+            json={"email": email, "password": "demo1234"},
+        )
+        assert resp.status_code == 200, resp.text
+        out[email] = resp.json()["access_token"]
+    return out
+
+
+def auth_headers(token: str) -> dict[str, str]:
+    """Authorization header for a token."""
+    return {"Authorization": f"Bearer {token}"}
+
+
+def make_master_data(price: str = "1000", qty: str = "100") -> dict[str, UUID]:
+    """One vendor + PO + GRN + contract price (all consistent).
+
+    Returns ids: vendor_id, po_id, po_line_id, contract_id.
+    """
+    vendor_id = uuid4()
+    po_id = uuid4()
+    po_line_id = uuid4()
+    contract_id = uuid4()
+    with get_conn() as conn:
+        set_rls_context(conn, ADMIN)
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO public.vendors (id, tenant_id, name, tax_id)"
+                " VALUES (%s, %s, 'Alpha Steel Ltd', 'NTN-1000000')",
+                (vendor_id, DEMO_TENANT),
+            )
+            cur.execute(
+                "INSERT INTO public.purchase_orders"
+                " (id, tenant_id, vendor_id, po_number, currency, status)"
+                " VALUES (%s, %s, %s, 'PO-1', 'PKR', 'open')",
+                (po_id, DEMO_TENANT, vendor_id),
+            )
+            cur.execute(
+                "INSERT INTO public.po_lines"
+                " (id, tenant_id, po_id, line_no, sku, description, qty,"
+                "  unit_price, tax_rate)"
+                " VALUES (%s, %s, %s, 1, 'RB-100', 'RB-100 supply', %s, %s, 0.18)",
+                (po_line_id, DEMO_TENANT, po_id, qty, price),
+            )
+            grn_id = uuid4()
+            cur.execute(
+                "INSERT INTO public.goods_receipts"
+                " (id, tenant_id, po_id, grn_number) VALUES (%s, %s, %s, 'GRN-1')",
+                (grn_id, DEMO_TENANT, po_id),
+            )
+            cur.execute(
+                "INSERT INTO public.grn_lines"
+                " (id, tenant_id, grn_id, po_line_id, qty_received)"
+                " VALUES (%s, %s, %s, %s, %s)",
+                (uuid4(), DEMO_TENANT, grn_id, po_line_id, qty),
+            )
+            cur.execute(
+                "INSERT INTO public.contracts"
+                " (id, tenant_id, vendor_id, contract_no, valid_from, valid_to)"
+                " VALUES (%s, %s, %s, 'C-1', '2026-01-01', '2026-12-31')",
+                (contract_id, DEMO_TENANT, vendor_id),
+            )
+            cur.execute(
+                "INSERT INTO public.contract_prices"
+                " (id, tenant_id, contract_id, sku, agreed_unit_price,"
+                "  valid_from, valid_to, clause_ref)"
+                " VALUES (%s, %s, %s, 'RB-100', %s, '2026-01-01',"
+                "  '2026-12-31', 'cl.5.1')",
+                (uuid4(), DEMO_TENANT, contract_id, price),
+            )
+    return {
+        "vendor_id": vendor_id,
+        "po_id": po_id,
+        "po_line_id": po_line_id,
+        "contract_id": contract_id,
+    }
+
+
+def extraction_dict(
+    unit_price: str = "1000",
+    qty: str = "100",
+    vendor_name: str = "Alpha Steel Ltd",
+    po_number: str = "PO-1",
+    invoice_number: str = "INV-1",
+) -> dict:
+    """Canned extraction result for one line at the given price/qty."""
+    from decimal import Decimal
+
+    amount = (Decimal(qty) * Decimal(unit_price)).quantize(Decimal("0.0001"))
+    subtotal = amount
+    tax = (subtotal * Decimal("0.18")).quantize(Decimal("0.0001"))
+    total = (subtotal + tax).quantize(Decimal("0.0001"))
+    return {
+        "vendor_name": vendor_name,
+        "invoice_number": invoice_number,
+        "invoice_date": "2026-11-02",
+        "po_number": po_number,
+        "currency": "PKR",
+        "subtotal": str(subtotal),
+        "tax_total": str(tax),
+        "total": str(total),
+        "lines": [
+            {
+                "line_no": 1,
+                "sku": "RB-100",
+                "description": "RB-100 supply",
+                "qty": qty,
+                "unit_price": unit_price,
+                "amount": str(amount),
+                "tax_rate": "0.18",
+                "bbox": None,
+            }
+        ],
+        "field_confidence": {},
+        "field_bbox": {"invoice_number": [10, 10, 200, 30]},
+        "method": "text_layer",
+        "raw_text": f"{invoice_number}\n{vendor_name}\n{po_number}\nRB-100 {qty} x {unit_price}",
+    }
+
+
+def upload_invoice(
+    client, token: str, content: bytes = b"fake invoice text", filename: str = "inv-1.txt"
+):
+    """POST /invoices with a file upload."""
+    return client.post(
+        "/api/v1/invoices",
+        files={"file": (filename, content, "text/plain")},
+        headers=auth_headers(token),
+    )

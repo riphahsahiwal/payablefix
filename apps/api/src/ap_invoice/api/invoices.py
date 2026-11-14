@@ -1,0 +1,225 @@
+"""Invoice router: upload, list, detail, field correction, rematch, post."""
+
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+from typing import Annotated, Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, File, Header, Query, UploadFile
+from fastapi.responses import FileResponse, PlainTextResponse
+from pydantic import BaseModel
+
+from ap_invoice.api.deps import (
+    ApiError,
+    RequestContext,
+    get_context,
+    page_response,
+    parse_pagination,
+    rate_limiter,
+    require_roles,
+)
+from ap_invoice.config import settings
+from ap_invoice.db import get_conn, set_rls_context
+from ap_invoice.services import erp_posting, repo
+from ap_invoice.services import invoices as invoice_service
+from ap_invoice.services.invoices import DuplicateFileError, UploadError
+
+router = APIRouter(prefix="/invoices", tags=["invoices"])
+
+CLERK_ROLES = require_roles("ap_clerk", "approver", "admin")
+APPROVER_ROLES = require_roles("approver", "admin")
+
+
+class InvoiceLinePatch(BaseModel):
+    """One corrected invoice line."""
+
+    line_no: int
+    sku: str | None = None
+    description: str | None = None
+    qty: Decimal | None = None
+    unit_price: Decimal | None = None
+    amount: Decimal | None = None
+    tax_rate: Decimal | None = None
+
+
+class PatchFieldsRequest(BaseModel):
+    """Correctable extracted fields (partial; re-runs the match)."""
+
+    invoice_number: str | None = None
+    invoice_date: date | None = None
+    po_number: str | None = None
+    currency: str | None = None
+    subtotal: Decimal | None = None
+    tax_total: Decimal | None = None
+    total: Decimal | None = None
+    vendor_id: UUID | None = None
+    lines: list[InvoiceLinePatch] | None = None
+
+
+@router.post("", status_code=202)
+def upload_invoice(
+    ctx: Annotated[RequestContext, Depends(CLERK_ROLES)],
+    file: Annotated[UploadFile, File(...)],
+) -> dict[str, object]:
+    """Upload an invoice file (multipart ``file``, ≤ 10 MB)."""
+    rate_limiter.check(f"upload:{ctx.user.id}", 10, 60)
+    content = file.file.read()
+    try:
+        with get_conn() as conn:
+            set_rls_context(conn, ctx.user.id)
+            result = invoice_service.process_upload(
+                conn,
+                ctx.tenant_id,
+                ctx.user.id,
+                file.filename or "invoice",
+                content,
+            )
+    except DuplicateFileError as exc:
+        raise ApiError(
+            "DUPLICATE_FILE",
+            exc.message,
+            409,
+            details={"duplicate_of": str(exc.duplicate_of)},
+        ) from exc
+    except UploadError as exc:
+        raise ApiError(exc.code, exc.message, exc.status) from exc
+    return result
+
+
+@router.get("/export", response_class=PlainTextResponse)
+def export_invoices(
+    ctx: Annotated[RequestContext, Depends(get_context)],
+    format: Annotated[Literal["csv"], Query()] = "csv",
+) -> str:
+    """CSV export of the tenant's invoices (PRD scope)."""
+    if format != "csv":
+        raise ApiError("VALIDATION_ERROR", "Only format=csv is supported.")
+    with get_conn() as conn:
+        set_rls_context(conn, ctx.user.id)
+        return invoice_service.export_invoices_csv(conn, ctx.tenant_id)
+
+
+@router.get("")
+def list_invoices(
+    ctx: Annotated[RequestContext, Depends(get_context)],
+    status: Annotated[str | None, Query()] = None,
+    vendor_id: Annotated[UUID | None, Query()] = None,
+    date_from: Annotated[date | None, Query()] = None,
+    date_to: Annotated[date | None, Query()] = None,
+    q: Annotated[str | None, Query()] = None,
+    limit: Annotated[int, Query()] = 25,
+    cursor: Annotated[str | None, Query()] = None,
+) -> dict[str, object]:
+    """List invoices (filter/sort/paginate, API.md §7)."""
+    page_limit, offset = parse_pagination(limit, cursor)
+    with get_conn() as conn:
+        set_rls_context(conn, ctx.user.id)
+        items, total = invoice_service.list_invoices(
+            conn,
+            ctx.tenant_id,
+            page_limit,
+            offset,
+            status=status,
+            vendor_id=vendor_id,
+            date_from=date_from,
+            date_to=date_to,
+            q=q,
+        )
+    return page_response(items, total, page_limit, offset)
+
+
+@router.get("/{invoice_id}")
+def get_invoice(
+    invoice_id: UUID, ctx: Annotated[RequestContext, Depends(get_context)]
+) -> dict[str, object]:
+    """Invoice detail: lines, extraction, match, exceptions."""
+    with get_conn() as conn:
+        set_rls_context(conn, ctx.user.id)
+        detail = invoice_service.get_invoice_detail(conn, ctx.tenant_id, invoice_id)
+    if detail is None:
+        raise ApiError("NOT_FOUND", "Invoice not found.", 404)
+    return detail
+
+
+@router.get("/{invoice_id}/file")
+def download_invoice_file(
+    invoice_id: UUID, ctx: Annotated[RequestContext, Depends(get_context)]
+) -> FileResponse:
+    """Download the stored original document (tenant-scoped)."""
+    with get_conn() as conn:
+        set_rls_context(conn, ctx.user.id)
+        invoice = repo.get_invoice_with_lines(conn, ctx.tenant_id, invoice_id)
+    if invoice is None or not invoice.get("storage_path"):
+        raise ApiError("NOT_FOUND", "Invoice file not found.", 404)
+    path = Path(str(invoice["storage_path"]))
+    try:
+        resolved = path.resolve()
+        resolved.relative_to(Path(settings.storage_dir).resolve())
+    except (ValueError, RuntimeError):
+        # Stored path escapes the storage dir; treat as missing.
+        raise ApiError("NOT_FOUND", "Invoice file not found.", 404) from None
+    if not resolved.is_file():
+        raise ApiError("NOT_FOUND", "Invoice file not found.", 404)
+    media_types = {
+        ".pdf": "application/pdf",
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".txt": "text/plain",
+    }
+    return FileResponse(
+        resolved,
+        media_type=media_types.get(resolved.suffix.lower(), "application/octet-stream"),
+        filename=resolved.name,
+    )
+
+
+@router.patch("/{invoice_id}/fields")
+def patch_fields(
+    ctx: Annotated[RequestContext, Depends(CLERK_ROLES)],
+    invoice_id: UUID,
+    body: PatchFieldsRequest,
+) -> dict[str, object]:
+    """Correct extracted fields; re-runs the match."""
+    fields = body.model_dump(exclude_unset=True)
+    with get_conn() as conn:
+        set_rls_context(conn, ctx.user.id)
+        detail = invoice_service.patch_invoice_fields(
+            conn, ctx.tenant_id, ctx.user.id, invoice_id, fields
+        )
+    if detail is None:
+        raise ApiError("NOT_FOUND", "Invoice not found.", 404)
+    return detail
+
+
+@router.post("/{invoice_id}/rematch")
+def rematch(
+    invoice_id: UUID, ctx: Annotated[RequestContext, Depends(CLERK_ROLES)]
+) -> dict[str, object]:
+    """Re-run the match on the stored fields."""
+    with get_conn() as conn:
+        set_rls_context(conn, ctx.user.id)
+        detail = invoice_service.rematch_invoice(conn, ctx.tenant_id, ctx.user.id, invoice_id)
+    if detail is None:
+        raise ApiError("NOT_FOUND", "Invoice not found.", 404)
+    return detail
+
+
+@router.post("/{invoice_id}/post")
+def post_invoice(
+    ctx: Annotated[RequestContext, Depends(APPROVER_ROLES)],
+    invoice_id: UUID,
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+) -> dict[str, object]:
+    """Post an approved invoice as a draft to the ERP adapter."""
+    if not idempotency_key:
+        raise ApiError("VALIDATION_ERROR", "Idempotency-Key header is required.", 400)
+    try:
+        with get_conn() as conn:
+            set_rls_context(conn, ctx.user.id)
+            return erp_posting.post_invoice(
+                conn, ctx.tenant_id, ctx.user.id, invoice_id, idempotency_key
+            )
+    except erp_posting.PostingError as exc:
+        raise ApiError(exc.code, exc.message, exc.status) from exc

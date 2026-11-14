@@ -1,0 +1,490 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useState, type FormEvent } from "react";
+
+import {
+  ApiError,
+  formatMoney,
+  getInvoice,
+  listExceptions,
+  newIdempotencyKey,
+  patchInvoiceFields,
+  postInvoiceToErp,
+  rematchInvoice,
+} from "../../../../lib/api";
+import type { Invoice } from "../../../../lib/types";
+import { ConfidenceChip } from "../../../../components/ConfidenceChip";
+import { EmptyState } from "../../../../components/EmptyState";
+import { LoadingSkeleton } from "../../../../components/LoadingSkeleton";
+import { StatusBadge } from "../../../../components/StatusBadge";
+import { useToast } from "../../../../components/Toast";
+
+/** Invoice detail (DESIGN.md §6): document panel left, extracted data
+ *  right. The backend serves no file-download endpoint in the contract,
+ *  so the "document" panel shows the extracted text plus each field's
+ *  source coordinates as text (DESIGN.md §9), rather than a fake PDF.
+ *  A real PDF embed needs a file endpoint from the backend — flagged
+ *  as an integration follow-up.
+ *
+ *  PATCH /invoices/{id}/fields body shape is not pinned in the
+ *  contract; this page sends flat header fields plus a `lines` array of
+ *  {line_no, sku, qty, unit_price, amount}. Confirm with the backend
+ *  during integration. */
+
+function FieldRow({
+  label,
+  value,
+  confidence,
+  bbox,
+}: {
+  label: string;
+  value: string;
+  confidence?: number;
+  bbox?: { page: number; x0: number; y0: number; x1: number; y1: number };
+}) {
+  return (
+    <tr>
+      <td>{label}</td>
+      <td className="amount">{value}</td>
+      <td>
+        <ConfidenceChip value={confidence} />
+        {bbox ? (
+          <div>
+            <small className="muted mono">
+              p{bbox.page} ({bbox.x0.toFixed(0)}, {bbox.y0.toFixed(0)})–({bbox.x1.toFixed(0)},{" "}
+              {bbox.y1.toFixed(0)})
+            </small>
+          </div>
+        ) : null}
+      </td>
+    </tr>
+  );
+}
+
+export default function InvoiceDetailPage() {
+  const params = useParams();
+  const id = String(params.id);
+  const queryClient = useQueryClient();
+  const { showToast } = useToast();
+  const [showForm, setShowForm] = useState(false);
+  const [postResult, setPostResult] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const { data: invoice, isPending, isError, error } = useQuery({
+    queryKey: ["invoice", id],
+    queryFn: () => getInvoice(id),
+    // API.md §9: poll every 2 s while extracting.
+    refetchInterval: (query) =>
+      query.state.data?.status === "extracting" || query.state.data?.status === "uploaded"
+        ? 2000
+        : false,
+  });
+
+  const { data: exceptionsData } = useQuery({
+    queryKey: ["exceptions", "invoice", id],
+    queryFn: () => listExceptions({ limit: 100 }),
+    enabled: !!invoice,
+  });
+  const exceptions = (exceptionsData?.items ?? []).filter((e) => e.invoice_id === id);
+
+  const rematch = useMutation({
+    mutationFn: () => rematchInvoice(id),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(["invoice", id], updated);
+      showToast("Match re-run.");
+    },
+    onError: (err) => {
+      setActionError(err instanceof ApiError ? err.message : "Re-match failed.");
+    },
+  });
+
+  const postToErp = useMutation({
+    mutationFn: () => postInvoiceToErp(id, newIdempotencyKey()),
+    onSuccess: (result) => {
+      setPostResult(`Draft posted to ERP${result.erp_reference ? ` (${result.erp_reference})` : ""}.`);
+      showToast("Draft posted to ERP.");
+      void queryClient.invalidateQueries({ queryKey: ["invoice", id] });
+    },
+    onError: (err) => {
+      setActionError(err instanceof ApiError ? err.message : "ERP posting failed.");
+    },
+  });
+
+  if (isPending) {
+    return (
+      <main>
+        <h1>Invoice</h1>
+        <LoadingSkeleton />
+      </main>
+    );
+  }
+  if (isError || !invoice) {
+    return (
+      <main>
+        <h1>Invoice</h1>
+        <div className="error-box" role="alert">
+          Invoice could not be loaded.
+          {error instanceof ApiError && error.requestId ? ` Request ${error.requestId}.` : ""}
+        </div>
+      </main>
+    );
+  }
+
+  const conf = invoice.field_confidence ?? {};
+  const findings = invoice.match?.findings ?? [];
+
+  return (
+    <main aria-live="polite">
+      <p>
+        <Link href="/invoices">← Invoices</Link>
+      </p>
+      <h1>
+        Invoice {invoice.invoice_number ?? invoice.id}{" "}
+        <StatusBadge status={invoice.status} />
+      </h1>
+      {invoice.status === "extracting" || invoice.status === "uploaded" ? (
+        <p role="status">Extraction in progress — this page refreshes automatically.</p>
+      ) : null}
+      {invoice.status === "failed" ? (
+        <div className="banner" role="alert">
+          Extraction failed for this file. Correct the fields below to enter the invoice manually.
+        </div>
+      ) : null}
+      {actionError ? (
+        <div className="error-box" role="alert">
+          {actionError}
+        </div>
+      ) : null}
+      {postResult ? (
+        <p role="status" className="card">
+          {postResult}
+        </p>
+      ) : null}
+
+      <div className="split">
+        <section className="card" aria-label="Document">
+          <h2>Document</h2>
+          {invoice.raw_text ? (
+            <div className="doc-panel">{invoice.raw_text}</div>
+          ) : (
+            <p className="muted">
+              No extracted text available for this invoice. The original file is stored
+              immutably; a PDF preview needs a file endpoint from the API.
+            </p>
+          )}
+          {invoice.file_sha256 ? (
+            <p>
+              <small className="muted">
+                SHA-256: <span className="mono">{invoice.file_sha256}</span>
+              </small>
+            </p>
+          ) : null}
+          {invoice.duplicate_of ? (
+            <p role="alert">
+              Duplicate of{" "}
+              <Link href={`/invoices/${invoice.duplicate_of}`}>{invoice.duplicate_of}</Link>.
+            </p>
+          ) : null}
+        </section>
+
+        <section className="card" aria-label="Extracted fields">
+          <h2>Extracted fields</h2>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Field</th>
+                <th scope="col">Value</th>
+                <th scope="col">Confidence</th>
+              </tr>
+            </thead>
+            <tbody>
+              <FieldRow
+                label="Vendor"
+                value={invoice.vendor?.name ?? "—"}
+                confidence={conf.vendor_name}
+                bbox={invoice.field_bbox?.vendor_name}
+              />
+              <FieldRow
+                label="Invoice number"
+                value={invoice.invoice_number ?? "—"}
+                confidence={conf.invoice_number}
+                bbox={invoice.field_bbox?.invoice_number}
+              />
+              <FieldRow
+                label="Invoice date"
+                value={invoice.invoice_date ?? "—"}
+                confidence={conf.invoice_date}
+                bbox={invoice.field_bbox?.invoice_date}
+              />
+              <FieldRow
+                label="PO number"
+                value={invoice.po_number ?? "—"}
+                confidence={conf.po_number}
+                bbox={invoice.field_bbox?.po_number}
+              />
+              <FieldRow
+                label="Currency"
+                value={invoice.currency ?? "—"}
+                confidence={conf.currency}
+                bbox={invoice.field_bbox?.currency}
+              />
+              <FieldRow
+                label="Subtotal"
+                value={formatMoney(invoice.subtotal, invoice.currency)}
+                confidence={conf.subtotal}
+                bbox={invoice.field_bbox?.subtotal}
+              />
+              <FieldRow
+                label="Tax total"
+                value={formatMoney(invoice.tax_total, invoice.currency)}
+                confidence={conf.tax_total}
+                bbox={invoice.field_bbox?.tax_total}
+              />
+              <FieldRow
+                label="Total"
+                value={formatMoney(invoice.total, invoice.currency)}
+                confidence={conf.total}
+                bbox={invoice.field_bbox?.total}
+              />
+            </tbody>
+          </table>
+
+          <h3>Lines</h3>
+          {(invoice.lines ?? []).length === 0 ? (
+            <p className="muted">No lines extracted.</p>
+          ) : (
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">#</th>
+                  <th scope="col">SKU</th>
+                  <th scope="col">Description</th>
+                  <th scope="col">Qty</th>
+                  <th scope="col">Unit price</th>
+                  <th scope="col">Amount</th>
+                  <th scope="col">Confidence</th>
+                </tr>
+              </thead>
+              <tbody>
+                {invoice.lines?.map((line) => (
+                  <tr key={line.line_no}>
+                    <td>{line.line_no}</td>
+                    <td>{line.sku ?? "—"}</td>
+                    <td>{line.description ?? "—"}</td>
+                    <td className="amount">{line.qty ?? "—"}</td>
+                    <td className="amount">{formatMoney(line.unit_price, invoice.currency)}</td>
+                    <td className="amount">{formatMoney(line.amount, invoice.currency)}</td>
+                    <td>
+                      <ConfidenceChip value={line.field_confidence?.unit_price} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+
+          <div style={{ display: "flex", gap: 8, marginTop: 16, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => setShowForm((v) => !v)}
+            >
+              {showForm ? "Hide correction form" : "Correct fields"}
+            </button>
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={rematch.isPending}
+              onClick={() => rematch.mutate()}
+            >
+              Re-run match
+            </button>
+            {invoice.status === "approved" ? (
+              <button
+                type="button"
+                className="button"
+                disabled={postToErp.isPending}
+                onClick={() => postToErp.mutate()}
+              >
+                Post draft to ERP
+              </button>
+            ) : null}
+          </div>
+          {showForm ? <CorrectFieldsForm invoice={invoice} onDone={() => setShowForm(false)} /> : null}
+        </section>
+      </div>
+
+      <section className="card" aria-label="Match results">
+        <h2>
+          Match results{" "}
+          {invoice.match?.outcome ? (
+            <StatusBadge status={invoice.match.outcome === "clear" ? "matched" : "exception"} />
+          ) : null}
+        </h2>
+        <p className="muted">
+          Engine {invoice.match?.engine_version ?? "—"} · Rules{" "}
+          {invoice.match?.rules_version ?? "—"}
+        </p>
+        {findings.length === 0 ? (
+          <p>All four legs passed — no findings.</p>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Reason</th>
+                <th scope="col">Severity</th>
+                <th scope="col">Variance</th>
+              </tr>
+            </thead>
+            <tbody>
+              {findings.map((finding, i) => (
+                <tr key={`${finding.reason_code}-${i}`}>
+                  <td>{finding.reason_code}</td>
+                  <td>{finding.severity}</td>
+                  <td className="amount">
+                    {formatMoney(finding.variance_amount, invoice.currency)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      <section className="card" aria-label="Exceptions for this invoice">
+        <h2>Exceptions</h2>
+        {exceptions.length === 0 ? (
+          <EmptyState message="No exceptions on this invoice." />
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Reason</th>
+                <th scope="col">Severity</th>
+                <th scope="col">Status</th>
+                <th scope="col">Variance</th>
+              </tr>
+            </thead>
+            <tbody>
+              {exceptions.map((exc) => (
+                <tr key={exc.id}>
+                  <td>
+                    <Link href={`/exceptions/${exc.id}`}>{exc.reason_code}</Link>
+                  </td>
+                  <td>{exc.severity}</td>
+                  <td>
+                    <StatusBadge status={exc.status} />
+                  </td>
+                  <td className="amount">{formatMoney(exc.variance_amount, invoice.currency)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+    </main>
+  );
+}
+
+function CorrectFieldsForm({
+  invoice,
+  onDone,
+}: {
+  invoice: Invoice;
+  onDone: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const { showToast } = useToast();
+  const [number, setNumber] = useState(invoice.invoice_number ?? "");
+  const [date, setDate] = useState(invoice.invoice_date ?? "");
+  const [currency, setCurrency] = useState(invoice.currency ?? "");
+  const [subtotal, setSubtotal] = useState(invoice.subtotal ?? "");
+  const [taxTotal, setTaxTotal] = useState(invoice.tax_total ?? "");
+  const [total, setTotal] = useState(invoice.total ?? "");
+  const [error, setError] = useState<string | null>(null);
+
+  const save = useMutation({
+    mutationFn: () =>
+      patchInvoiceFields(invoice.id, {
+        invoice_number: number || null,
+        invoice_date: date || null,
+        currency: currency || null,
+        subtotal: subtotal || null,
+        tax_total: taxTotal || null,
+        total: total || null,
+      }),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(["invoice", invoice.id], updated);
+      showToast("Fields corrected; match re-run.");
+      onDone();
+    },
+    onError: (err) => {
+      setError(err instanceof ApiError ? err.message : "Saving corrections failed.");
+    },
+  });
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    save.mutate();
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="card" aria-label="Correct extracted fields" style={{ marginTop: 16 }}>
+      <h3>Correct extracted fields</h3>
+      <p className="muted">
+        Corrections re-run the deterministic match. The AI never changes amounts — you do.
+      </p>
+      <div className="field">
+        <label htmlFor="cf-number">Invoice number</label>
+        <input id="cf-number" value={number} onChange={(e) => setNumber(e.target.value)} />
+      </div>
+      <div className="field">
+        <label htmlFor="cf-date">Invoice date</label>
+        <input id="cf-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+      </div>
+      <div className="field">
+        <label htmlFor="cf-currency">Currency</label>
+        <input id="cf-currency" value={currency} onChange={(e) => setCurrency(e.target.value)} />
+      </div>
+      <div className="field">
+        <label htmlFor="cf-subtotal">Subtotal</label>
+        <input
+          id="cf-subtotal"
+          inputMode="decimal"
+          value={subtotal}
+          onChange={(e) => setSubtotal(e.target.value)}
+        />
+      </div>
+      <div className="field">
+        <label htmlFor="cf-tax">Tax total</label>
+        <input
+          id="cf-tax"
+          inputMode="decimal"
+          value={taxTotal}
+          onChange={(e) => setTaxTotal(e.target.value)}
+        />
+      </div>
+      <div className="field">
+        <label htmlFor="cf-total">Total</label>
+        <input
+          id="cf-total"
+          inputMode="decimal"
+          value={total}
+          onChange={(e) => setTotal(e.target.value)}
+        />
+      </div>
+      {error ? (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <button type="submit" className="button" disabled={save.isPending}>
+        Save corrections
+      </button>
+    </form>
+  );
+}

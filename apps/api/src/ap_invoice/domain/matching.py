@@ -1,0 +1,483 @@
+"""Deterministic four-leg match engine (pure domain).
+
+Compares an extracted invoice against its purchase order, goods receipts,
+contract prices, tax/total arithmetic and duplicate candidates, and emits
+one finding per failed check with the canonical reason codes from
+PRD §7 / contract §3.
+
+No I/O, no clock, no LLM, no randomness. Money is ``Decimal`` throughout.
+An invoice is auto-clearable only when the result has zero findings —
+the service layer enforces that; this module only reports.
+
+Credit notes (negative lines/totals) are matched on absolute values for
+the per-line price/quantity checks; totals are recomputed with signed
+arithmetic, so a credit note still needs its arithmetic to balance.
+"""
+
+from datetime import date
+from decimal import Decimal
+from uuid import UUID
+
+from pydantic import BaseModel
+
+ENGINE_VERSION = "0.3.0"
+RULES_VERSION = "2026.11.1"
+
+REASON_DUPLICATE = "DUPLICATE_INVOICE"
+REASON_VENDOR_UNKNOWN = "VENDOR_UNKNOWN"
+REASON_PO_NOT_FOUND = "PO_NOT_FOUND"
+REASON_PO_CLOSED = "PO_CLOSED"
+REASON_QTY_EXCEEDS_GRN = "QTY_EXCEEDS_GRN"
+REASON_PRICE_ABOVE_PO = "PRICE_ABOVE_PO"
+REASON_PRICE_ABOVE_CONTRACT = "PRICE_ABOVE_CONTRACT"
+REASON_TAX_MISMATCH = "TAX_MISMATCH"
+REASON_TOTAL_MISMATCH = "TOTAL_MISMATCH"
+REASON_CURRENCY_MISMATCH = "CURRENCY_MISMATCH"
+REASON_LOW_CONFIDENCE = "LOW_CONFIDENCE_FIELD"
+
+SEVERITY: dict[str, str] = {
+    REASON_DUPLICATE: "high",
+    REASON_TOTAL_MISMATCH: "high",
+    REASON_TAX_MISMATCH: "high",
+    REASON_PRICE_ABOVE_CONTRACT: "high",
+    REASON_QTY_EXCEEDS_GRN: "high",
+    REASON_PRICE_ABOVE_PO: "medium",
+    REASON_PO_NOT_FOUND: "medium",
+    REASON_VENDOR_UNKNOWN: "medium",
+    REASON_CURRENCY_MISMATCH: "medium",
+    REASON_PO_CLOSED: "medium",
+    REASON_LOW_CONFIDENCE: "low",
+}
+
+FOUR_DP = Decimal("0.0001")
+
+
+class InvoiceLineInput(BaseModel):
+    """One extracted invoice line (amounts may be None if unextracted)."""
+
+    line_no: int
+    sku: str | None = None
+    description: str | None = None
+    qty: Decimal | None = None
+    unit_price: Decimal | None = None
+    amount: Decimal | None = None
+    tax_rate: Decimal | None = None
+
+
+class InvoiceInput(BaseModel):
+    """Extracted invoice as the match engine sees it."""
+
+    vendor_id: UUID | None = None
+    invoice_number: str
+    invoice_date: date | None = None
+    currency: str | None = None
+    subtotal: Decimal | None = None
+    tax_total: Decimal | None = None
+    total: Decimal | None = None
+    lines: list[InvoiceLineInput] = []
+    field_confidence: dict[str, float] = {}
+
+
+class POLineInput(BaseModel):
+    """One purchase-order line."""
+
+    id: UUID | None = None
+    line_no: int
+    sku: str | None = None
+    qty: Decimal
+    unit_price: Decimal
+    tax_rate: Decimal | None = None
+
+
+class POInput(BaseModel):
+    """Purchase order the invoice claims to fulfil."""
+
+    id: UUID
+    po_number: str
+    vendor_id: UUID
+    currency: str
+    status: str
+    lines: list[POLineInput] = []
+
+
+class GRNLineInput(BaseModel):
+    """One received quantity against a PO line."""
+
+    po_line_id: UUID | None = None
+    po_line_no: int | None = None
+    qty_received: Decimal
+
+
+class GRNInput(BaseModel):
+    """One goods receipt against a PO."""
+
+    po_id: UUID
+    lines: list[GRNLineInput] = []
+
+
+class ContractPriceInput(BaseModel):
+    """Agreed unit price for a SKU, with its validity window."""
+
+    sku: str
+    agreed_unit_price: Decimal
+    valid_from: date | None = None
+    valid_to: date | None = None
+    clause_ref: str | None = None
+    contract_no: str = ""
+
+
+class Tolerances(BaseModel):
+    """Matching tolerances (defaults: PRD §6 US-2)."""
+
+    price_tolerance_pct: Decimal = Decimal(0)
+    qty_tolerance_pct: Decimal = Decimal("0.02")
+    amount_tolerance: Decimal = Decimal("0.01")
+    confidence_threshold: float = 0.70
+
+
+class Finding(BaseModel):
+    """One failed check, with evidence for the human reviewer."""
+
+    reason_code: str
+    severity: str
+    variance_amount: Decimal | None = None
+    evidence: dict[str, object] = {}
+
+
+class MatchResult(BaseModel):
+    """Outcome of a full four-leg match."""
+
+    outcome: str  # "clear" | "exception"
+    findings: list[Finding] = []
+    engine_version: str = ENGINE_VERSION
+    rules_version: str = RULES_VERSION
+
+
+def _finding(reason: str, evidence: dict[str, object], variance: Decimal | None = None) -> Finding:
+    return Finding(
+        reason_code=reason,
+        severity=SEVERITY[reason],
+        variance_amount=variance,
+        evidence=evidence,
+    )
+
+
+def _within(value: Decimal, limit: Decimal, tolerance_pct: Decimal) -> bool:
+    """True when ``value`` does not exceed ``limit`` plus tolerance."""
+    return value <= limit * (Decimal(1) + tolerance_pct)
+
+
+def _contract_for(
+    prices: list[ContractPriceInput], sku: str | None, on_date: date | None
+) -> ContractPriceInput | None:
+    """Latest contract price for a SKU valid on ``on_date`` (None = unbounded)."""
+    if sku is None:
+        return None
+    valid = [
+        p
+        for p in prices
+        if p.sku == sku
+        and (p.valid_from is None or on_date is None or p.valid_from <= on_date)
+        and (p.valid_to is None or on_date is None or on_date <= p.valid_to)
+    ]
+    if not valid:
+        return None
+    valid.sort(key=lambda p: (p.valid_from is not None, p.valid_from or date.min))
+    return valid[-1]
+
+
+def match_invoice(
+    invoice: InvoiceInput,
+    po: POInput | None,
+    grns: list[GRNInput],
+    contract_prices: list[ContractPriceInput],
+    duplicate_candidates: list[dict[str, object]],
+    tolerances: Tolerances,
+) -> MatchResult:
+    """Run the four-leg match. Returns findings; empty means clear."""
+    findings: list[Finding] = []
+
+    if duplicate_candidates:
+        findings.append(
+            _finding(
+                REASON_DUPLICATE,
+                {"candidates": duplicate_candidates},
+            )
+        )
+
+    if invoice.vendor_id is None:
+        findings.append(_finding(REASON_VENDOR_UNKNOWN, {"invoice_number": invoice.invoice_number}))
+
+    if po is None:
+        findings.append(
+            _finding(
+                REASON_PO_NOT_FOUND,
+                {"invoice_number": invoice.invoice_number},
+            )
+        )
+    else:
+        if po.status == "closed":
+            findings.append(
+                _finding(
+                    REASON_PO_CLOSED,
+                    {"po_number": po.po_number, "status": po.status},
+                )
+            )
+        if invoice.currency is not None and invoice.currency != po.currency:
+            findings.append(
+                _finding(
+                    REASON_CURRENCY_MISMATCH,
+                    {
+                        "invoice_currency": invoice.currency,
+                        "po_currency": po.currency,
+                        "po_number": po.po_number,
+                    },
+                )
+            )
+
+    # Received quantity per PO line, summed across all GRNs for this PO.
+    received: dict[str, Decimal] = {}
+    for grn in grns:
+        for grn_line in grn.lines:
+            key = str(grn_line.po_line_id) if grn_line.po_line_id else f"no:{grn_line.po_line_no}"
+            received[key] = received.get(key, Decimal(0)) + grn_line.qty_received
+
+    po_lines_by_sku: dict[str, POLineInput] = {}
+    po_lines_by_no: dict[int, POLineInput] = {}
+    if po is not None:
+        for pl in po.lines:
+            if pl.sku is not None:
+                po_lines_by_sku.setdefault(pl.sku, pl)
+            po_lines_by_no.setdefault(pl.line_no, pl)
+
+    for line in invoice.lines:
+        _check_line(
+            line,
+            invoice,
+            po,
+            po_lines_by_sku,
+            po_lines_by_no,
+            received,
+            contract_prices,
+            tolerances,
+            findings,
+        )
+
+    _check_totals(invoice, po, po_lines_by_sku, tolerances, findings)
+    _check_confidence(invoice, tolerances, findings)
+
+    outcome = "clear" if not findings else "exception"
+    return MatchResult(outcome=outcome, findings=findings)
+
+
+def _check_line(
+    line: InvoiceLineInput,
+    invoice: InvoiceInput,
+    po: POInput | None,
+    by_sku: dict[str, POLineInput],
+    by_no: dict[int, POLineInput],
+    received: dict[str, Decimal],
+    contract_prices: list[ContractPriceInput],
+    tolerances: Tolerances,
+    findings: list[Finding],
+) -> None:
+    """Price/quantity checks for one invoice line (absolute values)."""
+    po_line = None
+    if line.sku is not None:
+        po_line = by_sku.get(line.sku)
+    if po_line is None:
+        po_line = by_no.get(line.line_no)
+
+    if line.qty is not None and po_line is not None and po_line.id is not None:
+        qty_received = received.get(str(po_line.id), Decimal(0))
+        if not _within(abs(line.qty), qty_received, tolerances.qty_tolerance_pct):
+            findings.append(
+                _finding(
+                    REASON_QTY_EXCEEDS_GRN,
+                    {
+                        "invoice_line": line.line_no,
+                        "sku": line.sku,
+                        "invoice_qty": str(line.qty),
+                        "qty_received": str(qty_received),
+                        "po_number": po.po_number if po else None,
+                    },
+                    variance=abs(line.qty) - qty_received,
+                )
+            )
+
+    if (
+        line.unit_price is not None
+        and po_line is not None
+        and not _within(abs(line.unit_price), po_line.unit_price, tolerances.price_tolerance_pct)
+    ):
+        variance = (abs(line.unit_price) - po_line.unit_price) * abs(line.qty or Decimal(0))
+        findings.append(
+            _finding(
+                REASON_PRICE_ABOVE_PO,
+                {
+                    "invoice_line": line.line_no,
+                    "sku": line.sku,
+                    "invoice_unit_price": str(line.unit_price),
+                    "po_unit_price": str(po_line.unit_price),
+                    "po_number": po.po_number if po else None,
+                },
+                variance=variance,
+            )
+        )
+
+    if line.unit_price is not None:
+        contract = _contract_for(contract_prices, line.sku, invoice.invoice_date)
+        if contract is not None and not _within(
+            abs(line.unit_price),
+            contract.agreed_unit_price,
+            tolerances.price_tolerance_pct,
+        ):
+            pct = (
+                (abs(line.unit_price) - contract.agreed_unit_price)
+                / contract.agreed_unit_price
+                * Decimal(100)
+                if contract.agreed_unit_price != 0
+                else Decimal(0)
+            )
+            variance = (abs(line.unit_price) - contract.agreed_unit_price) * abs(
+                line.qty or Decimal(0)
+            )
+            findings.append(
+                _finding(
+                    REASON_PRICE_ABOVE_CONTRACT,
+                    {
+                        "invoice_line": line.line_no,
+                        "sku": line.sku,
+                        "invoice_unit_price": str(line.unit_price),
+                        "contract_price": str(contract.agreed_unit_price),
+                        "contract_ref": contract.clause_ref,
+                        "contract_no": contract.contract_no,
+                        "valid_from": (
+                            contract.valid_from.isoformat() if contract.valid_from else None
+                        ),
+                        "valid_to": (contract.valid_to.isoformat() if contract.valid_to else None),
+                        "variance_pct": str(pct.quantize(FOUR_DP)),
+                    },
+                    variance=variance,
+                )
+            )
+
+
+def _check_totals(
+    invoice: InvoiceInput,
+    po: POInput | None,
+    by_sku: dict[str, POLineInput],
+    tolerances: Tolerances,
+    findings: list[Finding],
+) -> None:
+    """Recompute line amounts, subtotal, tax and total from Decimal inputs."""
+    tol = tolerances.amount_tolerance
+    line_amounts: list[Decimal] = []
+    tax_recomputed = Decimal(0)
+    tax_known = False
+
+    for line in invoice.lines:
+        if line.qty is not None and line.unit_price is not None:
+            expected = (line.qty * line.unit_price).quantize(FOUR_DP)
+            line_amounts.append(expected)
+            if line.amount is not None and abs(line.amount - expected) > tol:
+                findings.append(
+                    _finding(
+                        REASON_TOTAL_MISMATCH,
+                        {
+                            "invoice_line": line.line_no,
+                            "expected_amount": str(expected),
+                            "invoice_amount": str(line.amount),
+                        },
+                        variance=line.amount - expected,
+                    )
+                )
+            rate = line.tax_rate
+            if rate is None and line.sku is not None and line.sku in by_sku:
+                rate = by_sku[line.sku].tax_rate
+            if rate is not None:
+                tax_known = True
+                tax_recomputed += (expected * rate).quantize(FOUR_DP)
+
+    if line_amounts and invoice.subtotal is not None:
+        expected_subtotal = sum(line_amounts, Decimal(0)).quantize(FOUR_DP)
+        if abs(invoice.subtotal - expected_subtotal) > tol:
+            findings.append(
+                _finding(
+                    REASON_TOTAL_MISMATCH,
+                    {
+                        "expected_subtotal": str(expected_subtotal),
+                        "invoice_subtotal": str(invoice.subtotal),
+                    },
+                    variance=invoice.subtotal - expected_subtotal,
+                )
+            )
+
+    if (
+        tax_known
+        and invoice.tax_total is not None
+        and abs(invoice.tax_total - tax_recomputed) > tol
+    ):
+        findings.append(
+            _finding(
+                REASON_TAX_MISMATCH,
+                {
+                    "expected_tax": str(tax_recomputed),
+                    "invoice_tax": str(invoice.tax_total),
+                },
+                variance=invoice.tax_total - tax_recomputed,
+            )
+        )
+
+    if invoice.subtotal is not None and invoice.tax_total is not None and invoice.total is not None:
+        expected_total = (invoice.subtotal + invoice.tax_total).quantize(FOUR_DP)
+        if abs(invoice.total - expected_total) > tol:
+            findings.append(
+                _finding(
+                    REASON_TOTAL_MISMATCH,
+                    {
+                        "expected_total": str(expected_total),
+                        "invoice_total": str(invoice.total),
+                    },
+                    variance=invoice.total - expected_total,
+                )
+            )
+
+
+def _check_confidence(
+    invoice: InvoiceInput, tolerances: Tolerances, findings: list[Finding]
+) -> None:
+    """Any required field below the confidence threshold forces review."""
+    required: dict[str, object | None] = {
+        "invoice_number": invoice.invoice_number,
+        "invoice_date": invoice.invoice_date,
+        "currency": invoice.currency,
+        "subtotal": invoice.subtotal,
+        "tax_total": invoice.tax_total,
+        "total": invoice.total,
+    }
+    for field, value in required.items():
+        conf = invoice.field_confidence.get(field, 1.0 if value is not None else 0.0)
+        if value is None or conf < tolerances.confidence_threshold:
+            findings.append(
+                _finding(
+                    REASON_LOW_CONFIDENCE,
+                    {"field": field, "confidence": conf},
+                )
+            )
+    for line in invoice.lines:
+        for field, value in (
+            ("qty", line.qty),
+            ("unit_price", line.unit_price),
+            ("amount", line.amount),
+        ):
+            if value is None:
+                findings.append(
+                    _finding(
+                        REASON_LOW_CONFIDENCE,
+                        {
+                            "field": f"lines.{line.line_no}.{field}",
+                            "confidence": 0.0,
+                        },
+                    )
+                )

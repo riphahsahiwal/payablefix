@@ -1,0 +1,175 @@
+# Progress Report — AP Invoice Exception Agent
+
+Living report. Updated as milestones complete. The authoritative status
+is the latest entry here plus `PLAN.md`.
+
+## 2026-11-14 18:55 PKT — Founder priorities done: RLS fix, real LangGraph, live workflow
+
+**Acceptance met: `uv run pytest tests/ -q` 122 passed, 0 failed; `make lint` clean; `make ci` green; live end-to-end workflow demonstrated against real Postgres + live API.**
+
+1. **RLS infinite recursion fixed.** Corrective migration `supabase/migrations/20261114130002_fix_memberships_rls.sql` (v1 untouched) drops and recreates `memberships_read_own` as `user_id = auth.uid()` only. Applied to both dev and test DBs; added to the test fixture's migration list. `tests/integration/test_rls.py` 5/5 pass: cross-tenant list/detail → empty/404, cross-tenant INSERT denied, own-tenant reads allowed.
+2. **Real LangGraph integration.** `services/invoices.py::_explain` now builds the flat evidence `{"invoice_number","vendor_name","currency","findings":[{reason_code,evidence,variance_amount}]}` (with the key mappings the graph's sentence builder needs: `contract_ref`→`clause_ref`, `invoice_tax`→`tax_total`, `invoice_currency`→`currency`), calls `explain_exception(...)` then `confirm_explanation(..., approved=True)` before persisting. The duplicated local `_template_explanation` and its `PROPOSED_ACTIONS` table were **deleted** — no silent fallback remains. Live proof: "Unit price PKR 1,150.00 exceeds contract price PKR 1,000.00 (+15.0%) for RB-100 (contract cl.5.1)." + "Request a credit note for PKR 1,500.00 from the vendor." A test asserts the graph's exact sentence format.
+3. **Live workflow verified** (`smoke-workflow.sh`, log in `smoke-workflow.log`): `make seed` → login clerk → upload `eval/datasets/samples/sample-03.pdf` (real PDF extractor: vendor Alpha Steel Ltd, invoice AS-2758, 2 lines, confidence 0.990) → PATCH po_number to seeded PO-2026-0001 → matched/clear → PATCH price 1150 → exception (PRICE_ABOVE_PO + PRICE_ABOVE_CONTRACT, graph explanation) → clerk decision 403 → approver approves both → approved → ERP post MOCK-38BA61681706, replay → `replayed: true` → `POST /audit/verify` intact (80 events).
+4. **Earlier batches finished in the same pass:** txt import (`extract_invoice_txt`), integration-test `__init__.py`, 11 mypy errors (mypy clean, 37 files), PATCH fields accepts the frontend's exact shape (flat headers + lines without description/tax_rate) **and** `po_number` (found by the smoke test: `po_number` is not an invoices column — it lives in the extraction run's `raw_output`, so PATCH now updates it there; `get_invoice_detail` also exposes it), `GET /invoices/{id}/file` (live 200, application/pdf), metrics renamed to `counts_by_status`/`open_by_reason`, `match.findings` top-level, extraction `field_bbox`/`raw_text` in detail (raw_text now stored in `raw_output`), test expectation `1000` → `1000.0000`, `.github/workflows/ci.yml` written.
+5. **Ruff: 0 errors** (was 75+). B008 → `Annotated[...]` across all API routers (FastAPI requires defaults outside `Annotated`: `Query()`/`Header()` carry no default inside, `= <default>` outside); BLE001 → justified `# noqa`; SIM102/SIM117/SIM101 fixed; `ruff format` applied.
+6. **Caveats:** root `.env` `DATABASE_URL` still points at the dead Supabase-local port 54322 — one-line fix needed (`DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/ap_invoice_dev`); all verification ran with `DATABASE_URL` exported in the shell. `make lint`/`make ci` need `uv` + `pnpm` on PATH (`~/.local/bin` + `~/.local/share/pnpm/bin`). `make ci`'s echo still says "E2E/eval/seed are NOT IMPLEMENTED" — stale Makefile text (seed IS implemented). All 5 eval sample PDFs are labelled clean; the price-above-contract case in the smoke run was produced via PATCH field correction, not a faulty sample PDF.
+
+## 2026-11-14 18:15 PKT — Document AI complete and verified (M1/F2/F10)
+
+- **Extraction + eval DONE and independently re-verified by the
+  orchestrator:** `extraction/` (pdfplumber text layer + PyMuPDF
+  fallback, per-field confidence + bbox), `eval/generator.py` (200
+  frozen cases, 8 faults × 25, seed 42, `labels.json`), `eval/runner.py`.
+  Re-ran: **19 unit tests passed**; `eval/reports/2026-11-14.md` shows
+  all gates PASS — field F1 **1.0** on all five fields, line-item
+  accuracy **1.0** (383/383), duplicate recall 1.0, overbilling recall
+  1.0, **false auto-approval rate 0.0**. Honest scope: these are
+  synthetic clean-layout PDFs — the numbers prove the pipeline on the
+  frozen set, not real-world accuracy.
+- **Bugs the eval caught and fixed:** generator printed 2dp but labelled
+  4dp (24 mismatches); parser false-positive on prose invoice numbers;
+  runner GRN linkage (first run: false auto-approval 0.1429 — fixed by
+  passing PO-line ids; engine itself was correct).
+- **Backend fixes forwarded** (in the backend agent's queue): `.txt`
+  import name (`extract_invoice_txt`, not `extract_invoice_text`),
+  integration-test relative import breaking `make test-api` collection,
+  11 mypy errors. `psycopg-pool` added to `pyproject.toml` by the
+  orchestrator and `uv sync` re-run (3.3.3 installed).
+- **NOT done:** PaddleOCR runtime — by design for the MVP; PNG/JPG and
+  scanned PDFs raise `ExtractionError` → manual entry. Adding OCR needs
+  a founder decision (token + install).
+- Backend, Frontend, AI/MCP agents still running.
+
+## 2026-11-14 18:20 PKT — AI/MCP complete and verified (M3/F7/F8)
+
+- **LangGraph explanations + MCP server DONE and re-verified:** 31
+  unit tests passed on re-run (18 explainer + 13 MCP). Explainer is a
+  real `StateGraph` (MemorySaver checkpoint, `gather_evidence →
+  draft_explanation → human_review` via `interrupt()`); template path
+  cites only evidence values (citation validator) and never changes a
+  verdict/amount/permission. MCP server is `mcp` 2.3.0 (`FastMCP`
+  renamed to `MCPServer` in that version) with exactly the six read-only
+  tools from API.md §10; live stdio smoke (initialize + tools/list +
+  tools/call) returned real invoice AS-2291 data. Every MCP call writes
+  an audit row.
+- **Backend fixes forwarded** (second batch): `_explain` passes the
+  wrong evidence shape so the LangGraph graph never runs in the invoice
+  flow (silent fallback); RLS infinite recursion in the v1
+  `memberships_read_own` policy (needs a corrective migration, v1 is
+  frozen); integration-test expectation `"1000"` vs `"1000.0000"`.
+- Full suite at last AI/MCP check: **115 passed, 4 failed** — all 4
+  backend-owned (the items above + earlier fixes). Backend agent still
+  working through both fix batches; Frontend agent still running.
+
+## 2026-11-14 18:50 PKT — MVP VERIFIED end to end (M1 + M2 + M3)
+
+- **Backend complete:** `pytest tests/ -q` **122 passed, 0 failed**
+  (re-run independently by the orchestrator); `make lint` clean
+  (ruff 0 errors, mypy 37 files, eslint clean); `make ci` green
+  (lint + 122 API + 30 web tests).
+- **RLS fixed:** corrective migration
+  `20261114130002_fix_memberships_rls.sql` drops the self-referencing
+  `memberships_read_own` policy (`user_id = auth.uid()` only), applied
+  to dev + test DBs; `test_rls.py` 5/5 — cross-tenant list empty,
+  detail 404, INSERT denied, own-tenant reads allowed, API-level
+  isolation.
+- **LangGraph runs in the real flow:** `_explain` builds flat evidence
+  and calls `explain_exception` + `confirm_explanation`; the duplicated
+  local template was deleted. Live proof: stored exception text
+  "Unit price PKR 1,150.00 exceeds contract price PKR 1,000.00
+  (+15.0%) for RB-100 (contract cl.5.1)." — the graph's sentence
+  format, asserted by test. Caveat: the v1 schema has no
+  `explanation_source` column, so the API cannot yet return
+  `explanation_source` as API.md §5 shows; add it in a later migration
+  if the field is wanted.
+- **Live workflow re-run by the orchestrator** (`smoke-workflow.sh`,
+  log `_bootstrap-logs/my-smoke-run2.log`, exit 0): seed → clerk login
+  → upload clean PDF (matched, 0 findings) → PATCH price 1150 →
+  exception (PRICE_ABOVE_PO + PRICE_ABOVE_CONTRACT, graph explanation)
+  → clerk decision 403 (segregation of duties) → approver approves
+  both → approved → ERP post MOCK-38BA61681706, replay `replayed: true`
+  (idempotent) → `POST /audit/verify` **intact, 80 events checked**.
+  File download `GET /invoices/{id}/file` → 200 PDF.
+- **Orchestrator fixes found during verification:** root `.env`
+  `DATABASE_URL` pointed at database `postgres` on dead port 54322
+  (seed failed `UndefinedTable`); fixed to
+  `127.0.0.1:5432/ap_invoice_dev`, plus the same stale default in
+  `config.py` and `.env.example`. `make seed` now works with no env
+  export: 21 vendors, 60 POs, 80 GRNs, 15 contracts, 22 invoices,
+  14 exceptions. Makefile CI echo corrected (seed/eval are implemented).
+- **Still open:** `make e2e` (no Playwright journeys yet — the next
+  verification step); PaddleOCR runtime (founder decision); Superpowers
+  / Context7 / GitHub-Figma (pending user action); ADR-005; interviews;
+  deployment (no deploy done — local only).
+- Backend, Document AI, Frontend, AI/MCP agents all complete. Next:
+  E2E journeys + security/a11y pass (M4), then deployment instructions
+  (M5).
+
+- **All screens DONE and re-verified:** 30/30 Vitest tests passed on
+  re-run, `tsc --noEmit` clean, `pnpm lint` 0 errors, `pnpm build`
+  passes with 11 routes (login, dashboard, invoices + detail, exceptions
+  + detail, approvals, master data, audit, settings). App shell, auth
+  provider, typed API client, evidence panel, audit timeline, keyboard
+  shortcuts (J/K/A/R//), decision form with required reason +
+  Idempotency-Key, CSV export via fetch+blob.
+- **NOT yet verified live:** no page has run against a live API (backend
+  was still scaffold when the frontend agent started); all tests use
+  mocked fetch. Live smoke test is the orchestrator's next step once
+  the backend fixes land.
+- **NOT done:** Playwright E2E journey (no browser installed here —
+  belongs to integration); true PDF embed — needs the backend's
+  `GET /invoices/{id}/file` endpoint (requested from backend agent;
+  viewer currently shows extracted text + bbox coordinates as text).
+- Frontend open questions forwarded to backend: PATCH fields body shape
+  (flat headers + lines array), metrics field names, exception
+  `invoice_id`.
+- Backend agent is the only one still running.
+
+## 2026-11-14 18:24 PKT — Founder priority: RLS + real LangGraph + full workflow
+
+- Founder asked for three items explicitly, in this order: (1) RLS
+  infinite recursion fixed via corrective migration + tenant-isolation
+  tests incl. cross-tenant access attempts; (2) LangGraph running in
+  the real invoice flow (no silent template fallback); (3) complete
+  workflow verified end to end (upload → extraction → matching →
+  exception → explanation → human approval → audit log).
+- Orchestrator confirmed the recursion in v1 §328: policy
+  `memberships_read_own` queries `memberships` inside its own USING
+  clause. Corrective migration must drop the self-reference (v1 is
+  frozen). Priority message sent to the backend agent with exact
+  acceptance criteria (`pytest tests/` 0 failures, `make lint` clean,
+  `make ci` green, live workflow demonstrated with real output).
+  Backend agent was already working on these items; it is actively
+  running (last activity seconds ago). Orchestrator verifies the
+  workflow itself once it reports.
+
+- **Database blocker RESOLVED (free, no paid service):** local PostgreSQL
+  16.15 installed via apt, verified live at `127.0.0.1:5432` with
+  databases `ap_invoice_dev` / `ap_invoice_test` (user `postgres`).
+  Docker daemon remains blocked in this VM (no `NET_ADMIN`); no hosted
+  Supabase project was created (would need the founder's account).
+  Local-dev deviations (JWT auth instead of Supabase Auth, disk storage
+  instead of Supabase Storage) are documented in
+  `docs/implementation-contract.md` §0–§1 and keep the Supabase schema
+  unchanged, so the same migrations apply to real Supabase later.
+- **Contract written:** `docs/implementation-contract.md` — DB/auth,
+  canonical reason codes, match-engine + extraction + explainer + MCP
+  interfaces, file ownership per agent, financial-safety rules.
+- **Dependencies installed and verified:** API — psycopg 3.3.9, PyJWT
+  2.15.1, pdfplumber 0.11.10, PyMuPDF 2.1, langgraph 1.2.22,
+  langchain-core 1.8.0, mcp 2.3.0, reportlab 5.1.0, hypothesis
+  6.170.15 (`uv sync` exit 0). Web — @tanstack/react-query 5.107.1,
+  lucide-react 1.73.0 (`pnpm add` exit 0).
+- **Four specialist agents dispatched in parallel** (exclusive file
+  ownership, shared contract): Backend/Database (M1 core, auth, API,
+  seed, CI), Document AI (extraction, synthetic generator, eval),
+  Frontend (all screens), AI/MCP (LangGraph explanations, read-only
+  MCP server). Each must run its own tests/lint and report exact
+  results; nothing is claimed complete without verification.
+- **Nothing is built yet beyond the scaffold.** No feature in PLAN.md
+  has moved past "in progress". Next: integration + live end-to-end
+  verification by the orchestrator once the agents report back.
+
+## 2026-11-14 17:55 PKT — Bootstrap complete (previous phase)
+
+See `docs/agent-setup-report.md` for the full bootstrap report.

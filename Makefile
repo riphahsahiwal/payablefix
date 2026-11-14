@@ -62,10 +62,8 @@ e2e: ## Playwright E2E — NOT IMPLEMENTED (no journeys yet; see TESTING.md §10
 	@echo "Add apps/web/e2e/<journey>.spec.ts, then wire this target to 'pnpm exec playwright test'."
 	@exit 1
 
-eval: ## Eval harness — NOT IMPLEMENTED (frozen set + generator land in Phase 1, M1)
-	@echo "NOT IMPLEMENTED: eval/ generator and frozen dataset do not exist yet (Phase 1, M1)."
-	@echo "See TESTING.md §7 and PLAN.md Phase 1. Do not report eval results until this runs."
-	@exit 1
+eval: ## Run eval harness over the frozen synthetic set (generates reports)
+	cd $(API) && PYTHONPATH=src $(UV) run python ../../eval/runner.py
 
 db-migrate: ## Apply supabase/migrations to the LOCAL stack (requires Docker + supabase start)
 	supabase migration up
@@ -74,13 +72,11 @@ db-reset: ## DEV ONLY: reset local DB and re-apply migrations + seed
 	@echo "DEV ONLY — this wipes the LOCAL database."
 	supabase db reset
 
-seed: ## Load synthetic seed data — NOT IMPLEMENTED (seed script lands with migration v1, Phase 1)
-	@echo "NOT IMPLEMENTED: make seed has no script yet. Seed data is defined in DATABASE.md §8"
-	@echo "(1 tenant, 20 vendors, 60 POs, 80 GRNs, 15 contracts, 200-invoice labelled set)."
-	@exit 1
+seed: ## Load synthetic seed data (DATABASE_URL from env or root .env)
+	cd $(API) && PYTHONPATH=src $(UV) run python ../../scripts/seed.py
 
 ci: lint test-api test-web ## Lint + backend + frontend tests (the implemented gates)
-	@echo "CI gates passed for implemented code. E2E/eval/seed are NOT IMPLEMENTED and are not silently skipped — see their targets."
+	@echo "CI gates passed for implemented code. E2E is NOT IMPLEMENTED and is not silently skipped — see its target."
 
 clean: ## Remove build artefacts (never deletes source, .env, or data)
 	rm -rf $(WEB)/.next $(WEB)/node_modules $(API)/.venv

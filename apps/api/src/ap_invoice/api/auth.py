@@ -1,0 +1,71 @@
+"""Auth router: local login + current-user info."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Request
+from pydantic import BaseModel
+
+from ap_invoice.api.deps import (
+    ApiError,
+    client_ip,
+    get_current_user,
+    rate_limiter,
+)
+from ap_invoice.auth import AuthUser, create_token, verify_password
+from ap_invoice.db import get_conn, set_rls_context
+from ap_invoice.services import repo
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+class LoginRequest(BaseModel):
+    """Login body."""
+
+    email: str
+    password: str
+
+
+class LoginResponse(BaseModel):
+    """Successful login."""
+
+    access_token: str
+    token_type: str = "bearer"
+
+
+@router.post("/login", response_model=LoginResponse)
+def login(body: LoginRequest, request: Request) -> LoginResponse:
+    """Authenticate with email/password; returns a JWT (8 h)."""
+    rate_limiter.check(f"login:{client_ip(request)}", 5, 60)
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT id, email, password_hash FROM auth.users WHERE lower(email) = lower(%s)",
+                (body.email,),
+            )
+            row = cur.fetchone()
+        if row is None or not verify_password(body.password, row["password_hash"]):
+            raise ApiError("UNAUTHENTICATED", "Invalid email or password.", 401)
+        set_rls_context(conn, row["id"])
+        memberships = repo.get_memberships(conn, row["id"])
+    if not memberships:
+        raise ApiError("FORBIDDEN", "User has no tenant membership.", 403)
+    return LoginResponse(access_token=create_token(row["id"], row["email"]))
+
+
+@router.get("/me")
+def me(user: Annotated[AuthUser, Depends(get_current_user)]) -> dict[str, object]:
+    """Current user with memberships."""
+    return {
+        "id": str(user.id),
+        "email": user.email,
+        "memberships": [
+            {
+                "tenant_id": str(m["tenant_id"]),
+                "role": m["role"],
+                "approval_limit": (
+                    str(m["approval_limit"]) if m["approval_limit"] is not None else None
+                ),
+            }
+            for m in user.memberships
+        ],
+    }

@@ -1,0 +1,369 @@
+"""Shared line parser for invoice text (PDF text layer and .txt files).
+
+The parser is deliberately deterministic: regex patterns over ``Label: value``
+lines plus a table parser for the line-items section. It never guesses
+amounts — a field it cannot find is ``None`` with confidence 0.0, and the
+caller decides whether the document is invoice-like at all.
+
+Confidence scale (contract §4): 0.99 exact pattern, 0.85 fallback pattern,
+0.5 guessed, 0.0 missing.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+from ap_invoice.domain.money import to_money
+from ap_invoice.extraction.schemas import ExtractedLine, InvoiceExtraction
+
+EXACT = 0.99
+FALLBACK = 0.85
+GUESSED = 0.5
+MISSING = 0.0
+
+# ---------------------------------------------------------------------------
+# Patterns
+# ---------------------------------------------------------------------------
+
+_VENDOR_LABEL = re.compile(r"^Vendor\s*:\s*(.+?)\s*$", re.IGNORECASE)
+_VENDOR_ALT = re.compile(r"^(?:Supplier|From|Seller)\s*:\s*(.+?)\s*$", re.IGNORECASE)
+_INVOICE_NO = re.compile(
+    r"Invoice\s*(?:No\.?|Number|#)\s*[:#]?\s*([A-Za-z0-9][A-Za-z0-9\-/]{2,})",
+    re.IGNORECASE,
+)
+_INVOICE_NO_ALT = re.compile(
+    r"\bInv(?:oice)?\s*#?\s*([A-Za-z0-9][A-Za-z0-9\-/]{3,})", re.IGNORECASE
+)
+_PO_NO = re.compile(
+    r"\bP\.?\s*O\.?\s*(?:No\.?|Number|#)?\s*[:#]?\s*([A-Za-z0-9][A-Za-z0-9\-/]{2,})",
+    re.IGNORECASE,
+)
+_DATE_ISO = re.compile(r"(\d{4}-\d{2}-\d{2})")
+_DATE_DMY = re.compile(r"(\d{2})/(\d{2})/(\d{4})")
+_DATE_LABEL = re.compile(r"Date\s*:", re.IGNORECASE)
+_CURRENCY_LABEL = re.compile(r"Currency\s*:\s*([A-Za-z]{3})\b", re.IGNORECASE)
+_CURRENCY_ANY = re.compile(r"\b(PKR|USD|EUR|GBP|AED|INR)\b")
+_AMOUNT = r"([\d,]+(?:\.\d{1,4})?)"
+_SUBTOTAL = re.compile(r"^Subtotal\s*:\s*" + _AMOUNT, re.IGNORECASE)
+_TAX = re.compile(r"^Tax(?:\s*\(\s*(\d+(?:\.\d+)?)\s*%\s*\))?\s*:\s*" + _AMOUNT, re.IGNORECASE)
+_TOTAL = re.compile(r"^(?:Grand\s+)?Total\s*:\s*" + _AMOUNT, re.IGNORECASE)
+_TABLE_HEADER = re.compile(r"\bSKU\b", re.IGNORECASE)
+_TABLE_END = re.compile(
+    r"^(Subtotal|Tax|Total|Grand\s+Total|Amount\s+Due|Balance)\b", re.IGNORECASE
+)
+_LINE_WS = re.compile(
+    r"^(\S+)\s+(.+?)\s+([\d,]+(?:\.\d+)?)\s+([\d,]+\.\d{2})\s+([\d,]+\.\d{2})"
+    r"(?:\s+(\d+(?:\.\d+)?)\s*%?)?\s*$"
+)
+_COMPANY_SUFFIX = re.compile(
+    r"\b(Ltd|Limited|Pvt|Private|Inc|LLC|Co\.?|Corporation|Company)\b",
+    re.IGNORECASE,
+)
+
+# Fields that must be present for a document to count as an invoice at all.
+_CORE_FIELDS = ("invoice_number", "vendor_name", "total")
+
+
+def _num(text: str) -> Decimal | None:
+    """Parse a money/quantity token into Decimal; None if unparseable."""
+    try:
+        return Decimal(text.replace(",", "").strip())
+    except InvalidOperation:
+        return None
+
+
+def _money(text: str) -> Decimal | None:
+    """Parse a money token into a 4dp Decimal; None if unparseable."""
+    value = _num(text)
+    if value is None:
+        return None
+    return to_money(value)
+
+
+def _parse_date(text: str) -> date | None:
+    match = _DATE_ISO.search(text)
+    if match:
+        try:
+            return date.fromisoformat(match.group(1))
+        except ValueError:
+            return None
+    match = _DATE_DMY.search(text)
+    if match:
+        try:
+            return datetime.strptime(match.group(0), "%d/%m/%Y").date()
+        except ValueError:
+            return None
+    return None
+
+
+def _find_bbox(
+    words: list[dict[str, Any]], value: str, page_no: int
+) -> dict[str, float | int] | None:
+    """Find the bounding box of ``value`` among pdfplumber/PyMuPDF words.
+
+    Words are dicts with ``text``/``x0``/``y0``/``x1``/``y1`` keys (y0 is
+    the top edge in both libraries). Matching is token-wise and tolerant
+    of commas and case, so ``1,250,000.00`` matches the rendered tokens.
+    Returns None when the value cannot be located.
+    """
+    if not words or not value:
+        return None
+    tokens = [t.replace(",", "") for t in value.split()]
+    if not tokens:
+        return None
+    norm = [w["text"].replace(",", "").lower() for w in words]
+    for i in range(len(words) - len(tokens) + 1):
+        if all(norm[i + j] == tokens[j].lower() for j in range(len(tokens))):
+            span = words[i : i + len(tokens)]
+            return {
+                "page": page_no,
+                "x0": round(min(w["x0"] for w in span), 2),
+                "y0": round(min(w["y0"] for w in span), 2),
+                "x1": round(max(w["x1"] for w in span), 2),
+                "y1": round(max(w["y1"] for w in span), 2),
+            }
+    return None
+
+
+def _parse_line_row(text: str, line_no: int) -> ExtractedLine | None:
+    """Parse one line-item row (pipe-delimited or whitespace columns)."""
+    parts = [p.strip() for p in text.split("|")]
+    if len(parts) >= 5:
+        sku, description = parts[0], parts[1]
+        qty = _num(parts[2])
+        unit_price = _money(parts[3])
+        amount = _money(parts[4])
+        tax_rate = None
+        if len(parts) >= 6 and parts[5]:
+            rate = _num(parts[5].rstrip("%"))
+            if rate is not None:
+                tax_rate = (rate / Decimal(100)).quantize(Decimal("0.0001"))
+        if qty is None or unit_price is None or amount is None or not sku:
+            return None
+        return ExtractedLine(
+            line_no=line_no,
+            sku=sku,
+            description=description or None,
+            qty=qty,
+            unit_price=unit_price,
+            amount=amount,
+            tax_rate=tax_rate,
+        )
+    match = _LINE_WS.match(text)
+    if not match:
+        return None
+    qty = _num(match.group(3))
+    unit_price = _money(match.group(4))
+    amount = _money(match.group(5))
+    if qty is None or unit_price is None or amount is None:
+        return None
+    tax_rate = None
+    if match.group(6):
+        rate = _num(match.group(6))
+        if rate is not None:
+            tax_rate = (rate / Decimal(100)).quantize(Decimal("0.0001"))
+    return ExtractedLine(
+        line_no=line_no,
+        sku=match.group(1),
+        description=match.group(2).strip() or None,
+        qty=qty,
+        unit_price=unit_price,
+        amount=amount,
+        tax_rate=tax_rate,
+    )
+
+
+def parse_invoice_text(
+    pages: list[str],
+    words_by_page: list[list[dict[str, Any]]] | None = None,
+    method: str = "text_layer",
+) -> InvoiceExtraction:
+    """Parse invoice text (one string per page) into an InvoiceExtraction.
+
+    ``words_by_page`` optionally supplies word coordinates per page for
+    ``field_bbox``; entries are dicts with ``text``/``x0``/``y0``/``x1``/``y1``.
+    """
+    raw_text = "\n".join(pages)
+    lines = [ln.strip() for page in pages for ln in page.splitlines()]
+    extraction = InvoiceExtraction(method=method, raw_text=raw_text)
+    confidence: dict[str, float] = {}
+    bbox: dict[str, dict[str, float | int]] = {}
+
+    def set_field(name: str, value: object, conf: float, bbox_text: str | None = None) -> None:
+        setattr(extraction, name, value)
+        confidence[name] = conf
+        lookup = bbox_text if bbox_text is not None else value
+        if words_by_page and isinstance(lookup, str):
+            for page_no, words in enumerate(words_by_page):
+                found = _find_bbox(words, lookup, page_no)
+                if found is not None:
+                    bbox[name] = found
+                    break
+
+    # --- Header fields -----------------------------------------------------
+    vendor_found = False
+    for line in lines:
+        match = _VENDOR_LABEL.match(line)
+        if match:
+            set_field("vendor_name", match.group(1), EXACT)
+            vendor_found = True
+            break
+    if not vendor_found:
+        for line in lines:
+            match = _VENDOR_ALT.match(line)
+            if match:
+                set_field("vendor_name", match.group(1), FALLBACK)
+                vendor_found = True
+                break
+    if not vendor_found:
+        for line in lines:
+            if line and _COMPANY_SUFFIX.search(line):
+                set_field("vendor_name", line, GUESSED)
+                vendor_found = True
+                break
+    if not vendor_found:
+        confidence["vendor_name"] = MISSING
+
+    for line in lines:
+        match = _INVOICE_NO.search(line)
+        if match:
+            set_field("invoice_number", match.group(1), EXACT)
+            break
+    else:
+        for line in lines:
+            match = _INVOICE_NO_ALT.search(line)
+            # The fallback must yield a number-like token: bare prose such
+            # as "no invoice here" must not produce invoice_number="here".
+            if match and any(ch.isdigit() for ch in match.group(1)):
+                set_field("invoice_number", match.group(1), FALLBACK)
+                break
+        else:
+            confidence["invoice_number"] = MISSING
+
+    for line in lines:
+        match = _PO_NO.search(line)
+        if match:
+            set_field("po_number", match.group(1), EXACT)
+            break
+    else:
+        confidence["po_number"] = MISSING
+
+    for line in lines:
+        if _DATE_LABEL.search(line):
+            parsed = _parse_date(line)
+            if parsed is not None:
+                match = _DATE_ISO.search(line) or _DATE_DMY.search(line)
+                set_field(
+                    "invoice_date",
+                    parsed,
+                    EXACT,
+                    bbox_text=match.group(0) if match else None,
+                )
+                break
+    else:
+        for line in lines:
+            parsed = _parse_date(line)
+            if parsed is not None:
+                set_field("invoice_date", parsed, FALLBACK)
+                break
+        else:
+            confidence["invoice_date"] = MISSING
+
+    for line in lines:
+        match = _CURRENCY_LABEL.search(line)
+        if match:
+            set_field("currency", match.group(1).upper(), EXACT)
+            break
+    else:
+        for line in lines:
+            match = _CURRENCY_ANY.search(line)
+            if match:
+                set_field("currency", match.group(1).upper(), FALLBACK)
+                break
+        else:
+            confidence["currency"] = MISSING
+
+    invoice_tax_rate: Decimal | None = None
+    for line in lines:
+        match = _SUBTOTAL.match(line)
+        if match:
+            value = _money(match.group(1))
+            if value is not None:
+                set_field("subtotal", value, EXACT, bbox_text=match.group(1))
+            break
+    else:
+        confidence["subtotal"] = MISSING
+    for line in lines:
+        match = _TAX.match(line)
+        if match:
+            value = _money(match.group(2))
+            if value is not None:
+                set_field("tax_total", value, EXACT, bbox_text=match.group(2))
+                if match.group(1):
+                    rate = _num(match.group(1))
+                    if rate is not None:
+                        invoice_tax_rate = (rate / Decimal(100)).quantize(Decimal("0.0001"))
+            break
+    else:
+        confidence["tax_total"] = MISSING
+    for line in lines:
+        match = _TOTAL.match(line)
+        if match:
+            value = _money(match.group(1))
+            if value is not None:
+                set_field("total", value, EXACT, bbox_text=match.group(1))
+            break
+    else:
+        confidence["total"] = MISSING
+
+    # --- Line items --------------------------------------------------------
+    in_table = False
+    line_no = 0
+    for line in lines:
+        if not in_table:
+            if _TABLE_HEADER.search(line):
+                in_table = True
+            continue
+        if not line or set(line) <= {"-", "="}:
+            continue
+        if _TABLE_END.match(line):
+            break
+        row = _parse_line_row(line, line_no + 1)
+        if row is None:
+            continue
+        line_no += 1
+        row.line_no = line_no
+        if row.tax_rate is None:
+            row.tax_rate = invoice_tax_rate
+        extraction.lines.append(row)
+        key_prefix = f"lines.{line_no}"
+        row_conf = EXACT if "|" in line else FALLBACK
+        for field in ("sku", "qty", "unit_price", "amount"):
+            confidence[f"{key_prefix}.{field}"] = row_conf
+        if words_by_page and row.sku:
+            for page_no, words in enumerate(words_by_page):
+                found = _find_bbox(words, row.sku, page_no)
+                if found is not None:
+                    row.bbox = found
+                    break
+
+    extraction.field_confidence = confidence
+    extraction.field_bbox = bbox
+    return extraction
+
+
+def assert_invoice_like(extraction: InvoiceExtraction) -> None:
+    """Raise ExtractionError unless the document looks like an invoice.
+
+    A document with none of the core fields (invoice number, vendor,
+    total) is garbage as far as extraction is concerned; the caller maps
+    this to ``EXTRACTION_FAILED`` and the manual-entry path.
+    """
+    from ap_invoice.extraction.errors import ExtractionError
+
+    found = [field for field in _CORE_FIELDS if getattr(extraction, field) is not None]
+    if not found:
+        raise ExtractionError("no invoice fields found (invoice number, vendor, total all missing)")

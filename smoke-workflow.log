@@ -1,0 +1,123 @@
+== login: clerk + approver tokens obtained ==
+== 1. upload sample-03.pdf (clean PDF, vendor Alpha Steel Ltd, PO-2026-7158) as clerk ==
+{"id":"6a3a9e4f-92ab-492d-bcf1-da2d55011532","status":"exception","file_sha256":"9ba399f2a51d132030d0308363a571f87f930d173119132af277b8873d7ea393","duplicate_of":null}
+202
+
+invoice id: 6a3a9e4f-92ab-492d-bcf1-da2d55011532
+== 2. detail after upload (extraction + match) ==
+{
+    "id": "6a3a9e4f-92ab-492d-bcf1-da2d55011532",
+    "tenant_id": "11111111-1111-4111-8111-111111111111",
+    "vendor_id": "16de0370-a5d5-5caa-9f8f-0073f3b103d1",
+    "invoice_number": "AS-2758",
+    "invoice_date": "2026-10-08",
+    "currency": "PKR",
+    "subtotal": "2609500.0000",
+    "tax_total": "469710.0000",
+    "total": "3079210.0000",
+    "status": "exception",
+    "file_sha256": "9ba399f2a51d132030d0308363a571f87f930d173119132af277b8873d7ea393",
+    "storage_path": "/home/hatch/workspace/ap-invoice-exception-agent/apps/storage/invoice-originals/9ba399f2a51d132030d0308363a571f87f930d173119132af277b8873d7ea393.pdf",
+    "uploaded_by": "33333333-3333-4333-8333-333333333331",
+    "confidence_min": "0.990",
+    "created_at": "2026-11-14T18:40:03.745842+05:00",
+    "updated_at": "2026-11-14T18:40:03.745842+05:00",
+    "lines": [
+        {
+            "id": "cff74017-2831-4bc9-b213-5bbabda19da7",
+            "tenant_id": "11111111-1111-4111-8111-111111111111",
+            "invoice_id": "6a3a9e4f-92ab-492d-bcf1-da2d55011532",
+            "line_no": 1,
+            "sku": "RB-12MM",
+            "description": "Rebar 12mm",
+            "qty": "136",
+            "unit_price": "11000.0000",
+            "amount": "1496000.0000",
+            "tax_rate": "0.1800",
+            "bbox": {
+                "x0": 48.0,
+                "x1": 90.0,
+                "y0": 175.94,
+                "y1": 185.94,
+                "page": 0
+            },
+            "field_confidence": {},
+            "created_at": "2026-11-14T18:40:03.745842+05:00",
+            "updated_at": "2026-11-14T18:40:03.745842+05:00"
+        },
+        {
+            "id": "feb17d12-94ec-472b-9c21-11710f40543f",
+            "tenant_id": "11111111-1111-4111-8111-111111111111",
+            "invoice_id": "6a3a9e4f-92ab-492d-bcf1-da2d55011532",
+            "line_no": 2,
+            "sku": "MS-PLT",
+            "description": "MS Plate 10mm",
+            "qty": "131",
+            "unit_price": "8500.0000",
+            "amount": "1113500.0000",
+            "tax_rate": "0.1800",
+            "bbox": {
+                "x0": 48.0,
+                "x1": 84.0,
+                "y0": 189.94,
+                "y1": 199.94,
+                "page": 0
+            },
+            "field_confidence": {},
+            "created_at": "2026-11-14T18:40:03.745842+05:00",
+== 3. PATCH to seeded PO-2026-0001, clean line RB-100 x10 @ 1000 ==
+status: matched | match: clear | findings: []
+== 4. PATCH price to 1150 (above contract 1000) -> rematch ==
+status: exception | match: exception | findings: ['PRICE_ABOVE_PO', 'PRICE_ABOVE_CONTRACT']
+== 5. exception detail (evidence + LangGraph explanation) ==
+{
+    "id": "4d46397b-24d8-4711-8480-5d972f029a6d",
+    "tenant_id": "11111111-1111-4111-8111-111111111111",
+    "invoice_id": "6a3a9e4f-92ab-492d-bcf1-da2d55011532",
+    "match_result_id": "dd423a7b-e3d2-48dc-888e-d911e3921864",
+    "reason_code": "PRICE_ABOVE_CONTRACT",
+    "severity": "high",
+    "variance_amount": "1500.0000",
+    "evidence": {
+        "sku": "RB-100",
+        "valid_to": "2026-12-31",
+        "valid_from": "2026-01-01",
+        "contract_no": "C-2026-01",
+        "contract_ref": "cl.5.1",
+        "invoice_line": 1,
+        "variance_pct": "15.0000",
+        "contract_price": "1000.0000",
+        "invoice_unit_price": "1150.0000"
+    },
+    "agent_explanation": "Unit price PKR 1,150.00 exceeds contract price PKR 1,000.00 (+15.0%) for RB-100 (contract cl.5.1).",
+    "proposed_action": "Request a credit note for PKR 1,500.00 from the vendor.",
+    "status": "open",
+    "created_at": "2026-11-14T18:40:04.047905+05:00",
+    "updated_at": "2026-11-14T18:40:04.047905+05:00",
+    "invoice_number": "AS-5687",
+    "invoice_total": "13570.0000",
+    "invoice_currency": "PKR",
+    "vendor_id": "16de0370-a5d5-5caa-9f8f-0073f3b103d1",
+    "uploaded_by": "33333333-3333-4333-8333-333333333331",
+    "decisions": []
+}
+== 6a. SoD: uploader (clerk) tries to decide -> expect 403 ==
+403
+== 6b. approver approves ALL open exceptions for the invoice ==
+approved 2b157d08 audit_event 77
+approved 4d46397b audit_event 78
+invoice status after approvals: approved
+== 7. ERP draft post (idempotent replay) ==
+{
+    "invoice_id": "6a3a9e4f-92ab-492d-bcf1-da2d55011532",
+    "status": "posted",
+    "draft_id": "MOCK-38BA61681706",
+    "replayed": false
+}
+replay: {'invoice_id': '6a3a9e4f-92ab-492d-bcf1-da2d55011532', 'status': 'posted', 'draft_id': 'MOCK-38BA61681706', 'replayed': True}
+== 8. audit verify ==
+{
+    "intact": true,
+    "first_broken_id": null,
+    "checked": 80
+}

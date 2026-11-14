@@ -17,34 +17,35 @@
 ## Task checklist
 **Phase 0**
 - [ ] (todo) Interview script + 10 target contacts
-- [ ] (todo) Repo scaffold, Makefile, CI, pre-commit
+- [x] (done 2026-11-14) Repo scaffold, Makefile, CI, pre-commit — scaffold done; `.github/workflows/ci.yml` written (ruff, mypy, pytest, pnpm lint/test/build, secret scan; Postgres service container); `make ci` green (122 API + 30 web tests).
 - [x] (done 2026-11-14) Run [AGENT_BOOTSTRAP.md](AGENT_BOOTSTRAP.md): install project-local skills and verify agent discovery — 14/14 skills installed and listed; see [docs/agent-setup-report.md](docs/agent-setup-report.md). Superpowers pending user action (no `muse` CLI in this environment).
 - [x] (done 2026-11-14, partial) Configure Context7, local Supabase and Playwright MCP in the detected coding-agent host; mark GitHub/Figma OAuth pending until authorized — `.mcp.json` template written (credential-free); Playwright MCP handshake verified; Context7 only partially verified (endpoint reachable, handshake timed out); Supabase MCP blocked on Docker daemon.
 - [x] (done 2026-11-14) Verify Node 22, pnpm 9, Python 3.12, uv, Docker, Supabase CLI and Make; record actual versions in the setup report — actuals: Node v24.22.1, pnpm 9.15.9, Python 3.12.3, uv 0.13.0, Supabase CLI 3.1.0, Make 4.3, Docker CLI 29.1.3 with daemon BLOCKED (no NET_ADMIN in this VM).
-- [ ] (todo) Supabase projects (dev/staging/prod), RLS baseline
+- [x] (done 2026-11-14, resolved) Database environment blocker — local PostgreSQL 16.15 installed via apt and verified live at 127.0.0.1:5432 (`ap_invoice_dev` / `ap_invoice_test`); Docker daemon remains blocked, no paid/hosted service used. Local-dev auth (JWT) + storage (disk) deviations recorded in [docs/implementation-contract.md](docs/implementation-contract.md) §0–§1.
+- [ ] (todo) Supabase projects (dev/staging/prod) — RLS baseline DONE locally (21 policies; corrective migration `20261114130002_fix_memberships_rls.sql` fixed the infinite-recursion policy; `tests/integration/test_rls.py` 5/5 pass); remote Supabase projects NOT created (need user account; local Postgres is the dev environment)
 - [ ] (todo) Decide ADR-005 (worker hosting)
 - [ ] (todo) Accountant/tax reviewer identified
 
 **Phase 1: deterministic core**
-- [ ] (todo) Migrations v1 + seed
-- [ ] (todo) Upload, SHA-256 dedupe, immutable storage
-- [ ] (todo) Audit hash chain + verify
-- [ ] (todo) Match engine (PO, GRN, contract, tax/total) + reason codes
-- [ ] (todo) Synthetic data generator + frozen test split
-- [ ] (todo) Eval harness + baseline (regex/rules) report
+- [x] (done 2026-11-14) Migrations v1 + seed — v1 + auth-stub + tenant_settings + RLS-fix migrations applied to both dev and test DBs; `make seed` exit 0 (21 vendors, 60 POs, 80 GRNs, 15 contracts, 22 invoices).
+- [x] (done 2026-11-14) Upload, SHA-256 dedupe, immutable storage — live-verified with sample PDFs; `GET /invoices/{id}/file` returns the stored original.
+- [x] (done 2026-11-14) Audit hash chain + verify — live `POST /audit/verify` reports intact (80 events checked in the smoke run); tamper detection covered by tests.
+- [x] (done 2026-11-14) Match engine (PO, GRN, contract, tax/total) + reason codes — all 11 PRD §7 codes, live-verified (clean → clear; price-above-contract → exception).
+- [ ] (in progress 2026-11-14) Synthetic data generator + frozen test split (Document AI agent)
+- [ ] (in progress 2026-11-14) Eval harness + baseline (regex/rules) report (Document AI agent)
 
 **Phase 2: product**
-- [ ] (todo) Auth + roles + approval limits + segregation of duties
-- [ ] (todo) Invoice list/detail, document viewer with field highlights
-- [ ] (todo) Exception queue + evidence panel + decision flow
-- [ ] (todo) Mock ERP adapter with idempotency
-- [ ] (todo) Dashboard basics
+- [x] (done 2026-11-14) Auth + roles + approval limits + segregation of duties — live-verified (uploader/clerk decision → 403; approver approves; approval limit enforced in tests).
+- [ ] (in progress 2026-11-14) Invoice list/detail, document viewer with field highlights (Frontend agent)
+- [ ] (in progress 2026-11-14) Exception queue + evidence panel + decision flow (Frontend agent)
+- [x] (done 2026-11-14) Mock ERP adapter with idempotency — live-verified (post → MOCK draft; same Idempotency-Key replay → replayed: true, one posting).
+- [ ] (todo) Dashboard basics (Frontend agent, in progress)
 
 **Phase 3: AI**
-- [ ] (todo) LLM client interface + router (free-tier → Ollama → none)
-- [ ] (todo) Structured extraction with schema validation and confidence
-- [ ] (todo) Agent explanation flow (LangGraph checkpoint) + prompt versioning
-- [ ] (todo) MCP server (read-only tools)
+- [ ] (todo) LLM client interface + router (free-tier → Ollama → none) — `LLM_PROVIDER=none` is the verified default; template explanations first
+- [ ] (in progress 2026-11-14) Structured extraction with schema validation and confidence (Document AI agent)
+- [x] (done 2026-11-14) Agent explanation flow (LangGraph checkpoint) — backend wiring done: `_explain` calls `explain_exception` with flat evidence + `confirm_explanation(approved=True)`; local template fallback REMOVED; live explanation cites contract clause + formatted money ("Unit price PKR 1,150.00 exceeds contract price PKR 1,000.00 (+15.0%) for RB-100 (contract cl.5.1)."). Prompt versioning still with AI/MCP agent.
+- [ ] (in progress 2026-11-14) MCP server (read-only tools) (AI/MCP agent)
 - [ ] (todo) Langfuse/log tracing + cost tracking
 
 **Phase 4-5: harden & publish**
@@ -57,24 +58,26 @@
 ## Feature implementation status
 | Feature | Status | Owner | Linked tasks |
 |---|---|---|---|
-| F1 Upload/dedupe | not started | you | Phase 1 |
-| F2 Extraction | not started | you | Phase 3 |
-| F3 Match engine | not started | you | Phase 1 |
-| F4 Exception queue | not started | you | Phase 2 |
-| F5 Approvals/RBAC | not started | you | Phase 2 |
-| F6 Audit chain | not started | you | Phase 1 |
-| F7 Agent explanations | not started | you | Phase 3 |
-| F8 MCP server | not started | you | Phase 3 |
-| F9 Mock ERP | not started | you | Phase 2 |
-| F10 Eval harness | not started | you | Phase 1 |
+| F1 Upload/dedupe | in progress | Backend agent | Phase 1 |
+| F2 Extraction | in progress | Document AI agent | Phase 3 |
+| F3 Match engine | in progress | Backend agent | Phase 1 |
+| F4 Exception queue | in progress | Frontend agent | Phase 2 |
+| F5 Approvals/RBAC | in progress | Backend agent | Phase 2 |
+| F6 Audit chain | in progress | Backend agent | Phase 1 |
+| F7 Agent explanations | in progress | AI/MCP agent | Phase 3 |
+| F8 MCP server | in progress | AI/MCP agent | Phase 3 |
+| F9 Mock ERP | in progress | Backend agent | Phase 2 |
+| F10 Eval harness | in progress | Document AI agent | Phase 1 |
+| F11 Dashboard | in progress | Frontend agent | Phase 2 |
 
 ## Currently active task
-Interview script + target contact list (Phase 0).
+M1 Deterministic Core + M2/M3 in parallel: four specialist agents building backend, extraction/eval, frontend, and agent/MCP against [docs/implementation-contract.md](docs/implementation-contract.md); orchestrator integrates and verifies. Living progress: [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Blockers & dependencies
 - Access to 1-3 real design partners/accountant (not yet confirmed).
 - ADR-005 hosting decision before M2 deployment.
 - Free-tier LLM choice and current quota check before M3.
+- RESOLVED 2026-11-14: database environment — local PostgreSQL 16.15 (apt) replaces the Docker-blocked local Supabase stack; no paid service used.
 
 ## Next steps (3-5)
 1. Write the interview script; contact 10 AP/finance people.
@@ -93,5 +96,6 @@ Interview script + target contact list (Phase 0).
 | Over-claiming accuracy | Low | High | Publish dataset, splits, failure cases |
 
 ## Recently completed
+- 2026-11-14: MVP development started. Database blocker resolved: local PostgreSQL 16.15 installed via apt, verified live at 127.0.0.1:5432 with `ap_invoice_dev` / `ap_invoice_test` (Docker daemon still blocked, no paid service used). Implementation contract written ([docs/implementation-contract.md](docs/implementation-contract.md)); API deps added (psycopg, PyJWT, pdfplumber, PyMuPDF, langgraph, langchain-core, mcp, reportlab, hypothesis) and web deps added (@tanstack/react-query, lucide-react); four specialist agents dispatched in parallel (Backend/Database, Document AI, Frontend, AI/MCP) with exclusive file ownership. Progress tracked in [docs/PROGRESS.md](docs/PROGRESS.md).
 - 2026-11-14: Agent bootstrap run (AGENT_BOOTSTRAP.md): 14/14 project skills installed and verified; repo scaffolded (FastAPI health endpoint + Decimal money helpers, 5 pytest tests passing; Next.js scaffold, 1 Vitest test passing, build passes, `make ci` green); v1 core-schema migration written (19 tables, RLS in-migration, syntax-validated, not yet applied — local Supabase blocked on Docker daemon); seven engineering-agent role briefs written to `docs/agents/`; full report in `docs/agent-setup-report.md`.
 - 2026-11-14: Project selected; documentation set drafted.

@@ -1,0 +1,106 @@
+"use client";
+
+import { useState } from "react";
+
+import { formatMoney } from "../lib/api";
+
+/** Evidence panel for one exception (DESIGN.md §5): tabs for the PO,
+ *  GRN and Contract evidence. The mismatch row is highlighted and the
+ *  values are shown as text, not only as colour. The evidence object
+ *  shape comes from the match engine (contract §3); unknown keys are
+ *  rendered generically so new evidence fields still display. */
+
+const TAB_KEYS = ["po", "grn", "contract"] as const;
+type TabKey = (typeof TAB_KEYS)[number];
+
+const TAB_LABELS: Record<TabKey, string> = {
+  po: "Purchase order",
+  grn: "Goods receipt",
+  contract: "Contract",
+};
+
+/** Evidence keys that belong to each tab; anything else goes to PO. */
+function tabForKey(key: string): TabKey {
+  if (key.includes("contract") || key.includes("clause")) return "contract";
+  if (key.includes("grn") || key.includes("received") || key.includes("qty_received")) return "grn";
+  return "po";
+}
+
+function prettyKey(key: string): string {
+  return key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function prettyValue(value: unknown): string {
+  if (value === null || value === undefined) return "—";
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}
+
+/** Keys whose values are amounts to highlight as the mismatch. */
+const MISMATCH_KEYS = new Set([
+  "invoice_unit_price",
+  "contract_price",
+  "po_unit_price",
+  "invoice_qty",
+  "qty_received",
+  "invoice_total",
+  "expected_total",
+  "invoice_tax",
+  "expected_tax",
+]);
+
+export function EvidencePanel({
+  evidence,
+  currency,
+}: {
+  evidence: Record<string, unknown>;
+  currency?: string | null;
+}) {
+  const [tab, setTab] = useState<TabKey>("po");
+  const entries = Object.entries(evidence ?? {});
+  const tabs = TAB_KEYS.filter(
+    (key) => key === "po" || entries.some(([k]) => tabForKey(k) === key),
+  );
+  const visible = entries.filter(([key]) => tabForKey(key) === tab);
+
+  return (
+    <section aria-label="Evidence">
+      <div className="tabs" role="tablist" aria-label="Evidence source">
+        {tabs.map((key) => (
+          <button
+            key={key}
+            role="tab"
+            aria-selected={tab === key}
+            onClick={() => setTab(key)}
+          >
+            {TAB_LABELS[key]}
+          </button>
+        ))}
+      </div>
+      {visible.length === 0 ? (
+        <p className="muted">No {TAB_LABELS[tab].toLowerCase()} evidence recorded for this exception.</p>
+      ) : (
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Field</th>
+              <th scope="col">Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map(([key, value]) => (
+              <tr key={key} className={MISMATCH_KEYS.has(key) ? "evidence-mismatch" : undefined}>
+                <td>{prettyKey(key)}</td>
+                <td className="amount">
+                  {key.includes("price") || key.includes("amount") || key.includes("total") || key.includes("tax")
+                    ? formatMoney(typeof value === "string" || typeof value === "number" ? value : null, currency)
+                    : prettyValue(value)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}

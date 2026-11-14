@@ -1,0 +1,88 @@
+"""Local JWT authentication (local-dev equivalent of Supabase Auth).
+
+Passwords are PBKDF2-HMAC-SHA256 hashes (stdlib ``hashlib``, per-user
+salt, 210k iterations). Tokens are HS256 JWTs, 8 h expiry, payload
+``{sub: user_id, email}``. When real Supabase Auth lands, this module is
+replaced by Supabase token verification; the ``auth.users`` table and
+membership model are unchanged.
+"""
+
+import hashlib
+import hmac
+import secrets
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from uuid import UUID
+
+import jwt
+from fastapi import HTTPException, status
+
+from ap_invoice.config import settings
+
+ALGORITHM = "HS256"
+ITERATIONS = 210_000
+
+
+@dataclass(frozen=True)
+class AuthUser:
+    """Authenticated user with their tenant memberships."""
+
+    id: UUID
+    email: str
+    memberships: list[dict[str, Any]]  # {tenant_id, role, approval_limit}
+
+    def membership(self, tenant_id: UUID | None = None) -> dict[str, Any] | None:
+        """Membership for a tenant; default is the (single) membership."""
+        if tenant_id is not None:
+            for m in self.memberships:
+                if m["tenant_id"] == tenant_id:
+                    return m
+            return None
+        return self.memberships[0] if self.memberships else None
+
+
+def hash_password(password: str) -> str:
+    """Hash a password: ``pbkdf2_sha256$iterations$salt_hex$hash_hex``."""
+    salt = secrets.token_bytes(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, ITERATIONS)
+    return f"pbkdf2_sha256${ITERATIONS}${salt.hex()}${digest.hex()}"
+
+
+def verify_password(password: str, stored: str) -> bool:
+    """Constant-time check of a password against a stored hash."""
+    try:
+        _algo, iterations, salt_hex, hash_hex = stored.split("$")
+        digest = hashlib.pbkdf2_hmac(
+            "sha256",
+            password.encode("utf-8"),
+            bytes.fromhex(salt_hex),
+            int(iterations),
+        )
+    except (ValueError, TypeError):
+        return False
+    return hmac.compare_digest(digest.hex(), hash_hex)
+
+
+def create_token(user_id: UUID, email: str) -> str:
+    """Issue an HS256 access token for a user."""
+    now = datetime.now(UTC)
+    payload = {
+        "sub": str(user_id),
+        "email": email,
+        "iat": now,
+        "exp": now + timedelta(hours=settings.jwt_expiry_hours),
+    }
+    return jwt.encode(payload, settings.jwt_secret, algorithm=ALGORITHM)
+
+
+def decode_token(token: str) -> dict[str, Any]:
+    """Decode and verify a token; raises 401 on any failure."""
+    try:
+        payload: dict[str, Any] = jwt.decode(token, settings.jwt_secret, algorithms=[ALGORITHM])
+    except jwt.PyJWTError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={"code": "UNAUTHENTICATED", "message": "Invalid or expired token."},
+        ) from exc
+    return payload

@@ -1,0 +1,107 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { installFetchMock, navMocks, renderPage } from "./helpers";
+import InvoiceDetailPage from "../app/(app)/invoices/[id]/page";
+
+const INVOICE = {
+  id: "inv-1",
+  status: "exception",
+  vendor: { id: "v1", name: "Alpha Steel Ltd" },
+  invoice_number: "AS-2291",
+  invoice_date: "2026-11-02",
+  po_number: "PO-100",
+  currency: "PKR",
+  subtotal: "1250000.0000",
+  tax_total: "212500.0000",
+  total: "1462500.0000",
+  file_sha256: "9f2ce1",
+  field_confidence: { invoice_number: 0.99, total: 0.65 },
+  field_bbox: { total: { page: 1, x0: 10, y0: 20, x1: 100, y1: 30 } },
+  raw_text: "Alpha Steel Ltd\nInvoice AS-2291\nTotal 1,462,500.00",
+  lines: [
+    {
+      line_no: 1,
+      sku: "RB-12MM",
+      description: "Rebar 12mm",
+      qty: "100",
+      unit_price: "12500.0000",
+      amount: "1250000.0000",
+      field_confidence: { unit_price: 0.97 },
+    },
+  ],
+  match: {
+    outcome: "exception",
+    engine_version: "0.3.0",
+    rules_version: "2026.11.1",
+    findings: [
+      {
+        reason_code: "PRICE_ABOVE_CONTRACT",
+        severity: "high",
+        variance_amount: "150000.0000",
+        evidence: { contract_price: "11000.0000" },
+      },
+    ],
+  },
+};
+
+describe("Invoice detail page", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    navMocks.pathname = "/invoices/inv-1";
+    navMocks.params = { id: "inv-1" };
+  });
+
+  it("renders extracted fields with confidence chips and match findings", async () => {
+    const fetchMock = installFetchMock();
+    fetchMock.routes.push({
+      match: (url) => url.includes("/invoices/inv-1"),
+      response: INVOICE,
+    });
+    fetchMock.routes.push({
+      match: (url) => url.includes("/exceptions"),
+      response: { items: [], next_cursor: null },
+    });
+
+    renderPage(<InvoiceDetailPage />);
+
+    await waitFor(() => {
+      expect(screen.getAllByText("AS-2291").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("Alpha Steel Ltd").length).toBeGreaterThan(0);
+      expect(screen.getByText(/99% high/)).toBeDefined();
+      expect(screen.getByText(/65% low/)).toBeDefined();
+      expect(screen.getByText("PRICE_ABOVE_CONTRACT")).toBeDefined();
+      expect(screen.getByText(/150,000.00/)).toBeDefined();
+      expect(screen.getByText(/Total 1,462,500\.00/)).toBeDefined();
+    });
+  });
+
+  it("opens the correction form and saves fields", async () => {
+    const fetchMock = installFetchMock();
+    fetchMock.routes.push({
+      match: (url) => url.includes("/invoices/inv-1") && !url.includes("rematch"),
+      response: INVOICE,
+    });
+    fetchMock.routes.push({
+      match: (url) => url.includes("/exceptions"),
+      response: { items: [], next_cursor: null },
+    });
+
+    renderPage(<InvoiceDetailPage />);
+    await waitFor(() => {
+      expect(screen.getByText("AS-2291")).toBeDefined();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Correct fields/i }));
+    const totalInput = screen.getByLabelText(/^Total$/i) as HTMLInputElement;
+    fireEvent.change(totalInput, { target: { value: "1462500.0000" } });
+    fireEvent.click(screen.getByRole("button", { name: /Save corrections/i }));
+
+    await waitFor(() => {
+      const patchCall = fetchMock.calls.find(
+        (c) => c.url.includes("/invoices/inv-1/fields") && c.init?.method === "PATCH",
+      );
+      expect(patchCall).toBeDefined();
+    });
+  });
+});

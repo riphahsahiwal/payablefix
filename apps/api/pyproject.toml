@@ -9,6 +9,15 @@ dependencies = [
   "pydantic>=2.9",
   "pydantic-settings>=2.6",
   "httpx>=0.27",
+  "psycopg[binary]>=3.2",
+  "psycopg-pool>=3.2",
+  "python-multipart>=0.0.9",
+  "PyJWT>=2.10",
+  "pdfplumber>=0.11",
+  "PyMuPDF>=1.24",
+  "langgraph>=0.6",
+  "langchain-core>=0.3",
+  "mcp>=1.10",
 ]
 
 [project.optional-dependencies]
@@ -17,6 +26,9 @@ dev = [
   "pytest-asyncio>=0.24",
   "ruff>=0.6",
   "mypy>=1.11",
+  "hypothesis>=6.0",
+  "reportlab>=4.2",
+  "pip-audit>=2.7",
 ]
 
 [tool.uv]

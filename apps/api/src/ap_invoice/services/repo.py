@@ -1,0 +1,292 @@
+"""Repository helpers: parameterised SQL, tenant filter in every query.
+
+These helpers only read/write rows for one tenant; they never decide
+business outcomes. Services compose them inside transactions.
+"""
+
+from datetime import date
+from decimal import Decimal
+from typing import Any
+from uuid import UUID
+
+import psycopg
+
+from ap_invoice.db import jsonb
+
+
+def get_memberships(conn: psycopg.Connection[Any], user_id: UUID) -> list[dict[str, Any]]:
+    """All tenant memberships for a user (role + approval limit)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT tenant_id, role, approval_limit FROM public.memberships"
+            " WHERE user_id = %s ORDER BY created_at",
+            (user_id,),
+        )
+        return [dict(r) for r in cur.fetchall()]
+
+
+def get_tenant_settings_row(
+    conn: psycopg.Connection[Any], tenant_id: UUID
+) -> dict[str, Any] | None:
+    """Tenant settings row, or None (caller falls back to defaults)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM public.tenant_settings WHERE tenant_id = %s",
+            (tenant_id,),
+        )
+        row = cur.fetchone()
+        return dict(row) if row else None
+
+
+def upsert_tenant_settings(
+    conn: psycopg.Connection[Any],
+    tenant_id: UUID,
+    values: dict[str, Any],
+) -> dict[str, Any]:
+    """Insert or update the tenant settings row; returns the new row."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO public.tenant_settings"
+            " (tenant_id, price_tolerance_pct, qty_tolerance_pct,"
+            "  amount_tolerance, confidence_threshold)"
+            " VALUES (%s, %s, %s, %s, %s)"
+            " ON CONFLICT (tenant_id) DO UPDATE SET"
+            "  price_tolerance_pct = EXCLUDED.price_tolerance_pct,"
+            "  qty_tolerance_pct = EXCLUDED.qty_tolerance_pct,"
+            "  amount_tolerance = EXCLUDED.amount_tolerance,"
+            "  confidence_threshold = EXCLUDED.confidence_threshold,"
+            "  updated_at = now() RETURNING *",
+            (
+                tenant_id,
+                values["price_tolerance_pct"],
+                values["qty_tolerance_pct"],
+                values["amount_tolerance"],
+                values["confidence_threshold"],
+            ),
+        )
+        row = cur.fetchone()
+        assert row is not None
+        return dict(row)
+
+
+def find_vendor_by_name(
+    conn: psycopg.Connection[Any], tenant_id: UUID, name: str | None
+) -> dict[str, Any] | None:
+    """Vendor by exact name or alias (case-insensitive); None if unknown."""
+    if not name:
+        return None
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM public.vendors WHERE tenant_id = %s"
+            " AND (lower(name) = lower(%s) OR lower(%s) = ANY("
+            "  SELECT lower(unnest(aliases)))) LIMIT 1",
+            (tenant_id, name, name),
+        )
+        row = cur.fetchone()
+        return dict(row) if row else None
+
+
+def get_po_by_number(
+    conn: psycopg.Connection[Any], tenant_id: UUID, po_number: str | None
+) -> dict[str, Any] | None:
+    """Purchase order by number within the tenant."""
+    if not po_number:
+        return None
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM public.purchase_orders WHERE tenant_id = %s AND po_number = %s",
+            (tenant_id, po_number),
+        )
+        row = cur.fetchone()
+        return dict(row) if row else None
+
+
+def get_po_lines(
+    conn: psycopg.Connection[Any], tenant_id: UUID, po_id: UUID
+) -> list[dict[str, Any]]:
+    """PO lines in line order."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM public.po_lines WHERE tenant_id = %s AND po_id = %s ORDER BY line_no",
+            (tenant_id, po_id),
+        )
+        return [dict(r) for r in cur.fetchall()]
+
+
+def get_grns_for_po(
+    conn: psycopg.Connection[Any], tenant_id: UUID, po_id: UUID
+) -> list[dict[str, Any]]:
+    """GRNs for a PO, each with its lines."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT gr.*, gl.po_line_id, pl.line_no AS po_line_no,"
+            " gl.qty_received"
+            " FROM public.goods_receipts gr"
+            " JOIN public.grn_lines gl ON gl.grn_id = gr.id"
+            " JOIN public.po_lines pl ON pl.id = gl.po_line_id"
+            " WHERE gr.tenant_id = %s AND gr.po_id = %s"
+            " ORDER BY gr.received_on, gl.id",
+            (tenant_id, po_id),
+        )
+        rows = [dict(r) for r in cur.fetchall()]
+    grns: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        key = str(r["id"])
+        if key not in grns:
+            grns[key] = {
+                "po_id": po_id,
+                "lines": [],
+            }
+        grns[key]["lines"].append(
+            {
+                "po_line_id": r["po_line_id"],
+                "po_line_no": r["po_line_no"],
+                "qty_received": r["qty_received"],
+            }
+        )
+    return list(grns.values())
+
+
+def get_contract_prices(
+    conn: psycopg.Connection[Any], tenant_id: UUID, vendor_id: UUID
+) -> list[dict[str, Any]]:
+    """All contract prices for a vendor (validity checked by the engine)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT cp.*, c.contract_no FROM public.contract_prices cp"
+            " JOIN public.contracts c ON c.id = cp.contract_id"
+            " WHERE cp.tenant_id = %s AND c.vendor_id = %s",
+            (tenant_id, vendor_id),
+        )
+        return [dict(r) for r in cur.fetchall()]
+
+
+def find_invoice_by_sha(
+    conn: psycopg.Connection[Any], tenant_id: UUID, sha256: str
+) -> dict[str, Any] | None:
+    """Invoice already stored under this file hash (dedupe)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM public.invoices WHERE tenant_id = %s AND file_sha256 = %s",
+            (tenant_id, sha256),
+        )
+        row = cur.fetchone()
+        return dict(row) if row else None
+
+
+def find_duplicate_candidates(
+    conn: psycopg.Connection[Any],
+    tenant_id: UUID,
+    vendor_id: UUID | None,
+    invoice_number: str,
+    total: Decimal | None,
+    exclude_id: UUID | None = None,
+) -> list[dict[str, Any]]:
+    """Other invoices with same (vendor, number, total) — fuzzy duplicates."""
+    if vendor_id is None or total is None:
+        return []
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT id, invoice_number, invoice_date, total FROM public.invoices"
+            " WHERE tenant_id = %s AND vendor_id = %s"
+            " AND invoice_number = %s AND total = %s"
+            " AND (%s IS NULL OR id <> %s)",
+            (tenant_id, vendor_id, invoice_number, total, exclude_id, exclude_id),
+        )
+        return [dict(r) for r in cur.fetchall()]
+
+
+def get_invoice_with_lines(
+    conn: psycopg.Connection[Any], tenant_id: UUID, invoice_id: UUID
+) -> dict[str, Any] | None:
+    """Invoice row plus its lines, or None."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM public.invoices WHERE tenant_id = %s AND id = %s",
+            (tenant_id, invoice_id),
+        )
+        inv = cur.fetchone()
+        if inv is None:
+            return None
+        result = dict(inv)
+        cur.execute(
+            "SELECT * FROM public.invoice_lines"
+            " WHERE tenant_id = %s AND invoice_id = %s ORDER BY line_no",
+            (tenant_id, invoice_id),
+        )
+        result["lines"] = [dict(r) for r in cur.fetchall()]
+        return result
+
+
+def insert_invoice_lines(
+    conn: psycopg.Connection[Any],
+    tenant_id: UUID,
+    invoice_id: UUID,
+    lines: list[dict[str, Any]],
+) -> None:
+    """Insert extracted lines for an invoice (tenant-scoped)."""
+    with conn.cursor() as cur:
+        for line in lines:
+            cur.execute(
+                "INSERT INTO public.invoice_lines"
+                " (tenant_id, invoice_id, line_no, sku, description, qty,"
+                "  unit_price, amount, tax_rate, bbox, field_confidence)"
+                " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                (
+                    tenant_id,
+                    invoice_id,
+                    line["line_no"],
+                    line.get("sku"),
+                    line.get("description"),
+                    line.get("qty"),
+                    line.get("unit_price"),
+                    line.get("amount"),
+                    line.get("tax_rate"),
+                    jsonb(line.get("bbox")),
+                    jsonb(line.get("field_confidence", {})),
+                ),
+            )
+
+
+def delete_open_exceptions_and_matches(
+    conn: psycopg.Connection[Any], tenant_id: UUID, invoice_id: UUID
+) -> None:
+    """Remove open exceptions + match results for re-matching an invoice.
+
+    Decided exceptions are history and are kept.
+    """
+    with conn.cursor() as cur:
+        cur.execute(
+            "DELETE FROM public.exceptions"
+            " WHERE tenant_id = %s AND invoice_id = %s AND status = 'open'",
+            (tenant_id, invoice_id),
+        )
+        cur.execute(
+            "DELETE FROM public.match_results WHERE tenant_id = %s AND invoice_id = %s",
+            (tenant_id, invoice_id),
+        )
+
+
+def last_field_editor(
+    conn: psycopg.Connection[Any], tenant_id: UUID, invoice_id: UUID
+) -> UUID | None:
+    """Actor of the most recent fields-update audit event for an invoice."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT actor_id FROM public.audit_events"
+            " WHERE tenant_id = %s AND entity_type = 'invoice'"
+            " AND entity_id = %s AND event_type = 'invoice_fields_updated'"
+            " ORDER BY id DESC LIMIT 1",
+            (tenant_id, invoice_id),
+        )
+        row = cur.fetchone()
+        return row["actor_id"] if row else None
+
+
+def parse_date(value: Any) -> date | None:
+    """Parse an ISO date string (or pass a date through)."""
+    if value is None:
+        return None
+    if isinstance(value, date):
+        return value
+    return date.fromisoformat(str(value))

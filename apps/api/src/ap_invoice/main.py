@@ -1,24 +1,104 @@
-"""FastAPI entry point (Phase 0 scaffold).
+"""FastAPI entry point.
 
-Only ``GET /health`` exists so far. It proves the toolchain works and
-advertises the safe local mode (``LLM_PROVIDER=none``, mock ERP). It does
-not claim the database, matching engine or any product feature is ready.
+Mounts the ``/api/v1`` routers, the standard error envelope
+(API.md §6) and a request-ID middleware. No business logic lives here.
 """
 
-from fastapi import FastAPI
+import uuid
+from typing import Any
 
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from starlette.middleware.base import BaseHTTPMiddleware
+
+from ap_invoice.api import auth as auth_router
+from ap_invoice.api import exceptions as exceptions_router
+from ap_invoice.api import invoices as invoices_router
+from ap_invoice.api import readonly as readonly_router
+from ap_invoice.api.deps import ApiError
 from ap_invoice.config import settings
+from ap_invoice.db import get_conn
 
-app = FastAPI(title="AP Invoice Exception Agent API", version="0.1.0-scaffold")
+app = FastAPI(title="AP Invoice Exception Agent API", version="0.2.0")
+
+
+class RequestIdMiddleware(BaseHTTPMiddleware):
+    """Assign ``X-Request-ID`` to every request/response."""
+
+    async def dispatch(self, request: Request, call_next):  # type: ignore[no-untyped-def]
+        request_id = request.headers.get("X-Request-ID") or f"req_{uuid.uuid4().hex[:12]}"
+        request.state.request_id = request_id
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = request_id
+        return response
+
+
+app.add_middleware(RequestIdMiddleware)
+
+
+def _envelope(
+    request: Request, code: str, message: str, status: int, details: dict[str, Any]
+) -> JSONResponse:
+    request_id = getattr(request.state, "request_id", "req_unknown")
+    return JSONResponse(
+        status_code=status,
+        content={
+            "error": {
+                "code": code,
+                "message": message,
+                "details": details,
+                "request_id": request_id,
+            }
+        },
+    )
+
+
+@app.exception_handler(ApiError)
+async def api_error_handler(request: Request, exc: ApiError) -> JSONResponse:
+    """Standard envelope for expected errors."""
+    return _envelope(request, exc.code, exc.message, exc.http_status, exc.details)
+
+
+@app.exception_handler(Exception)
+async def unhandled_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Never leak a stack trace; the envelope carries a correlation ID."""
+    return _envelope(request, "INTERNAL_ERROR", "An unexpected error occurred.", 500, {})
+
+
+app.include_router(auth_router.router, prefix="/api/v1")
+app.include_router(invoices_router.router, prefix="/api/v1")
+app.include_router(exceptions_router.router, prefix="/api/v1")
+app.include_router(readonly_router.master_router, prefix="/api/v1")
+app.include_router(readonly_router.audit_router, prefix="/api/v1")
+app.include_router(readonly_router.metrics_router, prefix="/api/v1")
+app.include_router(readonly_router.settings_router, prefix="/api/v1")
 
 
 @app.get("/health")
 def health() -> dict[str, str]:
-    """Liveness probe: service up, LLM mode and ERP adapter in effect."""
+    """Liveness probe: service up, DB reachable, schema state, safe mode."""
+    db_status = "down"
+    schema_version = "v1-not-applied"
+    try:
+        with get_conn() as conn, conn.cursor() as cur:
+            cur.execute("SELECT 1")
+            cur.execute(
+                "SELECT to_regclass('public.invoices') AS t,"
+                " to_regclass('public.tenant_settings') AS s"
+            )
+            row = cur.fetchone()
+            db_status = "up"
+            if row and row["t"] is not None:
+                schema_version = "v1-applied"
+                if row["s"] is not None:
+                    schema_version = "v1+v2-applied"
+    except Exception:  # noqa: BLE001 -- health probe must never raise
+        db_status = "down"
     return {
-        "status": "ok",
+        "status": "ok" if db_status == "up" else "degraded",
         "service": "ap-invoice-api",
         "llm_provider": settings.llm_provider,
         "erp_adapter": settings.erp_adapter,
-        "schema_version": "v1-not-applied",
+        "db": db_status,
+        "schema_version": schema_version,
     }

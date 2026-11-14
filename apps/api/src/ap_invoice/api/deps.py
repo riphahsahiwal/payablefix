@@ -1,0 +1,192 @@
+"""API dependencies: auth, tenant resolution, pagination, errors.
+
+Error envelope (API.md §6): ``{error: {code, message, details,
+request_id}}``. Domain/service errors are raised as ``ApiError`` and
+converted by the handler in ``main.py``.
+"""
+
+import base64
+import json
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Annotated, Any
+from uuid import UUID
+
+from fastapi import Depends, Header, HTTPException, Request, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
+from ap_invoice.auth import AuthUser, decode_token
+from ap_invoice.db import get_conn, set_rls_context
+from ap_invoice.services import repo
+
+_bearer = HTTPBearer(auto_error=False)
+
+
+class ApiError(Exception):
+    """An error that maps to the standard envelope."""
+
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        http_status: int = 400,
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.http_status = http_status
+        self.details = details or {}
+
+
+@dataclass(frozen=True)
+class RequestContext:
+    """Authenticated caller + the tenant they are acting in."""
+
+    user: AuthUser
+    tenant_id: UUID
+    role: str
+    approval_limit: Decimal | None
+
+
+def _load_user(user_id: UUID) -> AuthUser:
+    with get_conn() as conn:
+        set_rls_context(conn, user_id)
+        with conn.cursor() as cur:
+            cur.execute("SELECT id, email FROM auth.users WHERE id = %s", (user_id,))
+            row = cur.fetchone()
+            if row is None:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail={"code": "UNAUTHENTICATED", "message": "Unknown user."},
+                )
+        memberships = repo.get_memberships(conn, user_id)
+    return AuthUser(id=row["id"], email=row["email"], memberships=memberships)
+
+
+def get_current_user(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+) -> AuthUser:
+    """Bearer-token authentication (local JWT)."""
+    if credentials is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={"code": "UNAUTHENTICATED", "message": "Missing bearer token."},
+        )
+    payload = decode_token(credentials.credentials)
+    try:
+        user_id = UUID(str(payload["sub"]))
+    except (KeyError, ValueError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={"code": "UNAUTHENTICATED", "message": "Invalid token subject."},
+        ) from exc
+    user = _load_user(user_id)
+    if not user.memberships:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "FORBIDDEN", "message": "User has no tenant membership."},
+        )
+    return user
+
+
+def get_context(
+    user: Annotated[AuthUser, Depends(get_current_user)],
+    x_tenant_id: Annotated[str | None, Header(alias="X-Tenant-ID")] = None,
+) -> RequestContext:
+    """Resolve the acting tenant from the membership (or X-Tenant-ID)."""
+    tenant_id = None
+    if x_tenant_id:
+        try:
+            tenant_id = UUID(x_tenant_id)
+        except ValueError as exc:
+            raise ApiError("VALIDATION_ERROR", "X-Tenant-ID is not a UUID.") from exc
+    membership = user.membership(tenant_id)
+    if membership is None:
+        raise ApiError("FORBIDDEN", "User is not a member of the requested tenant.", 403)
+    limit = membership.get("approval_limit")
+    return RequestContext(
+        user=user,
+        tenant_id=membership["tenant_id"],
+        role=membership["role"],
+        approval_limit=Decimal(str(limit)) if limit is not None else None,
+    )
+
+
+def require_roles(*roles: str) -> Callable[..., RequestContext]:
+    """Dependency factory: caller must hold one of the given roles."""
+
+    def _check(ctx: Annotated[RequestContext, Depends(get_context)]) -> RequestContext:
+        if ctx.role not in roles:
+            raise ApiError(
+                "FORBIDDEN",
+                f"Role {ctx.role} cannot perform this action.",
+                403,
+            )
+        return ctx
+
+    return _check
+
+
+def parse_pagination(limit: int = 25, cursor: str | None = None) -> tuple[int, int]:
+    """Validate limit (≤100) and decode the opaque offset cursor."""
+    if limit < 1 or limit > 100:
+        raise ApiError("VALIDATION_ERROR", "limit must be between 1 and 100.")
+    offset = 0
+    if cursor:
+        try:
+            decoded = base64.urlsafe_b64decode(cursor.encode("utf-8")).decode("utf-8")
+            offset = int(json.loads(decoded)["o"])
+        except (ValueError, KeyError, json.JSONDecodeError) as exc:
+            raise ApiError("VALIDATION_ERROR", "Invalid pagination cursor.") from exc
+    return limit, offset
+
+
+def make_cursor(offset: int) -> str:
+    """Encode an offset as an opaque cursor."""
+    raw = json.dumps({"o": offset}).encode("utf-8")
+    return base64.urlsafe_b64encode(raw).decode("utf-8")
+
+
+def page_response(
+    items: list[dict[str, Any]], total: int, limit: int, offset: int
+) -> dict[str, Any]:
+    """Cursor page envelope (API.md §7)."""
+    next_cursor = None
+    if offset + len(items) < total:
+        next_cursor = make_cursor(offset + len(items))
+    return {"items": items, "next_cursor": next_cursor}
+
+
+class RateLimiter:
+    """Tiny in-memory sliding-window limiter (single process, MVP)."""
+
+    def __init__(self) -> None:
+        self._hits: dict[str, list[float]] = {}
+
+    def check(self, key: str, limit: int, window_seconds: int) -> None:
+        """Raise 429 when ``key`` exceeded ``limit`` in the window."""
+        now = time.monotonic()
+        hits = [t for t in self._hits.get(key, []) if now - t < window_seconds]
+        if len(hits) >= limit:
+            raise ApiError(
+                "RATE_LIMITED",
+                f"Rate limit exceeded ({limit} per {window_seconds}s).",
+                429,
+                details={"retry_after_seconds": int(window_seconds - (now - hits[0]))},
+            )
+        hits.append(now)
+        self._hits[key] = hits
+
+
+rate_limiter = RateLimiter()
+
+
+def client_ip(request: Request) -> str:
+    """Best-effort client IP for the login rate limit."""
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"

@@ -1,0 +1,613 @@
+"""Integration tests: full invoice lifecycle against real Postgres.
+
+Upload → extract → match → exception → decision → post → audit verify.
+Extraction is monkeypatched (the Document AI module owns the real
+extractor); everything else is the real service + real database.
+"""
+
+from pathlib import Path
+
+import pytest
+
+from ap_invoice.db import get_conn
+from ap_invoice.services import invoices as invoice_service
+
+from .conftest import (
+    DEMO_TENANT,
+    auth_headers,
+    extraction_dict,
+    make_master_data,
+    upload_invoice,
+)
+
+
+def test_login_success_and_me(client, tokens):
+    """Login returns a token; /auth/me shows the membership."""
+    resp = client.get("/api/v1/auth/me", headers=auth_headers(tokens["clerk@demo.test"]))
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["email"] == "clerk@demo.test"
+    assert body["memberships"][0]["role"] == "ap_clerk"
+
+
+def test_login_wrong_password_unauthenticated(client):
+    """Wrong password is a 401 with the standard envelope."""
+    resp = client.post(
+        "/api/v1/auth/login",
+        json={"email": "clerk@demo.test", "password": "wrong"},
+    )
+    assert resp.status_code == 401
+    assert resp.json()["error"]["code"] == "UNAUTHENTICATED"
+
+
+def test_unauthenticated_request_401(client):
+    """No bearer token → 401."""
+    assert client.get("/api/v1/invoices").status_code == 401
+
+
+def test_upload_clean_invoice_matched(client, tokens, monkeypatch):
+    """A clean invoice is extracted, matched and marked 'matched'."""
+    make_master_data()
+    monkeypatch.setattr(
+        invoice_service,
+        "_extract_file",
+        lambda path, ext: extraction_dict(),
+    )
+    resp = upload_invoice(client, tokens["clerk@demo.test"])
+    assert resp.status_code == 202, resp.text
+    assert resp.json()["status"] == "matched"
+    detail = client.get(
+        f"/api/v1/invoices/{resp.json()['id']}",
+        headers=auth_headers(tokens["clerk@demo.test"]),
+    )
+    assert detail.status_code == 200
+    assert detail.json()["match"]["outcome"] == "clear"
+    assert detail.json()["exceptions"] == []
+
+
+def test_upload_duplicate_file_409(client, tokens, monkeypatch):
+    """The same file twice → 409 DUPLICATE_FILE linked to the original."""
+    make_master_data()
+    monkeypatch.setattr(
+        invoice_service,
+        "_extract_file",
+        lambda path, ext: extraction_dict(),
+    )
+    first = upload_invoice(client, tokens["clerk@demo.test"])
+    assert first.status_code == 202
+    second = upload_invoice(client, tokens["clerk@demo.test"])
+    assert second.status_code == 409
+    assert second.json()["error"]["code"] == "DUPLICATE_FILE"
+    assert second.json()["error"]["details"]["duplicate_of"] == first.json()["id"]
+
+
+def test_upload_unsupported_type_400(client, tokens):
+    """A .exe upload is rejected with UNSUPPORTED_FILE_TYPE."""
+    resp = upload_invoice(
+        client,
+        tokens["clerk@demo.test"],
+        content=b"MZ...",
+        filename="evil.exe",
+    )
+    assert resp.status_code == 400
+    assert resp.json()["error"]["code"] == "UNSUPPORTED_FILE_TYPE"
+
+
+def test_upload_oversize_400(client, tokens):
+    """A file over 10 MB is rejected."""
+    resp = upload_invoice(
+        client,
+        tokens["clerk@demo.test"],
+        content=b"x" * (10 * 1024 * 1024 + 1),
+        filename="big.txt",
+    )
+    assert resp.status_code == 400
+    assert resp.json()["error"]["code"] == "FILE_TOO_LARGE"
+
+
+def test_upload_extraction_failed_status(client, tokens, monkeypatch):
+    """An unreadable file lands in status 'failed' (manual-entry path)."""
+
+    def _boom(path, ext):
+        raise RuntimeError("no usable text")
+
+    monkeypatch.setattr(invoice_service, "_extract_file", _boom)
+    resp = upload_invoice(client, tokens["clerk@demo.test"])
+    assert resp.status_code == 202
+    assert resp.json()["status"] == "failed"
+    assert "no usable text" in resp.json()["error"]
+
+
+def _upload_exception_invoice(client, tokens, monkeypatch, **kwargs):
+    """Upload an invoice priced above contract; returns (invoice, exc)."""
+    make_master_data(price="1000")
+    monkeypatch.setattr(
+        invoice_service,
+        "_extract_file",
+        lambda path, ext: extraction_dict(unit_price="1150", **kwargs),
+    )
+    resp = upload_invoice(client, tokens["clerk@demo.test"])
+    assert resp.status_code == 202, resp.text
+    assert resp.json()["status"] == "exception"
+    invoice_id = resp.json()["id"]
+    exc_list = client.get(
+        "/api/v1/exceptions",
+        headers=auth_headers(tokens["clerk@demo.test"]),
+    )
+    assert exc_list.status_code == 200
+    exc = next(
+        e
+        for e in exc_list.json()["items"]
+        if e["invoice_id"] == invoice_id and e["reason_code"] == "PRICE_ABOVE_CONTRACT"
+    )
+    return invoice_id, exc
+
+
+def test_exception_detail_has_evidence_and_explanation(client, tokens, monkeypatch):
+    """Exceptions carry evidence, a template explanation and an action."""
+    _invoice_id, exc = _upload_exception_invoice(client, tokens, monkeypatch)
+    detail = client.get(
+        f"/api/v1/exceptions/{exc['id']}",
+        headers=auth_headers(tokens["clerk@demo.test"]),
+    )
+    assert detail.status_code == 200
+    body = detail.json()
+    assert body["evidence"]["contract_price"] == "1000.0000"
+    assert body["evidence"]["contract_ref"] == "cl.5.1"
+    # The explanation must come from the LangGraph graph (its sentence
+    # format), not a local template: formatted money + clause citation.
+    assert "PKR 1,150.00" in body["agent_explanation"]
+    assert "exceeds contract price" in body["agent_explanation"]
+    assert "(contract cl.5.1)" in body["agent_explanation"]
+    assert "credit note" in body["proposed_action"].lower()
+    assert body["status"] == "open"
+
+
+def test_invoice_detail_shapes_for_frontend(client, tokens, monkeypatch):
+    """Detail exposes match.findings + extraction field_bbox/raw_text."""
+    invoice_id, _exc = _upload_exception_invoice(client, tokens, monkeypatch)
+    detail = client.get(
+        f"/api/v1/invoices/{invoice_id}",
+        headers=auth_headers(tokens["clerk@demo.test"]),
+    )
+    assert detail.status_code == 200
+    body = detail.json()
+    findings = body["match"]["findings"]
+    assert sorted(f["reason_code"] for f in findings) == [
+        "PRICE_ABOVE_CONTRACT",
+        "PRICE_ABOVE_PO",
+    ]
+    assert isinstance(body["extraction"]["field_bbox"], dict)
+    assert isinstance(body["extraction"]["raw_text"], str)
+    assert "INV-1" in body["extraction"]["raw_text"]
+
+
+def test_download_invoice_file(client, tokens, monkeypatch):
+    """GET /invoices/{id}/file returns the stored original PDF."""
+    sample = Path(__file__).parents[4] / "eval" / "datasets" / "samples" / "sample-01.pdf"
+    with sample.open("rb") as fh:
+        upload = client.post(
+            "/api/v1/invoices",
+            files={"file": ("sample-01.pdf", fh, "application/pdf")},
+            headers=auth_headers(tokens["clerk@demo.test"]),
+        )
+    assert upload.status_code == 202, upload.text
+    invoice_id = upload.json()["id"]
+    got = client.get(
+        f"/api/v1/invoices/{invoice_id}/file",
+        headers=auth_headers(tokens["clerk@demo.test"]),
+    )
+    assert got.status_code == 200
+    assert got.headers["content-type"] == "application/pdf"
+    assert got.content.startswith(b"%PDF")
+    # Cross-tenant: the other tenant's clerk cannot download it.
+    other = client.get(
+        f"/api/v1/invoices/{invoice_id}/file",
+        headers=auth_headers(tokens["other@demo.test"]),
+    )
+    assert other.status_code == 404
+
+
+def test_patch_po_number_clears_po_not_found(client, tokens, monkeypatch):
+    """Correcting po_number via PATCH re-matches against the right PO."""
+    make_master_data(price="1000")
+    monkeypatch.setattr(
+        invoice_service,
+        "_extract_file",
+        lambda path, ext: extraction_dict(po_number="PO-999"),
+    )
+    resp = upload_invoice(client, tokens["clerk@demo.test"])
+    assert resp.status_code == 202, resp.text
+    assert resp.json()["status"] == "exception"
+    invoice_id = resp.json()["id"]
+    patch = client.patch(
+        f"/api/v1/invoices/{invoice_id}/fields",
+        json={
+            "po_number": "PO-1",
+            "subtotal": "100000.0000",
+            "tax_total": "18000.0000",
+            "total": "118000.0000",
+            "lines": [
+                {
+                    "line_no": 1, "sku": "RB-100", "qty": "100",
+                    "unit_price": "1000", "amount": "100000.0000",
+                }
+            ],
+        },
+        headers=auth_headers(tokens["clerk@demo.test"]),
+    )
+    assert patch.status_code == 200, patch.text
+    assert patch.json()["status"] == "matched"
+    assert patch.json()["match"]["outcome"] == "clear"
+    assert patch.json()["po_number"] == "PO-1"
+
+
+def test_decision_flow_approve_and_post(client, tokens, monkeypatch):
+    """Approve all exceptions → invoice approved → post → replay same draft."""
+    invoice_id, _exc = _upload_exception_invoice(client, tokens, monkeypatch)
+    exc_list = client.get(
+        "/api/v1/exceptions",
+        headers=auth_headers(tokens["approver@demo.test"]),
+    ).json()["items"]
+    open_exc = [e for e in exc_list if e["invoice_id"] == invoice_id]
+    assert len(open_exc) == 2  # PRICE_ABOVE_CONTRACT + PRICE_ABOVE_PO
+    for i, e in enumerate(open_exc):
+        decide = client.post(
+            f"/api/v1/exceptions/{e['id']}/decision",
+            json={"decision": "approve", "reason": "Credit note agreed."},
+            headers={
+                **auth_headers(tokens["approver@demo.test"]),
+                "Idempotency-Key": f"dec-{i}",
+            },
+        )
+        assert decide.status_code == 200, decide.text
+        assert decide.json()["audit_event_id"]
+    invoice = client.get(
+        f"/api/v1/invoices/{invoice_id}",
+        headers=auth_headers(tokens["approver@demo.test"]),
+    )
+    assert invoice.json()["status"] == "approved"
+    post = client.post(
+        f"/api/v1/invoices/{invoice_id}/post",
+        headers={
+            **auth_headers(tokens["approver@demo.test"]),
+            "Idempotency-Key": "post-1",
+        },
+    )
+    assert post.status_code == 200, post.text
+    assert post.json()["status"] == "posted"
+    draft_id = post.json()["draft_id"]
+    replay = client.post(
+        f"/api/v1/invoices/{invoice_id}/post",
+        headers={
+            **auth_headers(tokens["approver@demo.test"]),
+            "Idempotency-Key": "post-1",
+        },
+    )
+    assert replay.status_code == 200
+    assert replay.json()["replayed"] is True
+    assert replay.json()["draft_id"] == draft_id
+    with get_conn() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT count(*) AS n FROM public.erp_postings WHERE tenant_id = %s",
+            (DEMO_TENANT,),
+        )
+        assert cur.fetchone()["n"] == 1
+
+
+def test_decision_segregation_of_duties(client, tokens, monkeypatch):
+    """The uploader cannot decide their own invoice's exceptions."""
+    make_master_data(price="1000")
+    monkeypatch.setattr(
+        invoice_service,
+        "_extract_file",
+        lambda path, ext: extraction_dict(unit_price="1150"),
+    )
+    resp = upload_invoice(client, tokens["approver@demo.test"])
+    assert resp.json()["status"] == "exception"
+    exc_list = client.get(
+        "/api/v1/exceptions",
+        headers=auth_headers(tokens["approver@demo.test"]),
+    )
+    exc = exc_list.json()["items"][0]
+    decide = client.post(
+        f"/api/v1/exceptions/{exc['id']}/decision",
+        json={"decision": "approve", "reason": "Self-approval attempt."},
+        headers={
+            **auth_headers(tokens["approver@demo.test"]),
+            "Idempotency-Key": "dec-sod",
+        },
+    )
+    assert decide.status_code == 403
+    assert decide.json()["error"]["code"] == "SEGREGATION_OF_DUTIES"
+
+
+def test_decision_approval_limit(client, tokens, monkeypatch):
+    """An invoice above the approver's limit needs an admin."""
+    make_master_data(price="10000")
+    monkeypatch.setattr(
+        invoice_service,
+        "_extract_file",
+        lambda path, ext: extraction_dict(unit_price="11000"),
+    )
+    resp = upload_invoice(client, tokens["clerk@demo.test"])
+    assert resp.json()["status"] == "exception"
+    exc_list = client.get(
+        "/api/v1/exceptions",
+        headers=auth_headers(tokens["clerk@demo.test"]),
+    )
+    exc = next(e for e in exc_list.json()["items"] if e["reason_code"] == "PRICE_ABOVE_CONTRACT")
+    decide = client.post(
+        f"/api/v1/exceptions/{exc['id']}/decision",
+        json={"decision": "approve", "reason": "Over limit."},
+        headers={
+            **auth_headers(tokens["approver@demo.test"]),
+            "Idempotency-Key": "dec-limit",
+        },
+    )
+    assert decide.status_code == 403
+    assert decide.json()["error"]["code"] == "APPROVAL_LIMIT_EXCEEDED"
+    admin_decide = client.post(
+        f"/api/v1/exceptions/{exc['id']}/decision",
+        json={"decision": "approve", "reason": "Admin override."},
+        headers={
+            **auth_headers(tokens["admin@demo.test"]),
+            "Idempotency-Key": "dec-limit-admin",
+        },
+    )
+    assert admin_decide.status_code == 200
+
+
+def test_decision_idempotent_replay(client, tokens, monkeypatch):
+    """Replaying the same decision returns the stored result."""
+    _invoice_id, exc = _upload_exception_invoice(client, tokens, monkeypatch)
+    headers = {
+        **auth_headers(tokens["approver@demo.test"]),
+        "Idempotency-Key": "dec-replay",
+    }
+    first = client.post(
+        f"/api/v1/exceptions/{exc['id']}/decision",
+        json={"decision": "reject", "reason": "Vendor to re-issue."},
+        headers=headers,
+    )
+    assert first.status_code == 200
+    second = client.post(
+        f"/api/v1/exceptions/{exc['id']}/decision",
+        json={"decision": "reject", "reason": "Vendor to re-issue."},
+        headers=headers,
+    )
+    assert second.status_code == 200
+    assert second.json()["replayed"] is True
+    with get_conn() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT count(*) AS n FROM public.approvals WHERE exception_id = %s",
+            (exc["id"],),
+        )
+        assert cur.fetchone()["n"] == 1
+
+
+def test_decision_requires_reason_and_key(client, tokens, monkeypatch):
+    """Missing reason or Idempotency-Key is a 400."""
+    _invoice_id, exc = _upload_exception_invoice(client, tokens, monkeypatch)
+    no_reason = client.post(
+        f"/api/v1/exceptions/{exc['id']}/decision",
+        json={"decision": "approve", "reason": "   "},
+        headers={
+            **auth_headers(tokens["approver@demo.test"]),
+            "Idempotency-Key": "dec-x",
+        },
+    )
+    assert no_reason.status_code == 400
+    no_key = client.post(
+        f"/api/v1/exceptions/{exc['id']}/decision",
+        json={"decision": "approve", "reason": "Fine."},
+        headers=auth_headers(tokens["approver@demo.test"]),
+    )
+    assert no_key.status_code == 400
+
+
+def test_clerk_cannot_decide(client, tokens, monkeypatch):
+    """A clerk (non-approver role) cannot decide exceptions."""
+    _invoice_id, exc = _upload_exception_invoice(client, tokens, monkeypatch)
+    resp = client.post(
+        f"/api/v1/exceptions/{exc['id']}/decision",
+        json={"decision": "approve", "reason": "Clerk attempt."},
+        headers={
+            **auth_headers(tokens["clerk@demo.test"]),
+            "Idempotency-Key": "dec-clerk",
+        },
+    )
+    assert resp.status_code == 403
+
+
+def test_patch_fields_rematch_clears(client, tokens, monkeypatch):
+    """Correcting the price to the contract rate clears the invoice."""
+    invoice_id, _exc = _upload_exception_invoice(client, tokens, monkeypatch)
+    patch = client.patch(
+        f"/api/v1/invoices/{invoice_id}/fields",
+        json={
+            # Exact shape the frontend sends: flat header fields + lines
+            # without description/tax_rate (both optional server-side).
+            "invoice_number": "INV-1",
+            "currency": "PKR",
+            "subtotal": "100000.0000",
+            "tax_total": "18000.0000",
+            "total": "118000.0000",
+            "lines": [
+                {
+                    "line_no": 1,
+                    "sku": "RB-100",
+                    "qty": "100",
+                    "unit_price": "1000",
+                    "amount": "100000.0000",
+                }
+            ],
+        },
+        headers=auth_headers(tokens["clerk@demo.test"]),
+    )
+    assert patch.status_code == 200, patch.text
+    assert patch.json()["status"] == "matched"
+    assert patch.json()["exceptions"] == []
+
+
+def test_audit_verify_intact(client, tokens, monkeypatch):
+    """The hash chain verifies after a full lifecycle."""
+    _invoice_id, exc = _upload_exception_invoice(client, tokens, monkeypatch)
+    client.post(
+        f"/api/v1/exceptions/{exc['id']}/decision",
+        json={"decision": "approve", "reason": "OK."},
+        headers={
+            **auth_headers(tokens["approver@demo.test"]),
+            "Idempotency-Key": "dec-audit",
+        },
+    )
+    verify = client.post(
+        "/api/v1/audit/verify",
+        headers=auth_headers(tokens["admin@demo.test"]),
+    )
+    assert verify.status_code == 200
+    assert verify.json()["intact"] is True
+    assert verify.json()["checked"] > 0
+    assert verify.json()["first_broken_id"] is None
+
+
+def test_audit_verify_detects_tamper(client, tokens, monkeypatch):
+    """Modifying an audit row breaks the chain at that row."""
+    _invoice_id, _exc = _upload_exception_invoice(client, tokens, monkeypatch)
+    with get_conn() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT id FROM public.audit_events WHERE tenant_id = %s ORDER BY id LIMIT 1",
+            (DEMO_TENANT,),
+        )
+        first_id = cur.fetchone()["id"]
+        cur.execute("DROP TRIGGER audit_events_no_update ON public.audit_events")
+        cur.execute(
+            "UPDATE public.audit_events SET payload = '{\"tampered\": true}' WHERE id = %s",
+            (first_id,),
+        )
+        cur.execute(
+            "CREATE TRIGGER audit_events_no_update BEFORE UPDATE OR DELETE"
+            " ON public.audit_events FOR EACH ROW"
+            " EXECUTE FUNCTION public.prevent_audit_mutation()"
+        )
+    verify = client.post(
+        "/api/v1/audit/verify",
+        headers=auth_headers(tokens["admin@demo.test"]),
+    )
+    assert verify.json()["intact"] is False
+    assert verify.json()["first_broken_id"] == first_id
+
+
+def test_metrics_summary(client, tokens, monkeypatch):
+    """Dashboard numbers reflect the seeded flows."""
+    _invoice_id, _exc = _upload_exception_invoice(client, tokens, monkeypatch)
+    resp = client.get(
+        "/api/v1/metrics/summary",
+        headers=auth_headers(tokens["admin@demo.test"]),
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["invoices_total"] == 1
+    assert body["counts_by_status"]["exception"] == 1
+    assert body["open_by_reason"]["PRICE_ABOVE_CONTRACT"] == 1
+    assert body["open_by_reason"]["PRICE_ABOVE_PO"] == 1
+    # Variance: (1150-1000) * 100 = 15000 flagged savings.
+    assert body["flagged_savings"] == "15000.0000"
+
+
+def test_settings_admin_only(client, tokens):
+    """Only admins can change tolerances; anyone can read them."""
+    put = client.put(
+        "/api/v1/settings",
+        json={"qty_tolerance_pct": "0.05"},
+        headers=auth_headers(tokens["clerk@demo.test"]),
+    )
+    assert put.status_code == 403
+    admin_put = client.put(
+        "/api/v1/settings",
+        json={"qty_tolerance_pct": "0.05"},
+        headers=auth_headers(tokens["admin@demo.test"]),
+    )
+    assert admin_put.status_code == 200
+    assert admin_put.json()["qty_tolerance_pct"] == "0.0500"
+    get = client.get("/api/v1/settings", headers=auth_headers(tokens["viewer@demo.test"]))
+    assert get.json()["qty_tolerance_pct"] == "0.0500"
+
+
+def test_csv_export(client, tokens, monkeypatch):
+    """CSV export returns one row per invoice with a header."""
+    make_master_data()
+    monkeypatch.setattr(
+        invoice_service,
+        "_extract_file",
+        lambda path, ext: extraction_dict(),
+    )
+    upload_invoice(client, tokens["clerk@demo.test"])
+    resp = client.get(
+        "/api/v1/invoices/export?format=csv",
+        headers=auth_headers(tokens["clerk@demo.test"]),
+    )
+    assert resp.status_code == 200
+    lines = resp.text.strip().splitlines()
+    assert lines[0].startswith("invoice_number,invoice_date")
+    assert len(lines) == 2
+    assert "INV-1" in lines[1]
+
+
+def test_master_data_lists(client, tokens):
+    """Vendors, POs, GRNs and contracts are readable."""
+    make_master_data()
+    headers = auth_headers(tokens["viewer@demo.test"])
+    assert client.get("/api/v1/vendors", headers=headers).json()["items"]
+    pos = client.get("/api/v1/purchase-orders", headers=headers).json()
+    assert pos["items"][0]["po_number"] == "PO-1"
+    assert pos["items"][0]["lines"][0]["sku"] == "RB-100"
+    grns = client.get("/api/v1/goods-receipts", headers=headers).json()
+    assert grns["items"][0]["grn_number"] == "GRN-1"
+    contracts = client.get("/api/v1/contracts", headers=headers).json()
+    assert contracts["items"][0]["prices"][0]["agreed_unit_price"] == "1000.0000"
+
+
+def test_viewer_cannot_upload(client, tokens):
+    """Viewers are read-only."""
+    resp = upload_invoice(client, tokens["viewer@demo.test"])
+    assert resp.status_code == 403
+
+
+def test_pagination_cursor(client, tokens, monkeypatch):
+    """Cursor pagination walks the invoice list without overlap."""
+    make_master_data()
+    monkeypatch.setattr(
+        invoice_service,
+        "_extract_file",
+        lambda path, ext: extraction_dict(),
+    )
+    for i in range(3):
+        upload_invoice(
+            client,
+            tokens["clerk@demo.test"],
+            content=f"file-{i}".encode(),
+            filename=f"inv-{i}.txt",
+        )
+    headers = auth_headers(tokens["clerk@demo.test"])
+    page1 = client.get("/api/v1/invoices?limit=2", headers=headers).json()
+    assert len(page1["items"]) == 2
+    assert page1["next_cursor"]
+    page2 = client.get(
+        f"/api/v1/invoices?limit=2&cursor={page1['next_cursor']}",
+        headers=headers,
+    ).json()
+    assert len(page2["items"]) == 1
+    assert page2["next_cursor"] is None
+    ids = {i["id"] for i in page1["items"]} | {i["id"] for i in page2["items"]}
+    assert len(ids) == 3
+
+
+@pytest.mark.parametrize("bad_cursor", ["!!!", "aGVsbG8="])
+def test_invalid_cursor_400(client, tokens, bad_cursor):
+    """A malformed cursor is a 400, not a 500."""
+    resp = client.get(
+        f"/api/v1/invoices?cursor={bad_cursor}",
+        headers=auth_headers(tokens["clerk@demo.test"]),
+    )
+    assert resp.status_code == 400

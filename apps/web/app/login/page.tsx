@@ -1,0 +1,93 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+
+import { ApiError } from "../../lib/api";
+import { useAuth } from "../../lib/auth";
+import { useToast } from "../../components/Toast";
+
+/** Login screen. Demo accounts (seeded locally, contract §1):
+ *  clerk@demo.test, approver@demo.test, admin@demo.test, viewer@demo.test
+ *  — password `demo1234`. */
+export default function LoginPage() {
+  const router = useRouter();
+  const { login } = useAuth();
+  const { showToast } = useToast();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [requestId, setRequestId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    setRequestId(null);
+    setBusy(true);
+    try {
+      await login(email, password);
+      showToast("Signed in.");
+      router.push("/");
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setError(err.message);
+        setRequestId(err.requestId);
+      } else {
+        setError("Sign-in failed. Check the API is running and try again.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="main" style={{ maxWidth: 480 }}>
+      <h1>AP Invoice Exception Agent</h1>
+      <p className="muted">
+        AI reads and explains. Deterministic code decides. Humans approve.
+      </p>
+      <form onSubmit={handleSubmit} className="card" aria-label="Sign in">
+        <div className="field">
+          <label htmlFor="email">Email</label>
+          <input
+            id="email"
+            type="email"
+            autoComplete="username"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? "login-error" : undefined}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="password">Password</label>
+          <input
+            id="password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+        </div>
+        {error ? (
+          <p id="login-error" className="field-error" role="alert">
+            {error}
+            {requestId ? ` (request ${requestId})` : ""}
+          </p>
+        ) : null}
+        <button type="submit" className="button" disabled={busy}>
+          {busy ? "Signing in…" : "Sign in"}
+        </button>
+      </form>
+      <p>
+        <small className="muted">
+          Demo accounts: clerk@demo.test, approver@demo.test, admin@demo.test,
+          viewer@demo.test — password demo1234.
+        </small>
+      </p>
+    </main>
+  );
+}

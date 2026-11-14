@@ -1,0 +1,91 @@
+# CI: lint + type-check + backend tests + frontend tests/build + secret scan.
+# Postgres runs as a service container (allowed: CI only; local dev uses
+# the apt-installed PostgreSQL at 127.0.0.1:5432, see SETUP.md).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  api:
+    name: API (ruff, mypy, pytest)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ap_invoice_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ap_invoice_test
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: uv sync --frozen
+      - name: Ruff
+        run: uv run ruff check src tests
+      - name: Mypy
+        run: uv run mypy src
+      - name: Pytest
+        run: uv run pytest -q
+
+  web:
+    name: Web (lint, test, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Lint
+        run: pnpm lint
+      - name: Test
+        run: pnpm test
+      - name: Build
+        run: pnpm build
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan for leaked credentials
+        # High-confidence patterns only (private keys, cloud/API key
+        # prefixes). Demo passwords in tests/seed are synthetic by design
+        # and are not scanned by this job.
+        run: |
+          ! grep -RInE \
+            -e '-----BEGIN (RSA|EC|OPENSSH|PGP)? ?PRIVATE KEY-----' \
+            -e 'AKIA[0-9A-Z]{16}' \
+            -e 'sk-live-[A-Za-z0-9]{16,}' \
+            -e 'ghp_[A-Za-z0-9]{36}' \
+            -e 'xox[baprs]-[A-Za-z0-9-]{10,}' \
+            --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.venv \
+            --exclude-dir=.next --exclude=pnpm-lock.yaml --exclude=uv.lock \
+            . || { echo 'Secret scan found a match (see above)'; exit 1; }

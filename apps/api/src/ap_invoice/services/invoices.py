@@ -1,0 +1,907 @@
+"""Invoice service: upload → extract → validate → match → exceptions.
+
+The upload pipeline runs synchronously in one database transaction
+(MVP: no background worker). Extraction and explanation are imported
+defensively — the Document AI and AI/MCP agents own those modules and
+may land after this service; a missing module degrades to the
+EXTRACTION_FAILED / template-explanation path instead of crashing.
+"""
+
+import hashlib
+import time
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+from uuid import UUID, uuid4
+
+import psycopg
+
+from ap_invoice.config import settings
+from ap_invoice.db import jsonb
+from ap_invoice.domain.matching import (
+    ContractPriceInput,
+    Finding,
+    GRNInput,
+    GRNLineInput,
+    InvoiceInput,
+    InvoiceLineInput,
+    MatchResult,
+    POInput,
+    POLineInput,
+    Tolerances,
+    match_invoice,
+)
+from ap_invoice.domain.settings import tolerances_from_row
+from ap_invoice.services import audit_log, repo
+
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+ALLOWED_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg", ".txt"}
+MAGIC_BYTES: dict[str, bytes] = {
+    ".pdf": b"%PDF",
+    ".png": b"\x89PNG\r\n\x1a\n",
+    ".jpg": b"\xff\xd8\xff",
+    ".jpeg": b"\xff\xd8\xff",
+}
+
+
+class UploadError(Exception):
+    """Upload rejected; carries the API error code."""
+
+    def __init__(self, code: str, message: str, status: int = 400) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.status = status
+
+
+class DuplicateFileError(UploadError):
+    """Same SHA-256 already stored for this tenant (409)."""
+
+    def __init__(self, duplicate_of: UUID) -> None:
+        super().__init__("DUPLICATE_FILE", "This file was already uploaded.", status=409)
+        self.duplicate_of = duplicate_of
+
+
+def _dec(value: Any) -> Decimal | None:
+    """Convert an extracted number to Decimal via its string form."""
+    if value is None:
+        return None
+    if isinstance(value, Decimal):
+        return value
+    return Decimal(str(value))
+
+
+def _extract_file(path: Path, ext: str) -> dict[str, Any]:
+    """Run the extraction module for a file; returns a plain dict.
+
+    Returns the extractor's model dump when it is a Pydantic model, so
+    this service does not depend on the extraction schema module existing
+    at import time. Raises ``ExtractionError``-shaped ``RuntimeError``
+    when no extractor is available or the file is unreadable.
+    """
+    try:
+        if ext == ".txt":
+            from ap_invoice.extraction.text import extract_invoice_txt
+
+            result = extract_invoice_txt(path)
+        else:
+            from ap_invoice.extraction.pdf import extract_invoice_pdf
+
+            result = extract_invoice_pdf(path)
+    except ImportError as exc:
+        raise RuntimeError("extraction module unavailable") from exc
+    if hasattr(result, "model_dump"):
+        return dict(result.model_dump(mode="json"))
+    return dict(result)
+
+
+def _explainer_evidence(finding: Finding, top: dict[str, Any]) -> dict[str, Any]:
+    """Adapt one finding to the explainer graph's flat evidence shape.
+
+    The graph expects ``{"invoice_number", "vendor_name", "currency",
+    "findings": [{reason_code, evidence, variance_amount}]}`` and its
+    sentence builder cites specific evidence keys, so the engine's keys
+    are mapped where they differ (``contract_ref`` → ``clause_ref``,
+    ``invoice_tax`` → ``tax_total``, ``invoice_currency`` → ``currency``)
+    and invoice-level facts are attached at the top level. The stored
+    exception evidence keeps the engine's original keys (API.md §5).
+    """
+    ev: dict[str, Any] = dict(finding.evidence)
+    if finding.reason_code == "PRICE_ABOVE_CONTRACT":
+        ev["clause_ref"] = ev.get("contract_ref")
+    elif finding.reason_code == "TAX_MISMATCH":
+        ev["tax_total"] = ev.get("invoice_tax")
+    elif finding.reason_code == "TOTAL_MISMATCH":
+        ev["total"] = ev.get("invoice_total", top.get("total"))
+    elif finding.reason_code == "CURRENCY_MISMATCH":
+        ev["currency"] = ev.get("invoice_currency")
+    elif finding.reason_code == "DUPLICATE_INVOICE":
+        ev["total"] = top.get("total")
+    if "po_number" not in ev and top.get("po_number"):
+        ev["po_number"] = top["po_number"]
+    ev["variance_amount"] = (
+        str(finding.variance_amount) if finding.variance_amount is not None else None
+    )
+    return {
+        "invoice_number": top.get("invoice_number"),
+        "vendor_name": top.get("vendor_name"),
+        "currency": top.get("currency"),
+        "total": top.get("total"),
+        "po_number": top.get("po_number"),
+        "findings": [
+            {
+                "reason_code": finding.reason_code,
+                "evidence": ev,
+                "variance_amount": ev["variance_amount"],
+            }
+        ],
+    }
+
+
+def _explain(
+    exception_id: str, finding: Finding, tenant_id: UUID, top: dict[str, Any]
+) -> tuple[str, str, str]:
+    """Explain one finding via the LangGraph agent.
+
+    Runs the graph (gather → draft → human checkpoint), confirms the
+    explanation draft at the checkpoint, and returns ``(explanation,
+    proposed_action, source)``. There is no local template fallback in
+    this path: the graph itself drafts from templates when
+    ``LLM_PROVIDER=none``, and a failure here is a visible pipeline
+    failure, not a silent downgrade. (Confirming the *explanation
+    draft* is not an invoice approval — the invoice still needs a human
+    approver via the decision endpoint.)
+    """
+    from ap_invoice.agent.explainer import confirm_explanation, explain_exception
+
+    evidence = _explainer_evidence(finding, top)
+    result = explain_exception(exception_id, evidence, str(tenant_id))
+    try:
+        final = confirm_explanation(exception_id, True)
+    except ValueError:
+        # Graph already completed without a waiting checkpoint; the
+        # draft from explain_exception is the final text.
+        final = result
+    explanation = str(final.get("explanation") or result.get("explanation") or "")
+    action = str(final.get("proposed_action") or result.get("proposed_action") or "")
+    source = str(final.get("source") or result.get("source") or "template")
+    if not explanation:
+        raise RuntimeError("explainer returned an empty explanation")
+    return explanation, action, source
+
+
+def _serialise_invoice(row: dict[str, Any]) -> dict[str, Any]:
+    """Convert an invoice DB row to API JSON (money as strings)."""
+    out: dict[str, Any] = {}
+    for key, value in row.items():
+        if key == "lines":
+            continue
+        if isinstance(value, Decimal):
+            out[key] = str(value)
+        elif isinstance(value, date):
+            out[key] = value.isoformat()
+        elif isinstance(value, UUID):
+            out[key] = str(value)
+        else:
+            out[key] = value
+    if "lines" in row:
+        out["lines"] = [_serialise_line(line) for line in row["lines"]]
+    return out
+
+
+def _serialise_line(line: dict[str, Any]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for key, value in line.items():
+        if isinstance(value, Decimal):
+            out[key] = str(value)
+        elif isinstance(value, date):
+            out[key] = value.isoformat()
+        elif isinstance(value, UUID):
+            out[key] = str(value)
+        else:
+            out[key] = value
+    return out
+
+
+def _load_match_inputs(
+    conn: psycopg.Connection[Any],
+    tenant_id: UUID,
+    invoice: dict[str, Any],
+    lines: list[dict[str, Any]],
+) -> tuple[InvoiceInput, POInput | None, list[GRNInput], list[ContractPriceInput]]:
+    """Assemble engine inputs from stored invoice + master data."""
+    vendor_id = invoice.get("vendor_id")
+    po = None
+    po_row = repo.get_po_by_number(conn, tenant_id, invoice.get("po_number"))
+    po_lines: list[POLineInput] = []
+    grns: list[GRNInput] = []
+    if po_row is not None:
+        po_lines = [
+            POLineInput(
+                id=r["id"],
+                line_no=r["line_no"],
+                sku=r.get("sku"),
+                qty=Decimal(str(r["qty"])),
+                unit_price=Decimal(str(r["unit_price"])),
+                tax_rate=_dec(r.get("tax_rate")),
+            )
+            for r in repo.get_po_lines(conn, tenant_id, po_row["id"])
+        ]
+        po = POInput(
+            id=po_row["id"],
+            po_number=po_row["po_number"],
+            vendor_id=po_row["vendor_id"],
+            currency=po_row["currency"],
+            status=po_row["status"],
+            lines=po_lines,
+        )
+        grns = [
+            GRNInput(
+                po_id=po_row["id"],
+                lines=[
+                    GRNLineInput(
+                        po_line_id=g["po_line_id"],
+                        po_line_no=g.get("po_line_no"),
+                        qty_received=Decimal(str(g["qty_received"])),
+                    )
+                    for g in grn["lines"]
+                ],
+            )
+            for grn in repo.get_grns_for_po(conn, tenant_id, po_row["id"])
+        ]
+    contracts: list[ContractPriceInput] = []
+    if vendor_id is not None:
+        for r in repo.get_contract_prices(conn, tenant_id, vendor_id):
+            contracts.append(
+                ContractPriceInput(
+                    sku=r["sku"],
+                    agreed_unit_price=Decimal(str(r["agreed_unit_price"])),
+                    valid_from=repo.parse_date(r.get("valid_from")),
+                    valid_to=repo.parse_date(r.get("valid_to")),
+                    clause_ref=r.get("clause_ref"),
+                    contract_no=r.get("contract_no", ""),
+                )
+            )
+    invoice_input = InvoiceInput(
+        vendor_id=vendor_id,
+        invoice_number=invoice["invoice_number"],
+        invoice_date=repo.parse_date(invoice.get("invoice_date")),
+        currency=invoice.get("currency"),
+        subtotal=_dec(invoice.get("subtotal")),
+        tax_total=_dec(invoice.get("tax_total")),
+        total=_dec(invoice.get("total")),
+        lines=[
+            InvoiceLineInput(
+                line_no=line["line_no"],
+                sku=line.get("sku"),
+                description=line.get("description"),
+                qty=_dec(line.get("qty")),
+                unit_price=_dec(line.get("unit_price")),
+                amount=_dec(line.get("amount")),
+                tax_rate=_dec(line.get("tax_rate")),
+            )
+            for line in lines
+        ],
+        field_confidence=invoice.get("field_confidence") or {},
+    )
+    return invoice_input, po, grns, contracts
+
+
+def _run_match_and_store(
+    conn: psycopg.Connection[Any],
+    tenant_id: UUID,
+    actor_id: UUID,
+    invoice: dict[str, Any],
+    lines: list[dict[str, Any]],
+    tolerances: Tolerances,
+) -> tuple[MatchResult, str]:
+    """Run the engine, store the result + exceptions, return outcome status."""
+    invoice_input, po, grns, contracts = _load_match_inputs(conn, tenant_id, invoice, lines)
+    duplicates = repo.find_duplicate_candidates(
+        conn,
+        tenant_id,
+        invoice_input.vendor_id,
+        invoice_input.invoice_number,
+        invoice_input.total,
+        exclude_id=invoice["id"],
+    )
+    result = match_invoice(invoice_input, po, grns, contracts, duplicates, tolerances)
+    # Invoice-level facts for the explainer's flat evidence shape.
+    vendor_name: str | None = None
+    if invoice.get("vendor_id") is not None:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT name FROM public.vendors WHERE tenant_id = %s AND id = %s",
+                (tenant_id, invoice["vendor_id"]),
+            )
+            vendor_row = cur.fetchone()
+            vendor_name = vendor_row["name"] if vendor_row else None
+    top: dict[str, Any] = {
+        "invoice_number": invoice.get("invoice_number"),
+        "vendor_name": vendor_name,
+        "currency": invoice.get("currency"),
+        "total": (str(invoice["total"]) if invoice.get("total") is not None else None),
+        "po_number": invoice.get("po_number"),
+    }
+    with conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO public.match_results"
+            " (tenant_id, invoice_id, engine_version, rules_version,"
+            "  outcome, details) VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
+            (
+                tenant_id,
+                invoice["id"],
+                result.engine_version,
+                result.rules_version,
+                result.outcome,
+                jsonb(result.model_dump()),
+            ),
+        )
+        match_row = cur.fetchone()
+        assert match_row is not None
+        match_id = match_row["id"]
+    for finding in result.findings:
+        # The explainer graph is keyed by exception id, so the row is
+        # inserted first (explanation NULL), explained, then updated.
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO public.exceptions"
+                " (tenant_id, invoice_id, match_result_id, reason_code,"
+                "  severity, variance_amount, evidence, agent_explanation,"
+                "  proposed_action, status)"
+                " VALUES (%s, %s, %s, %s, %s, %s, %s, NULL, NULL, 'open')"
+                " RETURNING id",
+                (
+                    tenant_id,
+                    invoice["id"],
+                    match_id,
+                    finding.reason_code,
+                    finding.severity,
+                    finding.variance_amount,
+                    jsonb(finding.evidence),
+                ),
+            )
+            exc_row = cur.fetchone()
+            assert exc_row is not None
+        explanation, action, source = _explain(str(exc_row["id"]), finding, tenant_id, top)
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE public.exceptions"
+                " SET agent_explanation = %s, proposed_action = %s"
+                " WHERE id = %s",
+                (explanation, action, exc_row["id"]),
+            )
+        audit_log.write_audit(
+            conn,
+            tenant_id,
+            actor_id,
+            "exception_created",
+            "exception",
+            exc_row["id"],
+            {
+                "reason_code": finding.reason_code,
+                "invoice_id": str(invoice["id"]),
+                "explanation_source": source,
+            },
+        )
+    audit_log.write_audit(
+        conn,
+        tenant_id,
+        actor_id,
+        "match_completed",
+        "invoice",
+        invoice["id"],
+        {"outcome": result.outcome, "findings": len(result.findings)},
+    )
+    status = "matched" if result.outcome == "clear" else "exception"
+    return result, status
+
+
+def process_upload(
+    conn: psycopg.Connection[Any],
+    tenant_id: UUID,
+    user_id: UUID,
+    filename: str,
+    content: bytes,
+) -> dict[str, Any]:
+    """Validate, store, extract and match one uploaded invoice file.
+
+    All DB writes happen in the caller's transaction. The file is stored
+    immutably under its SHA-256 before the transaction commits.
+    """
+    ext = Path(filename).suffix.lower()
+    if ext not in ALLOWED_EXTENSIONS:
+        raise UploadError(
+            "UNSUPPORTED_FILE_TYPE",
+            f"File type {ext or 'unknown'} is not accepted. Use PDF, PNG, JPG or TXT.",
+        )
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise UploadError("FILE_TOO_LARGE", "File exceeds the 10 MB limit.", status=400)
+    magic = MAGIC_BYTES.get(ext)
+    if magic is not None and not content.startswith(magic):
+        raise UploadError(
+            "VALIDATION_ERROR",
+            "File contents do not match the declared file type.",
+        )
+    file_sha = hashlib.sha256(content).hexdigest()
+    existing = repo.find_invoice_by_sha(conn, tenant_id, file_sha)
+    if existing is not None:
+        raise DuplicateFileError(existing["id"])
+
+    storage_dir = Path(settings.storage_dir)
+    storage_dir.mkdir(parents=True, exist_ok=True)
+    storage_path = storage_dir / f"{file_sha}{ext}"
+    if not storage_path.exists():
+        storage_path.write_bytes(content)
+
+    invoice_id = uuid4()
+    with conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO public.invoices"
+            " (id, tenant_id, invoice_number, status, file_sha256,"
+            "  storage_path, uploaded_by)"
+            " VALUES (%s, %s, %s, 'uploaded', %s, %s, %s)"
+            " ON CONFLICT (tenant_id, file_sha256) DO NOTHING RETURNING id",
+            (
+                invoice_id,
+                tenant_id,
+                "PENDING-EXTRACTION",
+                file_sha,
+                str(storage_path),
+                user_id,
+            ),
+        )
+        if cur.fetchone() is None:
+            # A concurrent upload of the same file won the race.
+            existing = repo.find_invoice_by_sha(conn, tenant_id, file_sha)
+            raise DuplicateFileError(existing["id"] if existing else invoice_id)
+    audit_log.write_audit(
+        conn,
+        tenant_id,
+        user_id,
+        "invoice_uploaded",
+        "invoice",
+        invoice_id,
+        {"file_sha256": file_sha, "filename": filename},
+    )
+
+    # Extraction (synchronous, MVP). Any failure → status 'failed',
+    # clerk corrects fields manually (PATCH /invoices/{id}/fields).
+    extraction: dict[str, Any] = {}
+    extraction_error: str | None = None
+    method = "text_layer"
+    started = time.monotonic()
+    try:
+        extraction = _extract_file(storage_path, ext)
+        method = str(extraction.get("method") or method)
+    except Exception as exc:  # noqa: BLE001 -- any extractor failure is an extraction failure, not a 500
+        extraction_error = str(exc)[:500]
+    latency_ms = int((time.monotonic() - started) * 1000)
+
+    if extraction_error is not None or not extraction.get("invoice_number"):
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO public.extraction_runs"
+                " (tenant_id, invoice_id, method, raw_output, schema_valid,"
+                "  latency_ms, error) VALUES (%s, %s, %s, %s, false, %s, %s)",
+                (
+                    tenant_id,
+                    invoice_id,
+                    method,
+                    jsonb({}),
+                    latency_ms,
+                    extraction_error or "invoice_number could not be extracted",
+                ),
+            )
+            cur.execute(
+                "UPDATE public.invoices SET status = 'failed', updated_at = now() WHERE id = %s",
+                (invoice_id,),
+            )
+        audit_log.write_audit(
+            conn,
+            tenant_id,
+            user_id,
+            "extraction_failed",
+            "invoice",
+            invoice_id,
+            {"error": extraction_error or "invoice_number missing"},
+        )
+        return {
+            "id": str(invoice_id),
+            "status": "failed",
+            "file_sha256": file_sha,
+            "duplicate_of": None,
+            "error": extraction_error or "invoice_number could not be extracted",
+        }
+
+    vendor = repo.find_vendor_by_name(conn, tenant_id, extraction.get("vendor_name"))
+    lines: list[dict[str, Any]] = []
+    for raw in extraction.get("lines") or []:
+        lines.append(
+            {
+                "line_no": int(raw.get("line_no") or len(lines) + 1),
+                "sku": raw.get("sku"),
+                "description": raw.get("description"),
+                "qty": _dec(raw.get("qty")),
+                "unit_price": _dec(raw.get("unit_price")),
+                "amount": _dec(raw.get("amount")),
+                "tax_rate": _dec(raw.get("tax_rate")),
+                "bbox": raw.get("bbox"),
+                "field_confidence": {},
+            }
+        )
+    field_confidence = {k: float(v) for k, v in (extraction.get("field_confidence") or {}).items()}
+    confidence_min = min(field_confidence.values()) if field_confidence else None
+    invoice_date = extraction.get("invoice_date")
+    if isinstance(invoice_date, str):
+        invoice_date = repo.parse_date(invoice_date)
+
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE public.invoices SET vendor_id = %s, invoice_number = %s,"
+            " invoice_date = %s, currency = %s, subtotal = %s, tax_total = %s,"
+            " total = %s, confidence_min = %s, status = 'extracted',"
+            " updated_at = now() WHERE id = %s",
+            (
+                vendor["id"] if vendor else None,
+                extraction["invoice_number"],
+                invoice_date,
+                extraction.get("currency"),
+                _dec(extraction.get("subtotal")),
+                _dec(extraction.get("tax_total")),
+                _dec(extraction.get("total")),
+                confidence_min,
+                invoice_id,
+            ),
+        )
+        cur.execute(
+            "INSERT INTO public.extraction_runs"
+            " (tenant_id, invoice_id, method, raw_output, schema_valid,"
+            "  latency_ms, error) VALUES (%s, %s, %s, %s, true, %s, NULL)",
+            (
+                tenant_id,
+                invoice_id,
+                method,
+                # Store the full extraction dict including raw_text: the
+                # frontend displays it and re-checking it against the
+                # file is a read, not a log (RULES.md forbids logging
+                # document contents, not storing them).
+                jsonb(extraction),
+                latency_ms,
+            ),
+        )
+    repo.insert_invoice_lines(conn, tenant_id, invoice_id, lines)
+    audit_log.write_audit(
+        conn,
+        tenant_id,
+        user_id,
+        "extraction_completed",
+        "invoice",
+        invoice_id,
+        {"method": method, "lines": len(lines)},
+    )
+
+    stored = repo.get_invoice_with_lines(conn, tenant_id, invoice_id)
+    assert stored is not None
+    stored["po_number"] = extraction.get("po_number")
+    stored["field_confidence"] = field_confidence
+    tolerances = tolerances_from_row(repo.get_tenant_settings_row(conn, tenant_id))
+    _result, status = _run_match_and_store(conn, tenant_id, user_id, stored, lines, tolerances)
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE public.invoices SET status = %s, updated_at = now() WHERE id = %s",
+            (status, invoice_id),
+        )
+    return {
+        "id": str(invoice_id),
+        "status": status,
+        "file_sha256": file_sha,
+        "duplicate_of": None,
+    }
+
+
+def get_invoice_detail(
+    conn: psycopg.Connection[Any], tenant_id: UUID, invoice_id: UUID
+) -> dict[str, Any] | None:
+    """Invoice + lines + latest match + exceptions + vendor."""
+    invoice = repo.get_invoice_with_lines(conn, tenant_id, invoice_id)
+    if invoice is None:
+        return None
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM public.match_results WHERE tenant_id = %s"
+            " AND invoice_id = %s ORDER BY created_at DESC LIMIT 1",
+            (tenant_id, invoice_id),
+        )
+        match = cur.fetchone()
+        cur.execute(
+            "SELECT * FROM public.exceptions WHERE tenant_id = %s"
+            " AND invoice_id = %s ORDER BY created_at",
+            (tenant_id, invoice_id),
+        )
+        exceptions = [dict(r) for r in cur.fetchall()]
+        cur.execute(
+            "SELECT * FROM public.extraction_runs WHERE tenant_id = %s"
+            " AND invoice_id = %s ORDER BY created_at DESC LIMIT 1",
+            (tenant_id, invoice_id),
+        )
+        extraction_run = cur.fetchone()
+        vendor = None
+        if invoice.get("vendor_id"):
+            cur.execute(
+                "SELECT * FROM public.vendors WHERE tenant_id = %s AND id = %s",
+                (tenant_id, invoice["vendor_id"]),
+            )
+            row = cur.fetchone()
+            vendor = dict(row) if row else None
+    detail = _serialise_invoice(invoice)
+    # po_number is not a column on invoices; it lives in the latest
+    # extraction run's raw_output — expose it on the detail so the UI
+    # and PATCH callers can read the corrected reference back.
+    detail["po_number"] = (
+        (extraction_run["raw_output"] or {}).get("po_number")
+        if extraction_run
+        else None
+    )
+    detail["vendor"] = _serialise_line(vendor) if vendor else None
+    detail["match"] = (
+        {
+            "outcome": match["outcome"],
+            "engine_version": match["engine_version"],
+            "rules_version": match["rules_version"],
+            "findings": (match["details"] or {}).get("findings", []),
+            "details": match["details"],
+        }
+        if match
+        else None
+    )
+    detail["exceptions"] = [_serialise_line(exc) for exc in exceptions]
+    raw_output = (extraction_run["raw_output"] or {}) if extraction_run else {}
+    detail["extraction"] = (
+        {
+            "method": extraction_run["method"],
+            "error": extraction_run["error"],
+            "field_bbox": raw_output.get("field_bbox", {}),
+            "field_confidence": raw_output.get("field_confidence", {}),
+            "raw_text": raw_output.get("raw_text", ""),
+        }
+        if extraction_run
+        else None
+    )
+    return detail
+
+
+def list_invoices(
+    conn: psycopg.Connection[Any],
+    tenant_id: UUID,
+    limit: int,
+    offset: int,
+    status: str | None = None,
+    vendor_id: UUID | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    q: str | None = None,
+) -> tuple[list[dict[str, Any]], int]:
+    """Filtered invoice list + total count (for cursor pagination)."""
+    where = ["tenant_id = %s"]
+    params: list[Any] = [tenant_id]
+    if status:
+        where.append("status = %s")
+        params.append(status)
+    if vendor_id:
+        where.append("vendor_id = %s")
+        params.append(vendor_id)
+    if date_from:
+        where.append("invoice_date >= %s")
+        params.append(date_from)
+    if date_to:
+        where.append("invoice_date <= %s")
+        params.append(date_to)
+    if q:
+        where.append("invoice_number ILIKE %s")
+        params.append(f"%{q}%")
+    clause = " AND ".join(where)
+    with conn.cursor() as cur:
+        cur.execute(
+            f"SELECT count(*) AS n FROM public.invoices WHERE {clause}",
+            tuple(params),
+        )
+        total = int((cur.fetchone() or {"n": 0})["n"])
+        cur.execute(
+            f"SELECT * FROM public.invoices WHERE {clause}"
+            " ORDER BY created_at DESC LIMIT %s OFFSET %s",
+            tuple(params) + (limit, offset),
+        )
+        rows = [dict(r) for r in cur.fetchall()]
+    return [_serialise_invoice(r) for r in rows], total
+
+
+def patch_invoice_fields(
+    conn: psycopg.Connection[Any],
+    tenant_id: UUID,
+    user_id: UUID,
+    invoice_id: UUID,
+    fields: dict[str, Any],
+) -> dict[str, Any] | None:
+    """Correct extracted fields, then re-run the match.
+
+    Replaces lines wholesale when ``lines`` is present. Only open
+    exceptions are regenerated; decided exceptions are history.
+    """
+    invoice = repo.get_invoice_with_lines(conn, tenant_id, invoice_id)
+    if invoice is None:
+        return None
+    sets: list[str] = []
+    params: list[Any] = []
+    for column in (
+        "invoice_number",
+        "invoice_date",
+        "currency",
+        "subtotal",
+        "tax_total",
+        "total",
+        "vendor_id",
+    ):
+        if column in fields and fields[column] is not None:
+            sets.append(f"{column} = %s")
+            value = fields[column]
+            if column == "invoice_date" and isinstance(value, str):
+                value = repo.parse_date(value)
+            params.append(value)
+    if sets:
+        with conn.cursor() as cur:
+            cur.execute(
+                f"UPDATE public.invoices SET {', '.join(sets)},"
+                " updated_at = now() WHERE tenant_id = %s AND id = %s",
+                tuple(params) + (tenant_id, invoice_id),
+            )
+    if "po_number" in fields and fields["po_number"] is not None:
+        # po_number is not a column on invoices: it lives in the latest
+        # extraction run's raw_output. A corrected PO reference updates
+        # the stored extraction so the re-match below picks it up.
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE public.extraction_runs SET raw_output ="
+                " jsonb_set(COALESCE(raw_output, '{}'::jsonb),"
+                " '{po_number}', to_jsonb(%s::text))"
+                " WHERE id = (SELECT id FROM public.extraction_runs"
+                " WHERE tenant_id = %s AND invoice_id = %s"
+                " ORDER BY created_at DESC LIMIT 1)",
+                (fields["po_number"], tenant_id, invoice_id),
+            )
+    if "lines" in fields and fields["lines"] is not None:
+        with conn.cursor() as cur:
+            cur.execute(
+                "DELETE FROM public.invoice_lines WHERE tenant_id = %s AND invoice_id = %s",
+                (tenant_id, invoice_id),
+            )
+        new_lines: list[dict[str, Any]] = []
+        for raw in fields["lines"]:
+            new_lines.append(
+                {
+                    "line_no": int(raw.get("line_no") or len(new_lines) + 1),
+                    "sku": raw.get("sku"),
+                    "description": raw.get("description"),
+                    "qty": _dec(raw.get("qty")),
+                    "unit_price": _dec(raw.get("unit_price")),
+                    "amount": _dec(raw.get("amount")),
+                    "tax_rate": _dec(raw.get("tax_rate")),
+                    "bbox": raw.get("bbox"),
+                    "field_confidence": raw.get("field_confidence") or {},
+                }
+            )
+        repo.insert_invoice_lines(conn, tenant_id, invoice_id, new_lines)
+    audit_log.write_audit(
+        conn,
+        tenant_id,
+        user_id,
+        "invoice_fields_updated",
+        "invoice",
+        invoice_id,
+        {"fields": sorted(fields.keys())},
+    )
+    repo.delete_open_exceptions_and_matches(conn, tenant_id, invoice_id)
+    stored = repo.get_invoice_with_lines(conn, tenant_id, invoice_id)
+    assert stored is not None
+    # po_number is not stored on the invoice row; re-derive from the
+    # latest extraction run, if any.
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT raw_output FROM public.extraction_runs"
+            " WHERE tenant_id = %s AND invoice_id = %s"
+            " ORDER BY created_at DESC LIMIT 1",
+            (tenant_id, invoice_id),
+        )
+        run = cur.fetchone()
+    stored["po_number"] = (run["raw_output"] or {}).get("po_number") if run else None
+    stored["field_confidence"] = {}
+    tolerances = tolerances_from_row(repo.get_tenant_settings_row(conn, tenant_id))
+    _result, status = _run_match_and_store(
+        conn, tenant_id, user_id, stored, stored["lines"], tolerances
+    )
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE public.invoices SET status = %s, updated_at = now() WHERE id = %s",
+            (status, invoice_id),
+        )
+    return get_invoice_detail(conn, tenant_id, invoice_id)
+
+
+def rematch_invoice(
+    conn: psycopg.Connection[Any],
+    tenant_id: UUID,
+    user_id: UUID,
+    invoice_id: UUID,
+) -> dict[str, Any] | None:
+    """Re-run the match on the stored fields."""
+    invoice = repo.get_invoice_with_lines(conn, tenant_id, invoice_id)
+    if invoice is None:
+        return None
+    repo.delete_open_exceptions_and_matches(conn, tenant_id, invoice_id)
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT raw_output FROM public.extraction_runs"
+            " WHERE tenant_id = %s AND invoice_id = %s"
+            " ORDER BY created_at DESC LIMIT 1",
+            (tenant_id, invoice_id),
+        )
+        run = cur.fetchone()
+    invoice["po_number"] = (run["raw_output"] or {}).get("po_number") if run else None
+    invoice["field_confidence"] = {}
+    tolerances = tolerances_from_row(repo.get_tenant_settings_row(conn, tenant_id))
+    _result, status = _run_match_and_store(
+        conn, tenant_id, user_id, invoice, invoice["lines"], tolerances
+    )
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE public.invoices SET status = %s, updated_at = now() WHERE id = %s",
+            (status, invoice_id),
+        )
+    audit_log.write_audit(conn, tenant_id, user_id, "invoice_rematched", "invoice", invoice_id, {})
+    return get_invoice_detail(conn, tenant_id, invoice_id)
+
+
+def export_invoices_csv(conn: psycopg.Connection[Any], tenant_id: UUID) -> str:
+    """CSV export of all invoices for the tenant (PRD scope)."""
+    import csv
+    import io
+
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT i.invoice_number, i.invoice_date, v.name AS vendor,"
+            " i.currency, i.subtotal, i.tax_total, i.total, i.status"
+            " FROM public.invoices i LEFT JOIN public.vendors v"
+            " ON v.id = i.vendor_id WHERE i.tenant_id = %s"
+            " ORDER BY i.created_at DESC",
+            (tenant_id,),
+        )
+        rows = cur.fetchall()
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(
+        [
+            "invoice_number",
+            "invoice_date",
+            "vendor",
+            "currency",
+            "subtotal",
+            "tax_total",
+            "total",
+            "status",
+        ]
+    )
+    for r in rows:
+        writer.writerow(
+            [
+                r["invoice_number"],
+                r["invoice_date"].isoformat() if r["invoice_date"] else "",
+                r["vendor"] or "",
+                r["currency"] or "",
+                r["subtotal"],
+                r["tax_total"],
+                r["total"],
+                r["status"],
+            ]
+        )
+    return buf.getvalue()

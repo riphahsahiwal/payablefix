@@ -30,8 +30,15 @@ supabase/.supabase/
 # Bootstrap working logs (the report in docs/ IS tracked)
 _bootstrap-logs/
 
+# Eval: generated datasets + reports (regenerate with eval/generator.py)
+eval/datasets/
+eval/reports/
+
 # OS / editor
 .DS_Store
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# Uploaded invoice originals (local dev storage; never commit)
+apps/storage/
