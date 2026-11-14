@@ -1,0 +1,37 @@
+# Render blueprint for the AP Invoice Exception Agent API.
+#
+# This file creates NOTHING on its own. It is a config the founder
+# applies in the Render dashboard (Blueprints → New Blueprint Instance)
+# when the deploy is approved. No service, database, or paid resource
+# exists until then. All values below are placeholders or free-tier
+# settings; secrets are entered in the dashboard, never in this file.
+#
+# ADR-005: the API runs text-layer only (OCR_ENGINE=text_layer).
+# The image is built from apps/api/Dockerfile. The web frontend runs
+# on Vercel, not here; the database is a hosted Supabase project.
+services:
+  - type: web
+    name: ap-invoice-api
+    runtime: docker
+    dockerfilePath: apps/api/Dockerfile
+    dockerContext: .
+    plan: free
+    region: oregon
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      - key: APP_ENV
+        value: prod
+      - key: LLM_PROVIDER
+        value: none
+      - key: ERP_ADAPTER
+        value: mock
+      - key: OCR_ENGINE
+        value: text_layer
+      - key: STORAGE_BUCKET
+        value: invoice-originals
+      # Set in the dashboard at deploy time (never commit values):
+      #   DATABASE_URL        — hosted Supabase Postgres connection string
+      #   JWT_SECRET          — generated secret (32+ bytes)
+      #   CORS_ORIGINS        — the deployed Vercel web origin(s) only
+      #   SUPABASE_URL        — hosted Supabase project URL

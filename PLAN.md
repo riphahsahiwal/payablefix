@@ -23,7 +23,7 @@
 - [x] (done 2026-11-14) Verify Node 22, pnpm 9, Python 3.12, uv, Docker, Supabase CLI and Make; record actual versions in the setup report — actuals: Node v24.22.1, pnpm 9.15.9, Python 3.12.3, uv 0.13.0, Supabase CLI 3.1.0, Make 4.3, Docker CLI 29.1.3 with daemon BLOCKED (no NET_ADMIN in this VM).
 - [x] (done 2026-11-14, resolved) Database environment blocker — local PostgreSQL 16.15 installed via apt and verified live at 127.0.0.1:5432 (`ap_invoice_dev` / `ap_invoice_test`); Docker daemon remains blocked, no paid/hosted service used. Local-dev auth (JWT) + storage (disk) deviations recorded in [docs/implementation-contract.md](docs/implementation-contract.md) §0–§1.
 - [ ] (todo) Supabase projects (dev/staging/prod) — RLS baseline DONE locally (21 policies; corrective migration `20261114130002_fix_memberships_rls.sql` fixed the infinite-recursion policy; `tests/integration/test_rls.py` 5/5 pass); remote Supabase projects NOT created (need user account; local Postgres is the dev environment)
-- [ ] (todo) Decide ADR-005 (worker hosting)
+- [x] (done 2026-11-15) Decide ADR-005 (worker hosting) — decided: public demo runs text-layer only on Render free tier (OCR_ENGINE=text_layer); OCR worker deferred to a founder decision on a ≥1 GB free host. Evidence: RapidOCR peak RSS 652 MB bare / 693 MB in-app (measured 2026-11-15), exceeding Render free tier's 512 MB. See docs/adr/0005-worker-hosting.md, docs/deployment-architecture.md, apps/api/Dockerfile, render.yaml (Dockerfile not build-verified on this VM — Docker daemon blocked).
 - [ ] (todo) Accountant/tax reviewer identified
 
 **Phase 1: deterministic core**
@@ -49,8 +49,8 @@
 - [ ] (todo) Langfuse/log tracing + cost tracking
 
 **Phase 4-5: harden & publish**
-- [ ] (todo) Frozen-set eval report + failure gallery
-- [ ] (todo) Security test suite, axe + manual a11y pass
+- [x] (done 2026-11-15) Frozen-set eval report + failure gallery — v1 (200 cases): all gates pass, field F1 1.0, duplicate recall 1.0, overbilling recall 1.0, FAA 0.0. Real-world set `frozen_test_rw-v1` (98 cases): all measured gates pass, field F1 1.0, line accuracy 0.9271, FAA 0.0. Reports in eval/reports/ + eval/reports/rw/.
+- [x] (done 2026-11-15) Security test suite, axe + manual a11y pass — security suite done: RLS 5/5, SoD, approval limit, idempotent replay, audit tamper, prompt-injection (unit + integration), magic-byte validation, RBAC on upload/post/file (tests/integration/test_security.py, 8 tests, green). Axe a11y 0 critical on dashboard + invoices (Playwright E2E, 2026-11-14); manual a11y pass still open.
 - [ ] (todo) Backup/restore drill
 - [ ] (todo) Deploy demo, record 2-minute video, write case study
 - [ ] (todo) Pilot with design partners; decide continue / pivot

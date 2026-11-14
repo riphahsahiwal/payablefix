@@ -4,23 +4,27 @@
 No production deployment exists yet. Production steps below are a
 plan, not a completed deploy — each needs a founder decision or account.
 
-## 1. Run it locally (verified)
+## 1. Run it locally (verified 2026-11-15)
 
 Prerequisites: Ubuntu 24.04 (or similar), Node 24, pnpm 9, Python 3.12,
 uv, PostgreSQL 16, Make. Paths: add `~/.local/bin` and
 `~/.local/share/pnpm/bin` to `PATH`.
 
 ```bash
-# 1. Database (local PostgreSQL 16; Docker is NOT required)
+# 1. Database (project Postgres cluster at .pgdata/; Docker is NOT
+#    required and does not run on this VM)
 #    Databases: ap_invoice_dev / ap_invoice_test, user postgres / postgres
-pg_isready -h 127.0.0.1 -p 5432
+bash scripts/db-start.sh   # starts the cluster, creates DBs, applies migrations
 
-# 2. Apply migrations to the dev DB (v1 + auth stub + settings + RLS fix)
-psql "postgresql://postgres:postgres@127.0.0.1:5432/ap_invoice_dev" \
-  -f supabase/migrations/20261114120000_v1_core_schema.sql \
-  -f supabase/migrations/20261114130000_auth_stub.sql \
-  -f supabase/migrations/20261114130001_tenant_settings.sql \
-  -f supabase/migrations/20261114130002_fix_memberships_rls.sql
+# 2. Migrations are applied by scripts/db-migrate.sh (explicit order:
+#    auth stub BEFORE v1 — v1 references auth.users; alphabetical
+#    order is wrong). All 5 migrations are live:
+#    20261114130000_auth_stub, 20261114120000_v1_core_schema,
+#    20261114130001_tenant_settings, 20261114130002_fix_memberships_rls,
+#    20261114130003_explanation_source. Never edit an applied migration;
+#    add a new one and add it to BOTH db-migrate.sh AND the integration
+#    conftest's hardcoded list (tests/integration/conftest.py).
+make db-migrate
 
 # 3. Seed demo data (21 vendors, 60 POs, 80 GRNs, 15 contracts,
 #    22 invoices, 14 exceptions)
@@ -47,8 +51,10 @@ passing run).
 ## 2. Verify it
 
 ```bash
-make ci        # lint + 122 API tests + 30 web tests (all green, 2026-11-14)
+make ci        # lint + API tests + web tests (all green, 2026-11-15)
 make eval      # frozen 200-case set: field F1 1.0, false auto-approval 0.0
+make eval-rw   # real-world 98-case set: false auto-approval 0.0 (see eval/reports/rw/)
+make e2e       # Playwright 18/18 journeys green (2026-11-14)
 make test-api  # backend suite only
 make test-web  # frontend suite only
 ```
@@ -60,11 +66,11 @@ Decisions needed from the founder before any deploy:
 | Decision | Options | Notes |
 |---|---|---|
 | Hosted Supabase project | Create dev/staging/prod projects in the Supabase dashboard (free tier) | Migrations apply unchanged; drop the local `auth` stub migration (Supabase provides `auth`); switch auth to Supabase Auth (JWTs) and storage to Supabase Storage |
-| API hosting | Render free tier (matches the Elarigent setup) or a small VPS | Needs `DATABASE_URL`, `JWT_SECRET` (generate a real secret), `LLM_PROVIDER=none` |
+| API hosting | Render free tier, Docker image `apps/api/Dockerfile` (see `render.yaml` blueprint; ADR-005 decided 2026-11-15: text-layer only, OCR worker deferred) | Needs `DATABASE_URL`, `JWT_SECRET` (generate a real secret), `LLM_PROVIDER=none`, `OCR_ENGINE=text_layer`, `CORS_ORIGINS` = deployed web origin(s) only |
 | Web hosting | Vercel free tier | Needs `NEXT_PUBLIC_API_BASE_URL` |
 | LLM provider | Keep `none` (template explanations) or a free-tier LLM | No LLM keys exist today; never send real client data to a free LLM endpoint without written permission |
-| OCR for scans/images | PaddleOCR cloud (needs access token) or a self-hosted OCR service | PNG/JPG and scanned PDFs currently fail extraction → manual entry; adding OCR needs a founder decision |
-| Domain / demo URL | None chosen | ADR-005 (worker hosting) is still open |
+| OCR for scans/images | RapidOCR local engine works (`OCR_ENGINE=rapidocr`, verified 2026-11-15) but needs ~652 MB peak RSS — exceeds Render free tier's 512 MB, so the public demo runs text-layer only; OCR worker deferred to a ≥1 GB free host (ADR-005) | Scanned PDFs/images in the demo go to manual entry until the OCR worker exists |
+| Domain / demo URL | None chosen | ADR-005 (worker hosting) decided 2026-11-15; deploy itself still needs founder approval |
 
 Production checklist (do before any public demo): real `JWT_SECRET`
 and demo passwords rotated, `LLM_PROVIDER` confirmed, seed data
@@ -75,6 +81,12 @@ database, `make ci` + `make eval` green on the deploy commit, audit
 ## 4. Environment variables
 
 See `.env.example`. Required: `DATABASE_URL`, `JWT_SECRET`,
-`LLM_PROVIDER=none`, `ERP_ADAPTER=mock`, `STORAGE_DIR`.
-Never commit `.env`. No real secrets exist in this repo (verified by
-secret scan, 2026-11-14).
+`LLM_PROVIDER=none`, `ERP_ADAPTER=mock`, `STORAGE_DIR`, `OCR_ENGINE`,
+`CORS_ORIGINS`. Never commit `.env`. No real secrets exist in this
+repo (verified by secret scan, 2026-11-14). Note: `.env.example`
+also lists placeholder keys (`SUPABASE_ANON_KEY`,
+`SUPABASE_SERVICE_ROLE_KEY`, `LLM_API_KEY`, `OLLAMA_*`, `LANGFUSE_*`)
+that the code does **not** read today — they are for future
+Supabase Auth / LLM / observability wiring, not the first deploy.
+The full inventory (what the code reads vs placeholders, and how each
+production value is set) is in `docs/deployment-architecture.md`.

@@ -3,6 +3,139 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-15 01:00 PKT — Real-world eval GREEN, security done, ADR-005 decided (priorities 3–5)
+
+**Real-world eval (priority 3): all measured gates PASS.**
+`frozen_test_rw-v1` (seed 43, 98 cases, `make eval-rw`): false
+auto-approval **0.0**, field F1 **1.0** on all five fields, line-item
+accuracy **0.9271**, no unexpected extraction failures. The 6 rotated
+cases fail extraction by design (fail-safe, allowed). The v1 frozen
+set (200 cases) re-run as a regression: all gates pass, field F1 1.0,
+line accuracy 1.0, duplicate recall 1.0, overbilling recall 1.0,
+false auto-approval 0.0. Reports: `eval/reports/rw/2026-11-15.md`,
+`eval/reports/2026-11-15.md`.
+
+The road to green found and fixed two real OCR bugs (both in
+`extraction/ocr.py::_join_split_rows`, both pinned by unit tests):
+(1) a row cut mid-cell (`MS-PLT ...|71|8500.00|` with the amount on
+the next line) was dropped, losing the line and producing spurious
+TOTAL_MISMATCH + TAX_MISMATCH — fixed by merging trailing-pipe
+fragments with their numeric continuation; (2) the table header's
+orphaned `SKU` cell merged with the first data row, corrupting it
+into a header-looking line the parser skipped — fixed by never
+merging a bare `SKU` line. Line accuracy rose 0.8906 → 0.9271 across
+the fixes. Also fixed in the runner: field scoring for deliberately
+omitted fields (None == None now matches) and alphanumeric-only
+vendor comparison (OCR drops punctuation). The production-faithful
+PO lookup (by extracted PO number, not the label) exposed the
+`PO-` → `P0-` OCR misread as PO_NOT_FOUND — a correct fail-safe,
+not a guess; the remedy is a PO-number correction path in the UI,
+which does not exist yet (known gap, see below). Credit-note minus
+signs now parse (parser `_AMOUNT`/`_LINE_WS` gained `-?`).
+
+**Security (priority 4): all TESTING.md §8 items implemented.**
+`tests/integration/test_security.py` (8 tests, green) + a unit test:
+prompt injection in a line description and in a vendor name changes
+no decision (faulty invoice stays an exception with the price
+reasons; the stored explanation never repeats the injected text);
+magic-byte mismatch rejected for .pdf/.png; viewer cannot upload;
+viewer/clerk cannot post to ERP; unauthenticated file download 401.
+Existing coverage stands: RLS 5/5, SoD, approval limit, idempotent
+replay, audit tamper detection, cross-tenant file 404.
+
+**Production readiness (priority 5): ADR-005 decided.**
+Public demo runs text-layer only on Render free tier
+(`OCR_ENGINE=text_layer`); the OCR worker is deferred to a founder
+decision on a ≥1 GB free host. Evidence: RapidOCR peak RSS 652 MB
+bare / 693 MB in-app (measured 2026-11-15), exceeding Render free
+tier's 512 MB. Delivered: `docs/adr/0005-worker-hosting.md`,
+`docs/deployment-architecture.md` (topology, secrets inventory,
+founder deploy steps), `apps/api/Dockerfile` (slim, no OCR packages,
+non-root, `/health` check), `render.yaml` (blueprint, validated as
+YAML, applies nothing). The Dockerfile is **not build-verified on
+this VM** — the Docker daemon cannot start here (no NET_ADMIN) — so
+the first `docker build` is a deploy-time step. No deploy, no paid
+resource created. `docs/DEPLOYMENT.md` updated (migration order,
+`make eval-rw`, OCR/hosting rows, env-var notes); `TESTING.md` §7/§7b/§8/§9
+and `PLAN.md` (ADR-005, security suite) updated.
+
+**Known gaps carried into the final report:** PO-number / line-price
+correction missing from the UI (frequent OCR path, not an edge case);
+OCR synchronous in the upload request; no backup/restore drill (M4);
+local JWT stub + disk storage are dev-only (hosted deploy uses
+Supabase Auth + Storage); document viewer does not embed the real
+PDF; multiple-invoices-per-PO still uncovered by the eval harness;
+overbilling recall on scans is 0.5833 (price faults hidden behind
+PO misreads fail safe to review, never to clear).
+
+## 2026-11-15 00:30 PKT — OCR done and verified (priority 2); E2E green (priority 1)
+
+**Acceptance met: `pytest` 133 passed, 1 skipped; `make lint` clean
+(ruff + mypy + eslint); live scanned-PDF + PNG uploads verified
+against the running API. Commit `4d8774e` (local only, no remote).**
+
+**E2E (priority 1, commit `533303f`):** Playwright 18/18 green —
+login, upload-clear, duplicate, exception-approve (clerk SoD 403 →
+approver approves → ERP post), reject, audit chain verify, errors,
+a11y (0 critical). Two real product bugs found and fixed: no CORS
+middleware; stale exceptions list on invoice detail. Also shipped:
+migration `20261114130003_explanation_source` (exceptions carry
+`llm`/`template` source; backfilled `template` under
+`LLM_PROVIDER=none`).
+
+**OCR (priority 2, commit `4d8774e`):** `OCR_ENGINE=rapidocr` by
+default — RapidOCR runs the PP-OCR models locally via ONNX Runtime
+(`rapidocr-onnxruntime==1.4.4`, `[project.optional-dependencies] ocr`
+in `pyproject.toml`). The PaddleOCR cloud skills need a
+`PADDLEOCR_ACCESS_TOKEN` that does not exist, and the local
+`paddleocr` 3.7.0 + `paddlepaddle` 3.3.1 package installs but fails at
+inference on this VM (`NotImplementedError ... onednn ... PIR`;
+`FLAGS_use_onednn=0` and `FLAGS_enable_pir_api=0` both tried, no
+effect). The `paddleocr` engine value stays supported in
+`extraction/ocr.py` for environments where PaddlePaddle works; its
+real-engine test skips on the known executor failure.
+
+What OCR does: scanned PDFs and PNG/JPG go through the same
+deterministic parser and matching rules as text-layer PDFs, with
+`method="ocr"`; NFKC normalisation (full-width `）` → `)`,
+`丨` → `|`); table rows split across 2–3 OCR lines are re-joined
+(fixpoint); fuzzy `Total`/`Subtotal` labels (`Tota1`) parse at
+GUESSED confidence; OCR recognition scores cap field confidence, so
+uncertain fields fall below the 0.70 threshold and force review.
+
+**Safety finding, fixed in the same commit:** live OCR on a generated
+scan parsed 0 line items (row segmentation) while header totals were
+internally consistent — and the matcher had NO zero-lines guard, so
+such an invoice could have auto-cleared unverified. Added the guard
+in `domain/matching.py`: zero parsed lines always produce
+`LOW_CONFIDENCE_FIELD` (`field: lines`) → exception → human review.
+Unit test `test_match_no_lines_never_clears` pins it.
+
+**Live proof (running API, dev DB):** scanned PDF OD-8629 (Office
+Depot PK, total 2,575,586.00) → `method: ocr`, both lines parsed
+(PAP-A4 ×166, INK-BK ×162), status `exception` (unknown vendor/PO —
+correct, the generated vendor is not in the seed). PNG upload of the
+same invoice → same result. 100-DPI poor scan → total confidence
+0.4694, `LOW_CONFIDENCE_FIELD`, status `exception` — never
+auto-approved; the poor scan also misread SKU `PAP-A4` as `Paper`
+at 0.91 confidence, which deterministic PO-line matching would
+reject for a known PO (defence in depth: confidence catches
+uncertainty, matching catches confident value errors).
+
+**Test-harness bug found by the OCR run:** the integration conftest
+hardcodes its migration list and was missing `0003`, so 15
+integration tests 500d (`column "explanation_source" does not
+exist`). Fixed in conftest; AGENTS.md records that the conftest
+list and `scripts/db-migrate.sh` must be kept in sync with every
+new migration.
+
+**Known OCR limits:** synchronous in the upload request (seconds per
+page); word boxes are split proportionally from line boxes (approximate
+provenance); models download on first use; PaddleOCR proper is
+unverified on this VM. Real-world accuracy (varied layouts, rotations,
+poor scans) is priority 3 — the eval harness now has a rendered-scan
+path to build on.
+
 ## 2026-11-14 18:55 PKT — Founder priorities done: RLS fix, real LangGraph, live workflow
 
 **Acceptance met: `uv run pytest tests/ -q` 122 passed, 0 failed; `make lint` clean; `make ci` green; live end-to-end workflow demonstrated against real Postgres + live API.**
