@@ -368,9 +368,10 @@ def _run_match_and_store(
         with conn.cursor() as cur:
             cur.execute(
                 "UPDATE public.exceptions"
-                " SET agent_explanation = %s, proposed_action = %s"
+                " SET agent_explanation = %s, proposed_action = %s,"
+                "     explanation_source = %s"
                 " WHERE id = %s",
-                (explanation, action, exc_row["id"]),
+                (explanation, action, source, exc_row["id"]),
             )
         audit_log.write_audit(
             conn,

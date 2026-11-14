@@ -8,6 +8,7 @@ import uuid
 from typing import Any
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
@@ -34,6 +35,16 @@ class RequestIdMiddleware(BaseHTTPMiddleware):
 
 
 app.add_middleware(RequestIdMiddleware)
+# Browsers enforce CORS: without this, the web app on :3000 cannot call
+# the API at all (every login failed in the browser while curl worked).
+# Origins come from CORS_ORIGINS; auth uses a Bearer header, so no
+# credentials mode is needed.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origin_list,
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Request-ID"],
+)
 
 
 def _envelope(

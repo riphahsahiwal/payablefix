@@ -1,0 +1,69 @@
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import path from 'node:path';
+
+export const CLERK = { email: 'clerk@demo.test', password: 'demo1234' };
+export const APPROVER = { email: 'approver@demo.test', password: 'demo1234' };
+export const VIEWER = { email: 'viewer@demo.test', password: 'demo1234' };
+
+export type Role = 'clerk' | 'approver' | 'viewer';
+
+/**
+ * Open a page already signed in as `role`, reusing the session saved by
+ * auth.setup.ts. Do NOT call the UI login here: the API rate-limits
+ * logins (5 per 60s), and a login per test would trip it.
+ */
+export async function pageAs(
+  browser: Browser,
+  role: Role,
+): Promise<{ ctx: BrowserContext; page: Page }> {
+  const ctx = await browser.newContext({
+    storageState: path.resolve(__dirname, '.auth', `${role}.json`),
+  });
+  const page = await ctx.newPage();
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  return { ctx, page };
+}
+
+/** UI login (rate-limited): only login.spec.ts uses this. */
+export async function login(page: Page, user: { email: string; password: string }) {
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(user.email);
+  await page.getByLabel('Password').fill(user.password);
+  await page.getByRole('button', { name: /sign in/i }).click();
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+}
+
+export async function logout(page: Page) {
+  await page.getByRole('button', { name: /sign out/i }).click();
+  await expect(page).toHaveURL(/\/login/);
+}
+
+/** Upload a fixture PDF from the Invoices page; returns the invoice id. */
+export async function uploadInvoice(page: Page, fixture: string): Promise<string> {
+  await page.goto('/invoices');
+  const fileInput = page.locator(
+    'section[aria-label="Upload an invoice"] input[type="file"]',
+  );
+  await fileInput.setInputFiles(path.resolve(__dirname, 'fixtures', fixture));
+  await page.getByRole('button', { name: /upload and extract/i }).click();
+  await expect(page).toHaveURL(/\/invoices\/[0-9a-f-]+/);
+  return page.url().split('/invoices/')[1];
+}
+
+/** On an invoice detail page, set Total so it no longer adds up. */
+export async function forceTotalMismatch(page: Page, badTotal = '12000.00') {
+  await page.getByRole('button', { name: /correct fields/i }).click();
+  const total = page.getByLabel('Total', { exact: true });
+  await total.fill(badTotal);
+  await page.getByRole('button', { name: /save corrections/i }).click();
+  // Two TOTAL_MISMATCH nodes exist once the Exceptions list refreshes
+  // (match table cell + link), so assert on the first.
+  await expect(page.getByText('TOTAL_MISMATCH').first()).toBeVisible();
+}
+
+/** Open the given exception from the invoice detail page. */
+export async function openExceptionFromInvoice(page: Page, reason: string) {
+  await page.getByRole('link', { name: reason }).first().click();
+  await expect(page).toHaveURL(/\/exceptions\/[0-9a-f-]+/);
+}

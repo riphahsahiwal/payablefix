@@ -57,26 +57,27 @@ test-api: ## Backend unit + integration tests (pytest)
 test-web: ## Frontend unit/component tests (vitest)
 	cd $(WEB) && $(PNPM) test
 
-e2e: ## Playwright E2E — NOT IMPLEMENTED (no journeys yet; see TESTING.md §10 / PLAN M2)
-	@echo "NOT IMPLEMENTED: no Playwright journeys exist yet (Phase 2, M2)."
-	@echo "Add apps/web/e2e/<journey>.spec.ts, then wire this target to 'pnpm exec playwright test'."
-	@exit 1
+e2e: ## Playwright E2E journeys (login, upload, exception, approval, reject, audit, errors, a11y)
+	cd $(WEB) && $(PNPM) exec playwright test
 
 eval: ## Run eval harness over the frozen synthetic set (generates reports)
 	cd $(API) && PYTHONPATH=src $(UV) run python ../../eval/runner.py
 
-db-migrate: ## Apply supabase/migrations to the LOCAL stack (requires Docker + supabase start)
-	supabase migration up
+db-migrate: ## Apply pending supabase/migrations to the local apt Postgres (dev + test)
+	@bash scripts/db-migrate.sh
 
-db-reset: ## DEV ONLY: reset local DB and re-apply migrations + seed
-	@echo "DEV ONLY — this wipes the LOCAL database."
-	supabase db reset
+db-reset: ## DEV ONLY: recreate local DBs and re-apply migrations + seed
+	@echo "DEV ONLY — this wipes the LOCAL databases."
+	@sudo -u postgres psql -q -c "DROP DATABASE IF EXISTS ap_invoice_dev;" -c "DROP DATABASE IF EXISTS ap_invoice_test;" \
+	  -c "CREATE DATABASE ap_invoice_dev;" -c "CREATE DATABASE ap_invoice_test;"
+	@$(MAKE) db-migrate
+	@$(MAKE) seed
 
 seed: ## Load synthetic seed data (DATABASE_URL from env or root .env)
 	cd $(API) && PYTHONPATH=src $(UV) run python ../../scripts/seed.py
 
 ci: lint test-api test-web ## Lint + backend + frontend tests (the implemented gates)
-	@echo "CI gates passed for implemented code. E2E is NOT IMPLEMENTED and is not silently skipped — see its target."
+	@echo "CI gates passed (lint, API tests, web tests). Run 'make e2e' and 'make eval' separately — they need the live servers and DB."
 
 clean: ## Remove build artefacts (never deletes source, .env, or data)
 	rm -rf $(WEB)/.next $(WEB)/node_modules $(API)/.venv

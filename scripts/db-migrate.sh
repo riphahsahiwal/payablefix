@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Apply pending migrations to the local apt Postgres (dev + test DBs).
+# Tracks applied files in public.schema_migrations so re-runs are safe.
+# ORDER MATTERS: the auth stub must run BEFORE v1 (v1 references
+# auth.users). Alphabetical order would put v1 first — do not sort.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export PGPASSWORD="${PGPASSWORD:-postgres}"
+MIGRATIONS=(
+  20261114130000_auth_stub.sql
+  20261114120000_v1_core_schema.sql
+  20261114130001_tenant_settings.sql
+  20261114130002_fix_memberships_rls.sql
+  20261114130003_explanation_source.sql
+)
+for db in ap_invoice_dev ap_invoice_test; do
+  psql -h 127.0.0.1 -U postgres -d "$db" -q -v ON_ERROR_STOP=1 \
+    -c "CREATE TABLE IF NOT EXISTS public.schema_migrations (filename TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now());"
+  for m in "${MIGRATIONS[@]}"; do
+    if psql -h 127.0.0.1 -U postgres -d "$db" -t -A \
+        -c "SELECT 1 FROM public.schema_migrations WHERE filename = '$m';" | grep -q 1; then
+      echo "$db: $m already applied"
+    else
+      echo "$db: applying $m"
+      psql -h 127.0.0.1 -U postgres -d "$db" -q -v ON_ERROR_STOP=1 \
+        -f "supabase/migrations/$m"
+      psql -h 127.0.0.1 -U postgres -d "$db" -q -v ON_ERROR_STOP=1 \
+        -c "INSERT INTO public.schema_migrations (filename) VALUES ('$m');"
+    fi
+  done
+done
+echo "Migrations up to date."

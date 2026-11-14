@@ -94,6 +94,9 @@ export default function InvoiceDetailPage() {
     mutationFn: () => rematchInvoice(id),
     onSuccess: (updated) => {
       queryClient.setQueryData(["invoice", id], updated);
+      // A re-match can create exceptions; the list below is a separate
+      // query and must refresh too, or it keeps showing "No exceptions".
+      void queryClient.invalidateQueries({ queryKey: ["exceptions", "invoice", id] });
       showToast("Match re-run.");
     },
     onError: (err) => {
@@ -418,6 +421,11 @@ function CorrectFieldsForm({
       }),
     onSuccess: (updated) => {
       queryClient.setQueryData(["invoice", invoice.id], updated);
+      // Corrections re-run the match and can create exceptions; refresh
+      // the separate exceptions query or the list below stays stale.
+      void queryClient.invalidateQueries({
+        queryKey: ["exceptions", "invoice", invoice.id],
+      });
       showToast("Fields corrected; match re-run.");
       onDone();
     },

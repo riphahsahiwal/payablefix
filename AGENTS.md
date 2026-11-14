@@ -50,6 +50,12 @@ See [RULES.md](RULES.md). Python `snake_case`, TS `camelCase`, components `Pasca
 - Use synthetic data only.
 - Ask when requirements are ambiguous (see open questions in [PRD.md](PRD.md)).
 
+## Known gotchas (verified 2026-11-14)
+- **Playwright `getByRole('status', { name })` never matches our success cards.** Playwright computes an empty accessible name for `role="status"` live regions (verified live: unnamed `getByRole('status')` finds the card + toast region, the named query finds 0, while the ARIA snapshot still shows the text). Assert on the card directly: `page.locator('p.card[role="status"]')` + `toContainText(...)`. The toast region is a `DIV`, the card is a `P`, so the locator is unique.
+- **API login rate limit: 5 logins per 60s per IP.** E2E logs in once per role in `auth.setup.ts` and reuses storageState; never add per-test UI logins or extra API logins in debug scripts right before a run — a 429 fails setup.
+- **VM restarts wipe `/var/lib/postgresql`.** The project Postgres cluster lives at `.pgdata/` in the repo root; run `scripts/db-start.sh` first whenever the DB seems down.
+- **`/tmp` is a 512M tmpfs.** Set `TMPDIR` under the project (e.g. `_bootstrap-logs/tmp`) for Playwright/pytest runs.
+
 ## Don't
 - Don't add dependencies without justification (see RULES §4).
 - Don't call free-tier LLMs with real or client documents.

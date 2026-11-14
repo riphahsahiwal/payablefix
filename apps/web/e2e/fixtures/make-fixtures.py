@@ -1,0 +1,89 @@
+"""Render deterministic E2E fixture PDFs from live seed data.
+
+Reads PO-2026-0001 line 1 (vendor, SKU, PO price, tax rate) and its
+GRN coverage from ap_invoice_dev, then renders N clean-matching
+invoices (RB-100 x10 at PO price) that differ only in invoice number,
+so each has a distinct file hash. Run after `make seed` (globalSetup
+does this). Uses eval/generator._render_pdf so fixtures share the
+extractor's known layout.
+"""
+from __future__ import annotations
+
+import os
+import sys
+from decimal import Decimal
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[4]
+sys.path.insert(0, str(REPO / "eval"))
+sys.path.insert(0, str(REPO / "apps" / "api" / "src"))
+
+from generator import _render_pdf  # noqa: E402
+
+OUT = Path(__file__).resolve().parent
+COUNT = 7
+
+
+def _database_url() -> str:
+    env = REPO / ".env"
+    for line in env.read_text().splitlines():
+        if line.startswith("DATABASE_URL="):
+            return line.split("=", 1)[1].strip()
+    raise RuntimeError("DATABASE_URL not found in root .env")
+
+
+def main() -> int:
+    import psycopg
+
+    with psycopg.connect(_database_url()) as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT v.name, pl.sku, pl.description, pl.qty, pl.unit_price,"
+                " pl.tax_rate, COALESCE(sum(gl.qty_received), 0)"
+                " FROM purchase_orders po"
+                " JOIN vendors v ON v.id = po.vendor_id"
+                " JOIN po_lines pl ON pl.po_id = po.id"
+                " LEFT JOIN goods_receipts g ON g.po_id = po.id"
+                " LEFT JOIN grn_lines gl ON gl.grn_id = g.id"
+                "  AND gl.po_line_id = pl.id"
+                " WHERE po.po_number = 'PO-2026-0001' AND pl.line_no = 1"
+                " GROUP BY v.name, pl.sku, pl.description, pl.qty,"
+                " pl.unit_price, pl.tax_rate"
+            )
+            vendor, sku, desc, po_qty, price, tax_rate, grn_qty = cur.fetchone()
+    qty = min(Decimal("10"), Decimal(str(po_qty)), Decimal(str(grn_qty)))
+    assert qty > 0, "PO-2026-0001 line 1 has no GRN coverage"
+    amount = (qty * Decimal(str(price))).quantize(Decimal("0.01"))
+    tax = (amount * Decimal(str(tax_rate))).quantize(Decimal("0.01"))
+    total = amount + tax
+    for i in range(1, COUNT + 1):
+        case = {
+            "vendor": {"name": vendor},
+            "invoice_number": f"E2E-{1000 + i}",
+            "invoice_date": "2026-11-14",
+            "po_number": "PO-2026-0001",
+            "currency": "PKR",
+            "lines": [
+                {
+                    "sku": sku,
+                    "description": desc,
+                    "qty": str(qty),
+                    "unit_price": str(price),
+                    "amount": str(amount),
+                    "tax_rate": str(tax_rate),
+                }
+            ],
+            "subtotal": str(amount),
+            "tax_total": str(tax),
+            "total": str(total),
+        }
+        _render_pdf(OUT / f"clean-{i}.pdf", case)
+        print(f"clean-{i}.pdf: {case['invoice_number']} {sku} x{qty} @ {price}")
+    # Wrong-type fixture for the error-handling journey.
+    (OUT / "not-an-invoice.exe").write_bytes(b"MZ fake executable, not an invoice\n")
+    print("not-an-invoice.exe written")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
