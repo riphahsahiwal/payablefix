@@ -117,13 +117,26 @@ def _join_split_rows(pages: list[str]) -> list[str]:
 
     OCR often detects a row's first cell (e.g. the SKU) as its own line,
     leaving the rest of the row on the next line. Merge such a pair so
-    the row parser sees one row. Only merges when the first line is a
-    bare token (no "|" and no ":", so never a label line) and the next
-    line contains at least two "|" separators. A row can split across
-    three or more lines (SKU / description / numbers), so the pass
-    repeats to a fixpoint — each merge shortens the page, so it always
-    terminates. Word boxes are untouched — bbox lookup works on the
-    original words.
+    the row parser sees one row. Two shapes are handled:
+
+    - bare token first line: no "|" and no ":", next line has >= 2 "|".
+      EXCEPT a bare line that is exactly "SKU": that is the table
+      header's orphaned first cell (ocr-errors-052), and merging it
+      with the first data row corrupts the row into a header-looking
+      line the parser then skips. Left alone, the lone "SKU" is
+      skipped as the header and the data row parses normally.
+    - trailing-pipe first line: the row is cut mid-cell (e.g.
+      ``MS-PLT MS Plate10mm|71|8500.00|`` with the amount + tax% on
+      the next line ``603500.00 |18%`` — seen on scan-012, where the
+      lost row produced spurious TOTAL_MISMATCH + TAX_MISMATCH).
+      A complete row never ends with "|", so the fragment is
+      unambiguous; the next line must not be a label (no ":") and
+      must start with a digit or contain "|" (a numeric continuation).
+
+    A row can split across three or more lines (SKU / description /
+    numbers), so the pass repeats to a fixpoint — each merge shortens
+    the page, so it always terminates. Word boxes are untouched —
+    bbox lookup works on the original words.
     """
     out: list[str] = []
     for page in pages:
@@ -135,12 +148,20 @@ def _join_split_rows(pages: list[str]) -> list[str]:
             while i < len(lines):
                 line = lines[i]
                 nxt = lines[i + 1] if i + 1 < len(lines) else ""
-                if (
+                bare_token_split = (
                     line.strip()
                     and "|" not in line
                     and ":" not in line
+                    and line.strip().upper() != "SKU"
                     and nxt.count("|") >= 2
-                ):
+                )
+                trailing_pipe_split = (
+                    line.rstrip().endswith("|")
+                    and nxt.strip()
+                    and ":" not in nxt
+                    and (nxt.lstrip()[:1].isdigit() or "|" in nxt)
+                )
+                if bare_token_split or trailing_pipe_split:
                     merged.append(line + " " + nxt)
                     changed = True
                     i += 2

@@ -63,6 +63,10 @@ e2e: ## Playwright E2E journeys (login, upload, exception, approval, reject, aud
 eval: ## Run eval harness over the frozen synthetic set (generates reports)
 	cd $(API) && PYTHONPATH=src $(UV) run python ../../eval/runner.py
 
+eval-rw: ## Real-world eval: generate the variant set + run the harness (OCR/scan/rotation/missing-field cases)
+	cd $(API) && PYTHONPATH=src $(UV) run python ../../eval/generator.py --rw --seed 43 --out ../../eval/datasets/frozen_test_rw
+	cd $(API) && PYTHONPATH=src $(UV) run python ../../eval/runner.py --dataset ../../eval/datasets/frozen_test_rw --out-dir ../../eval/reports/rw
+
 db-migrate: ## Apply pending supabase/migrations to the local apt Postgres (dev + test)
 	@bash scripts/db-migrate.sh
 

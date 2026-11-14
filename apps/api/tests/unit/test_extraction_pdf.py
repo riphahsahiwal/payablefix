@@ -129,3 +129,42 @@ def test_blank_pdf_raises_extraction_error(tmp_path: Path) -> None:
 def test_missing_file_raises(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         extract_invoice_pdf(tmp_path / "does-not-exist.pdf")
+
+
+def test_credit_note_negative_amounts_parse(tmp_path: Path) -> None:
+    """Credit-note amounts carry a minus sign; the parser must keep it.
+
+    Without the sign a credit note parses as a normal invoice and can
+    auto-clear against the PO — a false auto-approval vector.
+    """
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+
+    pdf = tmp_path / "credit.pdf"
+    c = canvas.Canvas(str(pdf), pagesize=A4)
+    c.setFont("Courier", 10)
+    y = 750
+    for row in [
+        "TAX INVOICE",
+        "Vendor: Alpha Steel Ltd",
+        "Invoice Number: AS-1001",
+        "Invoice Date: 2026-10-26",
+        "PO Number: PO-2026-0001",
+        "Currency: PKR",
+        "SKU | Description | Qty | Unit Price | Amount | Tax%",
+        "RB-100 | Rebar 10mm | 10 | -1000.00 | -10000.00 | 18%",
+        "Subtotal: -10000.00",
+        "Tax (18%): -1800.00",
+        "Total: -11800.00",
+    ]:
+        c.drawString(48, y, row)
+        y -= 14
+    c.showPage()
+    c.save()
+    ext = extract_invoice_pdf(pdf)
+    assert ext.total == Decimal("-11800.00")
+    assert ext.subtotal == Decimal("-10000.00")
+    assert ext.tax_total == Decimal("-1800.00")
+    assert len(ext.lines) == 1
+    assert ext.lines[0].unit_price == Decimal("-1000.00")
+    assert ext.lines[0].amount == Decimal("-10000.00")

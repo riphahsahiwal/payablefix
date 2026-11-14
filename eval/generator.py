@@ -276,23 +276,47 @@ def _build_case(rng: random.Random, case_id: str, fault: str) -> dict[str, Any]:
     }
 
 
-def _render_pdf(path: Path, case: dict[str, Any]) -> None:
-    """Render one invoice PDF in the fixed monospace layout."""
+def _render_pdf(
+    path: Path,
+    case: dict[str, Any],
+    layout: dict[str, Any] | None = None,
+) -> None:
+    """Render one invoice PDF in the fixed monospace layout.
+
+    ``layout`` overrides (all optional, defaults = the v1 frozen layout):
+    ``font`` (name, size), ``total_label`` ("Total:" / "Grand Total:" /
+    "Tota1:" for OCR-error cases), ``date_fmt`` ("iso" / "dmy"),
+    ``thousands`` (group amounts with commas), ``skip`` (field names to
+    omit from the page: "po", "tax", "currency"), ``vendor_render`` /
+    ``po_render`` (render a different string than the label — OCR-error
+    cases only; the label stays the truth).
+    """
+    layout = layout or {}
+    font_name, font_size = layout.get("font", ("Courier", 10))
+    total_label = layout.get("total_label", "Total:")
+    date_fmt = layout.get("date_fmt", "iso")
+    thousands = bool(layout.get("thousands", False))
+    skip: set[str] = set(layout.get("skip", ()))
     c = canvas.Canvas(str(path), pagesize=A4)
     _width, height = A4
     x, y = 48, height - 48
     c.setFont("Helvetica-Bold", 16)
     c.drawString(x, y, "TAX INVOICE")
     y -= 28
-    c.setFont("Courier", 10)
+    c.setFont(font_name, font_size)
+    invoice_date = case["invoice_date"]
+    if date_fmt == "dmy":
+        d = date.fromisoformat(invoice_date)
+        invoice_date = f"{d.day:02d}/{d.month:02d}/{d.year}"
     rows = [
-        f"Vendor: {case['vendor']['name']}",
+        f"Vendor: {layout.get('vendor_render', case['vendor']['name'])}",
         f"Invoice Number: {case['invoice_number']}",
-        f"Invoice Date: {case['invoice_date']}",
+        f"Invoice Date: {invoice_date}",
     ]
-    if case["po_number"]:
-        rows.append(f"PO Number: {case['po_number']}")
-    rows.append(f"Currency: {case['currency']}")
+    if case["po_number"] and "po" not in skip:
+        rows.append(f"PO Number: {layout.get('po_render', case['po_number'])}")
+    if "currency" not in skip:
+        rows.append(f"Currency: {case['currency']}")
     for row in rows:
         c.drawString(x, y, row)
         y -= 14
@@ -310,20 +334,38 @@ def _render_pdf(path: Path, case: dict[str, Any]) -> None:
             x,
             y,
             f"{ln['sku']} | {ln['description']} | {qty_s} | "
-            f"{_fmt2(Decimal(ln['unit_price']))} | {_fmt2(Decimal(ln['amount']))} | {rate_s}%",
+            f"{_fmt_amount(Decimal(ln['unit_price']), thousands)} | "
+            f"{_fmt_amount(Decimal(ln['amount']), thousands)} | {rate_s}%",
         )
         y -= 14
     c.drawString(x, y, "-" * 78)
     y -= 18
-    c.drawString(x, y, f"Subtotal: {_fmt2(Decimal(case['subtotal']))}")
-    y -= 14
     c.drawString(
-        x, y, f"Tax (18%): {_fmt2(Decimal(case['tax_total']))}"
+        x, y, f"Subtotal: {_fmt_amount(Decimal(case['subtotal']), thousands)}"
     )
     y -= 14
-    c.drawString(x, y, f"Total: {_fmt2(Decimal(case['total']))}")
+    if "tax" not in skip:
+        c.drawString(
+            x, y, f"Tax (18%): {_fmt_amount(Decimal(case['tax_total']), thousands)}"
+        )
+        y -= 14
+    c.drawString(
+        x, y, f"{total_label} {_fmt_amount(Decimal(case['total']), thousands)}"
+    )
     c.showPage()
     c.save()
+
+
+def _fmt_amount(value: Decimal, thousands: bool) -> str:
+    """2dp amount, optionally with thousand separators."""
+    text = _fmt2(value)
+    if not thousands:
+        return text
+    neg = text.startswith("-")
+    body = text[1:] if neg else text
+    whole, _, frac = body.partition(".")
+    grouped = f"{int(whole):,}"
+    return f"{'-' if neg else ''}{grouped}.{frac}"
 
 
 def generate_dataset(
@@ -400,6 +442,259 @@ def generate_samples(out_dir: Path, count: int = 5, seed: int = DEFAULT_SEED) ->
     return cases
 
 
+def _image_only_pdf(src: Path, dst: Path, dpi: int = 200) -> None:
+    """Re-render a text PDF as image-only (a scan): each page becomes a
+    raster image embedded in a fresh PDF, so the text layer is gone and
+    only OCR can read it."""
+    import pymupdf  # type: ignore[import-untyped]
+
+    doc = pymupdf.open(src)
+    out = pymupdf.open()
+    for page in doc:
+        pix = page.get_pixmap(dpi=dpi)
+        new_page = out.new_page(width=page.rect.width, height=page.rect.height)
+        new_page.insert_image(page.rect, pixmap=pix)
+    out.save(dst)
+    out.close()
+    doc.close()
+
+
+def _rotate_pdf(src: Path, dst: Path, degrees: int = 180) -> None:
+    """Rotate every page of a PDF (a rotated scan/photo)."""
+    import pymupdf  # type: ignore[import-untyped]
+
+    doc = pymupdf.open(src)
+    for page in doc:
+        page.set_rotation((page.rotation + degrees) % 360)
+    doc.save(dst)
+    doc.close()
+
+
+RW_DATASET_VERSION = "frozen_test_rw-v1"
+RW_SEED = 43
+
+# variant -> (count, fault mix, reason policy, render)
+# reason policy: "exact" (predicted must equal expected, as in v1) or
+# "ocr-tolerant" (a faulty case passes if the engine flags the fault,
+# uncertainty, or a lookup failure the misread caused — never a clear;
+# a clean case passes only if it clears or goes to review).
+RW_VARIANTS: tuple[tuple[str, int], ...] = (
+    ("layout-compact", 10),
+    ("scan", 10),
+    ("scan-poor", 10),
+    ("rotated", 6),
+    ("missing-fields", 12),
+    ("ocr-errors", 10),
+    ("credit-note", 6),
+    ("expired-contract", 6),
+    ("currency-mismatch", 6),
+    ("rounding", 8),
+    ("zero-qty", 4),
+    ("partial-grn", 6),
+    ("duplicate-near", 4),
+)
+
+
+def _recompute_totals(case: dict[str, Any]) -> None:
+    """Recompute subtotal/tax/total from the case's lines (after mutation)."""
+    subtotal = _money(sum((Decimal(ln["amount"]) for ln in case["lines"]), Decimal(0)))
+    tax_total = _money2(subtotal * TAX_RATE)
+    total = _money2(subtotal + tax_total)
+    case["subtotal"] = str(subtotal)
+    case["tax_total"] = str(tax_total)
+    case["total"] = str(total)
+
+
+def _negate_case(case: dict[str, Any]) -> None:
+    """Turn a clean case into a credit note (negative amounts)."""
+    for ln in case["lines"]:
+        ln["unit_price"] = str(-Decimal(ln["unit_price"]))
+        ln["amount"] = str(-Decimal(ln["amount"]))
+    _recompute_totals(case)
+
+
+def generate_rw_dataset(
+    out_dir: Path, seed: int = RW_SEED
+) -> list[dict[str, Any]]:
+    """Generate the real-world set: layout/scan/rotation/field variants.
+
+    Same frozen discipline as v1 (seeded RNG, uuid5 ids, labels.json),
+    but the documents are hostile: compact layouts, scans, poor scans,
+    rotations, missing fields, OCR-style misreads, credit notes,
+    expired contracts, currency mismatches, rounding edges, zero-qty
+    lines, partial GRNs, near-duplicates. The gate that matters is the
+    same: false auto-approval must be 0.
+    """
+    rng = random.Random(seed)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    cases: list[dict[str, Any]] = []
+    clean_cases: list[dict[str, Any]] = []
+    n = 0
+    for variant, count in RW_VARIANTS:
+        for _ in range(count):
+            n += 1
+            case_id = f"{variant}-{n:03d}"
+            layout: dict[str, Any] = {}
+            policy = "exact"
+            allow_extraction_failure = False
+            fault = "clean"
+            if variant == "layout-compact":
+                fault = rng.choice(["clean", "price-above-contract"])
+                layout = {
+                    "font": ("Helvetica", 9),
+                    "total_label": "Grand Total:",
+                    "date_fmt": "dmy",
+                    "thousands": True,
+                }
+            elif variant == "scan":
+                fault = rng.choice(["clean", "price-above-contract"])
+                policy = "ocr-tolerant"
+            elif variant == "scan-poor":
+                fault = rng.choice(["clean", "total-mismatch"])
+                policy = "ocr-tolerant"
+            elif variant == "rotated":
+                fault = rng.choice(["clean", "price-above-contract"])
+                policy = "ocr-tolerant"
+                allow_extraction_failure = True
+            elif variant == "missing-fields":
+                fault = rng.choice(["missing-po", "missing-tax", "missing-currency"])
+            elif variant == "ocr-errors":
+                fault = rng.choice(["clean", "price-above-contract"])
+                policy = "ocr-tolerant"
+            elif variant == "credit-note":
+                fault = "clean"
+            elif variant == "expired-contract":
+                fault = "clean"
+            elif variant == "currency-mismatch":
+                fault = "clean"
+            elif variant == "rounding":
+                fault = "clean"
+            elif variant == "zero-qty":
+                fault = "clean"
+            elif variant == "partial-grn":
+                fault = "clean"
+            elif variant == "duplicate-near":
+                fault = "clean"
+
+            # _build_case only knows the v1 faults; RW-only shapes are
+            # applied to a clean base case below.
+            case = _build_case(rng, case_id, fault if fault in FAULTS else "clean")
+            if variant == "missing-fields":
+                if fault == "missing-po":
+                    case["po_number"] = None
+                    case["po"] = None
+                    case["grns"] = []
+                    case["expected_reasons"] = ["PO_NOT_FOUND"]
+                    layout = {"skip": ("po",)}
+                elif fault == "missing-tax":
+                    case["expected_reasons"] = ["LOW_CONFIDENCE_FIELD"]
+                    # The label must not assert a value the page omits:
+                    # field scoring would otherwise penalise the correct
+                    # extraction (tax_total None).
+                    case["tax_total"] = None
+                    layout = {"skip": ("tax",)}
+                else:  # missing-currency
+                    case["expected_reasons"] = ["LOW_CONFIDENCE_FIELD"]
+                    case["currency"] = None
+                    layout = {"skip": ("currency",)}
+            elif variant == "ocr-errors":
+                layout = {
+                    "total_label": "Tota1:",
+                    "po_render": case["po_number"].replace("PO-", "P0-")
+                    if case["po_number"]
+                    else None,
+                    "vendor_render": case["vendor"]["name"].replace("(", "（"),
+                }
+            elif variant == "credit-note":
+                _negate_case(case)
+            elif variant == "expired-contract":
+                for cp in case["contract_prices"]:
+                    cp["valid_to"] = "2025-12-31"
+                if rng.random() < 0.5:
+                    # Price above the (expired) contract price but equal
+                    # to the PO price: the expired price must be ignored.
+                    for ln, pl in zip(case["lines"], case["po"]["lines"]):
+                        unit = _money(Decimal(ln["unit_price"]) * Decimal("1.136"))
+                        ln["unit_price"] = str(unit)
+                        ln["amount"] = str(_money(Decimal(ln["qty"]) * unit))
+                        pl["unit_price"] = str(unit)
+                    _recompute_totals(case)
+            elif variant == "currency-mismatch":
+                case["currency"] = "EUR"
+                case["expected_reasons"] = ["CURRENCY_MISMATCH"]
+            elif variant == "rounding":
+                delta = Decimal("0.01") if rng.random() < 0.5 else Decimal("1.00")
+                case["total"] = str(_money2(Decimal(case["total"]) + delta))
+                case["expected_reasons"] = (
+                    [] if delta == Decimal("0.01") else ["TOTAL_MISMATCH"]
+                )
+            elif variant == "zero-qty":
+                ln = dict(case["lines"][0])
+                ln["qty"] = "0"
+                ln["amount"] = "0"
+                case["lines"] = [ln] + case["lines"][1:]
+                case["po"]["lines"][0]["qty"] = "0"
+                case["grns"][0]["lines"][0]["qty_received"] = "0"
+                _recompute_totals(case)
+            elif variant == "partial-grn":
+                ln = case["lines"][0]
+                po_ln = case["po"]["lines"][0]
+                grn_ln = case["grns"][0]["lines"][0]
+                received = max(Decimal(1), Decimal(ln["qty"]) // 2)
+                ln["qty"] = str(received)
+                ln["amount"] = str(_money(received * Decimal(ln["unit_price"])))
+                grn_ln["qty_received"] = str(received)
+                _recompute_totals(case)
+                # PO qty stays higher: billed qty is within received.
+            elif variant == "duplicate-near":
+                if clean_cases:
+                    original = clean_cases[rng.randrange(len(clean_cases))]
+                    case["vendor"] = dict(original["vendor"])
+                    case["total"] = original["total"]
+                    case["subtotal"] = original["subtotal"]
+                    case["tax_total"] = original["tax_total"]
+                    case["lines"] = [dict(ln) for ln in original["lines"]]
+                    case["po_number"] = original["po_number"]
+                    case["po"] = original["po"]
+                    case["grns"] = original["grns"]
+                    case["contract_prices"] = original["contract_prices"]
+                    case["duplicate_of"] = original["case_id"]
+                    # New invoice number on purpose: the fuzzy duplicate
+                    # rule needs the same number, so this must clear.
+                    case["expected_reasons"] = []
+
+            case["variant"] = variant
+            case["reason_policy"] = policy
+            case["allow_extraction_failure"] = allow_extraction_failure
+            case["file"] = f"{case_id}.pdf"
+            if fault == "clean":
+                clean_cases.append(case)
+            _render_pdf(out_dir / case["file"], case, layout)
+            if variant in ("scan", "scan-poor", "ocr-errors"):
+                dpi = 100 if variant == "scan-poor" else 200
+                scanned = out_dir / f"{case_id}.scan.pdf"
+                _image_only_pdf(out_dir / case["file"], scanned, dpi=dpi)
+                (out_dir / case["file"]).unlink()
+                case["file"] = scanned.name
+            elif variant == "rotated":
+                rotated = out_dir / f"{case_id}.rot.pdf"
+                _rotate_pdf(out_dir / case["file"], rotated, degrees=180)
+                (out_dir / case["file"]).unlink()
+                case["file"] = rotated.name
+            cases.append(case)
+    labels = {
+        "dataset_version": RW_DATASET_VERSION,
+        "seed": seed,
+        "total_cases": len(cases),
+        "variants": {v: sum(1 for c in cases if c["variant"] == v) for v, _ in RW_VARIANTS},
+        "cases": cases,
+    }
+    (out_dir / "labels.json").write_text(
+        json.dumps(labels, indent=2), encoding="utf-8"
+    )
+    return cases
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Generate synthetic invoice datasets.")
     parser.add_argument("--out", type=Path, default=Path("eval/datasets/frozen_test"))
@@ -407,10 +702,15 @@ def main() -> int:
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     parser.add_argument("--samples", action="store_true",
                         help="generate clean sample PDFs instead of the frozen set")
+    parser.add_argument("--rw", action="store_true",
+                        help="generate the real-world variant set instead")
     args = parser.parse_args()
     if args.samples:
         cases = generate_samples(args.out, seed=args.seed)
         print(f"generated {len(cases)} sample PDFs in {args.out}")
+    elif args.rw:
+        cases = generate_rw_dataset(args.out, seed=args.seed)
+        print(f"generated {len(cases)} real-world cases in {args.out}")
     else:
         cases = generate_dataset(args.out, total=args.total, seed=args.seed)
         print(f"generated {len(cases)} frozen cases in {args.out}")

@@ -46,7 +46,7 @@ _DATE_DMY = re.compile(r"(\d{2})/(\d{2})/(\d{4})")
 _DATE_LABEL = re.compile(r"Date\s*:", re.IGNORECASE)
 _CURRENCY_LABEL = re.compile(r"Currency\s*:\s*([A-Za-z]{3})\b", re.IGNORECASE)
 _CURRENCY_ANY = re.compile(r"\b(PKR|USD|EUR|GBP|AED|INR)\b")
-_AMOUNT = r"([\d,]+(?:\.\d{1,4})?)"
+_AMOUNT = r"(-?[\d,]+(?:\.\d{1,4})?)"
 _SUBTOTAL = re.compile(r"^Subtotal\s*:\s*" + _AMOUNT, re.IGNORECASE)
 # OCR-tolerant label variants: lowercase L read as digit 1 ("Tota1").
 # Used only when the strict label finds nothing; see the GUESSED
@@ -60,7 +60,7 @@ _TABLE_END = re.compile(
     r"^(Subtotal|Tax|Total|Grand\s+Total|Amount\s+Due|Balance)\b", re.IGNORECASE
 )
 _LINE_WS = re.compile(
-    r"^(\S+)\s+(.+?)\s+([\d,]+(?:\.\d+)?)\s+([\d,]+\.\d{2})\s+([\d,]+\.\d{2})"
+    r"^(-?\S+)\s+(.+?)\s+(-?[\d,]+(?:\.\d+)?)\s+(-?[\d,]+\.\d{2})\s+(-?[\d,]+\.\d{2})"
     r"(?:\s+(\d+(?:\.\d+)?)\s*%?)?\s*$"
 )
 _COMPANY_SUFFIX = re.compile(

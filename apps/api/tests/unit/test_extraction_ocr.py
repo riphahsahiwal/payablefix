@@ -288,6 +288,85 @@ def test_join_split_rows_merges_bare_sku_with_pipe_continuation() -> None:
     assert "Vendor:Office Depot PK" in pages[0]
 
 
+def test_join_split_rows_merges_trailing_pipe_fragment() -> None:
+    """A row cut mid-cell ends with "|" and its amount + tax% land on
+    the next line (scan-012: MS-PLT row split as
+    ``MS-PLT MS Plate10mm|71|8500.00|`` / ``603500.00 |18%``). The
+    pair is re-joined; label lines and complete rows are untouched."""
+    from ap_invoice.extraction.ocr import _join_split_rows
+
+    pages = _join_split_rows(
+        [
+            (
+                "TAX INVOICE\nVendor:Alpha Steel Ltd\n"
+                "SKU | Description | Qty | Unit Price | Amount | Tax%\n"
+                "MS-PLT MS Plate10mm|71|8500.00|\n"
+                "603500.00 |18%\n"
+                "RB-16MM |Rebar 16mm | 157 |13500.00 | 2119500.00 | 18%\n"
+                "Subtotal:2723000.00\nTotal: 3213140.00"
+            )
+        ]
+    )
+    assert "MS-PLT MS Plate10mm|71|8500.00| 603500.00 |18%" in pages[0]
+    assert "Subtotal:2723000.00" in pages[0]
+    assert "RB-16MM |Rebar 16mm | 157 |13500.00 | 2119500.00 | 18%" in pages[0]
+
+
+def test_join_split_rows_leaves_bare_sku_header_alone() -> None:
+    """A bare "SKU" line is the table header's orphaned first cell, not
+    a data row's SKU (ocr-errors-052: merging it with the first data
+    row made the row look like a header, so the parser skipped it and
+    the invoice lost a line). It stays separate; the data rows parse."""
+    from ap_invoice.extraction.ocr import _join_split_rows
+
+    pages = _join_split_rows(
+        [
+            (
+                "TAX INVOICE\nVendor:Office Depot PK\n"
+                "SKU\n"
+                "PAP-A4 Paper A4 ream | 73 | 950.00 | 69350.00 | 18%\n"
+                "CHR-EX Chair executive | 72 | 38000.00 | 2736000.00 | 18%\n"
+                "Subtotal:2805350.00\nTotal: 3310313.00"
+            )
+        ]
+    )
+    assert "SKU PAP-A4" not in pages[0]
+    assert "PAP-A4 Paper A4 ream | 73 | 950.00 | 69350.00 | 18%" in pages[0]
+
+    from ap_invoice.extraction._parse import parse_invoice_text
+
+    ext = parse_invoice_text(pages, [[]], method="ocr")
+    assert len(ext.lines) == 2
+    assert ext.lines[0].sku == "PAP-A4"
+    assert ext.lines[1].sku == "CHR-EX"
+
+
+def test_ocr_split_row_parses_after_trailing_pipe_join() -> None:
+    """End to end for the scan-012 shape: after the join, both rows
+    parse and the line subtotal reconciles with the header."""
+    from ap_invoice.extraction._parse import parse_invoice_text
+
+    pages = [
+        (
+            "TAX INVOICE\nVendor:Alpha Steel Ltd\nInvoice Number:AS-4376\n"
+            "Invoice Date:2026-11-13\nPO Number:PO-2026-7629\nCurrency:PKR\n"
+            "SKU | Description | Qty | Unit Price | Amount | Tax%\n"
+            "MS-PLT MS Plate10mm|71|8500.00|\n"
+            "603500.00 |18%\n"
+            "RB-16MM |Rebar 16mm | 157 |13500.00 | 2119500.00 | 18%\n"
+            "Subtotal:2723000.00\nTax (18%):490140.00\nTotal: 3213140.00"
+        )
+    ]
+    from ap_invoice.extraction.ocr import _join_split_rows
+
+    ext = parse_invoice_text(_join_split_rows(pages), [[]], method="ocr")
+    assert len(ext.lines) == 2
+    assert ext.lines[0].sku == "MS-PLT"
+    assert ext.lines[0].qty == 71
+    assert ext.lines[0].amount == Decimal("603500.00")
+    assert ext.lines[1].sku == "RB-16MM"
+
+
 def test_ocr_row_with_merged_sku_cell_parses() -> None:
     """The 5-part '%' row variant: SKU+description merged in the first
     cell, tax rate last — parses to the right SKU, qty and amounts."""
