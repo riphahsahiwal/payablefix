@@ -1,0 +1,39 @@
+[project]
+name = "ap-invoice-api"
+version = "0.1.0"
+description = "AP Invoice Exception Agent — FastAPI backend (scaffold, Phase 0)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn>=0.30",
+  "pydantic>=2.9",
+  "pydantic-settings>=2.6",
+  "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.3",
+  "pytest-asyncio>=0.24",
+  "ruff>=0.6",
+  "mypy>=1.11",
+]
+
+[tool.uv]
+package = false
+# Note (2026-11-14): package = false is deliberate. uv's isolated editable
+# build could not fetch hatchling in this VM, so the API is run/tested with
+# PYTHONPATH=src instead of an editable install. See docs/agent-setup-report.md.
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+pythonpath = ["src"]

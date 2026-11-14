@@ -1,0 +1,37 @@
+# Dependencies / build output
+node_modules/
+.pnp
+.pnp.*
+apps/web/.next/
+apps/web/out/
+apps/api/.venv/
+apps/api/__pycache__/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+
+# Environment & secrets — never commit real values
+.env
+.env.*
+!.env.example
+!.env.test.example
+*.pem
+*.key
+
+# Supabase local state (config + migrations ARE tracked)
+supabase/.branches/
+supabase/.temp/
+supabase/.supabase/
+
+# Bootstrap working logs (the report in docs/ IS tracked)
+_bootstrap-logs/
+
+# OS / editor
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/
