@@ -72,23 +72,24 @@
 | F11 Dashboard | in progress | Frontend agent | Phase 2 |
 
 ## Currently active task
-Phase 5 (PayableFix Controlled Pilot Launch) — technical work
-COMPLETE 2026-11-15 ~23:05 PKT; founder decision report delivered
-(`docs/phase5-founder-decision-report-2026-11-15.md`). Audit fixes
-done (membership template now targets the seeded "PayableFix Pilot"
-tenant; env validator covers storage vars; checklist + deploy-values
-updated); security re-verified (replacement PAT in use, secret scan
-clean); deployment readiness re-verified live (6 migrations, FORCE
-RLS 20, counts 22/66/0/21, audit chain PASS); 4 operational docs
-written and corrected; final verification green (lint 0; API 252/2;
-web 45; build 0; eval v1 PASS; eval-rw gates PASS with overbilling
-recall 0.5833 on scans — measured, not gated, OCR stays not
-production-ready; E2E 32). **Correction: Supabase free tier has NO
-automatic backups** (daily backups are Pro $25/mo) — backup is
-manual dumps; RPO is "since the last manual dump". **Awaiting
-founder decisions** — pilot user list, revoke the chat-exposed PAT,
-backup decision, deploy approval (Render + Vercel), RTO/RPO
-targets, real screen-reader walkthrough before opening. Nothing
+Founder Launch Execution Plan DELIVERED 2026-11-15 ~23:55 PKT
+(`docs/FOUNDER-LAUNCH-PLAN.md`) — the single execution document
+for the pilot, consolidating the Phase 5 decision report, the
+onboarding guide, the backup/restore procedure, the screen-reader
+checklist, and the rollback/incident-response document, with a
+VERIFIED / NEEDS MY ACTION / NOT READY separation. Fresh
+readiness recheck tonight: replacement credential works, 6 hosted
+migrations, FORCE RLS 20, counts 22/66/0/21, bucket private, JWKS
+ES256, secret scan clean, tree clean at `b3ab483`. **New blocker
+found: the repo has no remote** (36 local-only commits) — the
+Render blueprint and Vercel import cannot run until the founder
+approves a private GitHub repo (recommended) or the
+image + CLI path. **Vercel verdict: Hobby is NOT appropriate for
+this commercial pilot** (fair-use guidelines); Pro $20/month
+recommended. **Waiting on founder decisions** — pilot user list,
+revoke the chat-exposed PAT, backup decision, Vercel plan, deploy
+approval incl. the code path, RTO/RPO targets (recommended RPO ≤
+one session, RTO 4 h), screen-reader walkthrough. Nothing
 deployed, no real data, no ERP connections. After the founder
 actions: filled membership SQL, deploy support, hosted smoke test
 (incl. the mandatory 6-item login checklist) + backup drill, then

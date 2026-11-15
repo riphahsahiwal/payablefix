@@ -21,15 +21,19 @@ runs on synthetic data only, with the mock ERP adapter and no LLM.
    11 new tests. Security finding H closed; observability
    finding 1 implemented.
 4. **Accessibility checks complete** — screen-reader tree audit
-   (8 tests), Tab order, 200% zoom and 320px reflow (4 tests):
-   13/13 pass. Four real reflow defects fixed (scrolling tables,
-   `.main` width, grid `min-width: 0`, breaking file hashes).
+   (8 tests), Tab order, 200% zoom and 320px reflow (4 tests),
+   axe (4 tests): 16 automated checks pass. Four real reflow
+   defects fixed (scrolling tables, `.main` width, grid
+   `min-width: 0`, breaking file hashes). (Earlier text said
+   13/13 — a counting error; the axe spec holds 4 tests, not 5.)
    One remainder is founder-side: a real NVDA/VoiceOver
    walkthrough (decision 9 below).
 5. **Hosted validation script ready** —
    `scripts/validate-hosted-supabase.sh` (check-only + apply
-   modes, localhost guard, migration-list drift check). It has
-   not run against a real project yet — see decision 1.
+   modes, localhost guard, migration-list drift check). It was
+   superseded for hosted work (direct psql is proxy-blocked; all
+   hosted DB work goes through the Management API SQL endpoint)
+   — see decision 1, DONE in Phase 4.
 
 ## Final validation (item 6 — complete 2026-11-15 ~17:20 PKT)
 
@@ -61,6 +65,14 @@ The one standing failure (the Tesseract reason gate) is a reason
 to keep OCR out of the pilot, not a reason to hold the pilot —
 the pilot is text-layer-only by design.
 
+Update 2026-11-15 (Phase 5 re-validation, same tree): lint exit 0;
+API **252 passed, 2 skipped**; web 45; build 0; eval v1 all gates
+pass; eval-rw re-run under Tesseract — gates PASS (false
+auto-approval 0.0, reason checks pass), overbilling recall 0.5833
+on scans (measured, not gated — the recall differs from the 0.75
+above because the dataset is regenerated per run; the gate
+semantics are unchanged and no gate was loosened); E2E 32 passed.
+
 ## Decisions the founder must make
 
 Every decision lists the options, the cost and a recommendation.
@@ -70,6 +82,15 @@ Update 2026-11-15 (Phase 5): decisions 1 and 6 are DONE (see below).
 Still open: 2 (pilot users), 3 (RTO/RPO), 9 (screen-reader
 walkthrough), 10 (deploy approval). Decisions 4, 5, 7, 8 are later
 rounds or "leave it" — no action needed to open the pilot.
+
+Update 2026-11-15 ~23:55 (launch plan): decision 3 rewritten for
+the free-tier truth (no automatic backups on free — the old
+"daily backups / RPO ≤ 24 h" text was wrong); decision 9 count
+corrected (16 automated checks, not 13); decision 11 added
+(Vercel Hobby vs Pro — Hobby is not appropriate for a commercial
+pilot); decision 10 gains the repo prerequisite (no remote —
+see launch plan `docs/FOUNDER-LAUNCH-PLAN.md` §4.1). The launch
+plan is now the single execution document for the pilot.
 
 ### 1. Hosted Supabase project + access — DONE 2026-11-15 (Phase 4)
 - Project `ap-invoice-pilot` created (ref `aizmwpvdherbyuznpzur`,
@@ -86,7 +107,8 @@ rounds or "leave it" — no action needed to open the pilot.
   emails, their roles (clerk / approver), and each approver's
   approval limit. The template (`scripts/pilot-users.template.sql`)
   invents nothing and refuses to run unfilled; the demo accounts
-  (`demo1234`) are deleted from the hosted DB.
+  (`demo1234`) were never created on hosted and must never be
+  recreated there.
 - **Options:** any list the founder names; limits in the same
   currency as the seed data (PKR). A starting point, not a
   decision: one clerk, one approver, limit 500,000 (the demo
@@ -98,15 +120,24 @@ rounds or "leave it" — no action needed to open the pilot.
 
 ### 3. RTO / RPO targets for pilot backups
 - **What:** how much data loss and downtime the pilot tolerates.
-  Measured local numbers: restore ~5 s, restore + verify ~8 s
-  at dev size; the scheduled backup runs daily at 02:00, so the
-  worst-case loss is one day's pilot activity (RPO ≤ 24 h).
-- **Options:** (a) accept daily backups (RPO ≤ 24 h, RTO minutes);
-  (b) add the hosted Supabase daily backups on top (same RPO,
-  second copy).
-- **Cost:** $0.
-- **Recommendation:** (b) — the Supabase backup is a dashboard
-  toggle, and the local script is already written and verified.
+- **CORRECTED 2026-11-15 (Phase 5 + launch plan): the Supabase
+  free tier has NO automatic backups** — daily backups with
+  7-day retention are Pro ($25/month). The earlier text below
+  ("scheduled backup daily at 02:00", "RPO ≤ 24 h", "add the
+  hosted Supabase daily backups") was wrong and is superseded.
+  The local scheduled script covers local Postgres only. On
+  free, RPO is "since the last manual dump" and the restore is a
+  manual `pg_dump` + bucket copy (procedure:
+  `docs/pilot-backup-restore.md`, launch plan §3). Measured
+  local numbers: restore ~5 s, restore + verify ~8 s at dev
+  size; the hosted restore time is whatever the drill measures.
+- **Options:** (a) manual dumps after every pilot session
+  (RPO ≤ one session, RTO 4 h recommended — see launch plan
+  §5), $0; (b) Supabase Pro $25/month (daily automated backups,
+  RPO ≤ 24 h, no 7-day pausing).
+- **Cost:** (a) $0; (b) $25/month.
+- **Recommendation:** (a) to start, (b) before the pilot holds
+  any decision you cannot afford to re-enter.
 
 ### 4. OCR host (later round — NOT needed to open the pilot)
 - **What:** where Tesseract runs if a later pilot round enables
@@ -164,7 +195,9 @@ rounds or "leave it" — no action needed to open the pilot.
 - **What:** a human pass with a real screen reader before the
   pilot opens. No screen reader exists on the agent's VM, so
   this cannot be done here; the automated tree/Tab/axe checks
-  (13/13) are done.
+  (16 total: 8 screen-reader tree, 4 zoom/reflow, 4 axe) are
+  done. (Earlier text said 13/13 — a counting error; the files
+  hold 4 axe tests, not 5, since Phase 2 P4.)
 - **Options:** (a) founder (or a pilot user) walks the login,
   invoices and exceptions pages with NVDA/VoiceOver and reports
   anything that does not read well; (b) open the pilot without
@@ -176,25 +209,58 @@ rounds or "leave it" — no action needed to open the pilot.
 ### 10. Deploy approval for the pilot
 - **What:** the go-ahead to apply the Render blueprint and the
   Vercel deployment and open the pilot to the named users.
+  **Prerequisite found in the launch-plan recheck: the repo has
+  no remote** (36 local-only commits). The blueprint cannot be
+  applied and the Vercel project cannot be imported until the
+  code has a path to the platforms — either (a) a private GitHub
+  repo the local history is pushed to once (recommended; pushing
+  needs your explicit approval and the repo must be private), or
+  (b) a prebuilt image + CLI deploy (no GitHub). Approving the
+  deploy means approving (a) or (b) as well.
 - **Options:** approve, approve with conditions (e.g. only
   after decisions 1–3 are settled), or hold.
-- **Cost:** $0.
+- **Cost:** $0 (plus the Vercel plan decision, item 11).
 - **Recommendation:** approve once decisions 1–3 are settled
   and the item-6 validation numbers above are green — the
   launch itself is then a dashboard action plus the smoke test.
 
-## Exact remaining actions, in order (updated 2026-11-15, Phase 5)
+### 11. Vercel plan — Hobby vs Pro (NEW, launch plan 2026-11-15)
+- **What:** which Vercel plan hosts the pilot web. Verified
+  against Vercel's fair-use guidelines (launch plan §7): Hobby
+  is personal, non-commercial use only — "Hobby teams are
+  restricted to non-commercial personal use only. All commercial
+  usage of the platform requires either a Pro or Enterprise
+  plan." PayableFix is a commercial product, so Hobby is not
+  appropriate. Staying on Hobby risks Vercel pausing the
+  deployment for commercial use.
+- **Options:** (a) Pro — $20/month platform fee, 1 deploying
+  seat + $20 usage credit, commercial use allowed; expected
+  pilot cost is the $20 fee alone (usage sits inside the
+  credit); (b) Hobby — $0, accepting the terms risk knowingly.
+- **Cost:** (a) $20/month; (b) $0.
+- **Recommendation:** (a) Pro. It is the only terms-compliant
+  option and the cheapest paid line in the launch.
+
+## Exact remaining actions, in order (updated 2026-11-15, launch plan)
 
 **Founder:**
 1. Decide 2 (pilot users + limits) — the one input that unblocks
-   account creation. Then decide 3 (RTO/RPO).
+   account creation. Then decide 3 (RTO/RPO — launch plan §5
+   recommends RPO ≤ one session, RTO 4 h).
 2. Revoke the chat-exposed PAT (dashboard > Access Tokens). A fresh
-   token is already connected and verified.
-3. Decide 9 (screen-reader walkthrough — founder or pilot user,
-   before opening).
+   token is already connected and verified (re-verified 2026-11-15
+   ~23:55).
+3. Decide 11 (Vercel plan — Pro $20/month recommended; Hobby is
+   not appropriate for a commercial pilot).
 4. Decide 10 (deploy approval) once the validation numbers are green
    — see the Phase 5 founder decision report
-   (`docs/phase5-founder-decision-report-2026-11-15.md`).
+   (`docs/phase5-founder-decision-report-2026-11-15.md`) and the
+   launch plan (`docs/FOUNDER-LAUNCH-PLAN.md`). The approval
+   covers the code path too (§4.1): private GitHub repo
+   (recommended) or prebuilt image + CLI — the repo currently has
+   no remote.
+5. Decide 9 (screen-reader walkthrough — founder or pilot user,
+   before opening).
 
 **Agent (after the pilot user list):**
 1. Run the corrected `scripts/pilot-users.template.sql` (filled copy)

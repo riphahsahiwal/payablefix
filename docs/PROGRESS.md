@@ -3,6 +3,59 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-15 ~23:55 PKT — Founder Launch Execution Plan delivered; waiting on founder decisions (no deploy)
+
+At the founder's order, Phase 5 was consolidated into a single
+execution plan: `docs/FOUNDER-LAUNCH-PLAN.md`. It covers pilot
+accounts, credential security, free-tier manual backups, Render +
+Vercel deployment (prepare only), RTO/RPO recommendations, the
+screen-reader walkthrough, the Vercel licensing verdict, and a
+fresh final-readiness recheck — with a VERIFIED / NEEDS MY ACTION
+/ NOT READY separation. Nothing deployed, nothing paid for, no
+push. The plan is the live document; the Phase 5 decision report
+stands as the record of what was verified then.
+
+**Fresh recheck tonight (~23:55):** replacement credential works
+(project read 200, ACTIVE_HEALTHY); 6 hosted migrations applied
+(auth stub excluded); app role non-superuser/no-bypass; FORCE RLS
+20; DELETE grants exactly {exceptions, invoice_lines,
+match_results}; counts 22/66/0/21; bucket `invoice-originals`
+private; JWKS answers (ES256); secret scan clean (no tokens, no
+long JWTs in tracked files; `.env` ignored); tree clean at
+`b3ab483`. Two check-script mistakes found and fixed (not product
+bugs): the hosted migration table records `filename`, not
+`migration_name`; the JWKS fetch needs retries (proxy truncates
+responses).
+
+**New blocker found in the recheck: the repo has no remote**
+(36 local-only commits). Render Blueprints and Vercel imports
+deploy from a connected Git repo, and there is none — the
+blueprint cannot be applied until the founder approves either
+(a) a private GitHub repo the history is pushed to once
+(recommended), or (b) a prebuilt-image + CLI deploy. The launch
+plan §4.1 carries this; decision 10 now includes it.
+
+**Vercel verdict (verified against Vercel's fair-use guidelines
+via multiple Nov 2026 pricing reviews quoting Vercel's own
+docs): Hobby is NOT appropriate for this commercial pilot**
+("Hobby teams are restricted to non-commercial personal use
+only"). Pro is $20/month (1 seat + $20 credit); recommended
+pilot cost is $20/month flat. New checklist decision 11.
+
+**Checklist updates:** decision 3 rewritten (no automatic
+backups on free — the old "daily backups / RPO ≤ 24 h" text was
+wrong); decision 9 count corrected (16 automated a11y checks,
+not 13); decision 10 gains the repo prerequisite; decision 11
+added.
+
+**Founder decisions outstanding (priority order):** (1) pilot
+user list; (2) revoke the chat-exposed PAT; (3) backup decision
+(manual dumps vs Pro); (4) Vercel plan (Pro recommended);
+(5) deploy approval incl. the code path; (6) RTO/RPO targets
+(recommended RPO ≤ one session, RTO 4 h); (7) screen-reader
+walkthrough. Waiting on the founder — no further work until
+decisions land.
+
 ## 2026-11-15 ~23:05 PKT — Phase 5: PayableFix Controlled Pilot Launch — technical work COMPLETE; founder decision report delivered, six founder actions outstanding
 
 Phase 5 order (founder, 19:50 PKT): audit, founder onboarding prep,
