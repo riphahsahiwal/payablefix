@@ -81,7 +81,7 @@ test('200% zoom (640px): dashboard, invoices and exceptions', async ({ browser }
 test('200% zoom (640px): invoice detail', async ({ browser }) => {
   const { ctx, page } = await pageAsZoom(browser, 'clerk', 640);
   try {
-    await uploadInvoice(page, 'clean-4.pdf');
+    await uploadInvoice(page, 'clean-10.pdf');
     await expectZoomOk(page, 'invoice detail @640');
     await expect(page.getByRole('button', { name: /correct fields/i })).toBeVisible();
   } finally {
@@ -112,10 +112,11 @@ test('reflow (320px): dashboard, invoices, exceptions and invoice detail', async
     await page.goto('/exceptions');
     await expectZoomOk(page, 'exceptions @320');
     // The invoice detail page carries the widest tables (7-column lines).
-    // clean-5.pdf: the 640px invoice-detail test in this file already
-    // uploads clean-4.pdf, and a second upload of the same file in the
-    // same run is a duplicate (409, no navigation).
-    await uploadInvoice(page, 'clean-5.pdf');
+    // clean-11.pdf: every fixture may be uploaded only once per run —
+    // a second upload of the same file is a duplicate (409, no
+    // navigation). clean-1..clean-7 are taken by the older specs and
+    // clean-8/9 by screen-reader.spec.ts, so this file uses clean-10/11.
+    await uploadInvoice(page, 'clean-11.pdf');
     await expectZoomOk(page, 'invoice detail @320');
   } finally {
     await ctx.close();

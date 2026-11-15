@@ -74,9 +74,20 @@ export async function openExceptionFromInvoice(page: Page, reason: string) {
   // correction the match table re-renders first and the Exceptions
   // list a beat later, and clicking a link that React Query is about
   // to replace can land on a detached node with no navigation.
-  await expect(
-    page.getByRole('link', { name: reason }).first(),
-  ).toBeVisible();
-  await page.getByRole('link', { name: reason }).first().click();
-  await expect(page).toHaveURL(/\/exceptions\/[0-9a-f-]+/);
+  const link = page.getByRole('link', { name: reason }).first();
+  await expect(link).toBeVisible();
+  // Retry the click: the list can re-render between the visibility
+  // check and the click, swallowing it (audit.spec failed this way
+  // once — the click landed, the URL never changed, no error). Each
+  // attempt re-resolves the link, so a replaced node is re-found.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await link.click();
+    try {
+      await page.waitForURL(/\/exceptions\/[0-9a-f-]+/, { timeout: 5000 });
+      return;
+    } catch {
+      await expect(link).toBeVisible();
+    }
+  }
+  await expect(page).toHaveURL(/\/exceptions\/[0-9a-f-]+/, { timeout: 10000 });
 }

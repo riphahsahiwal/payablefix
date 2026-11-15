@@ -50,7 +50,7 @@
 
 **Phase 4-5: harden & publish**
 - [x] (done 2026-11-15) Frozen-set eval report + failure gallery — v1 (200 cases): all gates pass, field F1 1.0, duplicate recall 1.0, overbilling recall 1.0, FAA 0.0. Real-world set `frozen_test_rw-v1` (98 cases): all measured gates pass, field F1 1.0, line accuracy 0.9271, FAA 0.0. Reports in eval/reports/ + eval/reports/rw/.
-- [x] (done 2026-11-15) Security test suite, axe + manual a11y pass — security suite done: RLS 5/5, SoD, approval limit, idempotent replay, audit tamper, prompt-injection (unit + integration), magic-byte validation, RBAC on upload/post/file, login rate limit per IP + per account, JWT startup guard (tests/integration/test_security.py, 9 tests; tests/unit/test_config.py, 4 tests; all green). Axe a11y 0 critical on dashboard + invoices (Playwright E2E, 2026-11-14); manual a11y pass still open.
+- [x] (done 2026-11-15) Security test suite, axe + manual a11y pass — security suite done: RLS 5/5, SoD, approval limit, idempotent replay, audit tamper, prompt-injection (unit + integration), magic-byte validation, RBAC on upload/post/file, login rate limit per IP + per account, JWT startup guard (tests/integration/test_security.py, 9 tests; tests/unit/test_config.py, 4 tests; all green). Axe a11y 0 critical on dashboard + invoices (Playwright E2E, 2026-11-14); manual a11y pass done Phase 2 (2 findings fixed); Phase 3 added screen-reader tree/Tab-order checks (8 tests), 200% zoom + 320px reflow (4 tests) — 13/13 pass, 4 real reflow defects fixed. A real NVDA/VoiceOver walkthrough is still founder-side.
 - [x] (done 2026-11-15) Backup/restore drill — `scripts/backup-drill.sh` PASSED 2026-11-15: 21 tables counts matched, 7 stored documents hash-verified, audit chain intact (109 events). Runbook: docs/backup-restore.md.
 - [x] (done 2026-11-15) Product hardening (founder order) — correction interface complete (PO/lines/fields + audit + re-match), cumulative PO/GRN matching (engine 0.4.0), OCR comparison (Tesseract beats RapidOCR on the frozen scans; wired as an option; production readiness NOT claimed), concurrency/idempotency tests (7, incl. 2 real fixes), security review (docs/security-review.md), pilot prep (docs/pilot-prep.md; nothing deployed). Validation re-run green: API 174 passed/1 skipped, E2E 18/18, evals pass, build exits 0. Full write-up: docs/hardening-report-2026-11-15.md.
 - [ ] (todo) Deploy demo, record 2-minute video, write case study
@@ -72,24 +72,25 @@
 | F11 Dashboard | in progress | Frontend agent | Phase 2 |
 
 ## Currently active task
-Phase 2 production-readiness work COMPLETE 2026-11-15 ~15:55 PKT
-(priorities 1–5 + final validation; report
-`docs/phase2-report-2026-11-15.md` written). Final validation:
-lint exit 0; API 218 passed / 1 skipped; web 30 passed; eval v1
-all gates pass; eval-rw under Tesseract: FAA 0.0, overbilling
-recall 0.75, `reason_checks_pass` gate FAILED (1 false-positive
-TAX_MISMATCH + 2 vendor misreads — safe direction, gate not
-loosened, OCR stays not production-ready); E2E 20 passed;
-`pnpm build` exit 0. **Awaiting founder decisions** — pilot user
-list + approval limits, RTO/RPO targets, deploy approval, real
-documents for the OCR eval set, the `render.yaml` APP_ENV fix, a
-live Supabase project + keys, web login wiring to Supabase Auth.
-Closed in Phase 2: RLS app-role + FORCE RLS (was a founder
-decision), Supabase Auth vs JWT stub (Supabase Auth implemented),
-manual accessibility pass (done, 2 findings fixed). Nothing
-deployed, no real data, no ERP connections. Next engineering work
-starts only on the founder's call (interviews for Phase 0 remain
-the open M0 item). Living progress: [docs/PROGRESS.md](docs/PROGRESS.md).
+Phase 3 pilot-blocker work COMPLETE 2026-11-15 ~17:20 PKT (items
+1–4 + final validation; report in `docs/PROGRESS.md`, checklist in
+`docs/founder-approval-checklist.md`). Final validation: lint exit
+0; API 232 passed / 1 skipped; web 45 passed; eval v1 all gates
+pass; eval-rw under Tesseract: FAA 0.0, overbilling recall 0.75,
+`reason_checks_pass` gate FAILED (same 3 false positives as Phase
+2 — safe direction, gate not loosened, OCR stays not
+production-ready); E2E 32 passed; `pnpm build` exit 0. Closed in
+Phase 3: web login on Supabase Auth (code + tests; live verification
+owed), `render.yaml` APP_ENV fix, structured application logging,
+screen-reader/Tab/200%-zoom/reflow checks (13/13, 4 real reflow
+defects fixed). **Awaiting founder decisions** — live Supabase
+project + access (blocks hosted validation), pilot users/limits,
+RTO/RPO targets, deploy approval, real documents for the OCR eval
+set, file storage, Phase 0 interviews, screen-reader walkthrough.
+Nothing deployed, no real data, no ERP connections. Next
+engineering work starts only on the founder's call (interviews for
+Phase 0 remain the open M0 item). Living progress:
+[docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Blockers & dependencies
 - Access to 1-3 real design partners/accountant (not yet confirmed).
@@ -100,10 +101,10 @@ the open M0 item). Living progress: [docs/PROGRESS.md](docs/PROGRESS.md).
 - RESOLVED 2026-11-15 (Phase 2 P3): Docker image build-verified via buildah; plain `docker build`/`run` cannot execute on this VM (sandbox blocks setns(2)) — Render builds/runs containers normally, so this does not block deployment.
 
 ## Next steps (3-5)
-1. Founder decisions (see `docs/phase2-report-2026-11-15.md`):
-   pilot users/limits, RTO/RPO, deploy approval, real documents
-   for the OCR eval set, `render.yaml` APP_ENV fix, live Supabase
-   project + keys, web login wiring to Supabase Auth.
+1. Founder decisions (see `docs/founder-approval-checklist.md`):
+   live Supabase project + access, pilot users/limits, RTO/RPO,
+   deploy approval, real documents for the OCR eval set, file
+   storage, Phase 0 interviews, screen-reader walkthrough.
 2. On approval: run the 9 pilot steps in docs/pilot-prep.md in order
    (hosted Supabase without the auth-stub migration → app role +
    FORCE RLS → Supabase Auth → Render blueprint with APP_ENV fixed
@@ -114,8 +115,9 @@ the open M0 item). Living progress: [docs/PROGRESS.md](docs/PROGRESS.md).
 4. Real-document OCR eval (`eval/run_real_docs.py`) on
    founder-approved documents only — overbilling recall ≥ 0.95 on
    real documents is the gate for any production OCR claim.
-5. Recommended follow-up (not blocking): application logging in
-   `main.py` (see `docs/observability-review.md`).
+5. ~~Recommended follow-up: application logging in `main.py`~~ —
+   DONE in Phase 3 item 3 (structured JSON logging, 11 tests;
+   see `docs/security-review.md` finding H).
 
 ## Risks
 | Risk | Likelihood | Impact | Mitigation |
@@ -127,6 +129,7 @@ the open M0 item). Living progress: [docs/PROGRESS.md](docs/PROGRESS.md).
 | Over-claiming accuracy | Low | High | Publish dataset, splits, failure cases |
 
 ## Recently completed
+- 2026-11-15: Phase 3 pilot-blocker work complete (items 1–4 + final validation): web login on Supabase Auth (15 Vitest tests; live verification owed); `render.yaml` APP_ENV `pilot` + `prod` hosted alias (security finding G closed); structured JSON logging with request IDs (11 tests; finding H closed, observability finding 1 done); screen-reader/Tab/zoom/reflow checks (13/13, 4 real defects fixed). Final validation: lint 0; API 232 passed / 1 skipped; web 45; eval v1 all gates pass; eval-rw Tesseract FAA 0.0, overbilling recall 0.75, reason gate FAILED (same 3 false positives as Phase 2 — documented, not loosened); E2E 32 passed (first full run 28/32 on fixture re-upload duplicates — fixed by extending the generator to 11 files — then 31/32 on a flaky swallowed click — fixed with a retry loop — then 32/32); `pnpm build` 0. Commits `4616a53`, `dc57a0b`, `815cede`, `9ed35cc` (+ this batch). Approval checklist: `docs/founder-approval-checklist.md`. Item 5 (hosted validation) is blocked on founder access.
 - 2026-11-15: Phase 2 production-readiness work complete (P1–P5) + final validation: RLS app role + FORCE RLS with the `auth.uid()` empty-claims fix; Supabase Auth (HS256 + JWKS) with the stub refused in hosted envs; Docker image build-verified via buildah with one real bug fixed (container storage path); pilot env validator, users template, scheduled backup + restore verification, accessibility review (2 findings fixed), observability review; OCR safety (text-layer pilot default, fail-safe probe 0 false auto-approvals, real-document eval harness). Final validation: lint 0; API 218 passed / 1 skipped; web 30; eval v1 all gates pass; eval-rw Tesseract FAA 0.0, overbilling recall 0.75, reason gate FAILED (documented, not loosened); E2E 20 passed; `pnpm build` 0. Commits `a46f62f`–`f6573ad`. Full numbers in `docs/phase2-report-2026-11-15.md`.
 - 2026-11-14: MVP development started. Database blocker resolved: local PostgreSQL 16.15 installed via apt, verified live at 127.0.0.1:5432 with `ap_invoice_dev` / `ap_invoice_test` (Docker daemon still blocked, no paid service used). Implementation contract written ([docs/implementation-contract.md](docs/implementation-contract.md)); API deps added (psycopg, PyJWT, pdfplumber, PyMuPDF, langgraph, langchain-core, mcp, reportlab, hypothesis) and web deps added (@tanstack/react-query, lucide-react); four specialist agents dispatched in parallel (Backend/Database, Document AI, Frontend, AI/MCP) with exclusive file ownership. Progress tracked in [docs/PROGRESS.md](docs/PROGRESS.md).
 - 2026-11-14: Agent bootstrap run (AGENT_BOOTSTRAP.md): 14/14 project skills installed and verified; repo scaffolded (FastAPI health endpoint + Decimal money helpers, 5 pytest tests passing; Next.js scaffold, 1 Vitest test passing, build passes, `make ci` green); v1 core-schema migration written (19 tables, RLS in-migration, syntax-validated, not yet applied — local Supabase blocked on Docker daemon); seven engineering-agent role briefs written to `docs/agents/`; full report in `docs/agent-setup-report.md`.

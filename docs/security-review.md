@@ -153,28 +153,64 @@ Covered by the concurrency tests (7 tests, green across 3 runs).
   non-root user — the Dockerfile now sets
   `STORAGE_DIR=/app/storage/invoice-originals`).
 
+## Closed in Phase 3 (2026-11-15)
+
+### G. render.yaml sets APP_ENV=prod, which the startup guard does not recognise (HIGH) — CLOSED
+Fixed by Phase 3 item 2, in two places. `render.yaml` now sets
+`APP_ENV: pilot` (the exact supported hosted value for this
+blueprint) and declares `AUTH_PROVIDER: supabase` explicitly
+instead of relying on the stub default. And the root cause is
+closed in code: `config.py::_require_production_jwt_secret` now
+treats `prod` as a hosted alias (`production` / `prod` /
+`staging` / `pilot`), so the old blueprint value can no longer
+silently disable every hosted guard. Covered by 3 new tests in
+`tests/unit/test_config.py` (`prod` + stub → refused,
+`prod` + supabase requires a real project URL,
+`prod` + supabase + real URL → accepted), and by
+`scripts/validate-pilot-env.sh`, which still fails on any
+`APP_ENV` other than exactly `pilot`.
+
+### H. No application logging (MEDIUM) — CLOSED
+Fixed by Phase 3 item 3. `apps/api/src/ap_invoice/logging.py`
+emits one JSON object per line on stdout (`ts`, `level`, `logger`,
+`msg`, `request_id` from a `ContextVar`); `main.py` installs it
+once and `RequestIdMiddleware` logs one INFO line per request
+(method, path only, `duration_ms`, status) with the
+`X-Request-ID` header restored on the response. `/health` is not
+logged (Docker HEALTHCHECK hits it every 30s). Structured `extra`
+fields are restricted to a whitelist (`event`, `method`, `path`,
+`status`, `duration_ms`, `code`, `invoice_id`, `exception_id`,
+`user_id`, `file_bytes`, `decision`) — anything else is dropped
+by the formatter — and a `redact()` scrubber removes
+`password`/`token`/`secret`/`Authorization: Bearer …` values
+before they reach a line. Call-site logs record IDs only:
+`invoice_uploaded` (invoice_id, file_bytes — never the filename),
+`invoice_posted`, `exception_decided` (the free-text reason is
+never logged), `login_succeeded` (user_id only — never the
+email). Error handlers log `api_error` with `code` + `status`
+only. Covered by 11 new tests (`tests/unit/test_logging.py` +
+`tests/integration/test_logging.py`), including a failed-login
+test asserting no password and no email appear in any captured
+line. `docs/observability-review.md` finding 1 is implemented by
+this change.
+
+### Supabase session storage in the browser (LOW — accepted trade-off, hardening planned)
+Phase 3 item 1 wires the web login to Supabase Auth via
+`@supabase/supabase-js`. Because supabase-js defaults to
+localStorage and this project forbids storing tokens in
+localStorage, the session (access + refresh tokens) lives in the
+`sb-ap-invoice-auth-token` cookie (SameSite=Lax, path=/,
+session lifetime) through a cookie-backed storage adapter
+(`apps/web/lib/supabase.ts`), mirrored into the existing
+`ap_token` cookie for API calls. That is the same exposure class
+as the existing `ap_token` cookie — readable by page JavaScript —
+so it does not weaken the current architecture, but it is not
+HttpOnly. Moving to HttpOnly SSR cookies is the planned
+hardening (implementation-contract §6) and is NOT done in
+Phase 3. The session cookie must never be copied into logs or
+error reports.
+
 ## Open findings (pilot/hosting steps, not code)
-
-### G. render.yaml sets APP_ENV=prod, which the startup guard does not recognise (HIGH — pre-deploy fix)
-The guard's hosted set is `production` / `staging` / `pilot`.
-`render.yaml` sets `APP_ENV: prod`, so a deploy from the blueprint
-as written would run with NONE of the hosted guards (stub provider
-allowed, weak-secret check skipped). **Fix `render.yaml` to
-`production` (or `pilot`) before applying the blueprint.** Flagged
-in `docs/DEPLOYMENT.md`, `docs/deployment-architecture.md` and
-`docs/pilot-prep.md`; `scripts/validate-pilot-env.sh` also fails on
-a non-pilot APP_ENV. This is the single most dangerous remaining
-configuration item.
-
-### H. No application logging (MEDIUM — recommendation, not implemented)
-`main.py` configures no logging and no route/service logs anything
-(the only `logger.` calls are the explainer and the MCP server).
-Uvicorn's access log is the only request record, so an error
-envelope's `request_id` cannot be traced to a log line. See
-`docs/observability-review.md` for the recommended patch (log
-`ApiError` + unhandled exceptions with their request_id in the
-existing handlers). Not implemented in Phase 2 — it needs its own
-verification pass.
 
 ### B. Tokens cannot be revoked; 8-hour lifetime (MEDIUM)
 A stolen token is valid for up to 8 hours; there is no refresh or

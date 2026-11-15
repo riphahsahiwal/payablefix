@@ -3,6 +3,71 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-15 ~17:20 PKT — Phase 3 final validation complete; pilot waits on founder access + decisions
+
+Phase 3 (ordered 2026-11-15 16:02 PKT) closed the remaining pilot
+blockers that did not need the founder. Items 1–4 done and committed
+(`4616a53`, `dc57a0b`, `815cede`, `9ed35cc`); item 5 is blocked on
+founder access (no hosted Supabase project exists yet); items 6–8
+are this validation, the doc updates and the approval checklist.
+
+**What landed:**
+- **Item 1 — web login on Supabase Auth:** `@supabase/supabase-js`
+  2.119.0; session in a SameSite=Lax cookie (not localStorage),
+  mirrored into the existing `ap_token` cookie; 15 new Vitest tests.
+  Live verification still owed (item 5). The session cookie is the
+  same exposure class as `ap_token` — HttpOnly SSR cookies remain
+  a planned hardening, not done.
+- **Item 2 — `render.yaml` APP_ENV fixed:** blueprint now sets
+  `pilot`; `prod` added to the hosted set in `config.py` so the old
+  value can never silently disable the guards again. 3 new config
+  tests. Security finding G CLOSED.
+- **Item 3 — structured logging:** JSON lines with request IDs,
+  whitelisted fields, secret redaction; `/health` excluded; 11 new
+  tests. Security finding H CLOSED; observability finding 1 done.
+- **Item 4 — accessibility checks complete:** screen-reader tree
+  audit (8 tests) + Tab order, 200% zoom + 320px reflow (4 tests),
+  13/13 pass. Four real reflow defects fixed (scrolling tables,
+  `.main` width:100%, grid `min-width: 0`, breaking file hashes).
+  A real NVDA/VoiceOver walkthrough is still founder-side.
+- **Item 5 — hosted validation script ready, unrun:**
+  `scripts/validate-hosted-supabase.sh` (check-only + apply, drift
+  guard on the migration list). Needs the founder's Supabase project.
+
+**Final validation on the final tree:**
+- `make lint` exit 0 (ruff + mypy + eslint + prettier).
+- API tests: **232 passed, 1 skipped** (`p3-test-api-final.log`;
+  the skip is the real-PaddleOCR test).
+- Web tests: **45 passed** (`p3-test-web-final.log`).
+- `make eval` (v1, 200 cases): all gates pass
+  (`p3-eval-final.log`).
+- `make eval-rw` under Tesseract 5.3.4 (98 cases): false
+  auto-approval **0.0**, overbilling recall **0.75**, line accuracy
+  1.0 — `reason_checks_pass` gate **FAILED** again (same 3 false
+  positives as Phase 2: 1 clean scan TAX_MISMATCH + 2 vendor
+  misreads). Gate NOT loosened; OCR stays not production-ready;
+  pilot stays text-layer (`p3-eval-rw-final.log`,
+  `eval/reports/rw/2026-11-15.json`).
+- Playwright E2E: **32 passed (1 setup + 31 browser), 0 failed**
+  (`p3-e2e-final3.log`). The first full run failed 4/32 — all four
+  were my new specs re-uploading fixture files the older specs had
+  already uploaded in the same run (duplicate 409, correct app
+  behaviour, test-data collision). Fixed by extending the fixture
+  generator to 11 files (`clean-8`–`clean-11` for the new specs)
+  and re-running: 31/32. The last failure was a flaky swallowed
+  click in `openExceptionFromInvoice` (React Query replaced the
+  link node between the visibility check and the click); fixed
+  with a 3-attempt retry loop. Third run: 32/32.
+- `pnpm build` exit 0 (`p3-build-final.log`).
+
+Approval checklist: `docs/founder-approval-checklist.md` — 10
+founder decisions (Supabase project + access, pilot users/limits,
+RTO/RPO, OCR host, real-doc eval set, file storage, token
+lifetime, Phase 0 interviews, screen-reader walkthrough, deploy
+approval) with options, cost ($0 throughout) and recommendations,
+plus the exact remaining actions in order. Nothing is deployed;
+no real data, no ERP connections, no paid resources.
+
 ## 2026-11-15 ~15:55 PKT — Phase 2 final validation complete; report written
 
 **Final validation on the final tree (commits through `f6573ad`):**

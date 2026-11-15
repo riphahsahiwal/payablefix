@@ -32,24 +32,20 @@ the file and line it was checked against.
 
 ## Findings
 
-### 1. No application logging (gap — recommendation, not implemented)
-`main.py` configures no logging at all, and no route, service or
-domain module logs anything: the only `logger.` calls in the API
-are the explainer (`agent/explainer.py:38`) and the MCP server
-(`mcp_server/server.py:29`, `store.py:48`), which log their own
-startup/info. Uvicorn's access log is the only request record.
-Consequence: an error envelope's `request_id` cannot be traced to
-any log line, and there is no record of uploads, decisions,
-postings or failed matches outside the audit table (which records
-*what* happened, not *why* a request failed). **Recommendation:**
-configure logging once in `main.py` (level from env, single-line
-format with timestamp + level + request_id), log `ApiError` and
-unhandled exceptions with their request_id in the existing
-exception handlers (`main.py:54-68`), and log the upload / decision
-/ posting entry points at INFO. This is a half-day follow-up with a
-`caplog` test on the error handler; it was not implemented in P4
-because P4 is a review and the change needs its own verification
-pass.
+### 1. No application logging (gap — IMPLEMENTED in Phase 3 item 3, 2026-11-15)
+Implemented exactly as recommended, plus a whitelist/redaction
+layer the recommendation did not spell out. `apps/api/src/
+ap_invoice/logging.py` configures one JSON-lines logger in
+`main.py` (level from `LOG_LEVEL`, default INFO); `RequestIdMiddleware`
+logs one INFO line per request with its `request_id` and restores
+the `X-Request-ID` header; the error handlers log `ApiError` and
+unhandled exceptions with their request_id. Upload / decision /
+posting entry points log at INFO with IDs only. `/health` is
+excluded (Docker HEALTHCHECK noise). Structured `extra` fields
+are whitelisted and values are redacted (`password`/`token`/
+`Authorization: Bearer …`). Verified by 11 tests
+(`tests/unit/test_logging.py`, `tests/integration/test_logging.py`);
+see `docs/security-review.md` finding H for the full record.
 
 ### 2. No alerting or external uptime monitoring (founder decision)
 Nothing watches /health from outside and nothing pages anyone:

@@ -85,7 +85,8 @@ hosted DB, `LLM_PROVIDER` confirmed `none`, seed data kept only for
 the demo tenant, backups scheduled (`scripts/backup-scheduled.sh` +
 `scripts/backup-cron.txt`) and a restore verified, `make ci` +
 `make eval` green on the deploy commit, audit `POST /audit/verify`
-intact after deploy, `render.yaml` `APP_ENV` fixed (see above).
+intact after deploy, `render.yaml` `APP_ENV` is `pilot` (fixed in
+Phase 3 item 2; the guard also accepts `prod` as a hosted alias now).
 
 ## 4. Environment variables
 

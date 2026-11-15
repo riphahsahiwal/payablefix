@@ -171,7 +171,10 @@ test('login page accessibility tree is screen-reader readable', async ({ browser
 test('invoice detail accessibility tree is screen-reader readable', async ({ browser }) => {
   const { ctx, page } = await pageAs(browser, 'clerk');
   try {
-    await uploadInvoice(page, 'clean-1.pdf');
+    // clean-8/9: each fixture may be uploaded only once per run (a
+    // second upload is a duplicate, 409). clean-1..clean-7 are taken
+    // by the older specs; see zoom-200.spec.ts.
+    await uploadInvoice(page, 'clean-8.pdf');
     await expectReadableTree(page, 'invoice detail');
   } finally {
     await ctx.close();
@@ -181,7 +184,7 @@ test('invoice detail accessibility tree is screen-reader readable', async ({ bro
 test('exception detail accessibility tree is screen-reader readable', async ({ browser }) => {
   const { ctx, page } = await pageAs(browser, 'clerk');
   try {
-    await uploadInvoice(page, 'clean-2.pdf');
+    await uploadInvoice(page, 'clean-9.pdf');
     await forceTotalMismatch(page);
     await openExceptionFromInvoice(page, 'TOTAL_MISMATCH');
     await expectReadableTree(page, 'exception detail');

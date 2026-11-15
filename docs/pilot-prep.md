@@ -52,13 +52,12 @@ dashboard action; this document is the preparation for it.
    in through Supabase Auth (dashboard invites or the hosted login),
    and their memberships are inserted by the founder/admin (SQL),
    never by the API.
-4. **Render API service**: fix `render.yaml` first — it sets
-   `APP_ENV: prod`, but the startup guard only recognises
-   `production` / `staging` / `pilot`, so with `prod` the hosted
-   guards do NOT apply. Change it to `production` (or `pilot`),
-   then apply the blueprint (free tier, `autoDeploy: false`). Enter
-   the pilot values from `.env.pilot.example` as dashboard secrets,
-   after validating the filled-in file:
+4. **Render API service**: `render.yaml` now sets `APP_ENV: pilot`
+   (fixed in Phase 3 item 2 — the old `prod` value is gone) and
+   declares `AUTH_PROVIDER: supabase`. Apply the blueprint (free
+   tier, `autoDeploy: false`). Enter the pilot values from
+   `.env.pilot.example` as dashboard secrets, after validating the
+   filled-in file:
    `bash scripts/validate-pilot-env.sh .env.pilot` — it fails on any
    leftover placeholder, on a superuser DATABASE_URL, and on a
    non-pilot APP_ENV. Do not commit the filled-in file.

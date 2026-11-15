@@ -59,7 +59,7 @@ placeholder keys for future providers were removed from it on
 | `SUPABASE_JWT_SECRET` | yes (legacy HS256 only) | empty for current (ES256/JWKS) projects; the project's JWT secret only for legacy HS256 | Render dashboard (secret), only if legacy |
 | `JWT_SECRET` | yes (stub only) | **not used in the pilot** — the stub provider is refused in hosted envs. Local dev default only; never set it for the pilot | local `.env` only |
 | `CORS_ORIGINS` | yes | deployed Vercel origin(s) only | Render dashboard |
-| `APP_ENV` | yes | `production` (or `pilot` for the pilot — see `docs/pilot-prep.md`). **The guard recognises only `production` / `staging` / `pilot`; `render.yaml` currently sets `prod`, which does NOT trigger the hosted guards — fix it before applying the blueprint** | `render.yaml` |
+| `APP_ENV` | yes | `pilot` for the pilot (set in `render.yaml`; fixed in Phase 3 item 2 — the old `prod` value is gone). The guard's hosted set is `production` / `prod` (alias) / `staging` / `pilot` | `render.yaml` |
 | `LLM_PROVIDER` | yes | `none` | `render.yaml` |
 | `ERP_ADAPTER` | yes | `mock` | `render.yaml` |
 | `OCR_ENGINE` | yes | `text_layer` (ADR-005; `tesseract` is the candidate after a hosted smoke test) | `render.yaml` |
@@ -92,8 +92,7 @@ founder, never committed, never pasted in chat.
   Supabase mode starts, login 403). See the Phase 2 report.
 - `render.yaml` — Render blueprint for the API service (free tier,
   `autoDeploy: false`). Applying it is a founder dashboard action.
-  **Fix `APP_ENV` from `prod` to `production` (or `pilot`) first** —
-  see the env table above.
+  `APP_ENV` is `pilot` (fixed in Phase 3 item 2).
 - `docs/adr/0005-worker-hosting.md` — the hosting decision and its
   measured evidence.
 
@@ -115,8 +114,8 @@ founder, never committed, never pasted in chat.
    and on a non-pilot APP_ENV. Provision pilot users from
    `scripts/pilot-users.template.sql` (founder fills in the emails,
    roles and approval limits); delete the seed demo accounts.
-4. Fix `render.yaml` `APP_ENV` (`prod` → `production` or `pilot`),
-   then apply it in the Render dashboard; enter `DATABASE_URL`,
+4. Apply `render.yaml` in the Render dashboard (`APP_ENV` is
+   already `pilot`, fixed in Phase 3 item 2); enter `DATABASE_URL`,
    `AUTH_PROVIDER=supabase`, `SUPABASE_URL`, `CORS_ORIGINS` as secrets.
 5. Deploy the web to Vercel; set `NEXT_PUBLIC_API_BASE_URL`.
 6. Verify on the deploy commit: `make ci` + `make eval` green,

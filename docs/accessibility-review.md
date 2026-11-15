@@ -90,15 +90,93 @@ kept only as a fallback when no number exists. Verified live:
   initial keyboard focus; the app correctly uses the native input.
   No action taken.
 
+## Phase 3 — screen-reader structure, Tab order, 200% zoom, reflow (2026-11-15)
+
+The two checks this review left open are now covered by permanent
+Playwright specs, run against the same local dev servers:
+
+- **`apps/web/e2e/screen-reader.spec.ts` (8 tests):** per-page
+  accessibility-tree audit via `page.ariaSnapshotJSON()` (Playwright
+  1.65 removed `page.accessibility`) on login, dashboard, invoices,
+  invoice detail, exceptions, exception detail — every node with a
+  role in {button, link, textbox, searchbox, checkbox, combobox,
+  spinbutton, radio, slider, menuitem, tab, heading, img, switch}
+  has a non-empty accessible name; exactly one `main` landmark;
+  the first heading is `h1` and heading levels never skip. Plus
+  Tab-order tests: dashboard ≥8 stops, all named, first nav stop
+  within the first 4, Sign out reachable; login stops are
+  email → password → sign in. `status`/`alert` live regions are
+  deliberately not name-checked (Playwright computes an empty
+  accessible name for them; their text is still in the tree and is
+  what a screen reader announces).
+- **`apps/web/e2e/zoom-200.spec.ts` (4 tests):** 200% zoom =
+  640 CSS px viewport, WCAG 1.4.10 reflow = 320 CSS px, on
+  dashboard, invoices, exceptions, invoice detail and login:
+  no horizontal overflow and no clipped text at either width.
+
+### Real defects found and fixed in this pass
+
+1. **Tables overflowed the page at 320px (reflow failure).**
+   The 6-column invoices table's min-content (~533px) and the
+   exceptions table's (~549px) stretched the whole document.
+   **Fix:** all 16 `<table>` elements (8 files) now scroll inside
+   `<div className="table-wrap">` (`.table-wrap { overflow-x:
+   auto; max-width: 100% }`) — the WCAG 1.4.10 exception for
+   two-dimensional data tables.
+2. **`.main { margin: 0 auto }` disabled flex stretch.**
+   The main is a flex item in the column `.shell`; auto cross-axis
+   margins mean stretch does not apply, so the main sized to
+   fit-content — floored by its min-content (table width + padding
+   = 549px at a 320px viewport). **Fix:** `.main { width: 100% }`
+   (with the existing `max-width: 1280px` it stays a centred
+   column on wide screens).
+3. **Grid items could not shrink below their content.**
+   `.grid-2`/`.grid-3`/`.split` items default to `min-width:
+   auto`, so a long select option (exceptions reason filter:
+   `PRICE_ABOVE_CONTRACT`) or a wide table forced its track wider
+   than the viewport. **Fix:** `.grid-2 > *, .grid-3 > *,
+   .split > * { min-width: 0 }`. (The invoice detail page needed
+   the `.split` half: its Extracted-fields card is a `.split`
+   grid item, and the 7-column Lines table's min-content
+   propagated through it to a 582px document.)
+4. **The 64-char file hash could not break.** The SHA-256 hex
+   string in the Document card has no break opportunities and
+   would spill out of its card at narrow widths. **Fix:** `.mono
+   { overflow-wrap: anywhere }`.
+5. **Test race in the shared helper.** `openExceptionFromInvoice`
+   clicked the reason link before the match table finished
+   re-rendering after a correction, landing on a node React Query
+   was about to replace. **Fix:** wait for the link to be visible
+   before clicking.
+
+Result: 13/13 pass (screen-reader 8/8, zoom 4/4, plus the axe
+spec's 5 — the full pair ran 12/13, then the reflow test passed
+alone after the `.split` fix; the item-6 full suite re-runs all
+of them together). Evidence logs: `_bootstrap-logs/p3-a11y-e2e*.log`.
+
+### Observations (not defects)
+
+- The `nextjs-portal` element (Next.js dev-tools overlay) is
+  focusable under `next dev` and is skipped in the Tab walk; it
+  does not exist in production builds.
+- Probing a previous run's invoice by ID 404s: every Playwright
+  run re-seeds the dev DB (`global.setup.ts` runs `make seed`),
+  so cross-run invoice IDs are useless — reproduction must happen
+  inside one session.
+
 ## Not covered by this review
 
 - **Screen-reader walkthrough with a real screen reader** (NVDA /
   VoiceOver): the checks above are structural + keyboard. A
   founder-side pass with a screen reader before the pilot opens is
-  recommended but was not possible on this VM.
-- **Reduced-motion / zoom 200% / colour-contrast beyond axe:**
-  axe's colour-contrast rule ran with no violations; a 200% zoom
-  layout pass was not done.
+  recommended but was not possible on this VM (no screen reader
+  exists on it).
 - **The login page's Supabase Auth replacement** (Phase 2 P2 open
-  item): the new login flow must be re-checked with this same spec
-  when it lands.
+  item): the login flow is now wired to Supabase Auth (Phase 3
+  item 1) and the tree/Tab specs cover the login page — but the
+  E2E environment has no Supabase variables, so those specs ran
+  in stub mode. The Supabase-mode login flow still needs live
+  verification against the real project (Phase 3 item 5).
+- **Reduced-motion / colour-contrast beyond axe:** axe's
+  colour-contrast rule ran with no violations; a reduced-motion
+  pass was not done.
