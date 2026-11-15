@@ -58,11 +58,15 @@ git push -u origin main
 
 ## What gets pushed
 
-- All 36 local commits, HEAD `04f72bd` (Founder Launch Execution
-  Plan). Nothing else — the working tree is clean, so the push is
-  exactly the verified tree.
-- No secrets: the tree was secret-scanned (no Supabase tokens, no
-  long JWTs in tracked files); `.env` is gitignored and untracked.
+- All local commits (verify HEAD with `git log --oneline -1`
+  before pushing). Nothing else — the working tree is clean, so
+  the push is exactly the verified tree.
+- No secrets: the tree passed the full pre-push audit
+  (`docs/pre-push-audit-report-2026-11-16.md`, 2026-11-16) —
+  full-history + current-tree scans found zero Supabase tokens,
+  zero long JWTs, zero private keys; `.env` is gitignored and
+  untracked; the only password in the repo is the local-dev
+  `demo1234`, never created on hosted.
 - No deployment happens from the push alone: `render.yaml` has
   `autoDeploy: false`, and nothing is connected to Render or
   Vercel yet. Pushing only makes the code reachable.

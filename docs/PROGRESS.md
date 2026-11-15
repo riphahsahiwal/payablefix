@@ -3,6 +3,49 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-16 ~01:45 PKT — Pre-push audit PASS; free-tier deployment preparation complete (nothing created or pushed)
+
+At the founder's order, the project was prepared for a free-tier
+deployment and the repo was audited before pushing. **No external
+action taken:** the GitHub repo was NOT created, nothing pushed,
+nothing deployed, no account created, no payment method added.
+
+**Audit PASS** (`docs/pre-push-audit-report-2026-11-16.md`):
+40 commits, 540 tracked files, 5.38 MiB of objects, clean tree.
+Full-history + current-tree scans: 0 Supabase PAT/secret-key
+values, 0 publishable-key values, 0 long JWTs, 0 private keys /
+AWS / GitHub tokens. `.example` files hold placeholders only.
+No tracked file over 1 MB; no untracked files. `.gitignore`
+verified (`.env`, `*.pem`/`*.key`, `.next`, `.venv`,
+`_bootstrap-logs`, `eval/datasets`, `apps/storage`,
+`e2e/.auth`, `.pgdata`, `backups`). Two noted, non-blocking
+findings: (1) `demo1234` local-dev password in 25 files —
+local-only, hashed, never created on hosted, login hint gated
+to stub mode; (2) hosted project ref/URL in docs + tests —
+public identifiers, not secrets; no real personal email in
+the tree.
+
+**Vendor verification (vendors' own pages):** Netlify pricing
+page — "$0 forever", "cannot be exceeded or incur any costs",
+commercial use allowed on Free (Netlify's own knowledge base);
+Render's own site — "No credit card is required", suspend
+instead of billing; Supabase pricing + docs — $0, 500 MB, pause
+after 1 week idle, "Daily backups exist only on Pro, Team and
+Enterprise". The three together run the pilot at $0/month with
+no payment method on file — nothing can bill.
+
+**Domain strategy added** (`docs/zero-budget-launch-plan.md`
+§9): no domain purchase; pilot runs on provider subdomains
+(Netlify `<site>.netlify.app`, Render
+`ap-invoice-api.onrender.com`, Supabase project URL); custom
+domain is a post-first-customer decision.
+
+**Still founder-side, in order:** approve repo creation +
+push (`payablefix`, private); pilot emails + PAT revocation;
+Render approval; Netlify approval; RTO/RPO + backup decision;
+screen-reader walkthrough. Exact next steps are in the audit
+report §8.
+
 ## 2026-11-16 ~01:30 PKT — Resultant report delivered: strict $0 launch revision COMPLETE
 
 Single resultant doc for the $0 revision task:

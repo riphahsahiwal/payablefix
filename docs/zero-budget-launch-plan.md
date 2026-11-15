@@ -482,6 +482,29 @@ backups, §7 for the checklist). No new features for the pilot —
 the list in the founder's order (§5) is the priority, in that
 order.
 
+## 9. Domain strategy (pilot: provider subdomains, $0)
+
+No domain is purchased for the pilot — a domain costs roughly
+$10–15 a year, and the $0 rule forbids it. The pilot runs on
+the providers' free subdomains:
+
+- **Web:** `https://<site>.netlify.app` — site name chosen at
+  creation; try `payablefix` first, fall back to
+  `payablefix-pilot` if taken. Free SSL is included.
+- **API:** `https://ap-invoice-api.onrender.com` (the Render
+  service name from `render.yaml`).
+- **Database/Auth/Storage:**
+  `https://aizmwpvdherbyuznpzur.supabase.co` (already live).
+
+`CORS_ORIGINS` on Render is set to exactly the Netlify origin
+(no trailing slash, no extra origins). Netlify allows custom
+domains with free SSL on the Free plan, so attaching a real
+domain later needs no plan change — it is a post-first-customer
+founder decision (buy the domain, add it in the Netlify
+dashboard, update `CORS_ORIGINS`, redeploy the API). Until
+then, the pilot's URLs are the provider subdomains above, and
+they are what goes in the demo links and the onboarding guide.
+
 ## Appendix A — what changed for $0
 
 - Frontend host: Vercel Hobby → **Netlify Free** (Vercel forbids
@@ -511,7 +534,9 @@ order.
 - Netlify config: `apps/web/netlify.toml`
 - Render blueprint: `render.yaml` (unchanged)
 - GitHub path: `docs/github-repo-setup.md`
+- Pre-push audit (2026-11-16): `docs/pre-push-audit-report-2026-11-16.md`
 - Backups: `docs/pilot-backup-restore.md` (§5.1–5.2 here)
 - Rollback: `docs/pilot-rollback-incident-response.md` (Netlify)
 - Smoke test: `docs/hosted-smoke-test.md`
 - Onboarding: `docs/pilot-onboarding-guide.md`
+

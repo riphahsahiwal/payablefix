@@ -72,27 +72,28 @@
 | F11 Dashboard | in progress | Frontend agent | Phase 2 |
 
 ## Currently active task
-**Strict $0 launch — founder decision 2026-11-16: PayableFix costs
-$0/month until the first paying customer (non-negotiable).** The
-launch strategy was revised accordingly (`docs/zero-budget-launch-plan.md`,
-the authoritative $0 document). Architecture: Supabase Free +
-Render Free (unchanged) + **Netlify Free for the web** (replaces
-Vercel — Hobby forbids commercial use; Pro is forbidden by the
-$0 rule). Netlify config committed (`apps/web/netlify.toml`);
-zero code change, zero new dependency; web tests 45/45 and
-`pnpm build` exit 0 after the change. Vercel Pro ($20/month)
-recommendation WITHDRAWN (checklist decision 11 superseded;
-decision 12 = Netlify Free). Pilot usage sits far below every
-free cap (under 100 of Netlify's 300 monthly credits). OCR stays
-text-layer only, ERP stays mock, all tests/eval gates/audit
-integrity/human approval preserved. **Next:** founder approvals,
-one external step at a time — Supabase users + PAT revocation,
-GitHub repo + push, Render, Netlify — each executed, verified,
-and recorded only after its own explicit approval. The pilot
-opens only after the hosted login, the six-point auth checklist,
-isolation, upload, exception workflow, approval controls, audit
-verification, and backup procedure all pass. Interviews for
-Phase 0 remain the open M0 item, after the pilot.
+**Free-tier deployment preparation — COMPLETE 2026-11-16 ~01:45
+PKT; waiting on founder approval to create the repo and push.**
+Pre-push audit **PASS** (`docs/pre-push-audit-report-2026-11-16.md`):
+40 commits, 540 files, no secrets anywhere in history or tree
+(0 PAT/secret-key values, 0 long JWTs, 0 private keys); the only
+password in the repo is the local-dev `demo1234`, never created
+on hosted. Vendor verification against the vendors' own pages:
+Netlify Free ($0 forever, commercial use allowed, cannot incur
+costs), Render Free (no card, suspends instead of billing),
+Supabase Free ($0, no backups, pauses after 1 week idle). Domain
+strategy set (provider subdomains, no purchase). **Next, in
+order:** founder approves repo creation + push (`payablefix`,
+private); pilot emails + PAT revocation; Render approval;
+Netlify approval; RTO/RPO + backup decision; screen-reader
+walkthrough. Each external step executes only on its own
+explicit approval. OCR stays text-layer only, ERP stays mock,
+all tests/gates/audit integrity/human approval preserved. The
+pilot opens only after the hosted login, the six-point auth
+checklist, isolation, upload, exception workflow, approval
+controls, audit verification, and backup procedure all pass.
+Interviews for Phase 0 remain the open M0 item, after the
+pilot.
 
 ## Blockers & dependencies
 - Access to 1-3 real design partners/accountant (not yet confirmed).
