@@ -3,6 +3,59 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-16 ~02:25 PKT — STAGE 2 (Netlify web): site created on Free; first deploy built but 404'd — cause found, fix pushed, redeploy verifying
+
+**Done:** New Netlify account created via GitHub sign-in
+(riphahsahiwal; onboarding: Work, Advanced, Web app, Product
+Engineer, AI/code tool, company Elarigent, team blank). Site
+**`payablefix`** created — URL
+`https://payablefix.netlify.app` (the name was free; project ID
+`8ec20a50-c953-4a24-a6d5-94c9c9282819`), repo
+`riphahsahiwal/payablefix`, branch main, base `apps/web`,
+build `pnpm build`, publish `.next`. Plan **Free, $0**
+(300 credits/month, billing Nov 15 – Dec 14); **285/300
+credits left** (15 used by the first production deploy). No
+card was requested or added ("No credit card info saved").
+Env vars confirmed unset (founder adds the three
+`NEXT_PUBLIC_*` himself). First deploy (ID
+`6afa2038c5366cf53bb20aa0`, published 02:12, build 41s):
+"deploy completed successfully", production main @ `010bde2`,
+121 files, 11 pages, no build error.
+
+**Serving problem found and fixed:** the live site 404'd on
+every page (/, /login, deploy preview) — even for the
+signed-in owner, so it was NOT the Private setting. Cause:
+Netlify did not run the Next.js Runtime — the deploy log
+showed only "Detected 1 framework(s) 'next'", "0 new
+function(s) to upload", and the raw `.next` directory (157
+files, 114 MB) was published as a static site, so the
+prerendered HTML sat under `.next/server/app/...` with
+nothing serving it. The site was deliberately left Private
+(the founder's rule: nothing public without his approval).
+**Fix (commit `4833c42`, pushed):** pin the runtime
+explicitly per Netlify support's own guidance for this exact
+symptom — `@netlify/plugin-nextjs` 5.16.7 as a devDependency
+in `apps/web/package.json` AND `[[plugins]]` in
+`apps/web/netlify.toml`. Verified locally before pushing:
+TOML parses, `pnpm build` exit 0, web tests 45/45, lint 0
+errors (1 pre-existing warning). **VERIFIED LIVE 2026-11-16
+~02:25 PKT:** the auto-deploy (main @ `4833c42`, published
+02:24, build 1m1s) shows "Using Next.js Runtime - v5.16.7"
+in the log, 1 function uploaded (`___netlify-server-handler`),
+the Functions page lists "Next.js Server Handler" actively
+running, and the live site renders the real app — `/`
+redirects to `/login` with the sign-in form; the deploy
+preview renders the same. **404 FIXED.** Credits now
+**270/300** (15 used by this deploy). Site left Private.
+Note: the login page currently shows the demo-accounts hint
+— that is the stub-mode display because the three
+`NEXT_PUBLIC_*` vars are still unset; it switches to the
+pilot sign-in text once the founder adds them and the site
+redeploys. **Lesson:** Netlify's auto-detection of the Next.js
+Runtime can miss a monorepo (base `apps/web`) — never trust
+it; declare the plugin explicitly and check for the
+"Using Next.js Runtime - v5.x.x" log line after every deploy.
+
 ## 2026-11-16 ~02:05 PKT — STAGE 2 (Render API): service created on Free; first deploy failed as expected; BLOCKER FOUND — shared-workspace free hours nearly exhausted
 
 **Done:** Blueprint `payablefix` applied from

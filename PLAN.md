@@ -73,25 +73,34 @@
 
 ## Currently active task
 **$0 pilot launch — STAGE 1 COMPLETE 2026-11-16 ~02:00 PKT.**
-Private repo `riphahsahiwal/payablefix` created and all 41
-commits pushed to `main`, independently verified (fresh clone:
-HEAD matches, 41 commits, 541 files, secret scan clean,
-visibility PRIVATE, workflow file present). The push needed
-one founder click: the `gh` OAuth token lacked the `workflow`
-scope, and he authorized it in the browser himself. **STAGE 2
-in progress:** Render Free API (browser applying the
-`render.yaml` blueprint; the two dashboard secrets are
-founder-pasted) then Netlify Free web. **STAGE 3 waits on the
-founder:** the two pilot emails + PAT revocation. RTO/RPO +
-backup decision and the screen-reader walkthrough still open.
-OCR stays text-layer only, ERP stays mock, all tests/gates/
-audit integrity/human approval preserved. The pilot opens only
-after the hosted login, the six-point auth checklist,
-isolation, upload, exception workflow, approval controls,
-audit verification, and backup procedure all pass — and only
-on the founder's explicit approval of the final smoke-test
-results. Interviews for Phase 0 remain the open M0 item,
-after the pilot.
+Private repo `riphahsahiwal/payablefix` created and all 42
+commits pushed to `main` (HEAD `010bde2`, then the Netlify
+fix `4833c42`), independently verified. **STAGE 2 in
+progress:** Render API service `ap-invoice-api` created on
+Free (real URL `https://ap-invoice-api-ngrg.onrender.com`;
+first deploy failed as expected — the two dashboard secrets
+are founder-pasted) — **BLOCKED on a founder decision: the
+workspace's free hours are 628.48/750 for November (shared
+with the 4 Elarigent services; ~a day left) and a card
+(MasterCard ending 0412, pre-existing) is on file, so the
+no-billing guarantee does not hold for this workspace;
+options are a separate free workspace (recommended), suspend
+Elarigent, or leave as is.** Netlify web site `payablefix`
+created on Free ($0, 285/300 credits, no card, env vars
+unset); the first deploy 404'd because the Next.js Runtime
+did not engage for this monorepo — fixed by pinning
+`@netlify/plugin-nextjs` 5.16.7 explicitly (commit
+`4833c42`); redeploy verification running. **STAGE 3 waits
+on the founder:** the two pilot emails + PAT revocation.
+RTO/RPO + backup decision and the screen-reader walkthrough
+still open. OCR stays text-layer only, ERP stays mock, all
+tests/gates/ audit integrity/human approval preserved. The
+pilot opens only after the hosted login, the six-point auth
+checklist, isolation, upload, exception workflow, approval
+controls, audit verification, and backup procedure all pass —
+and only on the founder's explicit approval of the final
+smoke-test results. Interviews for Phase 0 remain the open
+M0 item, after the pilot.
 
 ## Blockers & dependencies
 - Access to 1-3 real design partners/accountant (not yet confirmed).
