@@ -83,14 +83,15 @@ Still open: 2 (pilot users), 3 (RTO/RPO), 9 (screen-reader
 walkthrough), 10 (deploy approval). Decisions 4, 5, 7, 8 are later
 rounds or "leave it" — no action needed to open the pilot.
 
-Update 2026-11-16 ~01:00 (founder-guided deployment prep): no
-external action taken. Hosted readiness re-verified live (ALL
-CHECKS PASS); env validator re-run with a complete synthetic file
-(PASS); GitHub path prepared (`docs/github-repo-setup.md` — both
-candidate names free, exact commands, nothing executed);
-`LLM_DAILY_CALL_CAP` removed from the deploy values (dead config
-— the app never reads it). Decisions 2, 3, 9, 10, 11 still open;
-the founder action list is in the 2026-11-16 delivery message.
+Update 2026-11-16 (zero-budget launch plan): the founder decided
+**$0/month until the first paying customer — non-negotiable**.
+Decision 11 (Vercel Pro $20/month) is SUPERSEDED — Vercel is out
+entirely (Hobby forbids commercial use; Pro is forbidden by the
+$0 rule). Decision 12 added (Netlify Free web host). Decision 10
+now covers Render + Netlify. The $0 architecture is documented in
+`docs/zero-budget-launch-plan.md`. Decisions 2, 3, 9, 10, 12 still
+open; the founder action list is in the 2026-11-16 delivery
+message.
 
 ### 1. Hosted Supabase project + access — DONE 2026-11-15 (Phase 4)
 - Project `ap-invoice-pilot` created (ref `aizmwpvdherbyuznpzur`,
@@ -208,10 +209,10 @@ the founder action list is in the 2026-11-16 delivery message.
 
 ### 10. Deploy approval for the pilot
 - **What:** the go-ahead to apply the Render blueprint and the
-  Vercel deployment and open the pilot to the named users.
+  Netlify site and open the pilot to the named users.
   **Prerequisite found in the launch-plan recheck: the repo has
-  no remote** (36 local-only commits). The blueprint cannot be
-  applied and the Vercel project cannot be imported until the
+  no remote** (37 local-only commits). The blueprint cannot be
+  applied and the Netlify site cannot be imported until the
   code has a path to the platforms — either (a) a private GitHub
   repo the local history is pushed to once (recommended; pushing
   needs your explicit approval and the repo must be private), or
@@ -219,39 +220,57 @@ the founder action list is in the 2026-11-16 delivery message.
   deploy means approving (a) or (b) as well.
 - **Options:** approve, approve with conditions (e.g. only
   after decisions 1–3 are settled), or hold.
-- **Cost:** $0 (plus the Vercel plan decision, item 11).
+- **Cost:** $0 (see item 12 — Netlify Free, no card, no billing).
 - **Recommendation:** approve once decisions 1–3 are settled
   and the item-6 validation numbers above are green — the
   launch itself is then a dashboard action plus the smoke test.
 
-### 11. Vercel plan — Hobby vs Pro (NEW, launch plan 2026-11-15)
-- **What:** which Vercel plan hosts the pilot web. Verified
+### 11. Vercel plan — Hobby vs Pro (SUPERSEDED 2026-11-16 by the $0 decision)
+- **What it was:** which Vercel plan hosts the pilot web. Verified
   against Vercel's fair-use guidelines (launch plan §7): Hobby
-  is personal, non-commercial use only — "Hobby teams are
-  restricted to non-commercial personal use only. All commercial
-  usage of the platform requires either a Pro or Enterprise
-  plan." PayableFix is a commercial product, so Hobby is not
-  appropriate. Staying on Hobby risks Vercel pausing the
-  deployment for commercial use.
-- **Options:** (a) Pro — $20/month platform fee, 1 deploying
-  seat + $20 usage credit, commercial use allowed; expected
-  pilot cost is the $20 fee alone (usage sits inside the
-  credit); (b) Hobby — $0, accepting the terms risk knowingly.
-- **Cost:** (a) $20/month; (b) $0.
-- **Recommendation:** (a) Pro. It is the only terms-compliant
-  option and the cheapest paid line in the launch.
+  is personal, non-commercial use only. Pro ($20/month) was the
+  recommendation.
+- **Why it is closed:** the founder's firm decision of
+  2026-11-16 — **$0/month until the first paying customer,
+  non-negotiable** — forbids Vercel Pro, and Hobby is not
+  appropriate for a commercial pilot. Vercel is OUT entirely.
+  The web host is now Netlify Free (item 12). The Vercel
+  verdict itself stands as a finding (Hobby forbids commercial
+  use); only the recommendation changed, because the constraint
+  changed.
 
-## Exact remaining actions, in order (updated 2026-11-15, launch plan)
+### 12. Netlify Free web host (NEW, zero-budget plan 2026-11-16)
+- **What:** the pilot web host, replacing Vercel. Netlify Free
+  allows commercial use (no personal-use restriction — the
+  limit is usage volume, not site type), costs $0, needs no
+  credit card, and cannot bill (no payment method on file; at
+  the 300-credit monthly cap every site pauses until the next
+  cycle). Verified against multiple independent November 2026
+  reviews of Netlify's own pricing/docs. Config is committed
+  (`apps/web/netlify.toml`); no code change, no new dependency.
+  Pilot usage is far below the cap (well under 100 of 300
+  credits a month — see `docs/zero-budget-launch-plan.md` §2).
+  Fallback if the cap ever bites: Cloudflare Pages Free (also
+  commercial, also $0; needs the `@cloudflare/next-on-pages`
+  adapter — evaluated in the same document).
+- **Options:** (a) approve Netlify Free as the web host;
+  (b) hold and pick the Cloudflare Pages fallback instead.
+- **Cost:** $0.
+- **Recommendation:** (a) Netlify Free. Zero code change, native
+  Next.js support, and the cap is a pause, not a bill.
+
+## Exact remaining actions, in order (updated 2026-11-16, zero-budget plan)
 
 **Founder:**
 1. Decide 2 (pilot users + limits) — the one input that unblocks
    account creation. Then decide 3 (RTO/RPO — launch plan §5
    recommends RPO ≤ one session, RTO 4 h).
 2. Revoke the chat-exposed PAT (dashboard > Access Tokens). A fresh
-   token is already connected and verified (re-verified 2026-11-15
-   ~23:55).
-3. Decide 11 (Vercel plan — Pro $20/month recommended; Hobby is
-   not appropriate for a commercial pilot).
+   token is already connected and verified (re-verified 2026-11-16
+   ~01:00).
+3. Decide 12 (Netlify Free web host — $0, commercial use allowed;
+   see `docs/zero-budget-launch-plan.md` §2). Vercel is out
+   (decision 11 superseded by the $0 rule).
 4. Decide 10 (deploy approval) once the validation numbers are green
    — see the Phase 5 founder decision report
    (`docs/phase5-founder-decision-report-2026-11-15.md`) and the
@@ -269,7 +288,7 @@ the founder action list is in the 2026-11-16 delivery message.
    with the template's SELECT (one row per pilot user, approver limit
    set, no demo accounts).
 2. On deploy approval: the founder applies the Render blueprint and
-   the Vercel project from `docs/pilot-env-values.md` (API first,
+   creates the Netlify site from `docs/pilot-env-values.md` (API first,
    then web, then `CORS_ORIGINS` + redeploy API). Validate the filled
    env file first with `scripts/validate-pilot-env.sh`.
 3. Run the pilot smoke test (`docs/hosted-smoke-test.md`, including

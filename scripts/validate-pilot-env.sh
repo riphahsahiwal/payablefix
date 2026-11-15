@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Validate a pilot environment file before it is entered in the
-# Render/Vercel dashboards (docs/pilot-prep.md).
+# Render/Netlify dashboards (docs/pilot-prep.md).
 #
 # Checks structure only — it never invents users, limits or secrets
 # and it never prints a value, only the variable name and the rule

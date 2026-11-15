@@ -61,7 +61,7 @@ passing run).
 make ci        # lint + API tests + web tests (all green, 2026-11-15)
 make eval      # frozen 200-case set: field F1 1.0, false auto-approval 0.0
 make eval-rw   # real-world 98-case set: false auto-approval 0.0 (see eval/reports/rw/)
-make e2e       # Playwright 18/18 journeys green (2026-11-14)
+make e2e       # Playwright 32/32 journeys green (2026-11-15)
 make test-api  # backend suite only
 make test-web  # frontend suite only
 ```
@@ -72,18 +72,20 @@ Decisions needed from the founder before any deploy:
 
 | Decision | Options | Notes |
 |---|---|---|
-| Hosted Supabase project | Create dev/staging/prod projects in the Supabase dashboard (free tier) | Migrations apply unchanged; drop the local `auth` stub migration (Supabase provides `auth`); auth is Supabase Auth (Phase 2 P2 — verified with locally signed tokens) and storage stays local disk in the container (`STORAGE_DIR=/app/storage/invoice-originals`, set by the Dockerfile) until the Supabase Storage decision lands |
-| API hosting | Render free tier, Docker image `apps/api/Dockerfile` (see `render.yaml` blueprint; ADR-005 decided 2026-11-15: text-layer only, OCR worker deferred) | Needs `DATABASE_URL` (app role `ap_invoice_app`, never superuser), `AUTH_PROVIDER=supabase`, `SUPABASE_URL`, `LLM_PROVIDER=none`, `OCR_ENGINE=text_layer`, `CORS_ORIGINS` = deployed web origin(s) only. **Required pre-deploy fix: `render.yaml` sets `APP_ENV: prod`, but the startup guard only recognises `production` / `staging` / `pilot` — with `prod` the hosted guards do NOT apply. Change it to `production` (or `pilot`) before applying the blueprint.** `JWT_SECRET` is NOT used in the pilot (Supabase Auth signs tokens); do not set it there. Validate the pilot env first: `bash scripts/validate-pilot-env.sh .env.pilot` |
-| Web hosting | Vercel free tier | Needs `NEXT_PUBLIC_API_BASE_URL` |
+| Hosted Supabase project | Create dev/staging/prod projects in the Supabase dashboard (free tier) | Migrations apply unchanged; drop the local `auth` stub migration (Supabase provides `auth`); auth is Supabase Auth (Phase 2 P2 — verified with locally signed tokens) and storage is Supabase Storage (private bucket `invoice-originals`, `STORAGE_BACKEND=supabase` — wired and live-verified in Phase 4) |
+| API hosting | Render free tier, Docker image `apps/api/Dockerfile` (see `render.yaml` blueprint; ADR-005 decided 2026-11-15: text-layer only, OCR worker deferred) | Needs `DATABASE_URL` (app role `ap_invoice_app`, never superuser), `AUTH_PROVIDER=supabase`, `SUPABASE_URL`, `LLM_PROVIDER=none`, `OCR_ENGINE=text_layer`, `CORS_ORIGINS` = deployed web origin only. `render.yaml` sets `APP_ENV: pilot` (fixed in Phase 3 item 2). `JWT_SECRET` is NOT used in the pilot (Supabase Auth signs tokens); do not set it there. Validate the pilot env first: `bash scripts/validate-pilot-env.sh .env.pilot` |
+| Web hosting | **Netlify free tier** (changed 2026-11-16 — Vercel Hobby is out: its terms forbid commercial use; Netlify Free allows it; see `docs/zero-budget-launch-plan.md` §2) | Config in `apps/web/netlify.toml`; needs `NEXT_PUBLIC_API_BASE_URL` + the two public Supabase vars |
 | LLM provider | Keep `none` (template explanations) or a free-tier LLM | No LLM keys exist today; never send real client data to a free LLM endpoint without written permission |
 | OCR for scans/images | RapidOCR local engine works (`OCR_ENGINE=rapidocr`, verified 2026-11-15) but needs ~652 MB peak RSS — exceeds Render free tier's 512 MB, so the public demo runs text-layer only; OCR worker deferred to a ≥1 GB free host (ADR-005) | **Update 2026-11-15** (`docs/ocr-comparison.md`): Tesseract measured 148 MB peak RSS and matched or beat RapidOCR on the same 9 scans, so an OCR-enabled demo on the 512 MB free tier is now plausible — it needs a hosted smoke test first; the demo stays text-layer-only until then. Hosting options compared in the same doc (Render / HF Spaces / Oracle / Cloud Run / Fly.io). |
 | Domain / demo URL | None chosen | ADR-005 (worker hosting) decided 2026-11-15; deploy itself still needs founder approval |
 
 Production checklist (do before any public demo): pilot env validated
-(`scripts/validate-pilot-env.sh`), demo accounts deleted from the
-hosted DB, `LLM_PROVIDER` confirmed `none`, seed data kept only for
-the demo tenant, backups scheduled (`scripts/backup-scheduled.sh` +
-`scripts/backup-cron.txt`) and a restore verified, `make ci` +
+(`scripts/validate-pilot-env.sh`), demo accounts never created on the
+hosted DB (local-only `demo1234`), `LLM_PROVIDER` confirmed `none`,
+seed data kept only for the demo tenant, first manual backup taken
+and verified (`docs/pilot-backup-restore.md` + `docs/zero-budget-launch-plan.md`
+§5 — Supabase Free has no automatic backups; the local scheduled
+script does not cover the hosted pilot), `make ci` +
 `make eval` green on the deploy commit, audit `POST /audit/verify`
 intact after deploy, `render.yaml` `APP_ENV` is `pilot` (fixed in
 Phase 3 item 2; the guard also accepts `prod` as a hosted alias now).
@@ -124,7 +126,7 @@ value is set) is in `docs/deployment-architecture.md`.
 ## 6. Rollback
 
 - **Pilot (no real data):** teardown — delete the Render service,
-  the Vercel deployment and the hosted Supabase project (or keep
+  the Netlify site and the hosted Supabase project (or keep
   them stopped for the next round). See `docs/pilot-prep.md`
   §Rollback. Nothing in the pilot can affect local dev.
 - **Migrations:** additive only; never edit an applied migration.

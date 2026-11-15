@@ -5,7 +5,7 @@ with the mock ERP adapter and no LLM. Nothing in this guide deploys
 anything, connects a real ERP, or touches real financial data.
 
 Related documents: `docs/pilot-prep.md` (pilot scope and the 9 founder
-steps), `docs/pilot-env-values.md` (Render and Vercel values),
+steps), `docs/pilot-env-values.md` (Render and Netlify values),
 `docs/hosted-smoke-test.md` (the smoke test that must pass before the
 pilot opens), `docs/phase4-report-2026-11-15.md` (what is already
 verified).
@@ -99,7 +99,7 @@ created there, and they must never be recreated.
 ## Step 3 — First login
 
 Each pilot user signs in at the pilot web URL
-(`<pilot-web-url>`, the Vercel deployment) with their email and
+(`<pilot-web-url>`, the Netlify site) with their email and
 password.
 
 Done looks like: the dashboard loads and shows the pilot tenant's

@@ -73,7 +73,8 @@ dashboard action; this document is the preparation for it.
    `invoice_upload_failed` audit event — no invoice row is left
    behind. Leave `STORAGE_BACKEND=local` only for throwaway runs:
    files on the Render host's disk are lost when the host restarts.
-5. **Vercel web app**: deploy the web app; set
+5. **Netlify web site**: deploy the web site (config in
+   `apps/web/netlify.toml`); set
    `NEXT_PUBLIC_API_BASE_URL` to the pilot API URL and `CORS_ORIGINS`
    to the pilot web URL only.
 6. **Seed synthetic data**: run `make seed` against the hosted DB
@@ -139,7 +140,7 @@ If any step fails, the pilot does not open. The failure goes in
 ## Rollback
 
 There is no production data to protect: rollback is teardown. Delete
-the Render service, the Vercel deployment and the hosted Supabase
+the Render service, the Netlify site and the hosted Supabase
 project (or keep them stopped for the next round). Nothing in the
 pilot can affect local dev — the local cluster and `.env` are untouched.
 

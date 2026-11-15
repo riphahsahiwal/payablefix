@@ -8,7 +8,7 @@ anything; every live resource needs a separate founder approval.
 ## Topology (decided)
 
 ```
-Browser ──> Vercel (Next.js web, free tier)
+Browser ──> Netlify Free (Next.js web, apps/web/netlify.toml)
                  │  NEXT_PUBLIC_API_BASE_URL, CORS_ORIGINS
                  v
 Render free tier (FastAPI API, Docker, 512 MB) ──> Supabase Postgres (hosted, free tier)
@@ -17,8 +17,16 @@ Render free tier (FastAPI API, Docker, 512 MB) ──> Supabase Postgres (hosted
    ERP_ADAPTER=mock
 ```
 
-- **Web:** Vercel free tier. Static Next.js build; no server-side
-  secrets. Only `NEXT_PUBLIC_API_BASE_URL` is public by design.
+- **Web:** Netlify Free. Next.js build via `apps/web/netlify.toml`
+  (Base directory `apps/web`, `pnpm build`, publish `.next`);
+  no server-side secrets. Only `NEXT_PUBLIC_API_BASE_URL` is
+  public by design. **Changed 2026-11-16:** Vercel Hobby is OUT —
+  its terms forbid commercial use; Netlify Free allows it (see
+  `docs/zero-budget-launch-plan.md` §2). No code change was needed
+  to move — the app uses no server actions, route handlers,
+  middleware, or `next/image`; pages are client components
+  fetching the API + Supabase JS from the browser (the two `[id]`
+  routes are dynamic, so a static-only host would not work).
 - **API:** one Render free-tier web service from `apps/api/Dockerfile`
   (see `render.yaml`). Text-layer extraction only — RapidOCR needs
   ~652 MB peak RSS bare / 693 MB in-app (measured 2026-11-15), which
@@ -36,10 +44,11 @@ Render free tier (FastAPI API, Docker, 512 MB) ──> Supabase Postgres (hosted
   (`20261114130000_auth_stub.sql`) is dropped — hosted Supabase
   provides `auth.users`. Auth is Supabase Auth (Phase 2 P2 — the API
   verifies Supabase tokens, HS256 via secret or ES256 via JWKS; the
-  stub password login is disabled in hosted envs). Storage is local
-  disk inside the container for now (`STORAGE_DIR`, set by the
-  Dockerfile); moving to Supabase Storage is still an open founder
-  decision, because the pilot host is ephemeral.
+  stub password login is disabled in hosted envs). **Storage is
+  Supabase Storage** (private bucket `invoice-originals`,
+  `STORAGE_BACKEND=supabase`) — closed in Phase 4, live-verified
+  (upload → byte-identical download, cross-tenant 404, deletion);
+  the old "local disk, decision open" text is superseded.
 - **No other services.** No queue, no second vector store, no ORM,
   no LLM endpoint. The LangGraph explainer drafts text from evidence
   only and never calls a network service in the default config.
@@ -58,19 +67,19 @@ placeholder keys for future providers were removed from it on
 | `SUPABASE_URL` | yes | hosted project URL | Render dashboard |
 | `SUPABASE_JWT_SECRET` | yes (legacy HS256 only) | empty for current (ES256/JWKS) projects; the project's JWT secret only for legacy HS256 | Render dashboard (secret), only if legacy |
 | `JWT_SECRET` | yes (stub only) | **not used in the pilot** — the stub provider is refused in hosted envs. Local dev default only; never set it for the pilot | local `.env` only |
-| `CORS_ORIGINS` | yes | deployed Vercel origin(s) only | Render dashboard |
+| `CORS_ORIGINS` | yes | deployed Netlify origin only | Render dashboard |
 | `APP_ENV` | yes | `pilot` for the pilot (set in `render.yaml`; fixed in Phase 3 item 2 — the old `prod` value is gone). The guard's hosted set is `production` / `prod` (alias) / `staging` / `pilot` | `render.yaml` |
 | `LLM_PROVIDER` | yes | `none` | `render.yaml` |
 | `ERP_ADAPTER` | yes | `mock` | `render.yaml` |
 | `OCR_ENGINE` | yes | `text_layer` (ADR-005; `tesseract` is the candidate after a hosted smoke test) | `render.yaml` |
 | `STORAGE_BUCKET` | yes | `invoice-originals` | `render.yaml` |
 | `STORAGE_DIR` | yes | `/app/storage/invoice-originals` | set by the Dockerfile (`ENV`), not a dashboard secret |
-| `NEXT_PUBLIC_API_BASE_URL` | web | deployed API origin | Vercel dashboard |
+| `NEXT_PUBLIC_API_BASE_URL` | web | deployed API origin | Netlify dashboard |
 | `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `LLM_API_KEY`, `LLM_MODEL`, `OLLAMA_*`, `LANGFUSE_*` | **no** (removed from `.env.example` 2026-11-15) | none | not needed; never send real client data to a free LLM endpoint without written permission |
 
 No real secret exists in this repo (secret scan 2026-11-14; the demo
 JWT secret is a dev default, the demo passwords are `demo1234`).
-Production secrets are entered in the Render/Vercel dashboards by the
+Production secrets are entered in the Render/Netlify dashboards by the
 founder, never committed, never pasted in chat.
 
 ## Hosting configs ready
@@ -93,6 +102,12 @@ founder, never committed, never pasted in chat.
 - `render.yaml` — Render blueprint for the API service (free tier,
   `autoDeploy: false`). Applying it is a founder dashboard action.
   `APP_ENV` is `pilot` (fixed in Phase 3 item 2).
+- `apps/web/netlify.toml` — Netlify configuration for the web
+  (Base directory `apps/web`, `pnpm build`, publish `.next`, Node
+  22). Added 2026-11-16 for the $0 launch (Vercel Hobby forbids
+  commercial use; Netlify Free allows it — see
+  `docs/zero-budget-launch-plan.md` §2). No code change, no new
+  dependency.
 - `docs/adr/0005-worker-hosting.md` — the hosting decision and its
   measured evidence.
 
@@ -117,11 +132,14 @@ founder, never committed, never pasted in chat.
 4. Apply `render.yaml` in the Render dashboard (`APP_ENV` is
    already `pilot`, fixed in Phase 3 item 2); enter `DATABASE_URL`,
    `AUTH_PROVIDER=supabase`, `SUPABASE_URL`, `CORS_ORIGINS` as secrets.
-5. Deploy the web to Vercel; set `NEXT_PUBLIC_API_BASE_URL`.
+5. Deploy the web to Netlify (config in `apps/web/netlify.toml`);
+   set `NEXT_PUBLIC_API_BASE_URL` and the two Supabase public vars.
 6. Verify on the deploy commit: `make ci` + `make eval` green,
    smoke workflow passes, `POST /audit/verify` returns intact,
-   backups scheduled (`scripts/backup-scheduled.sh` +
-   `scripts/backup-cron.txt`) and a restore verified.
+   first manual backup taken and verified (`docs/pilot-backup-restore.md`
+   + `docs/zero-budget-launch-plan.md` §5 — Supabase Free has no
+   automatic backups, so the scheduled local script does NOT cover
+   the hosted pilot).
 7. Decide the OCR worker (ADR-005 follow-up) only if scanned
    invoices must work in the demo.
 
@@ -129,15 +147,18 @@ founder, never committed, never pasted in chat.
 
 - **OCR is synchronous** (seconds per page in the upload request).
   An async OCR worker is the real fix; deferred with ADR-005.
-- **Backups are scheduled, not yet run on a host.** The drill passed
-  on dev (2026-11-15) and the scheduled script + retention are
-  verified locally (restore 5 s, restore+verify 8 s on dev data),
-  but no hosted backup has run yet — the pilot host's cron is a
-  founder step (`scripts/backup-cron.txt`).
-- **Local disk storage** is a dev deviation that carries into the
-  pilot container (`STORAGE_DIR` under /app); the hosted deploy must
-  move to Supabase Storage before any real data, or accept the
-  ephemeral-disk risk for the synthetic-data pilot (founder decision).
+- **Backups are manual, not scheduled, on the hosted pilot.**
+  Supabase Free has no automatic backups; the drill passed on dev
+  (2026-11-15) and the scheduled script + retention are verified
+  locally (restore 5 s, restore+verify 8 s on dev data), but the
+  local scheduled script covers the local cluster only. The hosted
+  pilot's backup is a manual `pg_dump` after every session with
+  data changes (see `docs/pilot-backup-restore.md` and
+  `docs/zero-budget-launch-plan.md` §5) — there is no backup until
+  the first dump exists.
+- **Local disk storage — resolved.** The pilot no longer uses the
+  container's disk: Phase 4 wired Supabase Storage (bucket
+  `invoice-originals`, private) and live-verified it.
 - **Document viewer** shows extracted text + bbox as text; the real
   PDF is served by `GET /invoices/{id}/file` but not embedded in
   the viewer yet.

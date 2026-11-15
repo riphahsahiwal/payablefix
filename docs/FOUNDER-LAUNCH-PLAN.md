@@ -62,9 +62,10 @@ RLS, financial rules, audit integrity, or evaluation thresholds.
   production-ready; E2E **32 passed**.
 - **Deployment blueprints** — `render.yaml` verified (free plan,
   `autoDeploy: false`, pilot values, health check `/health`);
-  Vercel needs no config file (Root Directory `apps/web` is
-  dashboard-side). Env validator requires the storage vars and
-  rejects the wrong key format.
+  Netlify config is committed (`apps/web/netlify.toml` — Base
+  directory `apps/web`, `pnpm build`, publish `.next`). Env
+  validator requires the storage vars and rejects the wrong
+  key format.
 - **Operations documents** — onboarding guide, backup/restore
   procedure, screen-reader checklist, rollback/incident-response,
   hosted smoke test (backup section corrected for the free-tier
@@ -80,9 +81,11 @@ RLS, financial rules, audit integrity, or evaluation thresholds.
    on 2026-11-15 ~18:23. Two minutes in the dashboard.
 3. **Backup decision** (§3) — manual dumps (free) or Pro
    ($25/month).
-4. **Vercel plan decision** (§7) — Hobby is not appropriate for
-   this commercial pilot; Pro is $20/month. Your call.
-5. **Deploy approval** (§4) — Render, then Vercel, then CORS +
+4. **Web host decision** (§7) — Vercel is OUT (Hobby forbids
+   commercial use; Pro is forbidden by your $0 rule). Netlify
+   Free is the host ($0, commercial use allowed) — see
+   `docs/zero-budget-launch-plan.md` §2. Your call.
+5. **Deploy approval** (§4) — Render, then Netlify, then CORS +
    API redeploy. Only after 1–4 are settled. Includes the
    code-path decision (§4.1): the repo has no remote, so the
    deploy needs either a private GitHub repo (recommended) or
@@ -94,8 +97,8 @@ RLS, financial rules, audit integrity, or evaluation thresholds.
 
 ### NOT READY (cannot be done yet — blocked on the items above)
 
-- **Code path to Render/Vercel** — the repo has no remote (all
-  36 commits local-only). The blueprint cannot be applied until
+- **Code path to Render/Netlify** — the repo has no remote (all
+  37 commits local-only). The blueprint cannot be applied until
   you approve the private-GitHub-repo path or the
   prebuilt-image + CLI path (§4.1). This was found during the
   launch-plan recheck; earlier deploy prep assumed a repo was
@@ -435,18 +438,18 @@ decision you cannot afford to re-enter.
 
 ---
 
-## 4. Deployment — Render API + Vercel web (prepare only, do not execute)
+## 4. Deployment — Render API + Netlify web (prepare only, do not execute)
 
 **Do not execute any step in this section until you explicitly
 approve the deploy.** Applying the Render blueprint creates the
-service; creating the Vercel project creates the deployment.
+service; creating the Netlify site creates the deployment.
 Everything below is preparation.
 
-### 4.1 Prerequisite — the code must reach Render and Vercel first
+### 4.1 Prerequisite — the code must reach Render and Netlify first
 
 **This is a real blocker the earlier deploy prep did not surface:
 the repo has no remote.** `git remote -v` is empty — all 36
-commits are local-only. Render Blueprints and Vercel project
+commits are local-only. Render Blueprints and Netlify site
 imports both deploy from a connected Git repository, and there
 is none to connect. The blueprint cannot be applied until the
 code has somewhere to be pulled from.
@@ -455,7 +458,7 @@ code has somewhere to be pulled from.
 
 - **(a) Private GitHub repo (recommended).** Create a private
   repository, add it as a remote, and push the local history
-  once. Both Render and Vercel then connect to it; the blueprint
+  once. Both Render and Netlify then connect to it; the blueprint
   applies as written and future deploys can be Git-triggered.
   Pushing needs your explicit approval — it is banned without
   it — and the repo must be private (the code has never been
@@ -463,7 +466,7 @@ code has somewhere to be pulled from.
 - **(b) Prebuilt image + CLI (no GitHub).** Build the API image
   with buildah (verified in Phase 2), push it to a container
   registry, and create the Render service from the image URL;
-  deploy the web with the Vercel CLI from the local directory.
+  deploy the web with the Netlify CLI from the local directory.
   More moving parts, no auto-deploys, and the registry needs an
   account and credentials.
 
@@ -529,14 +532,15 @@ on whether a credit card is required to create a free web
 service — verify at deploy time; no charge is made on the free
 plan.
 
-### 4.3 Vercel — web frontend
+### 4.3 Netlify — web frontend
 
-1. In the Vercel dashboard, **Add New > Project**, import the
-   repo from §4.1 (option (a)), set **Root Directory** to
-   `apps/web`. Framework preset: Next.js. No `vercel.json` is
-   needed (the repo has none; the config is dashboard-side).
+1. In the Netlify dashboard, **Add new site > Import an existing
+   project**, import the repo from §4.1 (option (a)). Base
+   directory `apps/web`, build command `pnpm build`, publish
+   directory `.next` — all three are already in
+   `apps/web/netlify.toml`, and Netlify auto-detects Next.js.
    Under option (b), deploy from the local directory with the
-   Vercel CLI instead — no Git import, no auto-deploys.
+   Netlify CLI instead — no Git import, no auto-deploys.
 2. Set the environment variables (all three are `NEXT_PUBLIC_*`,
    so they ship in the browser bundle — they are public-safe by
    design):
@@ -548,7 +552,7 @@ plan.
    | `NEXT_PUBLIC_API_BASE_URL` | The Render API URL (only known after §4.2 deploys) |
 
 3. Deploy. Note the deployed web origin
-   (`https://<project>.vercel.app` or your domain).
+   (`https://<site>.netlify.app` or your domain).
 
 ### 4.4 CORS sequencing (the step people get wrong)
 
@@ -570,7 +574,7 @@ plan.
 - [ ] Pilot users created (§1.1) and memberships verified (§1.4)
 - [ ] Exposed token revoked (§2)
 - [ ] Backup decision made (§3.8) and first dump planned
-- [ ] Vercel plan decided (§7)
+- [ ] Netlify host decided (§7 / zero-budget plan §2)
 - [ ] Filled env file passes `scripts/validate-pilot-env.sh`
 - [ ] Hosted project healthy, counts 22/66/0/21, audit chain PASS
       (re-verified tonight — see Status board)
@@ -605,12 +609,12 @@ Short version:
   redeploy the last known-good deployment (the one that passed
   the smoke test). Check `GET /health` → 200. Re-run smoke-test
   sections B and C before reopening.
-- **Web (Vercel):** dashboard > Deployments > redeploy the last
+- **Web (Netlify):** dashboard > Deploys > redeploy the last
   known-good deployment. Re-run smoke-test section C.
 - **Fast offline:** pause (suspend) the Render service and
-  suspend the Vercel deployment. Do not touch the database.
+  unpublish the Netlify site. Do not touch the database.
   Pausing preserves the evidence for incident response.
-- **Full teardown:** delete the Render service, the Vercel
+- **Full teardown:** delete the Render service, the Netlify
   deployment, and the hosted Supabase project — or keep them
   stopped for the next round. Teardown is a founder decision,
   not an incident reflex.
@@ -651,7 +655,7 @@ Short version:
   and does not need.
 - **What these targets do NOT cover:** the 7-day inactivity
   pause (the project resumes manually from the dashboard — that
-  is minutes, not a restore), and a Vercel/Render free-tier
+  is minutes, not a restore), and a Netlify/Render free-tier
   suspension (waiting out the month, or upgrading — §6 of the
   decision report).
 
@@ -753,15 +757,24 @@ not happen.**
 
 ---
 
-## 7. Vercel licensing — Hobby is NOT appropriate for this pilot
+## 7. Web host — Vercel is OUT, Netlify Free is the host (superseded 2026-11-16 by the $0 decision)
+
+> **Update 2026-11-16:** the founder decided **$0/month until the
+> first paying customer — non-negotiable.** Vercel Pro ($20/month)
+> is forbidden by that rule, and Hobby is not appropriate for a
+> commercial pilot, so **Vercel is out entirely**. The web host is
+> now **Netlify Free** ($0, commercial use allowed, no card).
+> The evidence below still stands as the finding that rules
+> Vercel out; the recommendation is replaced by
+> `docs/zero-budget-launch-plan.md` §2. Checklist decision 11
+> (Vercel plan) is superseded; decision 12 is Netlify Free.
 
 ### 7.1 Verdict
 
-**Do not run this commercial pilot on the Vercel Hobby plan.**
-PayableFix is a commercial product — it is built to earn money
-for a business — and Vercel's fair-use guidelines restrict the
-Hobby plan to non-commercial personal use only. The pilot needs
-the Pro plan.
+**Do not run this commercial pilot on Vercel at all.** Hobby is
+personal, non-commercial use only (evidence below), and Pro is
+forbidden by the founder's $0 rule. The pilot's web host is
+Netlify Free.
 
 ### 7.2 Evidence
 
@@ -812,14 +825,13 @@ is for personal, non-commercial use."
 - Upgrade path: dashboard > team settings > change plan to Pro.
   No code change, no redeploy needed for the plan change itself.
 
-### 7.5 Recommendation
+### 7.5 Recommendation (superseded)
 
-**Start the pilot on Pro ($20/month).** It is the only
-terms-compliant option for a commercial product, and $20 is the
-cheapest paid line in the whole launch (compare Supabase Pro
-$25/month for backups, Render Individual $7/month to stop the
-API sleeping). If you want to hold the pilot at $0, the honest
-position is that Hobby is a terms risk you are accepting knowingly
+**Netlify Free ($0/month).** The only terms-compliant $0 option
+for a commercial product — see `docs/zero-budget-launch-plan.md`
+§2 for the comparison and the evidence. The Pro option below is
+kept as a priced record only; it is NOT approved and NOT to be
+bought while the $0 rule stands.
 — say so explicitly, and do not treat a later pause as a surprise.
 This is your decision (§7 in the checklist is new — see below).
 
@@ -840,12 +852,12 @@ an earlier report.
 | Audit integrity | VERIFIED | Chain PASS on 66 events (Phase 5); count still 66 tonight and the table is append-only, so the chain is unchanged. |
 | Storage security | VERIFIED | Bucket `invoice-originals` public=false (re-checked tonight); live-verified upload/download/delete + cross-tenant 404 (Phase 4). |
 | Tests | VERIFIED | Lint 0; API 252/2; web 45; build 0; eval v1 PASS; eval-rw gates PASS (FAA 0.0); E2E 32 — all this evening. |
-| Deployment config | VERIFIED | `render.yaml` free + autoDeploy off; env validator enforces storage vars + key format; Vercel Root Directory `apps/web` dashboard-side. |
-| Code path to platforms | NEEDS MY ACTION | Repo has no remote (36 local-only commits). Blueprint/import cannot run until the §4.1 decision (private GitHub repo recommended, or image + CLI). Found in this recheck. |
+| Deployment config | VERIFIED | `render.yaml` free + autoDeploy off; env validator enforces storage vars + key format; Netlify config committed (`apps/web/netlify.toml`). |
+| Code path to platforms | NEEDS MY ACTION | Repo has no remote (37 local-only commits). Blueprint/import cannot run until the §4.1 decision (private GitHub repo recommended, or image + CLI). Found in this recheck. |
 | Pilot accounts | NEEDS MY ACTION | Template corrected + tested; awaiting your user list (§1). |
 | Exposed credential | NEEDS MY ACTION | Replacement verified functional tonight; exposed token still to be revoked (§2). |
 | Backups | NEEDS MY ACTION | Procedure written (§3); no manual dump exists yet; drill not run (needs deploy). |
-| Vercel plan | NEEDS MY ACTION | Hobby not appropriate (§7); Pro decision yours. |
+| Web host (Netlify Free) | NEEDS MY ACTION | Vercel is out (§7, superseded by the $0 rule); Netlify Free decision yours (checklist decision 12). |
 | Web login (live) | NOT READY | API-level verified; browser check needs the deployed pilot (§4.6). |
 | Backup drill | NOT READY | Needs deploy + first dump (§3.6). |
 | Screen-reader walkthrough | NOT READY | Needs deploy + a human with NVDA/VoiceOver (§6). |
@@ -864,9 +876,9 @@ stays text-layer — no gate was loosened to reach any green number.
 |---|---|
 | Supabase Free | $0/month (500 MB DB, 1 GB storage, 5 GB egress, 50k users; no backups; pauses after 7 days idle) |
 | Render Free | $0/month (750 instance-hours; one 24/7 service fits barely; sleeps after 15 min idle) |
-| Vercel Hobby | $0/month — **not appropriate for this commercial pilot** (§7) |
-| **Total at $0 (Hobby risk accepted)** | **$0/month** |
-| **Total recommended (Vercel Pro)** | **$20/month** |
+| Netlify Free | $0/month (300 credits/month; commercial use allowed; pauses at the cap instead of billing) |
+| Vercel | OUT — Hobby forbids commercial use; Pro ($20/month) is forbidden by the $0 rule (§7) |
+| **Total** | **$0/month** |
 | Optional: Supabase Pro (backups + no pause) | +$25/month |
 | Optional: Render Individual (no sleep) | +$7/month |
 
@@ -876,6 +888,10 @@ pause serving; nothing bills you without a payment method on file.
 ## Appendix B — file map (where each procedure lives)
 
 - This plan: `docs/FOUNDER-LAUNCH-PLAN.md`
+- Zero-budget plan (authoritative for the $0 launch):
+  `docs/zero-budget-launch-plan.md`
+- Netlify config: `apps/web/netlify.toml`
+- GitHub repo setup: `docs/github-repo-setup.md`
 - Founder decisions + status: `docs/founder-approval-checklist.md`
 - Decision report: `docs/phase5-founder-decision-report-2026-11-15.md`
 - Onboarding: `docs/pilot-onboarding-guide.md`

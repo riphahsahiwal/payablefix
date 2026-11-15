@@ -1,0 +1,31 @@
+# Netlify configuration for the PayableFix pilot web (Next.js 15, App Router).
+#
+# $0 Free plan — commercial use is ALLOWED on Netlify Free (no
+# personal-use restriction; the limit is usage volume, not what kind
+# of site you run). No credit card is required to start, and with no
+# payment method on file there is no way to be billed: when the 300
+# monthly credits run out, every site on the account pauses until
+# the next cycle. This replaces the Vercel Hobby plan, whose terms
+# forbid commercial use — see docs/zero-budget-launch-plan.md §2.
+#
+# Deploy (founder dashboard action, after approval): connect the
+# private GitHub repo, set Base directory to apps/web (already set
+# here), and set the three NEXT_PUBLIC_* variables in Site settings
+# > Environment variables (never in this file — they are public by
+# design, but they belong in the dashboard, not the repo).
+# Netlify auto-detects Next.js from package.json + pnpm-lock.yaml
+# and runs the build below; no code change was needed to move here.
+
+[build]
+  base = "apps/web"
+  command = "pnpm build"
+  publish = ".next"
+
+[build.environment]
+  # Build-time Node only (LTS; Next 15 supports Node >= 18.18).
+  # The app is client-rendered against the FastAPI backend and
+  # Supabase JS; it uses no Node-only server APIs.
+  NODE_VERSION = "22"
+  # NEXT_PUBLIC_SUPABASE_URL — the Supabase project URL
+  # NEXT_PUBLIC_SUPABASE_ANON_KEY — the publishable key (public-safe)
+  # NEXT_PUBLIC_API_BASE_URL — the deployed Render API URL

@@ -3,6 +3,76 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-16 ~01:10 PKT — Strict $0 launch: strategy revised, Netlify Free replaces Vercel; total cost $0/month
+
+At the founder's firm order ($0/month until the first paying
+customer, non-negotiable), the deployment and launch strategy
+was revised. **No external action taken:** no account created,
+nothing deployed, nothing pushed, no payment method added.
+
+**Research (web, Oct–Nov 2026 reviews of the vendors' own
+pricing/docs):** Netlify Free allows commercial use (no
+personal-use restriction; the limit is the 300 monthly credits),
+costs $0, needs no card, and cannot bill (no payment method on
+file — at the cap every site pauses until the next cycle).
+Cloudflare Pages Free also allows commercial use ($0, unlimited
+bandwidth) but needs the `@cloudflare/next-on-pages` adapter —
+a new dependency + build change + edge-runtime verification.
+GitHub Pages is static-only and cannot serve the app's two
+dynamic `[id]` routes without restructuring (confirmed from the
+`pnpm build` route table: 9 routes static, 2 dynamic). Render
+Free: no card, and the ToS/AUP do not prohibit commercial use —
+but Render's own docs say "do not use for production"; a
+2-user controlled pilot is not production, and the warning is
+recorded honestly in the plan rather than hidden. Fly.io (card
++ auto-billing), Railway (no permanent free tier), Oracle
+Always Free (card + self-managed VM), Cloud Run (billing
+account + card), and Supabase Edge Functions (backend rewrite)
+were all evaluated and rejected, with reasons in
+`docs/zero-budget-launch-plan.md` §2.
+
+**Architecture selected:** Supabase Free (unchanged) + Render
+Free (unchanged) + **Netlify Free** for the web. Pilot usage
+fits easily: under 100 of Netlify's 300 monthly credits; one
+Render service ≈ 720–744 of 750 hours; Supabase usage is
+kilobytes against 500 MB/1 GB/5 GB limits.
+
+**Implemented locally:** `apps/web/netlify.toml` (Base
+`apps/web`, `pnpm build`, publish `.next`, Node 22) — the only
+new file; no code change, no new dependency. The app needs no
+server runtime change: pages are client components fetching the
+API + Supabase JS from the browser, with no server actions,
+route handlers, middleware, or `next/image`. `.env.pilot.example`
+fixed (dead `LLM_DAILY_CALL_CAP` removed — the app never reads
+it; "Vercel dashboard" → "Netlify dashboard"). Live ops docs
+fixed (pilot-prep, smoke test, onboarding, rollback,
+observability, validator header). Dated reports keep their
+historical Vercel text — they are records, not plans.
+
+**Verified after the change:** TOML parses; web tests 45/45;
+eslint 0 errors (1 pre-existing warning); `pnpm build` exit 0
+(11 pages: 9 static, 2 dynamic).
+
+**Documents:** new `docs/zero-budget-launch-plan.md` (final
+architecture, hosting comparison, costs, limitations, deployment
+steps, rollback, first-customer checklist, free-tier ops
+strategy: manual backups/restore/storage backup, free
+monitoring/logging, health checks, deployment workflow, quota
+monitoring, recovery procedures). Updated: `PLAN.md`,
+`docs/DEPLOYMENT.md`, `docs/deployment-architecture.md`,
+`docs/founder-approval-checklist.md` (decision 11 superseded,
+decision 12 = Netlify Free), `docs/pilot-env-values.md`,
+`docs/FOUNDER-LAUNCH-PLAN.md` (§4.3, §7, readiness table, cost
+summary, file map). Total cost: **$0/month** (was $20/month
+with Vercel Pro). First paid steps after the first customer are
+priced in the plan, not approved.
+
+**Still founder-side, in order:** pilot emails + PAT
+revocation, repo-name pick + GitHub push approval, Render
+approval, Netlify approval, RTO/RPO confirmation, screen-reader
+walkthrough. Each external step executes only on its own
+explicit approval.
+
 ## 2026-11-16 ~01:00 PKT — Founder-guided deployment: preparation done; waiting on founder approvals (no external changes)
 
 At the founder's order, deployment preparation ran with no external

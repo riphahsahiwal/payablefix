@@ -15,7 +15,7 @@ Related documents: `docs/pilot-prep.md` (§Rollback),
 
 The pilot is not yet deployed. Until the founder approves the
 deploy, there is nothing to roll back: `render.yaml` is a blueprint
-that creates nothing until it is applied, and the Vercel project
+that creates nothing until it is applied, and the Netlify site
 does not exist yet. If anything in preparation turns out wrong, the
 rollback is to stop, fix the preparation, and re-verify — never to
 apply a blueprint in order to test whether it works.
@@ -43,11 +43,11 @@ the bad deploy itself changed them. If a variable is wrong, fix the
 value in the dashboard and redeploy — do not edit `render.yaml` in
 a hurry and apply it unreviewed.
 
-### After deployment: rolling back the web (Vercel)
+### After deployment: rolling back the web (Netlify)
 
-1. In the Vercel dashboard, open the pilot web project.
+1. In the Netlify dashboard, open the pilot web site.
 2. Open **Deployments** and find the last known-good deployment.
-3. Redeploy that deployment (Vercel keeps previous deployments
+3. Redeploy that deploy (Netlify keeps previous deploys
    available for redeploy).
 4. Re-run the hosted smoke test section C (the six login checks)
    before the pilot reopens.
@@ -60,8 +60,8 @@ traffic first and diagnose second. Do not touch the database.
 1. **API:** in the Render dashboard, pause (suspend) the
    `ap-invoice-api` service. Browser calls then fail closed; no
    upload, decision or posting can happen while it is paused.
-2. **Web:** in the Vercel dashboard, suspend (or pause) the pilot
-   deployment. The login page stops answering.
+2. **Web:** in the Netlify dashboard, unpublish the pilot site.
+   The login page stops answering.
 3. Tell the pilot users the pilot is paused and why, in plain
    language. Do not leave them guessing whether their last action
    went through.
@@ -72,7 +72,7 @@ traffic first and diagnose second. Do not touch the database.
 ### Full teardown (pilot rollback, `docs/pilot-prep.md`)
 
 There is no production data to protect: rollback can be teardown.
-Delete the Render service, the Vercel deployment and the hosted
+Delete the Render service, the Netlify site and the hosted
 Supabase project — or keep them stopped for the next round. Nothing
 in the pilot can affect local development: the local cluster and
 `.env` are untouched. Teardown is a founder decision, not an
@@ -117,7 +117,7 @@ look at later" — stop the affected flow first.
 The same three, in order, whatever the type:
 
 1. **Stop the affected flow.** Pause the Render service (and the
-   Vercel deployment if the web is involved) as in Part A. Do not
+   Netlify site if the web is involved) as in Part A. Do not
    keep serving traffic while diagnosing. Do not delete anything.
 2. **Preserve evidence.** Before any fix, capture:
    - the audit events for the affected tenant (export via the

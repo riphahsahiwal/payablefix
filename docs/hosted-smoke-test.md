@@ -51,7 +51,7 @@ the auth users first; memberships from `scripts/pilot-users.template.sql`).
 | B13 | Rate limits | 6th login in 60s → 429 (per IP and per email) |
 | B14 | Structured logs on Render | One JSON line per request (request_id, method, path, status); no tokens, filenames, or document text in the logs |
 
-## C. Requires the deployed web (Vercel) — MANDATORY login checklist
+## C. Requires the deployed web (Netlify) — MANDATORY login checklist
 
 Founder decision 2026-11-15 (Option 2): the web login is verified only
 after the deployment. All six are mandatory — the pilot does not open

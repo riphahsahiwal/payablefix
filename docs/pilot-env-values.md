@@ -49,7 +49,14 @@ literal values; `<from file>` means copy from the named file.
 | `CORS_ORIGINS` | The deployed Vercel web origin, e.g. `https://<pilot-web>.vercel.app` — set AFTER the web deploys (see order below). Until then the API rejects browser calls from any origin. |
 | `SUPABASE_JWT_SECRET` | **Leave unset.** The project signs ES256 tokens verified via JWKS; no JWT secret is needed. (Only legacy HS256 projects need one.) |
 
-## Vercel — web project (PayableFix pilot web)
+## Netlify — web project (PayableFix pilot web)
+
+$0 Free plan — commercial use allowed (unlike Vercel Hobby, whose
+terms forbid it). No card required. Config in
+`apps/web/netlify.toml` (Base directory `apps/web`, build
+`pnpm build`, publish `.next`). See
+`docs/zero-budget-launch-plan.md` §2 for the comparison and the
+evidence.
 
 | Variable | Value |
 |---|---|
@@ -62,9 +69,9 @@ literal values; `<from file>` means copy from the named file.
 1. Create the Render API service from `render.yaml` (or the dashboard)
    with all variables above **except** `CORS_ORIGINS` (leave it empty
    for the first deploy; the API will start and answer `/health`).
-2. Create the Vercel web project with the three variables above, using
+2. Create the Netlify web site with the three variables above, using
    the Render API URL for `NEXT_PUBLIC_API_BASE_URL`.
-3. Set `CORS_ORIGINS` on Render to the Vercel web origin and redeploy
+3. Set `CORS_ORIGINS` on Render to the Netlify web origin and redeploy
    the API. Until step 3, browser calls from the web app are blocked by
    CORS by design — that is the expected state, not a failure.
 
@@ -84,7 +91,7 @@ on 2026-11-15 — rotate it in the dashboard (Access Tokens) once the
 milestone completes, and re-submit the fresh token through the secure
 connector link if further Management API work is needed.
 
-## Still open before the pilot opens (see `docs/founder-approval-checklist.md` and `docs/phase5-founder-decision-report-2026-11-15.md`)
+## Still open before the pilot opens (see `docs/founder-approval-checklist.md` and `docs/zero-budget-launch-plan.md`)
 
 - Pilot users + approval limits (founder's list: emails, roles, limits).
   The founder creates the auth users in the dashboard first; the agent
@@ -93,8 +100,10 @@ connector link if further Management API work is needed.
   a tenant).
 - Revoke the chat-exposed PAT (dashboard > Access Tokens). A fresh
   token is already connected and verified (project read 200,
-  ACTIVE_HEALTHY, re-verified 2026-11-15 ~19:52).
-- Deploy approval for Render + Vercel.
+  ACTIVE_HEALTHY, re-verified 2026-11-16 ~01:00).
+- Deploy approval for Render + Netlify (Vercel is OUT — Hobby forbids
+  commercial use; the $0 decision forbids Pro. See
+  `docs/zero-budget-launch-plan.md` §2).
 - RTO/RPO targets (founder decision; the post-deploy restore drill
   measures the hosted restore time).
 - Real screen-reader walkthrough before opening (founder or pilot user).

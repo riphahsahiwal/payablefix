@@ -72,29 +72,27 @@
 | F11 Dashboard | in progress | Frontend agent | Phase 2 |
 
 ## Currently active task
-Founder-guided deployment — PREPARATION DONE 2026-11-16 ~01:00
-PKT; waiting on founder approvals, no external changes made.
-Inspected the repo (HEAD `04f72bd`, clean, no remote), the
-checklist, the launch plan, and the deployment docs; re-verified
-the hosted project live (ALL CHECKS PASS); re-ran the env
-validator with a complete synthetic file (PASS); prepared the
-private GitHub repo path (`docs/github-repo-setup.md` — both
-`payablefix` and `ap-invoice-exception-agent` free under
-`riphahsahiwal`; exact commands, nothing executed). Render +
-Vercel configs confirmed ready (`render.yaml` free + autoDeploy
-off; pilot env values complete; `LLM_DAILY_CALL_CAP` removed as
-dead config). Pilot onboarding ready for 1 clerk + 1 approver @
-PKR 500,000 — awaiting the founder's two emails. OCR stays
+**Strict $0 launch — founder decision 2026-11-16: PayableFix costs
+$0/month until the first paying customer (non-negotiable).** The
+launch strategy was revised accordingly (`docs/zero-budget-launch-plan.md`,
+the authoritative $0 document). Architecture: Supabase Free +
+Render Free (unchanged) + **Netlify Free for the web** (replaces
+Vercel — Hobby forbids commercial use; Pro is forbidden by the
+$0 rule). Netlify config committed (`apps/web/netlify.toml`);
+zero code change, zero new dependency; web tests 45/45 and
+`pnpm build` exit 0 after the change. Vercel Pro ($20/month)
+recommendation WITHDRAWN (checklist decision 11 superseded;
+decision 12 = Netlify Free). Pilot usage sits far below every
+free cap (under 100 of Netlify's 300 monthly credits). OCR stays
 text-layer only, ERP stays mock, all tests/eval gates/audit
-integrity/human approval preserved (unchanged tree). **Next:**
-founder approvals, one external step at a time — Supabase users
-+ PAT revocation, GitHub repo + push, Render, Vercel Pro — each
-executed, verified, and recorded only after its own explicit
-approval. The pilot opens only after the hosted login, the
-six-point auth checklist, isolation, upload, exception workflow,
-approval controls, audit verification, and backup procedure all
-pass. Interviews for Phase 0 remain the open M0 item, after the
-pilot.
+integrity/human approval preserved. **Next:** founder approvals,
+one external step at a time — Supabase users + PAT revocation,
+GitHub repo + push, Render, Netlify — each executed, verified,
+and recorded only after its own explicit approval. The pilot
+opens only after the hosted login, the six-point auth checklist,
+isolation, upload, exception workflow, approval controls, audit
+verification, and backup procedure all pass. Interviews for
+Phase 0 remain the open M0 item, after the pilot.
 
 ## Blockers & dependencies
 - Access to 1-3 real design partners/accountant (not yet confirmed).

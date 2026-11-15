@@ -22,7 +22,7 @@ the file and line it was checked against.
   in the same transaction; `POST /api/v1/audit/verify` checks the
   hash chain. This is the evidence log, not an application log.
 - **Rollback (pilot):** teardown — delete the Render service, the
-  Vercel deployment and the hosted Supabase project
+  Netlify site and the hosted Supabase project
   (`docs/pilot-prep.md` §Rollback). Migrations are additive only;
   `20261115130000_force_rls_app_role.sql` carries its rollback in
   its header. Render keeps the previous working deploy; `autoDeploy`
