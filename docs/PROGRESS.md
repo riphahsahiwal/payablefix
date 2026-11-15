@@ -3,6 +3,51 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-15 ~19:05 PKT — Phase 4 hosted preparation COMPLETE; deployment + pilot users still need founder action
+
+All five priorities from the founder's 18:45 follow-up order are done
+and verified. Full report: `docs/phase4-report-2026-11-15.md`.
+
+**Verified live:**
+- **P1 storage wiring (commit `cf758d7`):** Supabase Storage backend
+  (`STORAGE_BACKEND`, `SUPABASE_SERVICE_ROLE_KEY`, fail-closed at
+  startup), tenant-scoped keys `{tenant_id}/{invoice_id}/{sha}{ext}`,
+  no migration needed (`supabase:<key>` marker in `storage_path`).
+  Live against the real bucket: upload → download byte-identical
+  (md5 match), cross-tenant download 404 (never the bytes), deletion
+  verified, bucket left with 0 file objects. Bucket failure fails the
+  whole upload — no orphan invoice.
+- **P2 hosted synthetic data:** 21 vendors, 60 POs, 80 GRNs, 15
+  contracts, 22 invoices, 14 exceptions, 66 audit events — all counts
+  match local; tenant renamed "PayableFix Pilot"; no demo accounts, no
+  memberships. Isolation with populated data: pilot member sees pilot
+  rows only, other tenant sees only its 1 vendor, no context sees 0.
+- **P3 audit verification:** hosted hash chain intact (66 events
+  recomputed with the app's own functions); coverage complete; the
+  append-only trigger blocks UPDATE.
+- **P4 operational validation:** `docs/hosted-smoke-test.md` — pre-deploy
+  checks verified, deployed-API checks B1–B14, mandatory 6-item login
+  checklist, backup/restore as a dashboard operation.
+- **P5 deployment preparation:** `render.yaml` verified as a blueprint
+  (free plan, autoDeploy off) and updated with the storage settings;
+  Vercel needs no config file. Nothing created, nothing deployed.
+
+**Final validation (re-run by the parent, not taken on trust):** lint
+exit 0; **API 252 passed / 2 skipped** (was 232 — +16 unit, +4 mocked
+integration storage tests); web 45 passed; eval v1 all gates pass;
+eval-rw not re-run (no extraction/matching code changed; last state
+FAA 0.0, recall 0.75, reason gate FAILED — gate not loosened, OCR
+stays not production-ready).
+
+**Still founder-side, in order:** (1) pilot user list (emails, roles,
+approval limits — starting point one clerk, one approver, limit
+500,000 PKR); (2) revoke the chat-exposed PAT in the dashboard;
+(3) deploy approval (Render + Vercel); (4) RTO/RPO targets;
+(5) real screen-reader walkthrough before opening. Later rounds only:
+OCR host decision, real documents for the OCR eval set. After the
+deploy: hosted smoke test incl. the 6-item login checklist, backup
+drill, then Phase 4 closes.
+
 ## 2026-11-15 ~18:41 PKT — Phase 4 hosted pilot: platform verified, pilot data + deploy still open
 
 Phase 4 (ordered 2026-11-15 17:56 PKT, restated 18:23 PKT) moved the

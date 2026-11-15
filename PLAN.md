@@ -72,39 +72,41 @@
 | F11 Dashboard | in progress | Frontend agent | Phase 2 |
 
 ## Currently active task
-Phase 3 pilot-blocker work COMPLETE 2026-11-15 ~17:20 PKT (items
-1–4 + final validation; report in `docs/PROGRESS.md`, checklist in
-`docs/founder-approval-checklist.md`). Final validation: lint exit
-0; API 232 passed / 1 skipped; web 45 passed; eval v1 all gates
-pass; eval-rw under Tesseract: FAA 0.0, overbilling recall 0.75,
-`reason_checks_pass` gate FAILED (same 3 false positives as Phase
-2 — safe direction, gate not loosened, OCR stays not
-production-ready); E2E 32 passed; `pnpm build` exit 0. Closed in
-Phase 3: web login on Supabase Auth (code + tests; live verification
-owed), `render.yaml` APP_ENV fix, structured application logging,
-screen-reader/Tab/200%-zoom/reflow checks (13/13, 4 real reflow
-defects fixed). **Awaiting founder decisions** — live Supabase
-project + access (blocks hosted validation), pilot users/limits,
-RTO/RPO targets, deploy approval, real documents for the OCR eval
-set, file storage, Phase 0 interviews, screen-reader walkthrough.
-Nothing deployed, no real data, no ERP connections. Next
-engineering work starts only on the founder's call (interviews for
-Phase 0 remain the open M0 item). Living progress:
-[docs/PROGRESS.md](docs/PROGRESS.md).
+Phase 4 hosted preparation COMPLETE 2026-11-15 ~19:05 PKT (all five
+founder priorities: storage wiring, hosted synthetic data + isolation,
+audit verification, hosted smoke-test procedure, deployment prep;
+report in `docs/phase4-report-2026-11-15.md`, living progress in
+`docs/PROGRESS.md`). Final validation: lint exit 0; API 252 passed /
+2 skipped; web 45 passed; eval v1 all gates pass; eval-rw not re-run
+(no extraction/matching code changed — FAA 0.0, overbilling recall
+0.75, `reason_checks_pass` gate FAILED, gate not loosened, OCR stays
+not production-ready). Closed in Phase 4: Supabase Storage backend
+(commit `cf758d7`, live-verified against the real bucket), hosted seed
+(22 invoices, 14 exceptions, 66 audit events) + populated isolation
+check, hosted audit-chain verification (PASS), hosted smoke-test
+procedure, `render.yaml` deploy blueprint. **Awaiting founder
+decisions** — pilot user list, revoke the chat-exposed PAT, deploy
+approval (Render + Vercel), RTO/RPO targets, real screen-reader
+walkthrough before opening. Nothing deployed, no real data, no ERP
+connections. After the deploy: hosted smoke test (incl. the mandatory
+6-item login checklist) + backup drill, then Phase 4 closes.
+Interviews for Phase 0 remain the open M0 item, after the pilot.
 
 ## Blockers & dependencies
 - Access to 1-3 real design partners/accountant (not yet confirmed).
 - ADR-005 hosting decision before M2 deployment.
 - Free-tier LLM choice and current quota check before M3.
 - RESOLVED 2026-11-14: database environment — local PostgreSQL 16.15 (apt) replaces the Docker-blocked local Supabase stack; no paid service used.
-- RESOLVED 2026-11-15 (Phase 2 P1/P2): RLS now enforced by the app role + FORCE RLS (not the superuser); hosted auth is Supabase Auth (verified with locally signed tokens; no live project yet — founder step).
+- RESOLVED 2026-11-15 (Phase 2 P1/P2): RLS now enforced by the app role + FORCE RLS (not the superuser); hosted auth is Supabase Auth (live project `ap-invoice-pilot` exists; API-level verification passed — password grant 200, ES256 JWT, `/auth/me` 200 with membership; web login verification deferred to post-deploy by founder decision, Option 2).
 - RESOLVED 2026-11-15 (Phase 2 P3): Docker image build-verified via buildah; plain `docker build`/`run` cannot execute on this VM (sandbox blocks setns(2)) — Render builds/runs containers normally, so this does not block deployment.
 
 ## Next steps (3-5)
-1. Founder decisions (see `docs/founder-approval-checklist.md`):
-   live Supabase project + access, pilot users/limits, RTO/RPO,
-   deploy approval, real documents for the OCR eval set, file
-   storage, Phase 0 interviews, screen-reader walkthrough.
+1. Founder decisions (see `docs/founder-approval-checklist.md` and
+   `docs/phase4-report-2026-11-15.md` "Exact remaining founder
+   actions"): pilot user list, revoke the chat-exposed PAT, deploy
+   approval, RTO/RPO targets, real screen-reader walkthrough before
+   opening. Later rounds only: OCR host, real documents for the OCR
+   eval set, Phase 0 interviews after the pilot.
 2. On approval: run the 9 pilot steps in docs/pilot-prep.md in order
    (hosted Supabase without the auth-stub migration → app role +
    FORCE RLS → Supabase Auth → Render blueprint with APP_ENV fixed

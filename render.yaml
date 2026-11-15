@@ -32,8 +32,15 @@ services:
         value: text_layer
       - key: STORAGE_BUCKET
         value: invoice-originals
+      - key: STORAGE_BACKEND
+        value: supabase
       # Set in the dashboard at deploy time (never commit values):
-      #   DATABASE_URL        — hosted Supabase Postgres connection string
-      #   JWT_SECRET          — generated secret (32+ bytes)
-      #   CORS_ORIGINS        — the deployed Vercel web origin(s) only
-      #   SUPABASE_URL        — hosted Supabase project URL
+      #   DATABASE_URL              — hosted Supabase Postgres connection string
+      #   SUPABASE_SERVICE_ROLE_KEY — legacy service_role JWT (dashboard >
+      #                               Settings > API); server-side Storage
+      #                               calls only, never shipped to the browser
+      #   CORS_ORIGINS              — the deployed Vercel web origin(s) only
+      #   SUPABASE_URL              — hosted Supabase project URL
+      #   SUPABASE_JWT_SECRET       — leave UNSET: the project signs ES256
+      #                               tokens verified via JWKS; only legacy
+      #                               HS256 projects need a JWT secret
