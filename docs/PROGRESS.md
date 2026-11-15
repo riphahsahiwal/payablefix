@@ -3,6 +3,66 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-16 ~02:05 PKT — STAGE 2 (Render API): service created on Free; first deploy failed as expected; BLOCKER FOUND — shared-workspace free hours nearly exhausted
+
+**Done:** Blueprint `payablefix` applied from
+`riphahsahiwal/payablefix` (main, commit `0593fec`). Service
+`ap-invoice-api` created (ID `srv-dbt1s58ae00c739dvbdg`),
+Docker, plan **Free** ($0/month, 0.1 CPU, 512 MB RAM), region
+Oregon, branch main, Auto-Deploy Off, health check `/health`.
+Render never asked for a credit card; no paid plan or second
+service appeared. Non-secret env vars verified set (7 from
+`render.yaml` + `SUPABASE_URL`, which the Blueprint did not
+carry — the browser added it with "Save only", no redeploy).
+`DATABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and
+`CORS_ORIGINS` remain unset, as instructed.
+
+**URL correction:** Render assigned
+`https://ap-invoice-api-ngrg.onrender.com` (with a `-ngrg`
+suffix), NOT `https://ap-invoice-api.onrender.com`. Docs
+corrected (`docs/pilot-env-values.md`,
+`docs/zero-budget-launch-plan.md` §9). Use the `-ngrg` URL
+for `NEXT_PUBLIC_API_BASE_URL`.
+
+**First deploy FAILED (51.8s), as expected:** the app exited
+at startup with a Settings validation error — `SUPABASE_URL`
+was not set at deploy time and `DATABASE_URL` is still
+missing. No retry, nothing changed to make it start. Once the
+founder pastes the two secrets, a redeploy is needed.
+
+**BLOCKER — shared-workspace free hours:** the workspace
+("My Workspace", Hobby) already runs the four Elarigent
+services (elarigent, elarigent-status, elarigent-gateway,
+elarigent-api). Billing shows Free Instance Hours **628.48 of
+750 for November** — the 750-hour allowance is shared across
+ALL free services in the workspace, not per service. At the
+current burn (5 services), the remaining ~121 hours last about
+a day; then every free service in the workspace suspends until
+December 1. The pilot cannot run November on this workspace
+as-is. Options: (a) a separate free Render workspace for
+PayableFix (recommended — its own 750h, Elarigent untouched);
+(b) suspend the Elarigent services (founder decision — they
+currently have 0 env vars and cannot boot); (c) leave as is
+(pilot suspends within ~a day). **Founder decision owed.**
+
+**Card on file (correction to the $0 guarantee):** a payment
+method (MasterCard ending 0412) was already on file in the
+workspace before this work — I added none, and was never asked
+for one. Billing shows $0.00 unbilled and $0.00 projected for
+November. But with a card on file, the "nothing can bill"
+guarantee is weaker for THIS workspace: overage bandwidth
+($0.15/GB beyond 5 GB) could bill the card instead of
+suspending. Pilot bandwidth is kilobytes, so no overage is
+expected — but the guarantee as stated in the audit report
+assumed no card on file, and that assumption is now wrong for
+this workspace. A separate workspace (option (a)) would have
+no card on file and restores the guarantee.
+
+**Cost so far:** $0. **Remaining:** founder decision on the
+workspace (see above); founder pastes the two secrets +
+redeploy; Netlify site; pilot emails; PAT revocation; pilot
+NOT open.
+
 ## 2026-11-16 ~02:00 PKT — STAGE 1 COMPLETE: private GitHub repo `payablefix` created and pushed (verified)
 
 **Done:** repo `riphahsahiwal/payablefix` created PRIVATE
