@@ -1,0 +1,28 @@
+# Build context for apps/api/Dockerfile (and Render, which builds the
+# same file). Without this the context is ~2 GB: the API venv, the web
+# node_modules, the local Postgres cluster and the seed storage all
+# get tarred and sent to the daemon on every build.
+.git
+.github
+.pgdata
+storage
+apps/api/.venv
+apps/api/.mypy_cache
+apps/api/.pytest_cache
+apps/web/node_modules
+apps/web/.next
+apps/web/test-results
+apps/web/playwright-report
+node_modules
+__pycache__
+.pytest_cache
+.mypy_cache
+_bootstrap-logs
+docker-data
+eval/datasets
+eval/reports
+docs
+.env
+.env.*
+!.env.example
+!.env.pilot.example
