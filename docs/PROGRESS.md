@@ -3,6 +3,17 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-16 ~01:30 PKT — Resultant report delivered: strict $0 launch revision COMPLETE
+
+Single resultant doc for the $0 revision task:
+`docs/zero-budget-launch-report-2026-11-16.md` (committed
+locally, never pushed). It consolidates the completed work —
+Netlify Free replacing Vercel, the hosting comparison with
+evidence, the $0 cost table, the verification battery (lint 0,
+API 252/2, web 45, build 0, secret scan clean), the founder
+actions still outstanding, and the honest caveats. Nothing
+deployed, nothing pushed, no payment method added.
+
 ## 2026-11-16 ~01:10 PKT — Strict $0 launch: strategy revised, Netlify Free replaces Vercel; total cost $0/month
 
 At the founder's firm order ($0/month until the first paying
