@@ -73,3 +73,26 @@ def test_run_eval_reports_written(tmp_path: Path) -> None:
     assert "BLOCKED" in md_path.read_text()
     loaded = json.loads(json_path.read_text())
     assert loaded["total_cases"] == 8
+
+
+def test_run_eval_no_duplicate_or_overbilling_cases_is_not_a_crash(
+    tmp_path: Path,
+) -> None:
+    """A dataset with no duplicate and no overbilling cases (e.g. a small
+    founder-provided real-doc set) must not crash the v1 gates with a
+    TypeError on None recall, and must not claim a vacuous pass: the
+    recall gates report 'n/a'. Regression found by eval/run_real_docs.py
+    (2026-11-15)."""
+    dataset = tmp_path / "frozen"
+    generate_dataset(dataset, total=16, seed=99)
+    labels_path = dataset / "labels.json"
+    labels = json.loads(labels_path.read_text())
+    labels["cases"] = [c for c in labels["cases"] if c["fault"] == "clean"]
+    assert labels["cases"], "seed 99 must contain clean cases"
+    labels_path.write_text(json.dumps(labels, indent=2), encoding="utf-8")
+    report = run_eval(dataset, extraction_only=False, limit=None)
+    assert report["duplicate_recall"] is None
+    assert report["overbilling_recall"] is None
+    assert report["gates"]["duplicate_recall>=0.98"].startswith("n/a")
+    assert report["gates"]["overbilling_recall>=0.95"].startswith("n/a")
+    assert report["gates"]["false_auto_approval==0"] is True

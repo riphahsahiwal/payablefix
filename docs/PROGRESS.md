@@ -3,6 +3,86 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-15 ~14:30 PKT — Phase 2 production-readiness work complete (priorities 1–5), final validation pending
+
+Founder order 2026-11-15 11:16 PKT: close the remaining technical
+blockers before requesting deployment approval. Constraints: no
+deploy, no real ERP, no payments, no real customer data, no
+weakening of deterministic rules or human approval, no test/gate
+loosening. All five priorities implemented and verified; work
+committed locally (no push). Full write-up:
+`docs/phase2-report-2026-11-15.md` (to be written at the end of the
+final validation).
+
+- **P1 — RLS app role + FORCE RLS (CLOSED).** Migrations
+  `20261115130000_force_rls_app_role` (FORCE RLS on all 20 tenant
+  tables; app role `ap_invoice_app`, DELETE scoped to
+  `{invoice_lines, exceptions, match_results}`; MCP service user
+  with unusable password) and `20261115130001_fix_auth_uid_empty_claims`
+  (root cause: a committed `SET LOCAL` leaves
+  `request.jwt.claims` as `''` for the rest of a pooled session).
+  App runs as the app role; `DATABASE_URL` (app role) +
+  `ADMIN_DATABASE_URL` (superuser, seed/migrations only). 12 new
+  RLS app-role tests; API suite 185 passed, 2 skipped at P1
+  re-validation. Commits `a46f62f`, `21c8a6b`, `c09e12d`.
+- **P2 — Supabase Auth (CLOSED).** `supabase_auth.py` verifies both
+  Supabase signing modes (HS256 via secret; ES256/RS256 via JWKS,
+  1 h cache, stale-on-failure, unknown-kid refetch, fail-closed);
+  checks signature, exp, `aud="authenticated"`,
+  `iss={SUPABASE_URL}/auth/v1`. Stub refused in hosted envs; stub
+  `/auth/login` returns 403 under Supabase Auth; memberships always
+  from this project's DB under the caller's RLS context. Verified
+  with locally signed tokens (no live project yet — founder step):
+  15 unit + 12 integration tests. API suite 215 passed, 2 skipped.
+  Commits `d5a5b98`, `c660029`, `655415b`. Open: the web login page
+  still posts to the stub login — wiring to Supabase Auth is owed
+  before pilot users can sign in via the web UI.
+- **P3 — Docker build verified (CLOSED).** Dockerfile builds with
+  buildah (`--isolation=chroot --storage-driver vfs`, docker
+  format, 930 MB, HEALTHCHECK preserved). Plain `docker build` /
+  `docker run` cannot execute on this VM — the sandbox blocks
+  setns(2), proven empirically; registry pulls are flaky through
+  the egress proxy (layers fetched with curl, hash-verified, and
+  imported). One real bug found and fixed: the default storage dir
+  resolved to `/storage` inside the image (Dockerfile now sets
+  `STORAGE_DIR=/app/storage/invoice-originals`). Smoke-tested in
+  the image: /health, login, list, upload → exception, file
+  download byte-identical; pilot guard verified (stub refused in
+  pilot; Supabase mode starts, login 403). Commit `2814a23`.
+  **Pre-deploy fix flagged:** `render.yaml` sets `APP_ENV: prod`,
+  which the startup guard does not recognise — change to
+  `production` (or `pilot`) before applying the blueprint.
+- **P4 — Pilot ops + accessibility (CLOSED).** `validate-pilot-env.sh`
+  (fails on placeholders, superuser DB URL, non-pilot APP_ENV);
+  `pilot-users.template.sql` (structure only, founder fills in);
+  `backup-scheduled.sh` + `backup-cron.txt` (daily 02:00, 7 daily +
+  4 weekly; restore 5 s, restore+verify 8 s on dev data, retention
+  pruning verified); accessibility review (2 findings fixed:
+  duplicate `<main>` landmarks on 9 pages; exceptions list linked
+  by truncated UUID — now the invoice number; a11y spec now
+  asserts zero violations at any impact, 5/5 pass); observability
+  review (request IDs/health/metrics exist; gap: no application
+  logging — recommendation, not implemented). Commit `6da5678`.
+- **P5 — OCR safety (CLOSED).** Text-layer pilot default verified
+  end to end (`.env.pilot.example`, `render.yaml`, Dockerfile all
+  `text_layer`; new service-level test: a real image-only PDF
+  uploads as `failed` + `extraction_failed` audit event under
+  `text_layer`). Fail-safe probe over the 98-case RW set under
+  Tesseract: 0 false auto-approvals; the 4 partly-missed faults
+  (OCR read `PO-` as `P0-`) were still caught via
+  `PRICE_ABOVE_CONTRACT` → exception; 6 rotated docs refused, not
+  guessed. Real-document eval harness `eval/run_real_docs.py`
+  (refuses in-repo datasets, validates labels, records the engine,
+  gates FAA 0 + overbilling recall ≥ 0.95); it found and fixed a
+  real runner bug (None-recall `TypeError` on sets with no
+  duplicate/overbilling cases — gates now report "n/a"). No real
+  document has been used. Full write-up: `docs/ocr-safety.md`.
+
+Still founder-side: pilot user list + approval limits, RTO/RPO
+targets, deploy approval, real documents for the OCR eval set,
+Phase 0 interviews, web login wiring to Supabase Auth, the
+`render.yaml` APP_ENV fix, a live Supabase project + keys.
+
 ## 2026-11-15 ~08:00 PKT — Product-hardening phase complete, validation re-run GREEN
 
 **Founder-ordered hardening (7 priorities), all done and re-validated.**

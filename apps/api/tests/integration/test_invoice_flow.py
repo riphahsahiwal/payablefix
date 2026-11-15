@@ -16,6 +16,7 @@ from ap_invoice.services import invoices as invoice_service
 from .conftest import (
     ADMIN,
     DEMO_TENANT,
+    ROOT,
     TEST_DSN,
     auth_headers,
     extraction_dict,
@@ -119,6 +120,58 @@ def test_upload_extraction_failed_status(client, tokens, monkeypatch):
     assert resp.status_code == 202
     assert resp.json()["status"] == "failed"
     assert "no usable text" in resp.json()["error"]
+
+
+def test_upload_scanned_pdf_text_layer_goes_to_manual_entry(
+    client, tokens, monkeypatch, tmp_path
+):
+    """Pilot fail-safe: a scanned (image-only) PDF under OCR_ENGINE=text_layer
+    is stored as 'failed' with an extraction_failed audit event — never
+    matched, never auto-approved, never a 500. The clerk then corrects the
+    fields manually (PATCH /invoices/{id}/fields). Uses the real extractor
+    (no _extract_file mock) on a generated image-only PDF."""
+    import json
+    import sys
+
+    import pymupdf
+
+    # tests/unit/conftest.py adds the repo root for unit tests; the
+    # integration conftest does not, so add it here for the generator.
+    sys.path.insert(0, str(ROOT))
+    from eval.generator import generate_dataset
+
+    dataset = tmp_path / "ds"
+    generate_dataset(dataset, total=1, seed=7)
+    case = json.loads((dataset / "labels.json").read_text())["cases"][0]
+    scanned = tmp_path / "scanned.pdf"
+    with pymupdf.open(dataset / case["file"]) as doc:
+        new = pymupdf.open()
+        for page in doc:
+            pix = page.get_pixmap(dpi=150)
+            p = new.new_page(width=page.rect.width, height=page.rect.height)
+            p.insert_image(page.rect, pixmap=pix)
+        new.save(scanned)
+    with pymupdf.open(scanned) as doc:
+        assert not any(page.get_text().strip() for page in doc)
+
+    monkeypatch.setattr("ap_invoice.config.settings.ocr_engine", "text_layer")
+    resp = upload_invoice(
+        client,
+        tokens["clerk@demo.test"],
+        content=scanned.read_bytes(),
+        filename="scanned.pdf",
+    )
+    assert resp.status_code == 202, resp.text
+    body = resp.json()
+    assert body["status"] == "failed"
+    assert "OCR is not enabled" in body["error"]
+    with psycopg.connect(TEST_DSN) as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT event_type FROM public.audit_events "
+            "WHERE entity_id = %s AND event_type = 'extraction_failed'",
+            (body["id"],),
+        )
+        assert cur.fetchone() is not None
 
 
 def _upload_exception_invoice(client, tokens, monkeypatch, **kwargs):

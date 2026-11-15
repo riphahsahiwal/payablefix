@@ -23,7 +23,7 @@
 - [x] (done 2026-11-14) Verify Node 22, pnpm 9, Python 3.12, uv, Docker, Supabase CLI and Make; record actual versions in the setup report — actuals: Node v24.22.1, pnpm 9.15.9, Python 3.12.3, uv 0.13.0, Supabase CLI 3.1.0, Make 4.3, Docker CLI 29.1.3 with daemon BLOCKED (no NET_ADMIN in this VM).
 - [x] (done 2026-11-14, resolved) Database environment blocker — local PostgreSQL 16.15 installed via apt and verified live at 127.0.0.1:5432 (`ap_invoice_dev` / `ap_invoice_test`); Docker daemon remains blocked, no paid/hosted service used. Local-dev auth (JWT) + storage (disk) deviations recorded in [docs/implementation-contract.md](docs/implementation-contract.md) §0–§1.
 - [ ] (todo) Supabase projects (dev/staging/prod) — RLS baseline DONE locally (21 policies; corrective migration `20261114130002_fix_memberships_rls.sql` fixed the infinite-recursion policy; `tests/integration/test_rls.py` 5/5 pass); remote Supabase projects NOT created (need user account; local Postgres is the dev environment)
-- [x] (done 2026-11-15) Decide ADR-005 (worker hosting) — decided: public demo runs text-layer only on Render free tier (OCR_ENGINE=text_layer); OCR worker deferred to a founder decision on a ≥1 GB free host. Evidence: RapidOCR peak RSS 652 MB bare / 693 MB in-app (measured 2026-11-15), exceeding Render free tier's 512 MB. See docs/adr/0005-worker-hosting.md, docs/deployment-architecture.md, apps/api/Dockerfile, render.yaml (Dockerfile not build-verified on this VM — Docker daemon blocked).
+- [x] (done 2026-11-15) Decide ADR-005 (worker hosting) — decided: public demo runs text-layer only on Render free tier (OCR_ENGINE=text_layer); OCR worker deferred to a founder decision on a ≥1 GB free host. Evidence: RapidOCR peak RSS 652 MB bare / 693 MB in-app (measured 2026-11-15), exceeding Render free tier's 512 MB. See docs/adr/0005-worker-hosting.md, docs/deployment-architecture.md, apps/api/Dockerfile, render.yaml (Dockerfile build-verified 2026-11-15 via buildah — Phase 2 P3; plain `docker build` cannot execute on this VM, sandbox blocks setns).
 - [ ] (todo) Accountant/tax reviewer identified
 
 **Phase 1: deterministic core**
@@ -72,33 +72,47 @@
 | F11 Dashboard | in progress | Frontend agent | Phase 2 |
 
 ## Currently active task
-Hardening complete (2026-11-15); validation re-run green. **Awaiting
-founder decisions** — see docs/hardening-report-2026-11-15.md § "Decisions
-requiring approval": OCR host for scanned invoices, RLS app-role +
-FORCE RLS pilot step, pilot user list + approval limits, RTO/RPO,
-Supabase Auth vs JWT stub for round one, deploy approval. Nothing
+Phase 2 production-readiness work complete 2026-11-15 (priorities
+1–5: RLS app role + FORCE RLS, Supabase Auth, Docker build verified,
+pilot ops + accessibility, OCR safety — see
+`docs/PROGRESS.md` latest entry and `docs/phase2-report-2026-11-15.md`).
+Final validation re-run pending, then the report goes to the
+founder. **Awaiting founder decisions** — pilot user list +
+approval limits, RTO/RPO targets, deploy approval, real documents
+for the OCR eval set, the `render.yaml` APP_ENV fix, a live
+Supabase project + keys, web login wiring to Supabase Auth.
+Closed in Phase 2: RLS app-role + FORCE RLS (was a founder
+decision), Supabase Auth vs JWT stub (Supabase Auth implemented),
+manual accessibility pass (done, 2 findings fixed). Nothing
 deployed, no real data, no ERP connections. Next engineering work
-starts only on the founder's call (interviews for Phase 0 remain the
-open M0 item). Living progress: [docs/PROGRESS.md](docs/PROGRESS.md).
+starts only on the founder's call (interviews for Phase 0 remain
+the open M0 item). Living progress: [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Blockers & dependencies
 - Access to 1-3 real design partners/accountant (not yet confirmed).
 - ADR-005 hosting decision before M2 deployment.
 - Free-tier LLM choice and current quota check before M3.
 - RESOLVED 2026-11-14: database environment — local PostgreSQL 16.15 (apt) replaces the Docker-blocked local Supabase stack; no paid service used.
+- RESOLVED 2026-11-15 (Phase 2 P1/P2): RLS now enforced by the app role + FORCE RLS (not the superuser); hosted auth is Supabase Auth (verified with locally signed tokens; no live project yet — founder step).
+- RESOLVED 2026-11-15 (Phase 2 P3): Docker image build-verified via buildah; plain `docker build`/`run` cannot execute on this VM (sandbox blocks setns(2)) — Render builds/runs containers normally, so this does not block deployment.
 
 ## Next steps (3-5)
-1. Founder decisions in docs/hardening-report-2026-11-15.md (OCR host,
-   RLS app-role + FORCE RLS, pilot users/limits, RTO/RPO, Auth vs JWT
-   stub, deploy approval).
+1. Founder decisions (see `docs/phase2-report-2026-11-15.md`):
+   pilot users/limits, RTO/RPO, deploy approval, real documents
+   for the OCR eval set, `render.yaml` APP_ENV fix, live Supabase
+   project + keys, web login wiring to Supabase Auth.
 2. On approval: run the 9 pilot steps in docs/pilot-prep.md in order
-   (hosted Supabase without the auth-stub migration → app role →
-   JWT secret → Render blueprint → Vercel web → seed → pilot accounts
-   → smoke test → backups).
+   (hosted Supabase without the auth-stub migration → app role +
+   FORCE RLS → Supabase Auth → Render blueprint with APP_ENV fixed
+   → Vercel web → seed → pilot accounts → smoke test → scheduled
+   backups). Validate the pilot env first with
+   `scripts/validate-pilot-env.sh`.
 3. Write the interview script; contact 10 AP/finance people (M0).
-4. Diverse real-world OCR test set (5+ real layouts, founder-approved
-   documents only) before any production OCR claim.
-5. Manual accessibility pass (open since MVP).
+4. Real-document OCR eval (`eval/run_real_docs.py`) on
+   founder-approved documents only — overbilling recall ≥ 0.95 on
+   real documents is the gate for any production OCR claim.
+5. Recommended follow-up (not blocking): application logging in
+   `main.py` (see `docs/observability-review.md`).
 
 ## Risks
 | Risk | Likelihood | Impact | Mitigation |
@@ -110,6 +124,7 @@ open M0 item). Living progress: [docs/PROGRESS.md](docs/PROGRESS.md).
 | Over-claiming accuracy | Low | High | Publish dataset, splits, failure cases |
 
 ## Recently completed
+- 2026-11-15: Phase 2 production-readiness work complete (P1–P5): RLS app role + FORCE RLS with the `auth.uid()` empty-claims fix; Supabase Auth (HS256 + JWKS) with the stub refused in hosted envs; Docker image build-verified via buildah with one real bug fixed (container storage path); pilot env validator, users template, scheduled backup + restore verification, accessibility review (2 findings fixed), observability review; OCR safety (text-layer pilot default, fail-safe probe 0 false auto-approvals, real-document eval harness). Commits `a46f62f`–`6da5678` + P5 commits pending. Full numbers in `docs/phase2-report-2026-11-15.md` (pending final validation).
 - 2026-11-14: MVP development started. Database blocker resolved: local PostgreSQL 16.15 installed via apt, verified live at 127.0.0.1:5432 with `ap_invoice_dev` / `ap_invoice_test` (Docker daemon still blocked, no paid service used). Implementation contract written ([docs/implementation-contract.md](docs/implementation-contract.md)); API deps added (psycopg, PyJWT, pdfplumber, PyMuPDF, langgraph, langchain-core, mcp, reportlab, hypothesis) and web deps added (@tanstack/react-query, lucide-react); four specialist agents dispatched in parallel (Backend/Database, Document AI, Frontend, AI/MCP) with exclusive file ownership. Progress tracked in [docs/PROGRESS.md](docs/PROGRESS.md).
 - 2026-11-14: Agent bootstrap run (AGENT_BOOTSTRAP.md): 14/14 project skills installed and verified; repo scaffolded (FastAPI health endpoint + Decimal money helpers, 5 pytest tests passing; Next.js scaffold, 1 Vitest test passing, build passes, `make ci` green); v1 core-schema migration written (19 tables, RLS in-migration, syntax-validated, not yet applied — local Supabase blocked on Docker daemon); seven engineering-agent role briefs written to `docs/agents/`; full report in `docs/agent-setup-report.md`.
 - 2026-11-14: Project selected; documentation set drafted.

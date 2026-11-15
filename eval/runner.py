@@ -512,8 +512,20 @@ def run_eval(
                     m["f1"] >= TARGET_FIELD_F1 for m in field_metrics.values()
                 ),
                 "line_accuracy>=0.90": line_accuracy >= TARGET_LINE_ACCURACY,
-                "duplicate_recall>=0.98": dup_recall >= TARGET_DUPLICATE_RECALL,
-                "overbilling_recall>=0.95": ob_recall >= TARGET_OVERBILLING_RECALL,
+                # A set with no duplicate / overbilling cases cannot prove
+                # that recall: report "n/a", never a vacuous pass and never
+                # a crash (a founder-provided real-doc set may legitimately
+                # contain neither — found by eval/run_real_docs.py, 2026-11-15).
+                "duplicate_recall>=0.98": (
+                    dup_recall >= TARGET_DUPLICATE_RECALL
+                    if dup_recall is not None
+                    else "n/a (no duplicate cases in this set)"
+                ),
+                "overbilling_recall>=0.95": (
+                    ob_recall >= TARGET_OVERBILLING_RECALL
+                    if ob_recall is not None
+                    else "n/a (no overbilling cases in this set)"
+                ),
                 "false_auto_approval==0": faa == TARGET_FALSE_AUTO_APPROVAL,
             }
     else:

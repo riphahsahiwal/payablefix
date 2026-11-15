@@ -1,0 +1,120 @@
+# OCR safety (Phase 2 P5, 2026-11-15)
+
+Scanned invoices are the one place the system can lose money
+silently: if OCR misreads a price, the matcher may see a clean
+invoice that is actually overbilled. This note states the pilot
+default, what was verified about the fail-safe, and what must happen
+before any OCR engine is called production-ready.
+
+## Pilot default: text-layer only, scans go to manual entry
+
+- `.env.pilot.example`, `render.yaml` and the Dockerfile all set
+  `OCR_ENGINE=text_layer`. The image contains no OCR packages.
+- A scanned (image-only) PDF under `text_layer` raises
+  `ExtractionError` ("no readable text in PDF … OCR is not enabled
+  in the MVP text-layer path"). The upload service stores it with
+  status `failed` and an `extraction_failed` audit event — never
+  matched, never auto-approved, never a 500. The clerk then enters
+  the fields manually (PATCH `/invoices/{id}/fields` → re-match).
+- Verified by `tests/integration/test_invoice_flow.py::
+  test_upload_scanned_pdf_text_layer_goes_to_manual_entry` (new in
+  P5): a real image-only PDF generated from a frozen case, uploaded
+  through the real extractor with the engine forced to `text_layer`,
+  lands as `failed` with the audit event present. The unit-level
+  equivalents already existed (`test_scanned_pdf_without_ocr_raises`
+  in `test_extraction_pdf.py` / `test_extraction_ocr.py`).
+
+## Fail-safe verification (Tesseract, 2026-11-15)
+
+The question the eval must answer is not "does OCR read prices
+right" but "when OCR reads a price wrong, does the money still go
+to a human?" Verified with a per-case probe over the 98-case RW set
+(`_bootstrap-logs/tmp/p5-failsafe-probe.py`, engine Tesseract
+5.3.4, run after reinstalling the binary — a VM replacement had
+removed it):
+
+- **0 false auto-approvals**: no faulty case was cleared.
+- **4 cases where the expected fault was only partly flagged** —
+  all `ocr-errors` price-above-contract cases where OCR read `PO-`
+  as `P0-`, so the PO lookup failed and `PRICE_ABOVE_PO` was
+  missed. In all 4, `PRICE_ABOVE_CONTRACT` was still caught (the
+  contract check does not need the PO) and the outcome was
+  `exception`. The fault was still flagged; a human still decides.
+- **6 extraction failures, all rotated documents** (`rotated-031`
+  … `036`): refused with "no invoice fields found", never guessed.
+  These carry `allow_extraction_failure` in the labels — the
+  system refusing to guess is the correct outcome.
+- Low-confidence OCR also forces review: the matcher emits
+  `LOW_CONFIDENCE_FIELD` whenever any field confidence is below
+  the 0.70 threshold, and that alone routes the invoice to human
+  review (unit test `test_ocr_low_confidence_forces_human_review`).
+
+What this does NOT prove: the probe ran on synthetic documents.
+Real supplier invoices have layouts, fonts and degradations the
+generator never made. The recall numbers below are therefore
+measurements on synthetic data, not a production claim.
+
+## Recall numbers (synthetic RW set, 98 cases)
+
+- 2026-11-15 report (`eval/reports/rw/2026-11-15.json`): scan
+  overbilling recall **0.5833** (PRICE_ABOVE_CONTRACT 7/12),
+  PRICE_ABOVE_PO recall 0.25 (3/12), false auto-approval **0.0**,
+  all RW gates pass. **Caveat: that report does not record which
+  OCR engine it ran under** (the runner only gained engine
+  recording in the real-doc harness, P5). Treat 0.5833 as the
+  standing synthetic-scan number, not as a Tesseract number.
+- A fresh Tesseract run of the same set was started in P5
+  (`_bootstrap-logs/p5-eval-rw-tesseract.log`); its numbers replace
+  this paragraph when the run completes. Until then, no OCR
+  production-readiness claim is made.
+
+## Real-document eval harness (no real docs used)
+
+`eval/run_real_docs.py` runs the same gates over founder-provided
+documents. It is the only supported way to measure OCR on real
+invoices:
+
+1. The founder puts the documents + `labels.json` in a directory
+   **outside the repo** (e.g. `~/workspace/pilot-docs/round-1`).
+   The harness refuses to run on a dataset inside the repo (exit 2)
+   — real customer documents must never be committed.
+2. `labels.json` follows `eval/real-docs-labels.template.json`:
+   one entry per document with the file, the ground-truth fields
+   and lines, the expected reason codes, and the match context
+   (PO / GRNs / contract prices) from the founder's own records.
+   The harness validates the schema before running (missing files,
+   missing keys, duplicate case_ids fail fast, exit 1).
+3. Run: `OCR_ENGINE=tesseract uv run python eval/run_real_docs.py
+   --dataset ~/workspace/pilot-docs/round-1`. The report records
+   the engine, the dataset name and the timestamp, and states a
+   verdict: false auto-approval must be 0; overbilling recall must
+   be ≥ 0.95 before OCR is called production-ready; a set with no
+   overbilling cases cannot assess readiness at all.
+4. The report lands in `eval/reports/real-docs/<date>.{json,md}`.
+   Delete the dataset directory when the eval is done; never paste
+   document contents into chats or tickets.
+
+Two robustness fixes the harness forced (2026-11-15):
+
+- `eval/runner.py` crashed with `TypeError` on a dataset with no
+  duplicate / overbilling cases (`None >= 0.98`). The recall gates
+  now report `"n/a (no … cases in this set)"` — never a vacuous
+  pass, never a crash. Regression test:
+  `test_run_eval_no_duplicate_or_overbilling_cases_is_not_a_crash`.
+- The harness itself was tested end to end on 3 clean synthetic
+  cases staged outside the repo: it ran, wrote the report, and
+  correctly refused to call the set production-ready (exit 1,
+  "CANNOT ASSESS: no overbilling cases in this set").
+
+## What is still owed (founder decisions)
+
+- **Real documents for the eval set** — only with founder approval
+  (which suppliers, how many, redaction). The harness is ready;
+  no real invoice has been used anywhere in this project.
+- **OCR host** — the recommendation stands from hardening (Cloud
+  Run free tier + Tesseract, ~60k pages/month within the free
+  allowance); the Dockerfile has no OCR packages and the pilot
+  image is text-layer only until the real-doc eval passes.
+- **Overbilling recall ≥ 0.95 on real documents** is the gate for
+  calling OCR production-ready. Until it passes, scanned invoices
+  stay on the manual-entry path in the pilot.
