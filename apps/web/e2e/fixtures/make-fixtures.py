@@ -25,10 +25,22 @@ COUNT = 7
 
 
 def _database_url() -> str:
+    """Superuser DSN for the fixture read (ADMIN_DATABASE_URL), falling
+    back to DATABASE_URL. The read spans five tenant tables with no
+    RLS context, so the app role (DATABASE_URL since Phase 2) would
+    see zero rows; this is a local setup script, like seed.py.
+    """
     env = REPO / ".env"
+    admin = database = None
     for line in env.read_text().splitlines():
-        if line.startswith("DATABASE_URL="):
-            return line.split("=", 1)[1].strip()
+        if line.startswith("ADMIN_DATABASE_URL="):
+            admin = line.split("=", 1)[1].strip()
+        elif line.startswith("DATABASE_URL="):
+            database = line.split("=", 1)[1].strip()
+    if admin:
+        return admin
+    if database:
+        return database
     raise RuntimeError("DATABASE_URL not found in root .env")
 
 

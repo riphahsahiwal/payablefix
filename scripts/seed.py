@@ -23,14 +23,26 @@ from uuid import UUID, uuid5
 ROOT = Path(__file__).resolve().parents[1]
 
 # DATABASE_URL must be set before the ap_invoice modules are imported
-# (settings load at import time). Env var wins; otherwise root .env.
-if not os.environ.get("DATABASE_URL"):
+# (settings load at import time). The seed provisions tenants and
+# memberships, which have no INSERT policy (only the provisioning path
+# creates them), so it must connect as a role that bypasses RLS — the
+# admin/superuser DSN, never the app role. ADMIN_DATABASE_URL wins;
+# otherwise DATABASE_URL; otherwise root .env (same order).
+def _read_dsn_from_env_file(key: str) -> str | None:
     _env_file = ROOT / ".env"
     if _env_file.exists():
         for _line in _env_file.read_text().splitlines():
-            if _line.startswith("DATABASE_URL="):
-                os.environ["DATABASE_URL"] = _line.split("=", 1)[1].strip()
-                break
+            if _line.startswith(f"{key}="):
+                return _line.split("=", 1)[1].strip()
+    return None
+
+
+if not os.environ.get("DATABASE_URL"):
+    for _key in ("ADMIN_DATABASE_URL", "DATABASE_URL"):
+        _dsn = os.environ.get(_key) or _read_dsn_from_env_file(_key)
+        if _dsn:
+            os.environ["DATABASE_URL"] = _dsn
+            break
 
 sys.path.insert(0, str(ROOT / "apps" / "api" / "src"))
 
@@ -38,6 +50,7 @@ import psycopg  # noqa: E402
 
 from ap_invoice.auth import hash_password  # noqa: E402
 from ap_invoice.db import get_conn, set_rls_context  # noqa: E402
+from ap_invoice.mcp_server.store import MCP_SERVICE_USER_ID  # noqa: E402
 from ap_invoice.services import audit_log  # noqa: E402
 from ap_invoice.services import repo  # noqa: E402
 from ap_invoice.services import exceptions as exception_service  # noqa: E402
@@ -123,6 +136,21 @@ def _insert_users_and_tenants(conn: psycopg.Connection) -> None:
                 " VALUES (%s, %s, %s, %s)",
                 (user_id, tenant, role, limit),
             )
+        # MCP service user (migration 20261115130000): the read-only
+        # product server acts as this user, so it needs a membership
+        # in the demo tenant for the RLS policies to let it read.
+        # Least-privilege role: viewer. Password unusable by design.
+        cur.execute(
+            "INSERT INTO auth.users (id, email, password_hash)"
+            " VALUES (%s, %s, 'UNUSABLE-SERVICE-ACCOUNT')"
+            " ON CONFLICT (id) DO NOTHING",
+            (MCP_SERVICE_USER_ID, "mcp-service@ap-invoice.internal"),
+        )
+        cur.execute(
+            "INSERT INTO public.memberships (user_id, tenant_id, role)"
+            " VALUES (%s, %s, 'viewer')",
+            (MCP_SERVICE_USER_ID, DEMO_TENANT_ID),
+        )
 
 
 def _seed_master(conn: psycopg.Connection) -> dict[str, Any]:
@@ -606,6 +634,20 @@ def _seed_other_tenant(conn: psycopg.Connection) -> None:
 
 def main() -> None:
     with get_conn() as conn:
+        # The seed provisions tenants/memberships (no INSERT policy)
+        # and truncates tables, so it must run as a role that bypasses
+        # RLS. Refuse loudly instead of failing halfway through.
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user"
+            )
+            row = cur.fetchone()
+        if not row or not row["rolbypassrls"]:
+            raise SystemExit(
+                "seed must run as a role with BYPASSRLS (the admin / "
+                "superuser DSN). Set ADMIN_DATABASE_URL; the app role "
+                "cannot provision tenants/memberships or truncate tables."
+            )
         set_rls_context(conn, USERS["admin@demo.test"][0])
         _truncate(conn)
         _insert_users_and_tenants(conn)

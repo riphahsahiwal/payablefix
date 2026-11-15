@@ -17,10 +17,41 @@ from ap_invoice.auth import hash_password
 from ap_invoice.config import settings
 from ap_invoice.db import close_pool, get_conn, set_rls_context
 from ap_invoice.main import app
+from ap_invoice.mcp_server.store import MCP_SERVICE_USER_ID
 
 ROOT = Path(__file__).resolve().parents[4]
 MIGRATIONS = ROOT / "supabase" / "migrations"
 TEST_DSN = "postgresql://postgres:postgres@127.0.0.1:5432/ap_invoice_test"
+# The app role's password for the TEST database. Single source of truth
+# is the repo-root .env DATABASE_URL (the app-role DSN); if .env is
+# absent, this test-only constant is used and the role password is set
+# to it. The value is local-test-only and must never be a real secret.
+_TEST_APP_ROLE_PASSWORD_FALLBACK = "test-app-role-password-do-not-use-in-production"
+
+
+def _resolve_app_role_password() -> str:
+    """App-role password: repo .env DATABASE_URL when present, else the
+    test-only constant. Dev and test share one cluster role, so the
+    .env value keeps both working after the test run sets the password.
+    """
+    import re
+
+    env_file = ROOT / ".env"
+    if env_file.exists():
+        m = re.search(
+            r"DATABASE_URL=postgresql://ap_invoice_app:([^@]+)@",
+            env_file.read_text(),
+        )
+        if m:
+            return m.group(1)
+    return _TEST_APP_ROLE_PASSWORD_FALLBACK
+
+
+APP_ROLE_PASSWORD = _resolve_app_role_password()
+APP_TEST_DSN = (
+    "postgresql://ap_invoice_app:"
+    f"{APP_ROLE_PASSWORD}@127.0.0.1:5432/ap_invoice_test"
+)
 
 DEMO_TENANT = UUID("11111111-1111-4111-8111-111111111111")
 OTHER_TENANT = UUID("22222222-2222-4222-8222-222222222222")
@@ -68,8 +99,88 @@ def _apply_migrations() -> None:
             "20261114130001_tenant_settings.sql",
             "20261114130002_fix_memberships_rls.sql",
             "20261114130003_explanation_source.sql",
+            "20261115130000_force_rls_app_role.sql",
+            "20261115130001_fix_auth_uid_empty_claims.sql",
         ):
             cur.execute((MIGRATIONS / name).read_text())
+        # Record the same tracking db-migrate.sh uses, so a later
+        # `bash scripts/db-migrate.sh` sees this rebuilt schema as
+        # up to date instead of trying to re-apply the auth stub and
+        # failing on "relation users already exists".
+        cur.execute(
+            "CREATE TABLE IF NOT EXISTS public.schema_migrations"
+            " (filename TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())"
+        )
+        for name in (
+            "20261114130000_auth_stub.sql",
+            "20261114120000_v1_core_schema.sql",
+            "20261114130001_tenant_settings.sql",
+            "20261114130002_fix_memberships_rls.sql",
+            "20261114130003_explanation_source.sql",
+            "20261115130000_force_rls_app_role.sql",
+            "20261115130001_fix_auth_uid_empty_claims.sql",
+        ):
+            cur.execute(
+                "INSERT INTO public.schema_migrations (filename) VALUES (%s)"
+                " ON CONFLICT DO NOTHING",
+                (name,),
+            )
+    _setup_app_role()
+
+
+def _setup_app_role() -> None:
+    """Create the non-superuser app role (if missing) and grant it the
+    test database's tables/functions (scripts/db-create-app-role.sql).
+
+    The role is cluster-level, so a previous run may have created it
+    with a different password: set the password to the resolved value
+    first, then run the script (which keeps an existing password and
+    re-applies the grants). Without this, the app-under-test could not
+    connect after a db-reset or a manual role creation.
+    """
+    import os
+    import shutil
+    import subprocess
+
+    with psycopg.connect(TEST_DSN, autocommit=True) as conn, conn.cursor() as cur:
+        cur.execute("SELECT 1 FROM pg_roles WHERE rolname = 'ap_invoice_app'")
+        if cur.fetchone():
+            # ALTER ROLE takes the password as a literal, not a
+            # parameter (Postgres rejects $1 there) — compose it with
+            # sql.Literal so quoting is always safe.
+            from psycopg import sql
+
+            cur.execute(
+                sql.SQL("ALTER ROLE ap_invoice_app WITH PASSWORD {}").format(
+                    sql.Literal(APP_ROLE_PASSWORD)
+                )
+            )
+    psql = shutil.which("psql")
+    if psql is None:
+        raise RuntimeError(
+            "psql not found on PATH; the app-role setup needs it "
+            "(see scripts/db-create-app-role.sql)"
+        )
+    env = {**os.environ, "PGPASSWORD": "postgres"}
+    result = subprocess.run(
+        [
+            psql,
+            "-h", "127.0.0.1",
+            "-U", "postgres",
+            "-d", "ap_invoice_test",
+            "-v", f"app_password={APP_ROLE_PASSWORD}",
+            "-q", "-v", "ON_ERROR_STOP=1",
+            "-f", str(ROOT / "scripts" / "db-create-app-role.sql"),
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(
+            "db-create-app-role.sql failed for ap_invoice_test:\n" + result.stderr
+        )
 
 
 def _seed_base(conn: psycopg.Connection) -> None:
@@ -110,6 +221,24 @@ def _seed_base(conn: psycopg.Connection) -> None:
             "INSERT INTO public.memberships (user_id, tenant_id, role) VALUES (%s, %s, 'admin')",
             (OTHER_USER, OTHER_TENANT),
         )
+        # MCP service user (migration 20261115130000): the read-only
+        # product server acts as this user; it needs a membership in
+        # the demo tenant for the RLS policies to let it read. The
+        # password hash is deliberately unusable, as in the migration
+        # — this user can never log in through /auth/login.
+        cur.execute(
+            "INSERT INTO auth.users (id, email, password_hash) VALUES (%s, %s, %s)",
+            (
+                MCP_SERVICE_USER_ID,
+                "mcp-service@ap-invoice.internal",
+                "UNUSABLE-SERVICE-ACCOUNT",
+            ),
+        )
+        cur.execute(
+            "INSERT INTO public.memberships (user_id, tenant_id, role)"
+            " VALUES (%s, %s, 'viewer')",
+            (MCP_SERVICE_USER_ID, DEMO_TENANT),
+        )
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -121,6 +250,9 @@ def _db_schema():
 
 @pytest.fixture(autouse=True)
 def _reset_db():
+    # The previous test's app may have left app-role connections in the
+    # pool; drop them so this reset runs as the superuser DSN.
+    close_pool()
     with get_conn() as conn:
         set_rls_context(conn, ADMIN)
         with conn.cursor() as cur:
@@ -135,9 +267,19 @@ def _reset_db():
 
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
-    """Test client with uploads isolated to a temp storage dir."""
+    """Test client with uploads isolated to a temp storage dir.
+
+    The app under test connects as the non-superuser app role
+    (APP_TEST_DSN), never as the superuser — that is the point of the
+    Phase 2 cross-tenant tests. The pool is dropped before and after
+    so no superuser connection survives into the test (and no app-role
+    connection survives into the next test's superuser reset).
+    """
     monkeypatch.setattr(settings, "storage_dir", str(tmp_path / "storage"))
-    return TestClient(app, raise_server_exceptions=False)
+    monkeypatch.setattr(settings, "database_url", APP_TEST_DSN)
+    close_pool()
+    yield TestClient(app, raise_server_exceptions=False)
+    close_pool()
 
 
 @pytest.fixture()

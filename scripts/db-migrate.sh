@@ -12,6 +12,8 @@ MIGRATIONS=(
   20261114130001_tenant_settings.sql
   20261114130002_fix_memberships_rls.sql
   20261114130003_explanation_source.sql
+  20261115130000_force_rls_app_role.sql
+  20261115130001_fix_auth_uid_empty_claims.sql
 )
 for db in ap_invoice_dev ap_invoice_test; do
   psql -h 127.0.0.1 -U postgres -d "$db" -q -v ON_ERROR_STOP=1 \

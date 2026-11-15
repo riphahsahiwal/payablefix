@@ -75,6 +75,11 @@ db-reset: ## DEV ONLY: recreate local DBs and re-apply migrations + seed
 	@sudo -u postgres psql -q -c "DROP DATABASE IF EXISTS ap_invoice_dev;" -c "DROP DATABASE IF EXISTS ap_invoice_test;" \
 	  -c "CREATE DATABASE ap_invoice_dev;" -c "CREATE DATABASE ap_invoice_test;"
 	@$(MAKE) db-migrate
+	@PW=$$(python3 -c "import re; m=re.search(r'DATABASE_URL=postgresql://ap_invoice_app:([^@]+)@', open('.env').read()); print(m.group(1) if m else '')"); \
+	if [ -z "$$PW" ]; then echo "db-reset: could not read the app-role password from .env DATABASE_URL" >&2; exit 1; fi; \
+	for db in ap_invoice_dev ap_invoice_test; do \
+	  PGPASSWORD="postgres" psql -h 127.0.0.1 -U postgres -d $$db -v app_password="$$PW" -q -v ON_ERROR_STOP=1 -f scripts/db-create-app-role.sql; \
+	done
 	@$(MAKE) seed
 
 seed: ## Load synthetic seed data (DATABASE_URL from env or root .env)
