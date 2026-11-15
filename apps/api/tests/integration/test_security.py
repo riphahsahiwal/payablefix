@@ -166,3 +166,33 @@ def test_unauthenticated_file_download_401(client, tokens, monkeypatch):
     assert upload.status_code == 202, upload.text
     resp = client.get(f"/api/v1/invoices/{upload.json()['id']}/file")
     assert resp.status_code == 401
+
+
+def test_login_rate_limited_per_account_not_just_per_ip(client):
+    """Five failed logins for one account lock that account out even
+    when the per-IP bucket is cleared (X-Forwarded-For is client
+    controlled, so IP alone is not a brute-force defence). A different
+    account is unaffected."""
+    from ap_invoice.api.deps import rate_limiter
+
+    email = "clerk@demo.test"
+    for _ in range(5):
+        resp = client.post(
+            "/api/v1/auth/login",
+            json={"email": email, "password": "wrong-password"},
+        )
+        assert resp.status_code == 401, resp.text
+    # Clear only the IP bucket: the account bucket must still block.
+    rate_limiter._hits.pop("login:testclient", None)
+    resp = client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": "wrong-password"},
+    )
+    assert resp.status_code == 429, resp.text
+    assert resp.json()["error"]["code"] == "RATE_LIMITED"
+    # A different account can still log in.
+    resp = client.post(
+        "/api/v1/auth/login",
+        json={"email": "approver@demo.test", "password": "demo1234"},
+    )
+    assert resp.status_code == 200, resp.text

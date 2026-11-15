@@ -3,6 +3,80 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-15 ~08:00 PKT — Product-hardening phase complete, validation re-run GREEN
+
+**Founder-ordered hardening (7 priorities), all done and re-validated.**
+`make lint` 0 · API suite **174 passed, 1 skipped** (was 146 — +28 new
+tests) · web tests **30 passed** · Playwright E2E **18/18** · `make eval`
+(v1, 200 cases) all gates pass · `make eval-rw` (98 cases) all gates
+pass · `pnpm build` exits 0. Full write-up:
+`docs/hardening-report-2026-11-15.md`.
+
+1. **Correction interface complete.** PO number, vendor, all header
+   fields and a full line editor (add/remove lines) in the invoice
+   detail form; terminal-state guard (posted/rejected → 409
+   INVOICE_TERMINAL); line validation (negative qty/price, tax rate
+   outside 0–100 → 400); audit payload now records old→new per field
+   (`lines[n].<field>`, line added/removed markers); unchanged values
+   record no change rows. 6 new integration tests, green.
+2. **Cumulative PO/GRN matching.** This invoice's qty + prior invoiced
+   qty per PO line must not exceed qty received (2% tolerance kept);
+   prior invoices counted in every status except `rejected`/`failed`
+   (rejection releases the reservation); credit notes sum signed.
+   Engine version 0.3.0 → **0.4.0**. 4 unit + 4 integration tests,
+   green.
+3. **OCR compared head-to-head on the same 9 frozen scans.**
+   Tesseract 5.3.4: lines 16/16, fields 27/36, ~2.6s/page, 148 MB peak
+   RSS. RapidOCR: lines 15/16, fields 27/36, ~10.2s/page, 652–693 MB.
+   Tesseract is now wired as an `OCR_ENGINE=tesseract` option
+   (subprocess, TSV word boxes) with unit tests; the Dockerfile notes
+   the exact future change (not applied). **Production OCR readiness
+   is NOT claimed** — synthetic scans only; overbilling recall on
+   scans stays 0.5833 (fails safe to review). See
+   `docs/ocr-comparison.md`.
+4. **Concurrency/idempotency tests (7, green).** Concurrent duplicate
+   upload, concurrent different invoices, concurrent same/conflicting
+   decisions, repeated approval replay, concurrent same-key and
+   different-key ERP posts. Two real fixes: the priority-1 edit had
+   orphaned `DuplicateFileError.__init__` (every duplicate upload
+   500'd — caught by these tests); concurrent different-key ERP posts
+   could both post (stale snapshot) — fixed with `FOR UPDATE` +
+   re-check + `ON CONFLICT DO NOTHING` replay in `post_draft`.
+5. **Backup/restore drill PASSED** (`scripts/backup-drill.sh`).
+   21 tables, counts matched; 7 stored documents hash-verified;
+   audit chain intact (109 events, demo tenant). Finding: 22 of 29 dev
+   invoices have a SHA but no stored file (seed rows) — must be zero
+   in production. Runbook: `docs/backup-restore.md`.
+6. **Security review done** (`docs/security-review.md`). Fixed: JWT
+   startup guard (production/pilot/staging refuse the default or a
+   <32-byte secret; 4 unit tests); login rate limit now per-account as
+   well as per-IP (X-Forwarded-For is client-controlled); `.env.example`
+   trimmed of keys no code reads. Open: **RLS bypassed by the
+   superuser DB connection (HIGH)** — app connects as the local
+   Postgres superuser; fix is a pilot step (non-superuser app role +
+   FORCE RLS; MCP store must set an RLS context first). Tokens
+   irrevocable, 8h lifetime; in-memory rate limiter is per-process;
+   demo accounts share `demo1234` (dev only).
+7. **Pilot prep done, nothing deployed** (`docs/pilot-prep.md`,
+   `.env.pilot.example`, `scripts/db-create-app-role.sql`). Scope:
+   founder's team only, synthetic seed data, mock ERP, LLM none, OCR
+   text_layer for round one. 9 founder steps in order; 7-step smoke
+   test; rollback = teardown.
+
+**Validation re-run notes.** A second VM replacement hit mid-run
+(~06:5x PKT; same signature — `postgres` user wiped). Recovered the
+same way (apt reinstall; the runtime's own replay had already
+restored the binaries). The re-run then failed the audit E2E test
+twice — diagnosed from the Playwright trace, **not a code bug**: the
+first navigation to `/invoices/[id]` after a fresh `next dev` start
+cold-compiles that route (~8.6s on this VM), so the 10s `toHaveURL`
+timeout in `e2e/helpers.ts` expired even though the upload had
+already returned 202. Fixed by raising the timeout to 30s with a
+comment; re-run on a cold `.next` cache: **18/18 green** (audit test
+49.7s, confirming the >10s navigation). E2E fixture PDFs are
+regenerated per run with a new ReportLab timestamp — reverted from
+the tree; only the generator is the source of truth.
+
 ## 2026-11-15 01:35 PKT — Final validation GREEN, all work committed
 
 **Final validation (priority 7): everything green.**

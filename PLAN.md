@@ -50,8 +50,9 @@
 
 **Phase 4-5: harden & publish**
 - [x] (done 2026-11-15) Frozen-set eval report + failure gallery — v1 (200 cases): all gates pass, field F1 1.0, duplicate recall 1.0, overbilling recall 1.0, FAA 0.0. Real-world set `frozen_test_rw-v1` (98 cases): all measured gates pass, field F1 1.0, line accuracy 0.9271, FAA 0.0. Reports in eval/reports/ + eval/reports/rw/.
-- [x] (done 2026-11-15) Security test suite, axe + manual a11y pass — security suite done: RLS 5/5, SoD, approval limit, idempotent replay, audit tamper, prompt-injection (unit + integration), magic-byte validation, RBAC on upload/post/file (tests/integration/test_security.py, 8 tests, green). Axe a11y 0 critical on dashboard + invoices (Playwright E2E, 2026-11-14); manual a11y pass still open.
-- [ ] (todo) Backup/restore drill
+- [x] (done 2026-11-15) Security test suite, axe + manual a11y pass — security suite done: RLS 5/5, SoD, approval limit, idempotent replay, audit tamper, prompt-injection (unit + integration), magic-byte validation, RBAC on upload/post/file, login rate limit per IP + per account, JWT startup guard (tests/integration/test_security.py, 9 tests; tests/unit/test_config.py, 4 tests; all green). Axe a11y 0 critical on dashboard + invoices (Playwright E2E, 2026-11-14); manual a11y pass still open.
+- [x] (done 2026-11-15) Backup/restore drill — `scripts/backup-drill.sh` PASSED 2026-11-15: 21 tables counts matched, 7 stored documents hash-verified, audit chain intact (109 events). Runbook: docs/backup-restore.md.
+- [x] (done 2026-11-15) Product hardening (founder order) — correction interface complete (PO/lines/fields + audit + re-match), cumulative PO/GRN matching (engine 0.4.0), OCR comparison (Tesseract beats RapidOCR on the frozen scans; wired as an option; production readiness NOT claimed), concurrency/idempotency tests (7, incl. 2 real fixes), security review (docs/security-review.md), pilot prep (docs/pilot-prep.md; nothing deployed). Validation re-run green: API 174 passed/1 skipped, E2E 18/18, evals pass, build exits 0. Full write-up: docs/hardening-report-2026-11-15.md.
 - [ ] (todo) Deploy demo, record 2-minute video, write case study
 - [ ] (todo) Pilot with design partners; decide continue / pivot
 
@@ -71,7 +72,14 @@
 | F11 Dashboard | in progress | Frontend agent | Phase 2 |
 
 ## Currently active task
-M1 Deterministic Core + M2/M3 in parallel: four specialist agents building backend, extraction/eval, frontend, and agent/MCP against [docs/implementation-contract.md](docs/implementation-contract.md); orchestrator integrates and verifies. Living progress: [docs/PROGRESS.md](docs/PROGRESS.md).
+Hardening complete (2026-11-15); validation re-run green. **Awaiting
+founder decisions** — see docs/hardening-report-2026-11-15.md § "Decisions
+requiring approval": OCR host for scanned invoices, RLS app-role +
+FORCE RLS pilot step, pilot user list + approval limits, RTO/RPO,
+Supabase Auth vs JWT stub for round one, deploy approval. Nothing
+deployed, no real data, no ERP connections. Next engineering work
+starts only on the founder's call (interviews for Phase 0 remain the
+open M0 item). Living progress: [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Blockers & dependencies
 - Access to 1-3 real design partners/accountant (not yet confirmed).
@@ -80,11 +88,17 @@ M1 Deterministic Core + M2/M3 in parallel: four specialist agents building backe
 - RESOLVED 2026-11-14: database environment — local PostgreSQL 16.15 (apt) replaces the Docker-blocked local Supabase stack; no paid service used.
 
 ## Next steps (3-5)
-1. Write the interview script; contact 10 AP/finance people.
-2. Run the agent/toolchain bootstrap and scaffold repo + Makefile + CI.
-3. Start local Supabase; create the first migration with RLS (remote dev project only after explicit setup approval).
-4. Build the synthetic invoice generator and evaluation-harness skeleton.
-5. Implement the audit chain and SHA-256 dedupe.
+1. Founder decisions in docs/hardening-report-2026-11-15.md (OCR host,
+   RLS app-role + FORCE RLS, pilot users/limits, RTO/RPO, Auth vs JWT
+   stub, deploy approval).
+2. On approval: run the 9 pilot steps in docs/pilot-prep.md in order
+   (hosted Supabase without the auth-stub migration → app role →
+   JWT secret → Render blueprint → Vercel web → seed → pilot accounts
+   → smoke test → backups).
+3. Write the interview script; contact 10 AP/finance people (M0).
+4. Diverse real-world OCR test set (5+ real layouts, founder-approved
+   documents only) before any production OCR claim.
+5. Manual accessibility pass (open since MVP).
 
 ## Risks
 | Risk | Likelihood | Impact | Mitigation |

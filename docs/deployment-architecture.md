@@ -24,6 +24,12 @@ Render free tier (FastAPI API, Docker, 512 MB) ──> Supabase Postgres (hosted
   ~652 MB peak RSS bare / 693 MB in-app (measured 2026-11-15), which
   exceeds Render free tier's 512 MB, so the demo cannot read scans
   until a ≥1 GB OCR worker exists (ADR-005, founder decision).
+  Update 2026-11-15 (`docs/ocr-comparison.md`): Tesseract measured
+  148 MB peak RSS and matched or beat RapidOCR on the same 9 scans,
+  so an OCR-enabled image on the 512 MB free tier is now plausible
+  (install `tesseract-ocr`, set `OCR_ENGINE=tesseract`) — plausible,
+  not verified: it needs a hosted smoke test first, and the demo
+  stays text-layer-only until then.
 - **Database:** a hosted Supabase project (free tier), separate
   projects for staging and prod. Migrations apply unchanged, except
   the local `auth` stub migration
@@ -38,23 +44,23 @@ Render free tier (FastAPI API, Docker, 512 MB) ──> Supabase Postgres (hosted
 ## Environment variables and secrets
 
 Authoritative source: `apps/api/src/ap_invoice/config.py` (what the
-code actually reads). `.env.example` also lists placeholder keys for
-future providers that the code does **not** read today.
+code actually reads). `.env.example` lists only keys the code reads;
+placeholder keys for future providers were removed from it on
+2026-11-15 (nothing reads them — see `docs/security-review.md`).
 
 | Variable | Read by the code | Production value | How it is set |
 |---|---|---|---|
-| `DATABASE_URL` | yes | hosted Supabase Postgres | Render dashboard (secret) |
-| `JWT_SECRET` | yes | generated, 32+ bytes | Render dashboard (secret); the dev default `dev-only-secret-change-me` must never ship |
+| `DATABASE_URL` | yes | hosted Supabase Postgres, app role (not superuser — see `scripts/db-create-app-role.sql`) | Render dashboard (secret) |
+| `JWT_SECRET` | yes | generated, 32+ bytes | Render dashboard (secret); the dev default `dev-only-secret-change-me` must never ship — non-dev envs refuse to start on it (config guard, tested) |
 | `SUPABASE_URL` | yes | hosted project URL | Render dashboard |
 | `CORS_ORIGINS` | yes | deployed Vercel origin(s) only | Render dashboard |
-| `APP_ENV` | yes | `prod` | `render.yaml` |
+| `APP_ENV` | yes | `prod` (or `pilot` for the pilot — see `docs/pilot-prep.md`) | `render.yaml` |
 | `LLM_PROVIDER` | yes | `none` | `render.yaml` |
 | `ERP_ADAPTER` | yes | `mock` | `render.yaml` |
-| `OCR_ENGINE` | yes | `text_layer` (ADR-005) | `render.yaml` |
+| `OCR_ENGINE` | yes | `text_layer` (ADR-005; `tesseract` is the candidate after a hosted smoke test) | `render.yaml` |
 | `STORAGE_BUCKET` | yes | `invoice-originals` | `render.yaml` |
 | `NEXT_PUBLIC_API_BASE_URL` | web | deployed API origin | Vercel dashboard |
-| `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | **no** (placeholder) | only when Supabase Auth/Storage is wired | not needed for the first deploy |
-| `LLM_API_KEY`, `LLM_MODEL`, `OLLAMA_*`, `LANGFUSE_*` | **no** (placeholder) | none | not needed; never send real client data to a free LLM endpoint without written permission |
+| `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `LLM_API_KEY`, `LLM_MODEL`, `OLLAMA_*`, `LANGFUSE_*` | **no** (removed from `.env.example` 2026-11-15) | none | not needed; never send real client data to a free LLM endpoint without written permission |
 
 No real secret exists in this repo (secret scan 2026-11-14; the demo
 JWT secret is a dev default, the demo passwords are `demo1234`).

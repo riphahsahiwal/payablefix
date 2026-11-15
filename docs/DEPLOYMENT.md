@@ -69,7 +69,7 @@ Decisions needed from the founder before any deploy:
 | API hosting | Render free tier, Docker image `apps/api/Dockerfile` (see `render.yaml` blueprint; ADR-005 decided 2026-11-15: text-layer only, OCR worker deferred) | Needs `DATABASE_URL`, `JWT_SECRET` (generate a real secret), `LLM_PROVIDER=none`, `OCR_ENGINE=text_layer`, `CORS_ORIGINS` = deployed web origin(s) only |
 | Web hosting | Vercel free tier | Needs `NEXT_PUBLIC_API_BASE_URL` |
 | LLM provider | Keep `none` (template explanations) or a free-tier LLM | No LLM keys exist today; never send real client data to a free LLM endpoint without written permission |
-| OCR for scans/images | RapidOCR local engine works (`OCR_ENGINE=rapidocr`, verified 2026-11-15) but needs ~652 MB peak RSS — exceeds Render free tier's 512 MB, so the public demo runs text-layer only; OCR worker deferred to a ≥1 GB free host (ADR-005) | Scanned PDFs/images in the demo go to manual entry until the OCR worker exists |
+| OCR for scans/images | RapidOCR local engine works (`OCR_ENGINE=rapidocr`, verified 2026-11-15) but needs ~652 MB peak RSS — exceeds Render free tier's 512 MB, so the public demo runs text-layer only; OCR worker deferred to a ≥1 GB free host (ADR-005) | **Update 2026-11-15** (`docs/ocr-comparison.md`): Tesseract measured 148 MB peak RSS and matched or beat RapidOCR on the same 9 scans, so an OCR-enabled demo on the 512 MB free tier is now plausible — it needs a hosted smoke test first; the demo stays text-layer-only until then. Hosting options compared in the same doc (Render / HF Spaces / Oracle / Cloud Run / Fly.io). |
 | Domain / demo URL | None chosen | ADR-005 (worker hosting) decided 2026-11-15; deploy itself still needs founder approval |
 
 Production checklist (do before any public demo): real `JWT_SECRET`
@@ -84,9 +84,19 @@ See `.env.example`. Required: `DATABASE_URL`, `JWT_SECRET`,
 `LLM_PROVIDER=none`, `ERP_ADAPTER=mock`, `STORAGE_DIR`, `OCR_ENGINE`,
 `CORS_ORIGINS`. Never commit `.env`. No real secrets exist in this
 repo (verified by secret scan, 2026-11-14). Note: `.env.example`
-also lists placeholder keys (`SUPABASE_ANON_KEY`,
+used to list placeholder keys (`SUPABASE_ANON_KEY`,
 `SUPABASE_SERVICE_ROLE_KEY`, `LLM_API_KEY`, `OLLAMA_*`, `LANGFUSE_*`)
-that the code does **not** read today — they are for future
-Supabase Auth / LLM / observability wiring, not the first deploy.
-The full inventory (what the code reads vs placeholders, and how each
-production value is set) is in `docs/deployment-architecture.md`.
+that the code does **not** read — they were removed from it on
+2026-11-15 (see `docs/security-review.md` for the inventory).
+The full inventory (what the code reads, and how each production
+value is set) is in `docs/deployment-architecture.md`.
+
+## 5. Hardening references (2026-11-15)
+
+- Controlled pilot preparation (founder steps, smoke test,
+  acceptance criteria): `docs/pilot-prep.md` + `.env.pilot.example`.
+- Security review (fixes + open findings): `docs/security-review.md`.
+- Backup and restore drill (verified): `docs/backup-restore.md` +
+  `scripts/backup-drill.sh`.
+- OCR comparison + hosting options + diverse-document test plan:
+  `docs/ocr-comparison.md` + `eval/compare_ocr.py`.

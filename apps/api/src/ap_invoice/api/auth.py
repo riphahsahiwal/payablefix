@@ -36,6 +36,10 @@ class LoginResponse(BaseModel):
 def login(body: LoginRequest, request: Request) -> LoginResponse:
     """Authenticate with email/password; returns a JWT (8 h)."""
     rate_limiter.check(f"login:{client_ip(request)}", 5, 60)
+    # Per-account limit as well as per-IP: X-Forwarded-For is client
+    # controlled, so an attacker rotating IPs could otherwise brute
+    # force one account past the IP limit alone.
+    rate_limiter.check(f"login-email:{body.email.strip().lower()}", 5, 60)
     with get_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
