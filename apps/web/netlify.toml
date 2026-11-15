@@ -13,13 +13,25 @@
 # here), and set the three NEXT_PUBLIC_* variables in Site settings
 # > Environment variables (never in this file — they are public by
 # design, but they belong in the dashboard, not the repo).
-# Netlify auto-detects Next.js from package.json + pnpm-lock.yaml
-# and runs the build below; no code change was needed to move here.
+#
+# IMPORTANT (2026-11-16 lesson): Netlify did NOT auto-detect the
+# Next.js Runtime for this monorepo — the first deploy published
+# the raw .next directory as a static site (0 functions uploaded)
+# and every page 404'd, even for the signed-in owner. The fix is
+# to pin the runtime explicitly: the plugin is a devDependency in
+# apps/web/package.json AND declared below. Do not remove either
+# half. Netlify support's own fix for this exact symptom is the
+# same two steps. After a deploy, the build log must show
+# "Using Next.js Runtime - v5.x.x" and the Functions page must
+# list functions; 0 functions means the runtime missed again.
 
 [build]
   base = "apps/web"
   command = "pnpm build"
   publish = ".next"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
 
 [build.environment]
   # Build-time Node only (LTS; Next 15 supports Node >= 18.18).
