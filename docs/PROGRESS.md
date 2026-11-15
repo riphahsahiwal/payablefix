@@ -3,6 +3,52 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-16 ~02:30 PKT — STAGE 2 (Render workspace): new "PayableFix" workspace created — but Render demands a card to create ANY service; BLOCKED on a founder decision
+
+**Done:** New workspace **`PayableFix`** created on the Hobby
+(Free) plan — the creation form defaulted to Pro ($19/mo),
+Hobby ($0/mo) was selected instead; Billing page verified:
+Current Plan Hobby, Payment Method **"No card on file"**,
+Free Instance Hours **0 / 750**, Included Services 0 / 25,
+Current Month $0.00, no pending charges, no invoices. The
+fresh 750-hour allowance solves the hours problem.
+
+**Blocked:** In the new workspace, BOTH creation paths hit
+the same card gate and stopped with no card entered:
+(1) New > Blueprint opened the "Add Card" dialog before any
+repo could be selected. (2) New > Web Service (manual) got
+further — repo connected, service fully configured
+(ap-invoice-api, Docker, `apps/api/Dockerfile`, Oregon, Free,
+Auto-Deploy Off, `/health`, the 8 non-secret env vars
+entered, secrets left unset) — but clicking "Deploy web
+service" opened the same dialog. Render's dialog: "Add
+credit card to verify your identity. To verify your card,
+Render will perform a temporary authorization for $1 USD.
+You won't be charged." So **no new service exists yet** in
+the new workspace; the configured form sits unsaved in the
+browser tab, ready to submit once a card is on file. The old
+service and all Elarigent services in "My Workspace" were
+not touched (verified afterwards: same 5 services, unchanged).
+
+**Correction to the plan:** the pre-push audit's "Render
+needs no card" claim was wrong for a NEW workspace — Render
+requires a card for identity verification before the first
+service is created, even on free. (The old workspace never
+asked because a card was already on file there.) Every other
+free backend host evaluated in the zero-budget plan also
+asks for a card (Fly.io, Oracle, Cloud Run), so switching
+hosts does not avoid this. **Founder decision owed:** (a)
+he adds a card himself in the PayableFix workspace
+(Billing > Add Card) — then the configured form is submitted
+and the API deploys there; honest caveat: a card on file in
+the new workspace weakens the "nothing can bill" guarantee
+there exactly as in the old one (pilot bandwidth is
+kilobytes, so no overage is expected, but the guarantee as
+stated no longer holds); or (b) keep the API in the old
+workspace — where the card is already on file and the
+Blueprint works, but free hours are 628.48/750 and the
+pilot suspends within ~a day.
+
 ## 2026-11-16 ~02:25 PKT — STAGE 2 (Netlify web): site created on Free; first deploy built but 404'd — cause found, fix pushed, redeploy verifying
 
 **Done:** New Netlify account created via GitHub sign-in

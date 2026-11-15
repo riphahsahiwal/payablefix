@@ -85,7 +85,16 @@ with the 4 Elarigent services; ~a day left) and a card
 (MasterCard ending 0412, pre-existing) is on file, so the
 no-billing guarantee does not hold for this workspace;
 options are a separate free workspace (recommended), suspend
-Elarigent, or leave as is.** Netlify web site `payablefix`
+Elarigent, or leave as is.** The founder chose a separate
+workspace (2026-11-16 ~02:26); the new free "PayableFix"
+workspace exists (0/750 hours, no card on file, $0.00) —
+**but Render demands a card for identity verification
+before ANY service can be created in it (Blueprint and manual
+paths both hit the "Add Card" dialog; temporary $1
+authorization, "You won't be charged"; no card entered, no
+service created). BLOCKED on his decision: he adds a card
+himself in the new workspace, or the API stays in the old
+workspace.** Netlify web site `payablefix`
 created on Free ($0, 285/300 credits, no card, env vars
 unset); the first deploy 404'd because the Next.js Runtime
 did not engage for this monorepo — fixed by pinning
