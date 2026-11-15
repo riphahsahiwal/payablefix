@@ -101,7 +101,18 @@ def get_conn() -> Iterator[psycopg.Connection[Any]]:
 
 
 def set_rls_context(conn: psycopg.Connection[Any], user_id: UUID) -> None:
-    """Set ``request.jwt.claims`` for this transaction (RLS reads it)."""
+    """Set ``request.jwt.claims`` for this transaction (RLS reads it).
+
+    SET LOCAL (``is_local=true``) scopes the value to the current
+    transaction, so one request's identity cannot leak into another
+    on a pooled connection. Postgres quirk, verified 2026-11-15: a
+    committed SET LOCAL leaves the setting as an EMPTY STRING for the
+    rest of the session (RESET / SET TO DEFAULT / set_config(NULL)
+    cannot unset it again). That is harmless because ``auth.uid()``
+    treats '' as NULL (migration 20261115130001), so a query that
+    runs without a context sees zero rows instead of erroring — but
+    every request must still call this before any tenant query.
+    """
     import json
 
     claims = json.dumps({"sub": str(user_id)})

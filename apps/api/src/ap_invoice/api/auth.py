@@ -42,8 +42,16 @@ def login(body: LoginRequest, request: Request) -> LoginResponse:
     rate_limiter.check(f"login-email:{body.email.strip().lower()}", 5, 60)
     with get_conn() as conn:
         with conn.cursor() as cur:
+            # Credential lookup through the SECURITY DEFINER function
+            # public.auth_user_credential (migration 20261115130000):
+            # the app role has no SELECT on auth.users, so it can never
+            # dump password hashes — it only gets the single row for
+            # the email being verified. Stub-only: on real Supabase
+            # Auth the function does not exist and this endpoint is
+            # disabled (auth_provider=supabase).
             cur.execute(
-                "SELECT id, email, password_hash FROM auth.users WHERE lower(email) = lower(%s)",
+                "SELECT id, email, password_hash "
+                "FROM public.auth_user_credential(%s)",
                 (body.email,),
             )
             row = cur.fetchone()

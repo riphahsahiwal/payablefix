@@ -9,6 +9,13 @@ Safety contract (API.md §10, RULES.md):
 - Database access goes through ``ap_invoice.db.get_conn`` (backend-owned
   pool). A direct-``psycopg`` fallback is kept only in case that import
   ever fails; it reads the same ``settings.database_url``.
+- RLS context (Phase 2, Priority 1): every connection sets
+  ``request.jwt.claims`` to the MCP service user (``MCP_SERVICE_USER_ID``)
+  before any query. The tenant tables have FORCE ROW LEVEL SECURITY, so
+  without that context the store would see nothing at all — and with it,
+  the store can only see tenants the service user is a member of (the
+  membership is created by the seed / pilot provisioning). A configured
+  tenant without a membership fails loudly in ``resolve_tenant_id``.
 - Audit chain: the hash formula is the contract formula (SHA-256 of
   ``(prev_hash or "") + canonical_json``) from ``ap_invoice.domain.audit``
   (used when importable, with an identical local fallback).
@@ -42,10 +49,29 @@ logger = logging.getLogger(__name__)
 
 DEMO_TENANT_NAME = "Demo Traders"
 
+# Identity the MCP server acts as. Same UUID as the auth.users row
+# created by migration 20261115130000. The row's password_hash is
+# deliberately unusable, so this user can never log in — it only exists
+# so the RLS policies (which check memberships for auth.uid()) have a
+# subject to check. The seed / pilot provisioning gives it a membership
+# in the tenant the MCP is configured for.
+MCP_SERVICE_USER_ID = UUID("90000000-0000-4000-8000-000000000001")
+
 
 # ---------------------------------------------------------------------------
 # Connection (lazy ``db.py`` import with a clearly-marked fallback)
 # ---------------------------------------------------------------------------
+
+
+def _set_rls_context(conn: Any, user_id: UUID) -> None:
+    """Local copy of ``ap_invoice.db.set_rls_context`` (same SQL).
+
+    Used only when ``ap_invoice.db`` is unimportable (the fallback
+    connection path below); otherwise the real function is used.
+    """
+    claims = json.dumps({"sub": str(user_id)})
+    with conn.cursor() as cur:
+        cur.execute("SELECT set_config('request.jwt.claims', %s, true)", (claims,))
 
 
 @contextmanager
@@ -54,21 +80,27 @@ def _connection() -> Iterator[Any]:
 
     Prefers ``ap_invoice.db.get_conn`` (backend-owned pool). Falls back
     to a direct ``psycopg`` connection only if that import ever fails.
+    Either way, the RLS context is set to the MCP service user first:
+    the tenant tables have FORCE ROW LEVEL SECURITY, so without it the
+    store sees nothing, and with it the store sees only tenants the
+    service user belongs to.
     """
     try:
-        from ap_invoice.db import get_conn
+        from ap_invoice.db import get_conn, set_rls_context
 
         with get_conn() as conn:
             try:
                 conn.row_factory = dict_row
             except AttributeError:
                 pass
+            set_rls_context(conn, MCP_SERVICE_USER_ID)
             yield conn
         return
     except ImportError:
         pass
     # Fallback: direct connection (only if ap_invoice.db is unimportable).
     with psycopg.connect(settings.database_url, row_factory=dict_row) as conn:
+        _set_rls_context(conn, MCP_SERVICE_USER_ID)
         yield conn
 
 
@@ -101,22 +133,41 @@ def _to_decimal(value: Any) -> Decimal | None:
 
 
 def resolve_tenant_id(conn: Any) -> UUID:
-    """Resolve the MCP tenant: ``AP_TENANT_ID`` env, else "Demo Traders"."""
+    """Resolve the MCP tenant: ``AP_TENANT_ID`` env, else "Demo Traders".
+
+    The connection already carries the MCP service user's RLS context,
+    so the name lookup only finds tenants that user belongs to. The
+    membership is then verified explicitly: a configured tenant the
+    service user has no membership in fails here, loudly, instead of
+    silently returning ``found: False`` for every tool call.
+    """
     env_tenant = os.environ.get("AP_TENANT_ID")
     if env_tenant:
         try:
-            return UUID(env_tenant)
+            tenant_id = UUID(env_tenant)
         except ValueError as exc:
             raise ValueError(f"AP_TENANT_ID is not a valid UUID: {env_tenant}") from exc
+    else:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT id FROM public.tenants WHERE name = %s ORDER BY created_at ASC LIMIT 1",
+                (DEMO_TENANT_NAME,),
+            )
+            row = cur.fetchone()
+        if row is None:
+            raise LookupError(f'no tenant named "{DEMO_TENANT_NAME}" found; set AP_TENANT_ID')
+        tenant_id = UUID(str(row["id"]))
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT id FROM public.tenants WHERE name = %s ORDER BY created_at ASC LIMIT 1",
-            (DEMO_TENANT_NAME,),
+            "SELECT 1 FROM public.memberships WHERE user_id = %s AND tenant_id = %s",
+            (str(MCP_SERVICE_USER_ID), str(tenant_id)),
         )
-        row = cur.fetchone()
-    if row is None:
-        raise LookupError(f'no tenant named "{DEMO_TENANT_NAME}" found; set AP_TENANT_ID')
-    return UUID(str(row["id"]))
+        if cur.fetchone() is None:
+            raise LookupError(
+                "MCP service user has no membership in tenant "
+                f"{tenant_id}; add one via the seed or pilot provisioning"
+            )
+    return tenant_id
 
 
 # ---------------------------------------------------------------------------

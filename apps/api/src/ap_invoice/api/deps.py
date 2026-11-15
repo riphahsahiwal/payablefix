@@ -52,10 +52,16 @@ class RequestContext:
 
 
 def _load_user(user_id: UUID) -> AuthUser:
+    # The app connects as the non-superuser role, which has no SELECT on
+    # auth.users (migration 20261115130000). User lookup goes through the
+    # SECURITY DEFINER function public.auth_user_by_id, EXECUTE-granted
+    # only to the app role — the role can never dump the user table.
     with get_conn() as conn:
         set_rls_context(conn, user_id)
         with conn.cursor() as cur:
-            cur.execute("SELECT id, email FROM auth.users WHERE id = %s", (user_id,))
+            cur.execute(
+                "SELECT id, email FROM public.auth_user_by_id(%s)", (user_id,)
+            )
             row = cur.fetchone()
             if row is None:
                 raise HTTPException(
