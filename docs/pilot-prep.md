@@ -128,16 +128,17 @@ pilot can affect local dev — the local cluster and `.env` are untouched.
 
 - OCR worker host (Tesseract vs RapidOCR vs none) — see
   `docs/ocr-comparison.md`. Default for the first pilot: none.
-- Web sign-in through Supabase Auth: the API already accepts
-  Supabase tokens (Phase 2, Priority 2 — verified with locally
-  signed tokens), but the web login page still posts to the stub
-  `/auth/login`, which is disabled in the pilot. Before pilot users
-  can sign in through the web UI, wire the login page to Supabase
-  Auth (`@supabase/supabase-js`, `signInWithPassword`, store the
-  session access token in the existing `ap_token` cookie — the
-  Bearer flow is unchanged) and verify it against the live project.
-  Until then, pilot API access is via tokens obtained from Supabase
-  Auth directly.
+- Web sign-in through Supabase Auth: DONE in Phase 3 (item 1) —
+  the login page now signs in via `@supabase/supabase-js`
+  (`signInWithPassword`) when `NEXT_PUBLIC_SUPABASE_URL` and
+  `NEXT_PUBLIC_SUPABASE_ANON_KEY` are set, mirrors the session
+  access token into the existing `ap_token` cookie, refreshes it on
+  token refresh, and signs out of Supabase on logout
+  (`apps/web/lib/supabase.ts`, `apps/web/lib/auth.tsx`; 15 new
+  Vitest tests; stub mode unchanged for local dev/E2E). Still to
+  verify against the live project (Phase 3 item 5 — needs founder
+  access). Until then, pilot API access is via tokens obtained from
+  Supabase Auth directly.
 - Supabase Storage vs local disk for the pilot's uploaded files
   (the API's `storage_dir` is local disk by default; the pilot host
   is ephemeral, so files must live in a bucket or be re-uploaded).

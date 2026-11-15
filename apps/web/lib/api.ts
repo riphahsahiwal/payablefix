@@ -3,8 +3,11 @@
  *
  * Auth token: stored in a `SameSite=Lax` cookie named `ap_token`.
  * DEMO-ONLY: this is not an HttpOnly cookie, so JavaScript can read it.
- * When Supabase Auth lands, replace this with Supabase SSR cookies and
- * delete the cookie helpers here (see docs/implementation-contract.md §6).
+ * Supabase Auth (Phase 3) is wired through this same cookie on purpose:
+ * `lib/supabase` mirrors the Supabase session's access token here, so
+ * the Bearer flow is identical in stub and Supabase mode. The planned
+ * hardening is Supabase SSR (HttpOnly) cookies — a separate change,
+ * not done here (see docs/implementation-contract.md §6).
  * Never store the token in localStorage.
  */
 

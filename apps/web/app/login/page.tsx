@@ -5,15 +5,19 @@ import { useState, type FormEvent } from "react";
 
 import { ApiError } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
+import { isSupabaseAuthEnabled } from "../../lib/supabase";
 import { useToast } from "../../components/Toast";
 
-/** Login screen. Demo accounts (seeded locally, contract §1):
- *  clerk@demo.test, approver@demo.test, admin@demo.test, viewer@demo.test
- *  — password `demo1234`. */
+/** Login screen. Stub mode (local dev / E2E) — demo accounts (seeded
+ *  locally, contract §1): clerk@demo.test, approver@demo.test,
+ *  admin@demo.test, viewer@demo.test — password `demo1234`.
+ *  Supabase mode (pilot) — the account created for the pilot user in
+ *  Supabase; no demo accounts exist there. */
 export default function LoginPage() {
   const router = useRouter();
   const { login } = useAuth();
   const { showToast } = useToast();
+  const supabaseMode = isSupabaseAuthEnabled();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -33,6 +37,11 @@ export default function LoginPage() {
       if (err instanceof ApiError) {
         setError(err.message);
         setRequestId(err.requestId);
+      } else if (err instanceof Error && err.message) {
+        // Supabase sign-in errors carry a user-safe message
+        // ("Invalid login credentials"); network failures surface as
+        // "Failed to fetch". Either is honest to show.
+        setError(err.message);
       } else {
         setError("Sign-in failed. Check the API is running and try again.");
       }
@@ -84,8 +93,9 @@ export default function LoginPage() {
       </form>
       <p>
         <small className="muted">
-          Demo accounts: clerk@demo.test, approver@demo.test, admin@demo.test,
-          viewer@demo.test — password demo1234.
+          {supabaseMode
+            ? "Pilot sign-in — use the account created for you in Supabase."
+            : "Demo accounts: clerk@demo.test, approver@demo.test, admin@demo.test, viewer@demo.test — password demo1234."}
         </small>
       </p>
     </main>
