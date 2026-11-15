@@ -15,8 +15,11 @@ from ap_invoice.api.deps import (
     require_roles,
 )
 from ap_invoice.db import get_conn, set_rls_context
+from ap_invoice.logging import get_logger
 from ap_invoice.services import exceptions as exception_service
 from ap_invoice.services.exceptions import DecisionError
+
+logger = get_logger(__name__)
 
 router = APIRouter(prefix="/exceptions", tags=["exceptions"])
 
@@ -81,7 +84,7 @@ def decide_exception(
     try:
         with get_conn() as conn:
             set_rls_context(conn, ctx.user.id)
-            return exception_service.decide_exception(
+            decided = exception_service.decide_exception(
                 conn,
                 ctx.tenant_id,
                 ctx.user.id,
@@ -93,3 +96,16 @@ def decide_exception(
             )
     except DecisionError as exc:
         raise ApiError(exc.code, exc.message, exc.status) from exc
+    # Decision is an enum (approve/reject); the reason text is NOT
+    # logged — it is free text and can name people or amounts. The
+    # audit table already records the full decision.
+    logger.info(
+        "exception decided",
+        extra={
+            "event": "exception_decided",
+            "exception_id": str(exception_id),
+            "decision": body.decision,
+            "user_id": str(ctx.user.id),
+        },
+    )
+    return decided

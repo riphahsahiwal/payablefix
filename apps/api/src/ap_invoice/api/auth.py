@@ -14,7 +14,10 @@ from ap_invoice.api.deps import (
 from ap_invoice.auth import AuthUser, create_token, verify_password
 from ap_invoice.config import settings
 from ap_invoice.db import get_conn, set_rls_context
+from ap_invoice.logging import get_logger
 from ap_invoice.services import repo
+
+logger = get_logger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -74,6 +77,11 @@ def login(body: LoginRequest, request: Request) -> LoginResponse:
         memberships = repo.get_memberships(conn, row["id"])
     if not memberships:
         raise ApiError("FORBIDDEN", "User has no tenant membership.", 403)
+    # Log the user id only — never the email, and never the token.
+    logger.info(
+        "login succeeded",
+        extra={"event": "login_succeeded", "user_id": str(row["id"])},
+    )
     return LoginResponse(access_token=create_token(row["id"], row["email"]))
 
 

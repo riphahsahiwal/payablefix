@@ -25,6 +25,10 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=_ROOT / ".env", extra="ignore")
 
     app_env: str = "dev"
+    # Application log level (INFO default; DEBUG for local diagnosis).
+    # Logs are single-line JSON on stdout; see ap_invoice/logging.py
+    # for what is never logged (credentials, money, vendor data).
+    log_level: str = "INFO"
     llm_provider: str = "none"
     erp_adapter: str = "mock"
     supabase_url: str = "http://127.0.0.1:54321"

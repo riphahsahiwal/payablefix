@@ -21,9 +21,12 @@ from ap_invoice.api.deps import (
 )
 from ap_invoice.config import settings
 from ap_invoice.db import get_conn, set_rls_context
+from ap_invoice.logging import get_logger
 from ap_invoice.services import erp_posting, repo
 from ap_invoice.services import invoices as invoice_service
 from ap_invoice.services.invoices import CorrectionError, DuplicateFileError, UploadError
+
+logger = get_logger(__name__)
 
 router = APIRouter(prefix="/invoices", tags=["invoices"])
 
@@ -84,6 +87,17 @@ def upload_invoice(
         ) from exc
     except UploadError as exc:
         raise ApiError(exc.code, exc.message, exc.status) from exc
+    # IDs + file size only — never the filename (it can name a vendor),
+    # money values, or extracted fields.
+    logger.info(
+        "invoice uploaded",
+        extra={
+            "event": "invoice_uploaded",
+            "invoice_id": str(result.get("id")),
+            "status": str(result.get("status")),
+            "file_bytes": len(content),
+        },
+    )
     return result
 
 
@@ -221,8 +235,17 @@ def post_invoice(
     try:
         with get_conn() as conn:
             set_rls_context(conn, ctx.user.id)
-            return erp_posting.post_invoice(
+            posted = erp_posting.post_invoice(
                 conn, ctx.tenant_id, ctx.user.id, invoice_id, idempotency_key
             )
     except erp_posting.PostingError as exc:
         raise ApiError(exc.code, exc.message, exc.status) from exc
+    logger.info(
+        "invoice posted",
+        extra={
+            "event": "invoice_posted",
+            "invoice_id": str(invoice_id),
+            "status": str(posted.get("status")),
+        },
+    )
+    return posted

@@ -4,6 +4,7 @@ Mounts the ``/api/v1`` routers, the standard error envelope
 (API.md §6) and a request-ID middleware. No business logic lives here.
 """
 
+import time
 import uuid
 from typing import Any
 
@@ -20,19 +21,54 @@ from ap_invoice.api import readonly as readonly_router
 from ap_invoice.api.deps import ApiError
 from ap_invoice.config import settings
 from ap_invoice.db import get_conn
+from ap_invoice.logging import (
+    configure_logging,
+    get_logger,
+    reset_request_id,
+    set_request_id,
+)
+
+configure_logging(settings.log_level)
+logger = get_logger(__name__)
 
 app = FastAPI(title="AP Invoice Exception Agent API", version="0.2.0")
 
 
 class RequestIdMiddleware(BaseHTTPMiddleware):
-    """Assign ``X-Request-ID`` to every request/response."""
+    """Assign ``X-Request-ID`` to every request/response and log it.
+
+    The request ID lives in a contextvar for the request's lifetime,
+    so every log line the request produces carries it. One INFO line
+    per request (method, path, status, duration) — path only, never
+    the query string, headers or body. ``/health`` is skipped: the
+    Docker HEALTHCHECK hits it every 30 s and would spam the log.
+    """
 
     async def dispatch(self, request: Request, call_next):  # type: ignore[no-untyped-def]
         request_id = request.headers.get("X-Request-ID") or f"req_{uuid.uuid4().hex[:12]}"
         request.state.request_id = request_id
-        response = await call_next(request)
-        response.headers["X-Request-ID"] = request_id
-        return response
+        token = set_request_id(request_id)
+        started = time.monotonic()
+        status = 500
+        try:
+            response = await call_next(request)
+            status = response.status_code
+            response.headers["X-Request-ID"] = request_id
+            return response
+        finally:
+            duration_ms = round((time.monotonic() - started) * 1000, 1)
+            if request.url.path != "/health":
+                logger.info(
+                    "request",
+                    extra={
+                        "event": "http_request",
+                        "method": request.method,
+                        "path": request.url.path,
+                        "status": status,
+                        "duration_ms": duration_ms,
+                    },
+                )
+            reset_request_id(token)
 
 
 app.add_middleware(RequestIdMiddleware)
@@ -68,6 +104,12 @@ def _envelope(
 @app.exception_handler(ApiError)
 async def api_error_handler(request: Request, exc: ApiError) -> JSONResponse:
     """Standard envelope for expected errors."""
+    # Log code + status only: the details dict can carry identifiers
+    # (e.g. duplicate_of) and the message is recoverable from the code.
+    logger.warning(
+        "api error",
+        extra={"event": "api_error", "code": exc.code, "status": exc.http_status},
+    )
     return _envelope(request, exc.code, exc.message, exc.http_status, exc.details)
 
 
@@ -81,15 +123,30 @@ async def http_error_handler(request: Request, exc: HTTPException) -> JSONRespon
     """
     detail = exc.detail
     if isinstance(detail, dict) and "code" in detail and "message" in detail:
+        logger.warning(
+            "api error",
+            extra={
+                "event": "api_error",
+                "code": str(detail["code"]),
+                "status": exc.status_code,
+            },
+        )
         return _envelope(
             request, str(detail["code"]), str(detail["message"]), exc.status_code, {}
         )
+    logger.warning(
+        "http error",
+        extra={"event": "http_error", "status": exc.status_code},
+    )
     return JSONResponse(status_code=exc.status_code, content={"detail": detail})
 
 
 @app.exception_handler(Exception)
 async def unhandled_handler(request: Request, exc: Exception) -> JSONResponse:
     """Never leak a stack trace; the envelope carries a correlation ID."""
+    # The traceback goes to the log (redacted by the formatter); the
+    # client only ever sees the envelope + request_id.
+    logger.exception("unhandled error", extra={"event": "unhandled_error"})
     return _envelope(request, "INTERNAL_ERROR", "An unexpected error occurred.", 500, {})
 
 
