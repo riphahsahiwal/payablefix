@@ -54,19 +54,35 @@ Real supplier invoices have layouts, fonts and degradations the
 generator never made. The recall numbers below are therefore
 measurements on synthetic data, not a production claim.
 
-## Recall numbers (synthetic RW set, 98 cases)
+## Recall numbers (synthetic RW set, 98 cases, Tesseract 5.3.4)
 
-- 2026-11-15 report (`eval/reports/rw/2026-11-15.json`): scan
-  overbilling recall **0.5833** (PRICE_ABOVE_CONTRACT 7/12),
-  PRICE_ABOVE_PO recall 0.25 (3/12), false auto-approval **0.0**,
-  all RW gates pass. **Caveat: that report does not record which
-  OCR engine it ran under** (the runner only gained engine
-  recording in the real-doc harness, P5). Treat 0.5833 as the
-  standing synthetic-scan number, not as a Tesseract number.
-- A fresh Tesseract run of the same set was started in P5
-  (`_bootstrap-logs/p5-eval-rw-tesseract.log`); its numbers replace
-  this paragraph when the run completes. Until then, no OCR
-  production-readiness claim is made.
+Fresh run 2026-11-15 ~15:26 (`eval/reports/rw/2026-11-15.json`,
+`_bootstrap-logs/p5-eval-rw-tesseract2.log`, engine Tesseract,
+run after the VM replacement killed the first attempt):
+
+- False auto-approval **0.0** — the hard safety gate passes.
+- Overbilling recall **0.75** (PRICE_ABOVE_CONTRACT 9/12;
+  PRICE_ABOVE_PO recall 0.4167, 5/12) — better than the earlier
+  0.5833, still below the 0.95 production-readiness threshold.
+- Field F1: vendor 0.9783, date/number/total/tax 1.0; line-item
+  accuracy 1.0; 6 extraction failures, all rotated documents
+  (allowed, refused not guessed).
+- **The RW `reason_checks_pass` gate FAILED** (1 reason failure):
+  `scan-011`, a clean invoice, was flagged `TAX_MISMATCH`
+  (Tesseract misread a tax figure), and two `ocr-errors` cases
+  misread the vendor name ("TechSupply MPvt) Ltd"). All three are
+  false POSITIVES — inconsistent numbers routed to human review,
+  the safe direction — but the gate counts them, and the gate is
+  not loosened to obtain green. The earlier 2026-11-15 report
+  (overbilling recall 0.5833, all gates passed) ran under an
+  engine that was never recorded — most likely RapidOCR — which
+  read those three cases differently. Engine matters; the
+  real-doc harness now records it in every report.
+- Conclusion unchanged: **OCR is NOT production-ready.**
+  Overbilling recall 0.75 < 0.95, and the reason gate fails on
+  real OCR misreads. The pilot stays text-layer; scanned invoices
+  stay on the manual-entry path until the real-document eval
+  passes its gates.
 
 ## Real-document eval harness (no real docs used)
 

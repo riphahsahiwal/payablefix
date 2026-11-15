@@ -71,12 +71,19 @@ final validation).
   Tesseract: 0 false auto-approvals; the 4 partly-missed faults
   (OCR read `PO-` as `P0-`) were still caught via
   `PRICE_ABOVE_CONTRACT` → exception; 6 rotated docs refused, not
-  guessed. Real-document eval harness `eval/run_real_docs.py`
-  (refuses in-repo datasets, validates labels, records the engine,
-  gates FAA 0 + overbilling recall ≥ 0.95); it found and fixed a
-  real runner bug (None-recall `TypeError` on sets with no
-  duplicate/overbilling cases — gates now report "n/a"). No real
-  document has been used. Full write-up: `docs/ocr-safety.md`.
+  guessed. Fresh Tesseract RW eval (2026-11-15 ~15:26, after the
+  first attempt died with a VM replacement): overbilling recall
+  **0.75**, FAA **0.0**, line accuracy 1.0 — but the
+  `reason_checks_pass` gate **FAILED** (1 clean scan falsely
+  flagged TAX_MISMATCH + 2 vendor misreads; all false positives,
+  safe direction, gate not loosened). Conclusion: OCR is NOT
+  production-ready; pilot stays text-layer. Real-document eval
+  harness `eval/run_real_docs.py` (refuses in-repo datasets,
+  validates labels, records the engine, gates FAA 0 + overbilling
+  recall ≥ 0.95); it found and fixed a real runner bug
+  (None-recall `TypeError` on sets with no duplicate/overbilling
+  cases — gates now report "n/a"). No real document has been used.
+  Full write-up: `docs/ocr-safety.md`.
 
 Still founder-side: pilot user list + approval limits, RTO/RPO
 targets, deploy approval, real documents for the OCR eval set,
