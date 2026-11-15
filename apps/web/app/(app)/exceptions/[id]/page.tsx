@@ -120,7 +120,7 @@ export default function ExceptionDetailPage() {
       <div className="grid-2">
         <section className="card" aria-label="Summary">
           <h2>Summary</h2>
-          <table>
+          <div className="table-wrap"><table>
             <tbody>
               <tr>
                 <td>Severity</td>
@@ -155,7 +155,7 @@ export default function ExceptionDetailPage() {
                 </td>
               </tr>
             </tbody>
-          </table>
+          </table></div>
 
           <h3>Agent explanation</h3>
           <p>{exception.agent_explanation ?? "No explanation recorded."}</p>

@@ -55,7 +55,7 @@ export default function ApprovalsPage() {
       {items.length === 0 ? (
         <EmptyState message="Nothing is waiting for your decision." />
       ) : (
-        <table aria-live="polite">
+        <div className="table-wrap"><table aria-live="polite">
           <thead>
             <tr>
               <th scope="col">Reason</th>
@@ -86,7 +86,7 @@ export default function ApprovalsPage() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
     </div>
   );

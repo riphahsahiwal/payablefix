@@ -196,7 +196,7 @@ export default function InvoiceDetailPage() {
 
         <section className="card" aria-label="Extracted fields">
           <h2>Extracted fields</h2>
-          <table>
+          <div className="table-wrap"><table>
             <thead>
               <tr>
                 <th scope="col">Field</th>
@@ -254,13 +254,13 @@ export default function InvoiceDetailPage() {
                 bbox={invoice.field_bbox?.total}
               />
             </tbody>
-          </table>
+          </table></div>
 
           <h3>Lines</h3>
           {(invoice.lines ?? []).length === 0 ? (
             <p className="muted">No lines extracted.</p>
           ) : (
-            <table>
+            <div className="table-wrap"><table>
               <thead>
                 <tr>
                   <th scope="col">#</th>
@@ -287,7 +287,7 @@ export default function InvoiceDetailPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )}
 
           <div style={{ display: "flex", gap: 8, marginTop: 16, flexWrap: "wrap" }}>
@@ -335,7 +335,7 @@ export default function InvoiceDetailPage() {
         {findings.length === 0 ? (
           <p>All four legs passed — no findings.</p>
         ) : (
-          <table>
+          <div className="table-wrap"><table>
             <thead>
               <tr>
                 <th scope="col">Reason</th>
@@ -354,7 +354,7 @@ export default function InvoiceDetailPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </section>
 
@@ -363,7 +363,7 @@ export default function InvoiceDetailPage() {
         {exceptions.length === 0 ? (
           <EmptyState message="No exceptions on this invoice." />
         ) : (
-          <table>
+          <div className="table-wrap"><table>
             <thead>
               <tr>
                 <th scope="col">Reason</th>
@@ -386,7 +386,7 @@ export default function InvoiceDetailPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
       </section>
     </div>
@@ -558,7 +558,7 @@ function CorrectFieldsForm({
       {lines.length === 0 ? (
         <p className="muted">No lines — add one below.</p>
       ) : (
-        <table>
+        <div className="table-wrap"><table>
           <thead>
             <tr>
               <th scope="col">SKU</th>
@@ -634,7 +634,7 @@ function CorrectFieldsForm({
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
       <div style={{ marginTop: 8 }}>
         <button type="button" className="button button-secondary" onClick={addLine}>

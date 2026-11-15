@@ -94,6 +94,11 @@ a {
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-size: 13px;
   line-height: 20px;
+  /* Long unbroken strings (SHA-256 hashes, UUIDs, tax IDs) must break
+   * inside narrow containers: without this the 64-char file hash on
+   * the invoice detail page forced the whole page to 582px at a 320px
+   * viewport. `anywhere` breaks only when the line would overflow. */
+  overflow-wrap: anywhere;
 }
 
 .amount {
@@ -173,6 +178,14 @@ a {
 .main {
   flex: 1;
   min-width: 0;
+  /* width:100% is load-bearing, not cosmetic: .main is a flex item in
+   * the column .shell, and its `margin: 0 auto` (centering on wide
+   * screens) disables flex stretch — without an explicit width the
+   * item sizes to fit-content, floored by its min-content, so a wide
+   * table (min-content ~517px) stretched the whole page to 549px at
+   * a 320px viewport. With width:100% + max-width it fills narrow
+   * screens and stays a centred 1280px column on wide ones. */
+  width: 100%;
   padding: 24px;
   max-width: 1280px;
   margin: 0 auto;
@@ -228,9 +241,31 @@ a {
   }
 }
 
+/* Grid items must be allowed to shrink below their content's
+ * intrinsic width, or a long <select> option (e.g. the exceptions
+ * reason filter's PRICE_ABOVE_CONTRACT) forces its track wider
+ * than the viewport at 320px. The controls inside are width:100%,
+ * so they fit the shrunken cell; the closed select clips, the
+ * dropdown still shows the full option text. */
+.grid-2 > *,
+.grid-3 > *,
+.split > * {
+  min-width: 0;
+}
+
 table {
   width: 100%;
   border-collapse: collapse;
+}
+
+/* WCAG 1.4.10 reflow: a wide data table scrolls inside its own
+ * container instead of pushing the whole page sideways at 320px.
+ * Data tables are the criterion's explicit two-dimensional-layout
+ * exception, so an internal horizontal scroll is the compliant
+ * behaviour — the page itself must never overflow. */
+.table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
 }
 
 th,

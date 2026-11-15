@@ -192,7 +192,7 @@ export default function ExceptionsPage() {
         <EmptyState message="No exceptions. Upload an invoice to begin." />
       ) : (
         <section aria-live="polite">
-          <table>
+          <div className="table-wrap"><table>
             <thead>
               <tr>
                 <th scope="col">Reason</th>
@@ -230,7 +230,7 @@ export default function ExceptionsPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
 
           {selectedExc ? (
             <form

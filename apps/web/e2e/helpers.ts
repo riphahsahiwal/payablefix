@@ -70,6 +70,13 @@ export async function forceTotalMismatch(page: Page, badTotal = '12000.00') {
 
 /** Open the given exception from the invoice detail page. */
 export async function openExceptionFromInvoice(page: Page, reason: string) {
+  // Wait for the link itself, not just the reason text: after a
+  // correction the match table re-renders first and the Exceptions
+  // list a beat later, and clicking a link that React Query is about
+  // to replace can land on a detached node with no navigation.
+  await expect(
+    page.getByRole('link', { name: reason }).first(),
+  ).toBeVisible();
   await page.getByRole('link', { name: reason }).first().click();
   await expect(page).toHaveURL(/\/exceptions\/[0-9a-f-]+/);
 }

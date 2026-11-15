@@ -280,7 +280,7 @@ export default function InvoicesPage() {
         <EmptyState message="No invoices match these filters. Upload an invoice to begin." />
       ) : (
         <section aria-live="polite">
-          <table>
+          <div className="table-wrap"><table>
             <thead>
               <tr>
                 <th scope="col">Invoice</th>
@@ -309,7 +309,7 @@ export default function InvoicesPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
           <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
             <button
               type="button"

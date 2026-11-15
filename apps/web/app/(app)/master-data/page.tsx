@@ -65,7 +65,7 @@ function VendorsTable() {
   if (isError) return <ErrorBox error={error} />;
   if (data.items.length === 0) return <EmptyState message="No vendors recorded." />;
   return (
-    <table>
+    <div className="table-wrap"><table>
       <thead>
         <tr>
           <th scope="col">Name</th>
@@ -82,7 +82,7 @@ function VendorsTable() {
           </tr>
         ))}
       </tbody>
-    </table>
+    </table></div>
   );
 }
 
@@ -95,7 +95,7 @@ function PurchaseOrdersTable() {
   if (isError) return <ErrorBox error={error} />;
   if (data.items.length === 0) return <EmptyState message="No purchase orders recorded." />;
   return (
-    <table>
+    <div className="table-wrap"><table>
       <thead>
         <tr>
           <th scope="col">PO number</th>
@@ -116,7 +116,7 @@ function PurchaseOrdersTable() {
           </tr>
         ))}
       </tbody>
-    </table>
+    </table></div>
   );
 }
 
@@ -129,7 +129,7 @@ function GoodsReceiptsTable() {
   if (isError) return <ErrorBox error={error} />;
   if (data.items.length === 0) return <EmptyState message="No goods receipts recorded." />;
   return (
-    <table>
+    <div className="table-wrap"><table>
       <thead>
         <tr>
           <th scope="col">GRN</th>
@@ -148,7 +148,7 @@ function GoodsReceiptsTable() {
           </tr>
         ))}
       </tbody>
-    </table>
+    </table></div>
   );
 }
 
@@ -161,7 +161,7 @@ function ContractsTable() {
   if (isError) return <ErrorBox error={error} />;
   if (data.items.length === 0) return <EmptyState message="No contracts recorded." />;
   return (
-    <table>
+    <div className="table-wrap"><table>
       <thead>
         <tr>
           <th scope="col">Contract</th>
@@ -182,6 +182,6 @@ function ContractsTable() {
           </tr>
         ))}
       </tbody>
-    </table>
+    </table></div>
   );
 }

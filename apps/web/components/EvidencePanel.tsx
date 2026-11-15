@@ -80,7 +80,7 @@ export function EvidencePanel({
       {visible.length === 0 ? (
         <p className="muted">No {TAB_LABELS[tab].toLowerCase()} evidence recorded for this exception.</p>
       ) : (
-        <table>
+        <div className="table-wrap"><table>
           <thead>
             <tr>
               <th scope="col">Field</th>
@@ -99,7 +99,7 @@ export function EvidencePanel({
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
     </section>
   );

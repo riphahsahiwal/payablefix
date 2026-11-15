@@ -87,7 +87,7 @@ export default function DashboardPage() {
               }
             />
           ) : (
-            <table>
+            <div className="table-wrap"><table>
               <thead>
                 <tr>
                   <th scope="col">Status</th>
@@ -102,7 +102,7 @@ export default function DashboardPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )}
         </section>
         <section className="card" aria-label="Open exceptions by reason">
@@ -110,7 +110,7 @@ export default function DashboardPage() {
           {Object.keys(reasons).length === 0 ? (
             <p className="muted">No open exceptions.</p>
           ) : (
-            <table>
+            <div className="table-wrap"><table>
               <thead>
                 <tr>
                   <th scope="col">Reason</th>
@@ -129,7 +129,7 @@ export default function DashboardPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )}
         </section>
       </div>

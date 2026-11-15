@@ -1,0 +1,170 @@
+#!/usr/bin/env bash
+# Validate the pilot deployment configuration against a hosted Supabase
+# project (Phase 3, item 5). Run AFTER the founder provides access —
+# it needs the hosted project's Postgres connection string.
+#
+# Usage:
+#   HOSTED_DATABASE_URL='postgresql://postgres:<pw>@db.<ref>.supabase.co:5432/postgres' \
+#   SUPABASE_URL='https://<ref>.supabase.co' \
+#   APP_ROLE_PASSWORD='<generated app-role password>' \
+#   HOSTED_SUPABASE_CONFIRM=yes \
+#   bash scripts/validate-hosted-supabase.sh [--check-only]
+#
+# --check-only: read-only. Reports migration state, FORCE RLS state,
+#   app-role grants and the Auth JWKS endpoint; applies nothing.
+# Without it: applies any missing migrations (in the db-migrate.sh
+#   order), creates the app role if absent, then verifies. Idempotent:
+#   re-running is safe.
+#
+# SAFETY: refuses localhost/127.0.0.1 targets (local validation is the
+#   test suite, not this script) and refuses to run unless
+#   HOSTED_SUPABASE_CONFIRM=yes. Nothing here creates a paid resource,
+#   touches an ERP, or deploys anything. Never prints a password or key.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+
+CHECK_ONLY=0
+if [[ "${1:-}" == "--check-only" ]]; then CHECK_ONLY=1; fi
+
+fail=0
+say() { printf '%s\n' "$*"; }
+ok() { say "  PASS $*"; }
+bad() { say "  FAIL $*"; fail=1; }
+
+# --- Preconditions ---------------------------------------------------
+command -v psql >/dev/null || { say "FAIL psql not found"; exit 1; }
+: "${HOSTED_DATABASE_URL:?set HOSTED_DATABASE_URL to the hosted Supabase Postgres DSN}"
+: "${SUPABASE_URL:?set SUPABASE_URL to the hosted Supabase project URL}"
+if [[ "$HOSTED_DATABASE_URL" =~ (localhost|127\.0\.0\.1) ]]; then
+  say "FAIL HOSTED_DATABASE_URL points at localhost — this script is for the hosted pilot project only"
+  exit 1
+fi
+if [[ "$SUPABASE_URL" =~ (localhost|127\.0\.0\.1) ]]; then
+  say "FAIL SUPABASE_URL points at localhost"
+  exit 1
+fi
+if [[ "${HOSTED_SUPABASE_CONFIRM:-}" != "yes" ]]; then
+  say "FAIL set HOSTED_SUPABASE_CONFIRM=yes to confirm the hosted target (never run blind)"
+  exit 1
+fi
+if [[ "$CHECK_ONLY" -eq 0 ]]; then
+  : "${APP_ROLE_PASSWORD:?set APP_ROLE_PASSWORD (generated app-role password) for apply mode}"
+fi
+
+PSQL=(psql "$HOSTED_DATABASE_URL" -v ON_ERROR_STOP=1 -q -t -A)
+say "Target: $SUPABASE_URL (check-only: $CHECK_ONLY)"
+
+# --- 1. Connectivity ---------------------------------------------------
+say "== 1. Connectivity =="
+if "${PSQL[@]}" -c "SELECT 1" >/dev/null 2>&1; then ok "Postgres reachable"; else bad "Postgres unreachable"; fi
+
+# --- 2. Migration state (order = db-migrate.sh, the source of truth) ---
+say "== 2. Migrations =="
+MIGRATIONS=(
+  20261114130000_auth_stub.sql
+  20261114120000_v1_core_schema.sql
+  20261114130001_tenant_settings.sql
+  20261114130002_fix_memberships_rls.sql
+  20261114130003_explanation_source.sql
+  20261115130000_force_rls_app_role.sql
+  20261115130001_fix_auth_uid_empty_claims.sql
+)
+# Drift guard: the list above must match scripts/db-migrate.sh.
+if ! diff <(printf '%s\n' "${MIGRATIONS[@]}") \
+        <(sed -n '/^MIGRATIONS=(/,/^)/p' scripts/db-migrate.sh | grep '\.sql' | tr -d ' ') >/dev/null; then
+  bad "migration list differs from scripts/db-migrate.sh — fix the drift, do not run"
+  exit 1
+fi
+missing=()
+for m in "${MIGRATIONS[@]}"; do
+  if "${PSQL[@]}" -c "SELECT 1 FROM public.schema_migrations WHERE filename = '$m';" 2>/dev/null | grep -q 1; then
+    ok "$m applied"
+  else
+    say "  MISSING $m"
+    missing+=("$m")
+  fi
+done
+if [[ "$CHECK_ONLY" -eq 0 && "${#missing[@]}" -gt 0 ]]; then
+  for m in "${missing[@]}"; do
+    say "  applying $m ..."
+    if "${PSQL[@]}" -f "supabase/migrations/$m" \
+      && "${PSQL[@]}" -c "INSERT INTO public.schema_migrations (filename) VALUES ('$m');"; then
+      ok "$m applied"
+    else
+      bad "$m failed to apply — stop here, do not continue"
+      exit 1
+    fi
+  done
+fi
+
+# --- 3. App role + FORCE RLS -------------------------------------------
+say "== 3. App role + FORCE RLS =="
+if "${PSQL[@]}" -c "SELECT 1 FROM pg_roles WHERE rolname = 'ap_invoice_app';" | grep -q 1; then
+  ok "role ap_invoice_app exists"
+else
+  say "  MISSING role ap_invoice_app"
+  if [[ "$CHECK_ONLY" -eq 0 ]]; then
+    if psql "$HOSTED_DATABASE_URL" -v ON_ERROR_STOP=1 -q \
+        -v app_role_password="$APP_ROLE_PASSWORD" \
+        -f scripts/db-create-app-role.sql; then
+      ok "role ap_invoice_app created"
+    else
+      bad "role creation failed"; exit 1
+    fi
+  else
+    fail=1
+  fi
+fi
+# FORCE RLS is verified from the catalog (count), not from a hardcoded
+# table list — the migration itself names the tables.
+forced=$("${PSQL[@]}" -c "
+  SELECT count(*) FROM pg_class c
+  JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relforcerowsecurity;" 2>/dev/null || echo 0)
+say "  tables with FORCE RLS: $forced"
+if [[ "$forced" -ge 20 ]]; then ok "FORCE RLS on 20+ tables"; else bad "FORCE RLS on fewer than 20 tables"; fi
+
+# App-role grant check: DELETE on exactly the three correction tables.
+del_tables=$("${PSQL[@]}" -c "
+  SELECT string_agg(table_name, ',' ORDER BY table_name)
+  FROM information_schema.role_table_grants
+  WHERE grantee = 'ap_invoice_app' AND privilege_type = 'DELETE'
+    AND table_schema = 'public';" 2>/dev/null || echo "")
+if [[ "$del_tables" == "exceptions,invoice_lines,match_results" ]]; then
+  ok "app role DELETE on exactly exceptions, invoice_lines, match_results"
+else
+  bad "app role DELETE grants unexpected: '${del_tables}'"
+fi
+
+# --- 4. RLS probe as the app role (read-only) ---------------------------
+say "== 4. RLS probe (app role, no context) =="
+if [[ -n "${APP_ROLE_PASSWORD:-}" ]]; then
+  # Connect as the app role with explicit parameters (never rebuild a
+  # URL from the password — it may contain URL-special characters).
+  HOST=$(printf '%s' "$HOSTED_DATABASE_URL" | sed -E 's#.*@([^:/]+).*#\1#')
+  no_ctx=$(PGPASSWORD="$APP_ROLE_PASSWORD" psql "host=$HOST port=5432 dbname=postgres user=ap_invoice_app sslmode=require" -v ON_ERROR_STOP=1 -q -t -A -c "SELECT count(*) FROM public.invoices;" 2>/dev/null || echo "ERROR")
+  if [[ "$no_ctx" == "0" ]]; then ok "no-context read returns 0 rows (RLS enforced)"; else bad "no-context read returned '$no_ctx' (expected 0)"; fi
+else
+  say "  SKIP (APP_ROLE_PASSWORD not set — needed to connect as the app role)"
+fi
+
+# --- 5. Supabase Auth JWKS ----------------------------------------------
+say "== 5. Supabase Auth =="
+if curl -fsS --max-time 15 "$SUPABASE_URL/auth/v1/.well-known/jwks.json" 2>/dev/null | grep -q '"keys"'; then
+  ok "JWKS endpoint returns keys"
+else
+  bad "JWKS endpoint did not return keys at $SUPABASE_URL/auth/v1/.well-known/jwks.json"
+fi
+
+# --- 6. Required dashboard values (printed, never the secrets) ----------
+say "== 6. Dashboard values to set (from .env.pilot.example) =="
+say "  APP_ENV=pilot"
+say "  AUTH_PROVIDER=supabase"
+say "  SUPABASE_URL=$SUPABASE_URL"
+say "  OCR_ENGINE=text_layer  LLM_PROVIDER=none  ERP_ADAPTER=mock"
+say "  DATABASE_URL=postgresql://ap_invoice_app:<APP_ROLE_PASSWORD>@<host>:5432/postgres"
+say "  NEXT_PUBLIC_SUPABASE_URL=$SUPABASE_URL"
+say "  NEXT_PUBLIC_SUPABASE_ANON_KEY=<supabase-anon-public-key>"
+
+say "== Result: $([[ "$fail" -eq 0 ]] && echo PASS || echo FAIL) =="
+exit "$fail"
