@@ -74,7 +74,12 @@ class Settings(BaseSettings):
         * A hosted Supabase run must point at a real project URL.
         * In dev the default stub secret is allowed, as before.
         """
-        hosted = self.app_env.strip().lower() in ("production", "staging", "pilot")
+        hosted = self.app_env.strip().lower() in (
+            "production",
+            "prod",  # alias: the value a blueprint author writes first.
+            "staging",
+            "pilot",
+        )
         if self.auth_provider not in ("stub", "supabase"):
             raise ValueError(
                 "AUTH_PROVIDER must be 'stub' (dev/test only) or 'supabase'."

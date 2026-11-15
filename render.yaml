@@ -21,7 +21,9 @@ services:
     autoDeploy: false
     envVars:
       - key: APP_ENV
-        value: prod
+        value: pilot
+      - key: AUTH_PROVIDER
+        value: supabase
       - key: LLM_PROVIDER
         value: none
       - key: ERP_ADAPTER

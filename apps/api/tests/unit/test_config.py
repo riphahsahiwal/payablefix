@@ -58,3 +58,34 @@ def test_pilot_supabase_requires_real_project_url():
 def test_unknown_auth_provider_rejected():
     with pytest.raises(ValidationError, match="AUTH_PROVIDER must be"):
         Settings(app_env="dev", auth_provider="magic")
+
+
+def test_prod_is_a_hosted_alias():
+    """Phase 3 (item 2): APP_ENV=prod must trigger the hosted guards.
+    Before this fix, the render.yaml blueprint itself carried `prod`,
+    which the guard silently treated as non-hosted — a hosted run on
+    the stub provider and the public dev secret would have started.
+    `prod` is now an alias of `production`."""
+    with pytest.raises(ValidationError, match="AUTH_PROVIDER must be 'supabase'"):
+        Settings(app_env="prod", jwt_secret="x" * 48)
+
+
+def test_prod_supabase_requires_real_project_url():
+    """The `prod` alias enforces the real-project-URL rule too."""
+    with pytest.raises(ValidationError, match="SUPABASE_URL must point at a real"):
+        Settings(
+            app_env="prod",
+            auth_provider="supabase",
+            supabase_url="http://localhost:54321",
+        )
+
+
+def test_prod_accepts_supabase_provider_with_real_url():
+    """A `prod` run on Supabase Auth with a real project URL starts."""
+    settings = Settings(
+        app_env="prod",
+        auth_provider="supabase",
+        supabase_url="https://test-ref.supabase.co",
+    )
+    assert settings.app_env == "prod"
+    assert settings.auth_provider == "supabase"
