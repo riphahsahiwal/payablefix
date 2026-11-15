@@ -3,6 +3,32 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-15 ~18:41 PKT — Phase 4 hosted pilot: platform verified, pilot data + deploy still open
+
+Phase 4 (ordered 2026-11-15 17:56 PKT, restated 18:23 PKT) moved the
+product from local MVP into a real hosted Supabase project. Full report:
+`docs/phase4-report-2026-11-15.md`. Product name is now **PayableFix**.
+
+**Verified live:** project `ap-invoice-pilot` (ref `aizmwpvdherbyuznpzur`,
+Singapore, free Nano, Healthy); Management API token connected and
+verified (project read 200); 6/6 migrations applied in order (local auth
+stub correctly skipped); app role `ap_invoice_app` with FORCE RLS on 20
+tables, DELETE exactly `{exceptions, invoice_lines, match_results}`;
+tenant-isolation probe returns 0 rows with no context; real Supabase
+Auth verified at API level (password grant 200, ES256 JWT matching JWKS,
+`/api/v1/auth/me` 200 with membership, 403 without); private Storage
+bucket `invoice-originals` created, unauthenticated access returns 400;
+Render + Vercel values prepared in `docs/pilot-env-values.md`.
+
+**Still open:** web UI login (environment-blocked; founder chose Option 2
+— verify after the pilot deployment, with the mandatory 6-item login
+checklist on the post-deploy smoke test; no tunnel, no deploy without
+approval); storage API wiring (in progress, tests first, verified against
+the real bucket); seeding + pilot accounts (needs the pilot user list);
+audit hash-chain + upload/download verification on hosted; hosted smoke
+test + backup drill; deploy approval not granted; the chat-exposed token
+must be revoked in the dashboard.
+
 ## 2026-11-15 ~17:20 PKT — Phase 3 final validation complete; pilot waits on founder access + decisions
 
 Phase 3 (ordered 2026-11-15 16:02 PKT) closed the remaining pilot
