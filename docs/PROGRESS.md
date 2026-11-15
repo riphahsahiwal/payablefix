@@ -3,6 +3,79 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-15 ~23:05 PKT — Phase 5: PayableFix Controlled Pilot Launch — technical work COMPLETE; founder decision report delivered, six founder actions outstanding
+
+Phase 5 order (founder, 19:50 PKT): audit, founder onboarding prep,
+security, deployment readiness, operational readiness docs, final
+verification, founder decision report. All seven workstreams done.
+Full report: `docs/phase5-founder-decision-report-2026-11-15.md`.
+Nothing deployed, nothing paid for, no push.
+
+**Audit fixes (all verified):** the pilot-users template created a
+NEW tenant — now targets the existing seeded "PayableFix Pilot" by
+name, fails loudly on a missing tenant or user, idempotent
+(`ON CONFLICT DO NOTHING`); tested hosted-negative (friendly RAISE,
+0 memberships) and local happy-path (count 6 unchanged, approver
+limit 500000). Env validator now requires `STORAGE_BACKEND=supabase`
++ service-role key (rejects `sb_secret_` format). Checklist
+decisions 1 + 6 closed; `pilot-env-values.md` "still open" tail
+rewritten.
+
+**Security:** replacement PAT verified in use (project read 200,
+ACTIVE_HEALTHY). Secret scan clean: full Git history, tracked
+files, logs — no `sbp_`/`sb_secret_`/`sb_publishable_`, no long
+JWTs; `.env` gitignored; `.env.pilot.example` placeholders only.
+**Still owed by the founder: revoke the chat-exposed PAT.**
+
+**Deployment readiness re-verified live:** 6 migrations, FORCE RLS
+on 20 tables, app role non-superuser/no-bypass, DELETE exactly
+{exceptions, invoice_lines, match_results}; counts 22 invoices /
+66 audit / 0 memberships / 21 vendors; audit chain PASS (trigger
+re-checked); `render.yaml` confirmed (free, autoDeploy false).
+
+**Operational docs (4 new, reviewed + corrected):**
+`pilot-onboarding-guide.md`, `pilot-backup-restore.md`,
+`screen-reader-checklist.md`, `pilot-rollback-incident-response.md`.
+Corrections applied during review: backup doc + smoke-test §D
+rewritten for the free-tier truth (below); onboarding guide fixed
+(template note + `POST /api/v1/audit/verify` path); rollback doc
+endpoint paths; screen-reader checklist counts (axe 4 tests, 16
+automated checks total — the "5 tests / 13 total" in older docs was
+a counting error; git history shows 4 axe tests since Phase 2 P4,
+nothing lost).
+
+**CORRECTION — Supabase free tier has NO automatic backups**
+(verified against current pricing, Nov 2026). Daily backups with
+7-day retention are Pro ($25/mo). The Phase 4 assumption of daily
+hosted backups was wrong. Pilot backup is manual `pg_dump` from a
+machine that can reach the DB (founder's machine or Render shell —
+not this VM, proxy-blocked) + same-day bucket copy; RPO is "since
+the last manual dump". Free projects also pause after 7 days
+without activity. Paid options: Pro $25/mo (backups + no pause),
+Render Individual $7/mo (no sleep), Vercel Pro $20/user/mo
+(Hobby forbids commercial use — flagged as a founder decision).
+
+**Final verification (this evening, after two VM replacements
+wiped the Postgres packages; rebuilt from the apt cache, DB
+restarted detached):** lint exit 0 (ruff + mypy clean, eslint 0
+errors + 1 pre-existing warning); **API 252 passed / 2 skipped**
+(first run showed 251/3 — one MCP test skipped on a transient
+DB-unavailable fixture hit against the freshly restarted DB;
+full re-run confirms 252/2, the Phase 4 baseline); web 45 passed;
+`pnpm build` exit 0; eval v1 all gates PASS (FAA 0.0); eval-rw
+gates PASS (FAA 0.0, reason checks pass) with overbilling recall
+0.5833 on scans (measured, not gated — OCR stays NOT
+production-ready, pilot stays text-layer); **E2E 32 passed**.
+
+**Founder actions outstanding (priority order):** (1) pilot user
+list (clerk + approver, limit 500,000 PKR starting point);
+(2) revoke the chat-exposed PAT; (3) backup decision (manual
+dumps vs Pro); (4) deploy approval (Render then Vercel, then
+CORS + API redeploy); (5) RTO/RPO targets; (6) screen-reader
+walkthrough before opening. After 1–4: agent runs the filled
+membership SQL, supports the deploy, runs the hosted smoke test
+incl. the 6-item login checklist + backup drill, closes Phase 5.
+
 ## 2026-11-15 ~19:05 PKT — Phase 4 hosted preparation COMPLETE; deployment + pilot users still need founder action
 
 All five priorities from the founder's 18:45 follow-up order are done

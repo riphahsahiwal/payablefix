@@ -73,17 +73,22 @@ reuses one session, do not add per-test logins.
 
 ## D. Backup and restore verification
 
-Supabase performs the hosted backups; this VM cannot run `pg_dump`
-against the hosted DB (egress proxy), so the drill is a dashboard
-operation, not a script.
+**Corrected 2026-11-15 (Phase 5): the Supabase FREE tier has NO
+automatic backups** — daily backups with 7-day retention are a Pro
+feature ($25/month). The pilot project is on the free Nano plan, so
+there is no Supabase backup schedule to confirm and no dashboard
+restore to run. The hosted backup is a manual `pg_dump` taken from
+a machine that can reach the database (the founder's machine or the
+Render shell); this VM cannot run `pg_dump` against the hosted DB
+(egress proxy). Full procedure: `docs/pilot-backup-restore.md`.
 
 | # | Check | How | Expected |
 |---|---|---|---|
-| D1 | Daily backups enabled | Dashboard → Database → Backups | Schedule visible (daily), latest backup timestamp within the last 24h |
-| D2 | Backup retention | Same page | Retention shown (free tier: 7 days) — record the actual value, do not assume it |
-| D3 | Restore drill (founder-side) | Dashboard → Database → Backups → Restore, into a **scratch project** (never over the pilot project) | Scratch project comes up with the seeded tables and the 66 audit events; run `scripts/verify-audit-chain.py --project-ref <scratch-ref>` against it → `PASS` |
+| D1 | No automated backup on free | Dashboard → Database → Backups | No schedule shown — the expected state on free, not a failure. Record the finding and the founder's decision (manual dumps, or Pro). |
+| D2 | Manual dump exists | A `pg_dump` taken from a machine with DB access, same day as the bucket copy | Dump file recorded in `docs/PROGRESS.md` with date + bucket object count |
+| D3 | Restore drill (founder-side) | Restore the manual dump into a **scratch project** (never over the pilot project); verify counts + audit chain | Scratch project comes up with the seeded tables and the 66 audit events; run `scripts/verify-audit-chain.py --project-ref <scratch-ref>` against it → `PASS` |
 | D4 | Restore timing | Time the drill | Record wall-clock restore time; pilot RTO/RPO targets are a founder decision (checklist item 3) — local restore measured ~5s at dev size, hosted restore time is whatever the drill measures |
-| D5 | Point-in-time recovery | Dashboard → Database → Backups | Note whether PITR is available on this plan; if it is a paid add-on, record it as not available — do not enable it without approval |
+| D5 | Point-in-time recovery | Dashboard → Database → Backups | Not available on free — record it as not available; do not enable it without approval (Pro feature) |
 
 The local backup scripts (`scripts/backup-scheduled.sh`,
 `scripts/backup-drill.sh`) cover the self-managed local Postgres only;

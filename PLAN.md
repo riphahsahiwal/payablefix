@@ -72,25 +72,28 @@
 | F11 Dashboard | in progress | Frontend agent | Phase 2 |
 
 ## Currently active task
-Phase 4 hosted preparation COMPLETE 2026-11-15 ~19:05 PKT (all five
-founder priorities: storage wiring, hosted synthetic data + isolation,
-audit verification, hosted smoke-test procedure, deployment prep;
-report in `docs/phase4-report-2026-11-15.md`, living progress in
-`docs/PROGRESS.md`). Final validation: lint exit 0; API 252 passed /
-2 skipped; web 45 passed; eval v1 all gates pass; eval-rw not re-run
-(no extraction/matching code changed — FAA 0.0, overbilling recall
-0.75, `reason_checks_pass` gate FAILED, gate not loosened, OCR stays
-not production-ready). Closed in Phase 4: Supabase Storage backend
-(commit `cf758d7`, live-verified against the real bucket), hosted seed
-(22 invoices, 14 exceptions, 66 audit events) + populated isolation
-check, hosted audit-chain verification (PASS), hosted smoke-test
-procedure, `render.yaml` deploy blueprint. **Awaiting founder
-decisions** — pilot user list, revoke the chat-exposed PAT, deploy
-approval (Render + Vercel), RTO/RPO targets, real screen-reader
-walkthrough before opening. Nothing deployed, no real data, no ERP
-connections. After the deploy: hosted smoke test (incl. the mandatory
-6-item login checklist) + backup drill, then Phase 4 closes.
-Interviews for Phase 0 remain the open M0 item, after the pilot.
+Phase 5 (PayableFix Controlled Pilot Launch) — technical work
+COMPLETE 2026-11-15 ~23:05 PKT; founder decision report delivered
+(`docs/phase5-founder-decision-report-2026-11-15.md`). Audit fixes
+done (membership template now targets the seeded "PayableFix Pilot"
+tenant; env validator covers storage vars; checklist + deploy-values
+updated); security re-verified (replacement PAT in use, secret scan
+clean); deployment readiness re-verified live (6 migrations, FORCE
+RLS 20, counts 22/66/0/21, audit chain PASS); 4 operational docs
+written and corrected; final verification green (lint 0; API 252/2;
+web 45; build 0; eval v1 PASS; eval-rw gates PASS with overbilling
+recall 0.5833 on scans — measured, not gated, OCR stays not
+production-ready; E2E 32). **Correction: Supabase free tier has NO
+automatic backups** (daily backups are Pro $25/mo) — backup is
+manual dumps; RPO is "since the last manual dump". **Awaiting
+founder decisions** — pilot user list, revoke the chat-exposed PAT,
+backup decision, deploy approval (Render + Vercel), RTO/RPO
+targets, real screen-reader walkthrough before opening. Nothing
+deployed, no real data, no ERP connections. After the founder
+actions: filled membership SQL, deploy support, hosted smoke test
+(incl. the mandatory 6-item login checklist) + backup drill, then
+Phase 5 closes. Interviews for Phase 0 remain the open M0 item,
+after the pilot.
 
 ## Blockers & dependencies
 - Access to 1-3 real design partners/accountant (not yet confirmed).
@@ -102,16 +105,18 @@ Interviews for Phase 0 remain the open M0 item, after the pilot.
 
 ## Next steps (3-5)
 1. Founder decisions (see `docs/founder-approval-checklist.md` and
-   `docs/phase4-report-2026-11-15.md` "Exact remaining founder
-   actions"): pilot user list, revoke the chat-exposed PAT, deploy
-   approval, RTO/RPO targets, real screen-reader walkthrough before
-   opening. Later rounds only: OCR host, real documents for the OCR
-   eval set, Phase 0 interviews after the pilot.
+   `docs/phase5-founder-decision-report-2026-11-15.md` §5): pilot
+   user list, revoke the chat-exposed PAT, backup decision
+   (manual dumps vs Pro $25/mo — free tier has NO automatic
+   backups), deploy approval, RTO/RPO targets, real screen-reader
+   walkthrough before opening. Later rounds only: OCR host, real
+   documents for the OCR eval set, Phase 0 interviews after the
+   pilot.
 2. On approval: run the 9 pilot steps in docs/pilot-prep.md in order
    (hosted Supabase without the auth-stub migration → app role +
    FORCE RLS → Supabase Auth → Render blueprint with APP_ENV fixed
-   → Vercel web → seed → pilot accounts → smoke test → scheduled
-   backups). Validate the pilot env first with
+   → Vercel web → seed → pilot accounts → smoke test → manual
+   backup dump + drill). Validate the pilot env first with
    `scripts/validate-pilot-env.sh`.
 3. Write the interview script; contact 10 AP/finance people (M0).
 4. Real-document OCR eval (`eval/run_real_docs.py`) on

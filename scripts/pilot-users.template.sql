@@ -1,11 +1,19 @@
 -- Pilot user provisioning (TEMPLATE — the founder fills it in).
 --
--- This file creates the pilot tenant and its memberships. It invents
--- NOTHING: every email, role and approval limit below is a <...>
--- placeholder the founder replaces with the real pilot users. Do not
--- run this file as-is — the placeholders will fail the lookup on
--- purpose (no row is created for an email that does not exist in
--- Supabase Auth).
+-- This file adds memberships for the pilot users in the EXISTING
+-- seeded tenant "PayableFix Pilot" (id
+-- 11111111-1111-4111-8111-111111111111, created by
+-- scripts/seed-hosted.py). It invents NOTHING: every email, role and
+-- approval limit below is a <...> placeholder the founder replaces
+-- with the real pilot users. Do not run this file as-is.
+--
+-- CORRECTED 2026-11-15 (Phase 5): the previous version created a NEW
+-- tenant with gen_random_uuid(), which would have left the pilot
+-- users in an empty tenant with no data. The seeded tenant is the
+-- pilot tenant. This version looks it up by name and FAILS if it is
+-- missing, and FAILS if any listed email has no Supabase Auth user —
+-- a typo fails the whole transaction instead of silently creating
+-- nothing. Re-running it is safe (ON CONFLICT DO NOTHING).
 --
 -- Roles (memberships.role CHECK, DATABASE.md): ap_clerk, approver,
 -- admin, viewer.
@@ -21,54 +29,71 @@
 -- must never be recreated here.
 --
 -- Prerequirement: each user already exists in Supabase Auth
--- (dashboard invite). This file looks their id up by email.
+-- (dashboard invite: Authentication > Users > Add user, email +
+-- password, auto-confirm). This file looks their id up by email.
 --
--- Usage (as the database owner, e.g. the Supabase SQL editor):
+-- Usage (in the Supabase dashboard SQL editor, or as the database
+-- owner):
 --   psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -f scripts/pilot-users.sql
+-- where pilot-users.sql is your filled-in copy of this template.
+-- Run it against the HOSTED database, never local dev.
 
-BEGIN;
+DO $$
+DECLARE
+  pilot_tenant_id uuid;
+  clerk_id uuid;
+  approver_id uuid;
+  admin_id uuid;
+BEGIN
+  -- The seeded pilot tenant. Fail loudly if the seed was never applied.
+  SELECT id INTO pilot_tenant_id
+  FROM public.tenants WHERE name = 'PayableFix Pilot';
+  IF pilot_tenant_id IS NULL THEN
+    RAISE EXCEPTION 'pilot tenant "PayableFix Pilot" not found — apply the hosted seed first (scripts/seed-hosted.py)';
+  END IF;
 
--- Pilot tenant (one row; replace the name with the founder's choice).
-INSERT INTO public.tenants (id, name)
-VALUES (gen_random_uuid(), '<pilot-tenant-name>')
-ON CONFLICT DO NOTHING;
+  -- Clerk: upload / correct, no approval authority.
+  SELECT id INTO clerk_id FROM auth.users WHERE email = '<pilot-clerk-email>';
+  IF clerk_id IS NULL THEN
+    RAISE EXCEPTION 'no Supabase Auth user with email <pilot-clerk-email> — create the user in the dashboard first (Authentication > Users > Add user)';
+  END IF;
+  INSERT INTO public.memberships (user_id, tenant_id, role, approval_limit)
+  VALUES (clerk_id, pilot_tenant_id, 'ap_clerk', NULL)
+  ON CONFLICT (user_id, tenant_id) DO NOTHING;
 
--- One membership row per pilot user. Replace each <...> placeholder
--- with the real value; delete rows for roles the pilot does not use.
--- The lookup raises if the email is not in auth.users, so a typo
--- fails the whole transaction instead of silently creating nothing.
-INSERT INTO public.memberships (user_id, tenant_id, role, approval_limit)
-SELECT u.id, t.id, 'ap_clerk', NULL
-FROM auth.users u, public.tenants t
-WHERE u.email = '<pilot-clerk-email>'
-  AND t.name = '<pilot-tenant-name>';
+  -- Approver: decide exceptions up to the limit (PKR).
+  SELECT id INTO approver_id FROM auth.users WHERE email = '<pilot-approver-email>';
+  IF approver_id IS NULL THEN
+    RAISE EXCEPTION 'no Supabase Auth user with email <pilot-approver-email> — create the user in the dashboard first (Authentication > Users > Add user)';
+  END IF;
+  INSERT INTO public.memberships (user_id, tenant_id, role, approval_limit)
+  VALUES (approver_id, pilot_tenant_id, 'approver', <pilot-approver-limit>)
+  ON CONFLICT (user_id, tenant_id) DO NOTHING;
 
-INSERT INTO public.memberships (user_id, tenant_id, role, approval_limit)
-SELECT u.id, t.id, 'approver', <pilot-approver-limit>
-FROM auth.users u, public.tenants t
-WHERE u.email = '<pilot-approver-email>'
-  AND t.name = '<pilot-tenant-name>';
+  -- Admin: settings + unlimited approval (limit ignored, leave NULL).
+  SELECT id INTO admin_id FROM auth.users WHERE email = '<pilot-admin-email>';
+  IF admin_id IS NULL THEN
+    RAISE EXCEPTION 'no Supabase Auth user with email <pilot-admin-email> — create the user in the dashboard first (Authentication > Users > Add user)';
+  END IF;
+  INSERT INTO public.memberships (user_id, tenant_id, role, approval_limit)
+  VALUES (admin_id, pilot_tenant_id, 'admin', NULL)
+  ON CONFLICT (user_id, tenant_id) DO NOTHING;
 
-INSERT INTO public.memberships (user_id, tenant_id, role, approval_limit)
-SELECT u.id, t.id, 'admin', NULL
-FROM auth.users u, public.tenants t
-WHERE u.email = '<pilot-admin-email>'
-  AND t.name = '<pilot-tenant-name>';
+  -- Optional: the MCP service user (mcp-service@ap-invoice.internal)
+  -- does NOT exist on hosted and the pilot does not need it. Only add
+  -- this block if the founder creates that Auth user first.
+  -- SELECT id INTO mcp_id FROM auth.users WHERE email = 'mcp-service@ap-invoice.internal';
+  -- IF mcp_id IS NULL THEN
+  --   RAISE EXCEPTION 'no Supabase Auth user mcp-service@ap-invoice.internal — create it first or delete this block';
+  -- END IF;
+  -- INSERT INTO public.memberships (user_id, tenant_id, role, approval_limit)
+  -- VALUES (mcp_id, pilot_tenant_id, 'viewer', NULL)
+  -- ON CONFLICT (user_id, tenant_id) DO NOTHING;
+END $$;
 
--- The MCP service user (created in the dashboard per docs/pilot-prep.md
--- step 1) gets a viewer membership in the pilot tenant, as in local
--- dev. Replace the email only if the founder chose a different one.
-INSERT INTO public.memberships (user_id, tenant_id, role, approval_limit)
-SELECT u.id, t.id, 'viewer', NULL
-FROM auth.users u, public.tenants t
-WHERE u.email = 'mcp-service@ap-invoice.internal'
-  AND t.name = '<pilot-tenant-name>';
-
-COMMIT;
-
--- Verify (run after the transaction): one row per pilot user, no
--- demo accounts, no NULL limits on approvers.
+-- Verify (run after the block): one row per pilot user, no demo
+-- accounts, no NULL limit on the approver.
 --   SELECT u.email, m.role, m.approval_limit
 --   FROM public.memberships m JOIN auth.users u ON u.id = m.user_id
 --   JOIN public.tenants t ON t.id = m.tenant_id
---   WHERE t.name = '<pilot-tenant-name>';
+--   WHERE t.name = 'PayableFix Pilot';

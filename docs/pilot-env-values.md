@@ -40,7 +40,7 @@ literal values; `<from file>` means copy from the named file.
 | `OCR_ENGINE` | `text_layer` |
 | `STORAGE_BUCKET` | `invoice-originals` |
 | `STORAGE_BACKEND` | `supabase` |
-| `SUPABASE_SERVICE_ROLE_KEY` | The project's service role key (dashboard > Settings > API > `service_role`, or the legacy service_role JWT from the Management API `GET /v1/projects/{ref}/api-keys`). **Secret** — server-side Storage calls only, never in the client bundle, never in the repo, never in chat. Without it the API refuses to start with `STORAGE_BACKEND=supabase`. |
+| `SUPABASE_SERVICE_ROLE_KEY` | The LEGACY service_role JWT (dashboard > Settings > API > Legacy API keys — the long `eyJ…` value, not the new-format `sb_secret_…` key). **Secret** — server-side Storage calls only, never in the client bundle, never in the repo, never in chat. This exact credential was verified live against the bucket in Phase 4 (commit `cf758d7`). Without it the API refuses to start with `STORAGE_BACKEND=supabase`. |
 | `CORS_ORIGINS` | The deployed Vercel web origin, e.g. `https://<pilot-web>.vercel.app` — set AFTER the web deploys (see order below). Until then the API rejects browser calls from any origin. |
 | `SUPABASE_JWT_SECRET` | **Leave unset.** The project signs ES256 tokens verified via JWKS; no JWT secret is needed. (Only legacy HS256 projects need one.) |
 
@@ -79,14 +79,23 @@ on 2026-11-15 — rotate it in the dashboard (Access Tokens) once the
 milestone completes, and re-submit the fresh token through the secure
 connector link if further Management API work is needed.
 
-## Still open before the pilot opens (see `docs/founder-approval-checklist.md`)
+## Still open before the pilot opens (see `docs/founder-approval-checklist.md` and `docs/phase5-founder-decision-report-2026-11-15.md`)
 
 - Pilot users + approval limits (founder's list: emails, roles, limits).
-- Web UI login against hosted Auth (blocked in this environment; see the
-  Phase 4 report — options: temporary tunnel, verify after deploy, or
-  accept API-level + unit-test verification).
-- Seeding synthetic data + creating pilot accounts on the hosted DB.
-- Hosted smoke test + backup drill.
-- API wiring from local-disk uploads to the `invoice-originals` bucket
-  (code change, not configuration).
+  The founder creates the auth users in the dashboard first; the agent
+  then runs the corrected `scripts/pilot-users.template.sql` (targets
+  the existing seeded tenant "PayableFix Pilot" — it no longer creates
+  a tenant).
+- Revoke the chat-exposed PAT (dashboard > Access Tokens). A fresh
+  token is already connected and verified (project read 200,
+  ACTIVE_HEALTHY, re-verified 2026-11-15 ~19:52).
 - Deploy approval for Render + Vercel.
+- RTO/RPO targets (founder decision; the post-deploy restore drill
+  measures the hosted restore time).
+- Real screen-reader walkthrough before opening (founder or pilot user).
+
+Closed in Phase 4 (not open any more): seeding synthetic data, storage
+API wiring (live-verified), hosted audit-chain + isolation checks,
+smoke-test procedure, `render.yaml` blueprint. Web UI login is verified
+after deployment per founder decision Option 2 (mandatory 6-item login
+checklist on the post-deploy smoke test).

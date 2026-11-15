@@ -40,7 +40,7 @@ done < "$FILE"
 
 required=(APP_ENV AUTH_PROVIDER DATABASE_URL SUPABASE_URL CORS_ORIGINS
           NEXT_PUBLIC_API_BASE_URL LLM_PROVIDER ERP_ADAPTER OCR_ENGINE
-          STORAGE_BUCKET)
+          STORAGE_BUCKET STORAGE_BACKEND SUPABASE_SERVICE_ROLE_KEY)
 for key in "${required[@]}"; do
     val="${V[$key]:-}"
     if [ -z "$val" ]; then
@@ -71,6 +71,12 @@ esac
 [ "${V[LLM_PROVIDER]:-}" = "none" ] || note "LLM_PROVIDER" "must be 'none' for the pilot"
 [ "${V[ERP_ADAPTER]:-}" = "mock" ] || note "ERP_ADAPTER" "must be 'mock' for the pilot"
 [ "${V[OCR_ENGINE]:-}" = "text_layer" ] || note "OCR_ENGINE" "must be 'text_layer' for the first pilot (ADR-005)"
+[ "${V[STORAGE_BACKEND]:-}" = "supabase" ] || note "STORAGE_BACKEND" "must be 'supabase' for the pilot (Render is ephemeral; local disk loses uploads on restart)"
+case "${V[SUPABASE_SERVICE_ROLE_KEY]:-}" in
+    '' ) note "SUPABASE_SERVICE_ROLE_KEY" "required when STORAGE_BACKEND=supabase — the API refuses to start without it (server-side Storage calls only, never in the client bundle)" ;;
+    eyJ* ) ;;
+    *) note "SUPABASE_SERVICE_ROLE_KEY" "must be the legacy service_role JWT (starts eyJ); the new-format sb_secret_ key is not verified for Storage" ;;
+esac
 case "${V[CORS_ORIGINS]:-}" in
     https://*) ;;
     *) note "CORS_ORIGINS" "must be the https:// pilot web URL only" ;;

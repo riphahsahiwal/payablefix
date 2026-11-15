@@ -66,19 +66,20 @@ the pilot is text-layer-only by design.
 Every decision lists the options, the cost and a recommendation.
 All costs are $0 unless stated; nothing here is paid.
 
-### 1. Hosted Supabase project + access (BLOCKS item 5 and the launch)
-- **What:** create the pilot Supabase project (free tier) in the
-  founder's account and give the agent the connection details
-  (database URL + project URL). Creating a project needs the
-  founder's account — the agent cannot do it.
-- **Options:** (a) founder creates it and shares the connection
-  details; (b) founder creates it and runs
-  `scripts/validate-hosted-supabase.sh` himself with the script's
-  printed instructions.
-- **Cost:** $0 (free tier).
-- **Recommendation:** (a) — the agent runs the validation and
-  reports every check, and the founder keeps the project in his
-  account.
+Update 2026-11-15 (Phase 5): decisions 1 and 6 are DONE (see below).
+Still open: 2 (pilot users), 3 (RTO/RPO), 9 (screen-reader
+walkthrough), 10 (deploy approval). Decisions 4, 5, 7, 8 are later
+rounds or "leave it" — no action needed to open the pilot.
+
+### 1. Hosted Supabase project + access — DONE 2026-11-15 (Phase 4)
+- Project `ap-invoice-pilot` created (ref `aizmwpvdherbyuznpzur`,
+  Singapore ap-southeast-1, free Nano, Healthy); Management API token
+  connected and verified (project read 200, re-verified 2026-11-15
+  ~19:52). Migrations 6/6 applied, app role + FORCE RLS verified,
+  bucket private, seed + isolation + audit chain verified. The
+  original plan (run `scripts/validate-hosted-supabase.sh`) was
+  superseded — direct psql is proxy-blocked from this VM, so all
+  hosted DB work goes through the Management API SQL endpoint.
 
 ### 2. Pilot users + approval limits
 - **What:** who the pilot users are (founder + up to 2), their
@@ -128,15 +129,16 @@ All costs are $0 unless stated; nothing here is paid.
 - **Recommendation:** (b) until the pilot has run a round on
   synthetic data; revisit after.
 
-### 6. Uploaded-file storage: Supabase Storage vs local disk
-- **What:** the API stores uploaded files on local disk by
-  default; the pilot host (Render) is ephemeral, so files must
-  live in a bucket or be re-uploaded after a restart.
-- **Options:** (a) Supabase Storage bucket (free tier);
-  (b) local disk and accept re-upload after restarts.
-- **Cost:** $0.
-- **Recommendation:** (a) — the bucket is the durable answer and
-  the storage code already abstracts the location.
+### 6. Uploaded-file storage: Supabase Storage vs local disk — DONE 2026-11-15 (Phase 4)
+- **Decision:** (a) Supabase Storage bucket. Bucket
+  `invoice-originals` is private; the API wiring is implemented
+  (`STORAGE_BACKEND=supabase`, commit `cf758d7`) and verified live
+  against the real bucket (upload → download byte-identical, md5
+  match; cross-tenant download 404; deletion verified). `render.yaml`
+  sets `STORAGE_BACKEND=supabase`; `scripts/validate-pilot-env.sh`
+  now requires the service-role key. The local-disk option is gone
+  for the pilot — Render is ephemeral.
+- **Cost:** $0 (free tier).
 
 ### 7. Token lifetime for the pilot
 - **What:** the stub's 8-hour token lifetime (local dev only)
@@ -181,30 +183,34 @@ All costs are $0 unless stated; nothing here is paid.
   and the item-6 validation numbers above are green — the
   launch itself is then a dashboard action plus the smoke test.
 
-## Exact remaining actions, in order
+## Exact remaining actions, in order (updated 2026-11-15, Phase 5)
 
 **Founder:**
-1. Decide 1 (create the Supabase project + share access) — unblocks everything.
-2. Decide 2 (pilot users + limits) and 3 (RTO/RPO).
-3. Decide 6 (storage) and 9 (screen-reader walkthrough).
-4. Decide 10 (deploy approval) once the validation numbers above are green.
+1. Decide 2 (pilot users + limits) — the one input that unblocks
+   account creation. Then decide 3 (RTO/RPO).
+2. Revoke the chat-exposed PAT (dashboard > Access Tokens). A fresh
+   token is already connected and verified.
+3. Decide 9 (screen-reader walkthrough — founder or pilot user,
+   before opening).
+4. Decide 10 (deploy approval) once the validation numbers are green
+   — see the Phase 5 founder decision report
+   (`docs/phase5-founder-decision-report-2026-11-15.md`).
 
-**Agent (after decision 1):**
-1. Run `scripts/validate-hosted-supabase.sh --check-only`, report
-   every check; then apply mode (migrations in order without the
-   auth stub, app role + FORCE RLS, JWKS check, RLS probe as the
-   app role).
-2. Verify the web Supabase login flow live against the real
-   project (the item-1 code, unproven until now).
-3. Prepare the Render + Vercel values; the founder applies the
-   blueprints (dashboard action).
-4. Seed synthetic data on the hosted DB; confirm the seed counts.
-5. Create the pilot accounts from the filled template; delete the
-   demo accounts from the hosted DB.
-6. Run the pilot smoke test (`docs/pilot-prep.md` §smoke test)
-   and the backup drill against a copy of the pilot DB.
-7. Report the result in one resultant doc; the pilot opens only
-   if the smoke test passes end to end.
+**Agent (after the pilot user list):**
+1. Run the corrected `scripts/pilot-users.template.sql` (filled copy)
+   against the hosted DB — it targets the existing seeded tenant
+   "PayableFix Pilot" and fails loudly on a missing Auth user. Verify
+   with the template's SELECT (one row per pilot user, approver limit
+   set, no demo accounts).
+2. On deploy approval: the founder applies the Render blueprint and
+   the Vercel project from `docs/pilot-env-values.md` (API first,
+   then web, then `CORS_ORIGINS` + redeploy API). Validate the filled
+   env file first with `scripts/validate-pilot-env.sh`.
+3. Run the pilot smoke test (`docs/hosted-smoke-test.md`, including
+   the mandatory 6-item login checklist) and the backup drill
+   (`docs/pilot-backup-restore.md`) against the deployed pilot; report
+   the result in one resultant doc; the pilot opens only if the smoke
+   test passes end to end.
 
 **Not in this launch, by design:** no real supplier data, no real
 ERP connection (mock adapter only), no LLM (`LLM_PROVIDER=none`),
