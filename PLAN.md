@@ -72,29 +72,29 @@
 | F11 Dashboard | in progress | Frontend agent | Phase 2 |
 
 ## Currently active task
-Founder Launch Execution Plan DELIVERED 2026-11-15 ~23:55 PKT
-(`docs/FOUNDER-LAUNCH-PLAN.md`) — the single execution document
-for the pilot, consolidating the Phase 5 decision report, the
-onboarding guide, the backup/restore procedure, the screen-reader
-checklist, and the rollback/incident-response document, with a
-VERIFIED / NEEDS MY ACTION / NOT READY separation. Fresh
-readiness recheck tonight: replacement credential works, 6 hosted
-migrations, FORCE RLS 20, counts 22/66/0/21, bucket private, JWKS
-ES256, secret scan clean, tree clean at `b3ab483`. **New blocker
-found: the repo has no remote** (36 local-only commits) — the
-Render blueprint and Vercel import cannot run until the founder
-approves a private GitHub repo (recommended) or the
-image + CLI path. **Vercel verdict: Hobby is NOT appropriate for
-this commercial pilot** (fair-use guidelines); Pro $20/month
-recommended. **Waiting on founder decisions** — pilot user list,
-revoke the chat-exposed PAT, backup decision, Vercel plan, deploy
-approval incl. the code path, RTO/RPO targets (recommended RPO ≤
-one session, RTO 4 h), screen-reader walkthrough. Nothing
-deployed, no real data, no ERP connections. After the founder
-actions: filled membership SQL, deploy support, hosted smoke test
-(incl. the mandatory 6-item login checklist) + backup drill, then
-Phase 5 closes. Interviews for Phase 0 remain the open M0 item,
-after the pilot.
+Founder-guided deployment — PREPARATION DONE 2026-11-16 ~01:00
+PKT; waiting on founder approvals, no external changes made.
+Inspected the repo (HEAD `04f72bd`, clean, no remote), the
+checklist, the launch plan, and the deployment docs; re-verified
+the hosted project live (ALL CHECKS PASS); re-ran the env
+validator with a complete synthetic file (PASS); prepared the
+private GitHub repo path (`docs/github-repo-setup.md` — both
+`payablefix` and `ap-invoice-exception-agent` free under
+`riphahsahiwal`; exact commands, nothing executed). Render +
+Vercel configs confirmed ready (`render.yaml` free + autoDeploy
+off; pilot env values complete; `LLM_DAILY_CALL_CAP` removed as
+dead config). Pilot onboarding ready for 1 clerk + 1 approver @
+PKR 500,000 — awaiting the founder's two emails. OCR stays
+text-layer only, ERP stays mock, all tests/eval gates/audit
+integrity/human approval preserved (unchanged tree). **Next:**
+founder approvals, one external step at a time — Supabase users
++ PAT revocation, GitHub repo + push, Render, Vercel Pro — each
+executed, verified, and recorded only after its own explicit
+approval. The pilot opens only after the hosted login, the
+six-point auth checklist, isolation, upload, exception workflow,
+approval controls, audit verification, and backup procedure all
+pass. Interviews for Phase 0 remain the open M0 item, after the
+pilot.
 
 ## Blockers & dependencies
 - Access to 1-3 real design partners/accountant (not yet confirmed).

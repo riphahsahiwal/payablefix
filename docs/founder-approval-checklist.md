@@ -83,14 +83,14 @@ Still open: 2 (pilot users), 3 (RTO/RPO), 9 (screen-reader
 walkthrough), 10 (deploy approval). Decisions 4, 5, 7, 8 are later
 rounds or "leave it" — no action needed to open the pilot.
 
-Update 2026-11-15 ~23:55 (launch plan): decision 3 rewritten for
-the free-tier truth (no automatic backups on free — the old
-"daily backups / RPO ≤ 24 h" text was wrong); decision 9 count
-corrected (16 automated checks, not 13); decision 11 added
-(Vercel Hobby vs Pro — Hobby is not appropriate for a commercial
-pilot); decision 10 gains the repo prerequisite (no remote —
-see launch plan `docs/FOUNDER-LAUNCH-PLAN.md` §4.1). The launch
-plan is now the single execution document for the pilot.
+Update 2026-11-16 ~01:00 (founder-guided deployment prep): no
+external action taken. Hosted readiness re-verified live (ALL
+CHECKS PASS); env validator re-run with a complete synthetic file
+(PASS); GitHub path prepared (`docs/github-repo-setup.md` — both
+candidate names free, exact commands, nothing executed);
+`LLM_DAILY_CALL_CAP` removed from the deploy values (dead config
+— the app never reads it). Decisions 2, 3, 9, 10, 11 still open;
+the founder action list is in the 2026-11-16 delivery message.
 
 ### 1. Hosted Supabase project + access — DONE 2026-11-15 (Phase 4)
 - Project `ap-invoice-pilot` created (ref `aizmwpvdherbyuznpzur`,

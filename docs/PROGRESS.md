@@ -3,6 +3,58 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-16 ~01:00 PKT — Founder-guided deployment: preparation done; waiting on founder approvals (no external changes)
+
+At the founder's order, deployment preparation ran with no external
+action taken: no repo created, nothing pushed, no service created,
+no payment, no account change. Inspection + verification only.
+
+**Inspected:** repo at HEAD `04f72bd`, clean tree, still no remote;
+`render.yaml` re-read (free, oregon, `autoDeploy: false`,
+`APP_ENV=pilot`, `AUTH_PROVIDER=supabase`, `LLM_PROVIDER=none`,
+`ERP_ADAPTER=mock`, `OCR_ENGINE=text_layer`,
+`STORAGE_BACKEND=supabase`, `/health`); `pilot-env-values.md`
+re-read; membership template re-read (targets seeded tenant,
+fail-loud, placeholders only — ready for 1 clerk + 1 approver @
+PKR 500,000 once the founder names the emails); checklist +
+launch plan re-read (decisions 2, 3, 9, 10, 11 still open).
+
+**Verified live tonight:** hosted readiness re-run — ALL CHECKS
+PASS (replacement credential works, project ACTIVE_HEALTHY, 6
+migrations, FORCE RLS 20, DELETE grants exactly the 3 tables,
+counts 22/66/0/21, JWKS ES256). Env validator re-run with a
+complete synthetic file — PASS (first attempt failed only because
+the synthetic file omitted the `NEXT_PUBLIC_*` vars; full file
+passes; synthetic file deleted). Credential files present, mode
+600, lengths plausible (never printed). Code unchanged since the
+Phase 5 battery — the verified test/eval numbers stand (API
+252/2, web 45, build 0, eval v1 PASS, eval-rw gates PASS, E2E 32);
+financial safety rules (deterministic matching, Decimal money,
+mock ERP, human approval, audit chain) are intact by the
+unchanged tree.
+
+**Prepared:** `docs/github-repo-setup.md` — exact commands to
+create the private repo and push (gh or dashboard + git), the
+name check (both `payablefix` and `ap-invoice-exception-agent`
+free under `riphahsahiwal`, checked read-only; `gh` 2.102.0
+installed), verification steps, and the image + CLI alternative.
+Nothing executed.
+
+**Two doc corrections:** `LLM_DAILY_CALL_CAP` removed from
+`pilot-env-values.md` — the app never reads that variable
+(no match in src/tests/Makefile/scripts) and with
+`LLM_PROVIDER=none` no LLM call can happen; setting it would do
+nothing. Template comment fixed (demo accounts were never created
+on hosted — the old "must be DELETED" wording was wrong).
+
+**Founder actions now (in order):** Supabase — create the 2 Auth
+users + revoke the exposed PAT; GitHub — pick the repo name and
+approve the private repo + push; Render — approve blueprint +
+secrets; Vercel — approve Pro $20/mo + project creation; confirm
+RTO/RPO (RPO ≤ one session, RTO 4 h recommended) and the backup
+decision. Each external step executes only on its own explicit
+approval, then gets verified and recorded here.
+
 ## 2026-11-15 ~23:55 PKT — Founder Launch Execution Plan delivered; waiting on founder decisions (no deploy)
 
 At the founder's order, Phase 5 was consolidated into a single

@@ -472,6 +472,12 @@ platforms the way the blueprint assumes. Do not approve the
 deploy until you have also approved (a) or (b) — "deploy the
 pilot" without a code path goes nowhere.
 
+Prepared 2026-11-16 (`docs/github-repo-setup.md`): exact commands
+for both paths, verification steps, and the name check — both
+`payablefix` (recommended) and `ap-invoice-exception-agent` are
+free under `riphahsahiwal` (checked read-only, HTTP 404 for
+both). Nothing is created until you approve.
+
 ### 4.2 Render — API service
 
 Blueprint: `render.yaml` in the repo root (verified

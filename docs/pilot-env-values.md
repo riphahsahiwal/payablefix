@@ -36,8 +36,13 @@ literal values; `<from file>` means copy from the named file.
 | `DATABASE_URL` | `postgresql://ap_invoice_app:<app-role password>@db.aizmwpvdherbyuznpzur.supabase.co:5432/postgres` — password from `~/workspace/ap-invoice-pilot-app-role-pw.txt`. Never the superuser (`postgres`) — it bypasses RLS. |
 | `LLM_PROVIDER` | `none` |
 | `ERP_ADAPTER` | `mock` |
-| `LLM_DAILY_CALL_CAP` | `100` |
 | `OCR_ENGINE` | `text_layer` |
+
+> Note 2026-11-16: `LLM_DAILY_CALL_CAP` was listed here and has
+> been removed — the app never reads that variable (no match in
+> `apps/api/src`, tests, Makefile, or scripts), and with
+> `LLM_PROVIDER=none` no LLM call can happen at all. Setting it
+> on Render would do nothing.
 | `STORAGE_BUCKET` | `invoice-originals` |
 | `STORAGE_BACKEND` | `supabase` |
 | `SUPABASE_SERVICE_ROLE_KEY` | The LEGACY service_role JWT (dashboard > Settings > API > Legacy API keys — the long `eyJ…` value, not the new-format `sb_secret_…` key). **Secret** — server-side Storage calls only, never in the client bundle, never in the repo, never in chat. This exact credential was verified live against the bucket in Phase 4 (commit `cf758d7`). Without it the API refuses to start with `STORAGE_BACKEND=supabase`. |

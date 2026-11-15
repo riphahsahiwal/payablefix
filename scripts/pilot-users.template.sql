@@ -25,8 +25,8 @@
 --               ignored for admin; leave it NULL).
 --   viewer    — read-only.
 -- The pilot is synthetic data only (docs/pilot-prep.md). The seed
--- demo accounts (demo1234) must be DELETED from the hosted DB and
--- must never be recreated here.
+-- demo accounts (demo1234) were never created on hosted and must
+-- never be recreated there.
 --
 -- Prerequirement: each user already exists in Supabase Auth
 -- (dashboard invite: Authentication > Users > Add user, email +
