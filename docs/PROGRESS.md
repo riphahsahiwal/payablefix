@@ -3,6 +3,25 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-16 ~03:05 PKT — Pilot launch execution: agent-side work complete; launch NOT OPEN
+
+`docs/pilot-launch-execution-report-2026-11-16.md` — the
+execution report for the founder's 02:56 order. Audit
+re-run fresh: repo HEAD `176f166` pushed and clean,
+Supabase ALL CHECKS PASS (replacement credential, healthy,
+6 migrations, FORCE RLS 20, counts 22/66/0/21, JWKS ES256),
+audit chain PASS, bucket private. Netlify 3 public-safe
+vars set by the agent; site redeployed 03:00 (main@176f166)
+and the login page now shows the pilot sign-in text, no
+demo hint; credits 270/300. CORS_ORIGINS saved on Render
+(Save only, no redeploy); 9 env keys present; the two
+secrets still unset. Membership template re-confirmed
+ready. CORRECTION: the org holds 1 Supabase project, not
+2 — a scratch project for the restore drill fits the free
+limit; the drill is still blocked on the dump, which this
+VM cannot take (proxy-blocked direct Postgres). Smoke test
+NOT RUN (API down + no pilot users). Launch NOT OPEN.
+
 ## 2026-11-16 ~02:55 PKT — Full launch report delivered (launch IN PROGRESS, not fully complete)
 
 `docs/launch-report-2026-11-16.md` — the complete report of

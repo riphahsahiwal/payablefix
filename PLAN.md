@@ -72,27 +72,29 @@
 | F11 Dashboard | in progress | Frontend agent | Phase 2 |
 
 ## Currently active task
-**$0 pilot launch — STAGE 1 COMPLETE 2026-11-16 ~02:00 PKT.**
-Private repo `riphahsahiwal/payablefix` created and all commits
-pushed to `main`. **STAGE 2 (Render) DONE except secrets:**
-the API is at **`https://payablefix.onrender.com`** — service
-`payablefix` (`srv-dbt2h6mi0phs73egp68g`) in the free
-"PayableFix" workspace, Free, Oregon, Auto-Deploy Off,
-`/health`; 8 non-secret env vars set; card on file
+**$0 pilot launch — EXECUTION 2026-11-16 ~03:05 PKT: agent-side work COMPLETE; launch NOT OPEN.**
+Private repo `riphahsahiwal/payablefix`, main @ `176f166`,
+pushed and clean. **Netlify DONE:** site `payablefix`
+(`https://payablefix.netlify.app`), Free, 270/300 credits,
+3 public-safe vars set by the agent, redeployed 03:00
+(main@176f166), login page shows the pilot sign-in text,
+still Private. **Render:** service `payablefix`
+(`https://payablefix.onrender.com`), Free, Oregon,
+Auto-Deploy Off, `/health`; 9 env keys set incl.
+CORS_ORIGINS (Save only, no redeploy); card on file
 (founder-added); 0/750 free hours, $0.00 billed/projected.
-(The rename did not move the URL — the old `-lwvy` service
-was deleted and recreated under the clean name.) First
-deploy failed as expected (missing service-role key) — the
-app fail-closes at startup. **Next, founder:** paste
+**Supabase re-verified 03:00:** ALL CHECKS PASS, audit
+chain PASS, bucket private; org holds 1 project (scratch
+slot free). **NOT DONE / BLOCKED on founder:** paste
 `DATABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` in the
-`payablefix` service's dashboard, then redeploy; verify
-`/health` → 200. The OLD `-ngrg` service in "My Workspace"
-still exists (failed, not running, untouched) — the founder
-decides its fate. **STAGE 2 (Netlify) DONE:** site
-`payablefix` (`https://payablefix.netlify.app`), Free,
-270/300 credits, renders the real login page, left Private;
-the three `NEXT_PUBLIC_*` vars (incl. the new
-`payablefix.onrender.com` API URL) are founder-added. **STAGE 3 waits on the founder:** the two
+`payablefix` service + redeploy (then verify `/health` →
+200); send the 2 pilot emails (+ create the Auth users);
+revoke the chat-exposed PAT; take the first manual DB
+dump (this VM cannot reach the hosted DB). Smoke test and
+backup drill NOT RUN until the API is up. Pilot opens only
+on his explicit approval of the final results. The OLD
+`-ngrg` service in "My Workspace" still exists (failed,
+not running) — founder decides its fate.
 pilot emails + PAT revocation.
 RTO/RPO + backup decision and the screen-reader walkthrough
 still open. OCR stays text-layer only, ERP stays mock, all
