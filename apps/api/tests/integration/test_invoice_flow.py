@@ -7,13 +7,16 @@ extractor); everything else is the real service + real database.
 
 from pathlib import Path
 
+import psycopg
 import pytest
 
-from ap_invoice.db import get_conn
+from ap_invoice.db import get_conn, set_rls_context
 from ap_invoice.services import invoices as invoice_service
 
 from .conftest import (
+    ADMIN,
     DEMO_TENANT,
+    TEST_DSN,
     auth_headers,
     extraction_dict,
     make_master_data,
@@ -288,6 +291,7 @@ def test_decision_flow_approve_and_post(client, tokens, monkeypatch):
     assert replay.json()["replayed"] is True
     assert replay.json()["draft_id"] == draft_id
     with get_conn() as conn, conn.cursor() as cur:
+        set_rls_context(conn, ADMIN)
         cur.execute(
             "SELECT count(*) AS n FROM public.erp_postings WHERE tenant_id = %s",
             (DEMO_TENANT,),
@@ -379,6 +383,7 @@ def test_decision_idempotent_replay(client, tokens, monkeypatch):
     assert second.status_code == 200
     assert second.json()["replayed"] is True
     with get_conn() as conn, conn.cursor() as cur:
+        set_rls_context(conn, ADMIN)
         cur.execute(
             "SELECT count(*) AS n FROM public.approvals WHERE exception_id = %s",
             (exc["id"],),
@@ -474,12 +479,15 @@ def test_audit_verify_intact(client, tokens, monkeypatch):
 def test_audit_verify_detects_tamper(client, tokens, monkeypatch):
     """Modifying an audit row breaks the chain at that row."""
     _invoice_id, _exc = _upload_exception_invoice(client, tokens, monkeypatch)
-    with get_conn() as conn, conn.cursor() as cur:
+    # Tampering is a database-owner action (DROP/CREATE TRIGGER + direct
+    # UPDATE): it runs on a superuser connection, never through the
+    # app's pooled app-role connections.
+    with psycopg.connect(TEST_DSN) as conn, conn.cursor() as cur:
         cur.execute(
             "SELECT id FROM public.audit_events WHERE tenant_id = %s ORDER BY id LIMIT 1",
             (DEMO_TENANT,),
         )
-        first_id = cur.fetchone()["id"]
+        first_id = cur.fetchone()[0]
         cur.execute("DROP TRIGGER audit_events_no_update ON public.audit_events")
         cur.execute(
             "UPDATE public.audit_events SET payload = '{\"tampered\": true}' WHERE id = %s",
@@ -490,6 +498,7 @@ def test_audit_verify_detects_tamper(client, tokens, monkeypatch):
             " ON public.audit_events FOR EACH ROW"
             " EXECUTE FUNCTION public.prevent_audit_mutation()"
         )
+        conn.commit()
     verify = client.post(
         "/api/v1/audit/verify",
         headers=auth_headers(tokens["admin@demo.test"]),

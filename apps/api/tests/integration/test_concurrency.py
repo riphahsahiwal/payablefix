@@ -109,7 +109,15 @@ def test_concurrent_different_invoices_both_process(client, tokens, monkeypatch)
         results = list(pool.map(attempt, ["INV-A", "INV-B"]))
     assert [r[0] for r in results] == [202, 202], results
     assert _count("public.invoices") == 2
+    # Verification read through the app's pool: the app role is
+    # RLS-enforced, so the read needs a member's context (as every API
+    # request sets before querying).
+    from ap_invoice.db import set_rls_context
+
+    from .conftest import ADMIN
+
     with get_conn() as conn, conn.cursor() as cur:
+        set_rls_context(conn, ADMIN)
         cur.execute(
             "SELECT invoice_number FROM public.invoices WHERE tenant_id = %s",
             (DEMO_TENANT,),

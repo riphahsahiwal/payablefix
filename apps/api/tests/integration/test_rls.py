@@ -1,9 +1,12 @@
 """RLS / tenant-isolation tests (TESTING.md §8).
 
 Two layers are proven: (1) Postgres RLS itself, exercised through a
-low-privilege role (the API's superuser connection bypasses RLS, so the
-policies are verified directly); (2) the API, which must never surface
-another tenant's rows even though its connection is privileged.
+low-privilege role (``rls_test_role`` — an independent role with no
+relation to the app, so the policies are verified directly, not
+through the app's own connection); (2) the API, which runs as the
+non-superuser app role (Phase 2) and must never surface another
+tenant's rows. ``test_rls_app_role.py`` covers the app role itself:
+its attributes, its direct-DB behaviour, and the MCP service user.
 """
 
 import psycopg
@@ -100,7 +103,10 @@ def test_rls_own_tenant_read_allowed():
 
 def test_api_cross_tenant_invoice_not_found(client, tokens):
     """Via the API, another tenant's invoice is a 404 (not a leak)."""
-    with get_conn() as conn, conn.cursor() as cur:
+    # Setup uses a superuser connection: the row belongs to the OTHER
+    # tenant, so no app-role context may insert it (and the test must
+    # not depend on the pooled connection's leftover state).
+    with psycopg.connect(TEST_DSN) as conn, conn.cursor() as cur:
         cur.execute(
             "INSERT INTO public.invoices"
             " (tenant_id, invoice_number, status, file_sha256, uploaded_by)"
@@ -108,7 +114,8 @@ def test_api_cross_tenant_invoice_not_found(client, tokens):
             " RETURNING id",
             (OTHER_TENANT, OTHER_USER),
         )
-        invoice_id = cur.fetchone()["id"]
+        invoice_id = cur.fetchone()[0]
+        conn.commit()
     resp = client.get(
         f"/api/v1/invoices/{invoice_id}",
         headers=auth_headers(tokens["clerk@demo.test"]),

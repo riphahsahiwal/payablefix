@@ -123,6 +123,23 @@ def mcp_db() -> Any:
                     "VALUES (%s, 'Other Traders', true) ON CONFLICT (id) DO NOTHING",
                     (str(TENANT_OTHER),),
                 )
+            # MCP service user (migration 20261115130000): the store
+            # sets its RLS context to this user and resolve_tenant_id
+            # requires a membership in the demo tenant. Without it
+            # every tool call fails loudly instead of reading.
+            from ap_invoice.mcp_server.store import MCP_SERVICE_USER_ID
+
+            cur.execute(
+                "INSERT INTO auth.users (id, email, password_hash) "
+                "VALUES (%s, 'mcp-service@ap-invoice.internal', "
+                "'UNUSABLE-SERVICE-ACCOUNT') ON CONFLICT (id) DO NOTHING",
+                (str(MCP_SERVICE_USER_ID),),
+            )
+            cur.execute(
+                "INSERT INTO public.memberships (user_id, tenant_id, role) "
+                "VALUES (%s, %s, 'viewer') ON CONFLICT DO NOTHING",
+                (str(MCP_SERVICE_USER_ID), str(tenant_demo)),
+            )
             cur.execute(
                 "INSERT INTO public.vendors (id, tenant_id, name, tax_id) "
                 "VALUES (%s, %s, 'Alpha Steel Ltd', 'TAX-ALPHA-001') "
