@@ -60,7 +60,19 @@ dashboard action; this document is the preparation for it.
    filled-in file:
    `bash scripts/validate-pilot-env.sh .env.pilot` — it fails on any
    leftover placeholder, on a superuser DATABASE_URL, and on a
-   non-pilot APP_ENV. Do not commit the filled-in file.
+   non-pilot APP_ENV. Do not commit the filled-in file. **Invoice
+   storage**: set `STORAGE_BACKEND=supabase` and
+   `SUPABASE_SERVICE_ROLE_KEY` to the project's service role key
+   (dashboard > Settings > API > `service_role` — server-side only,
+   never in the client bundle). The private bucket
+   `invoice-originals` already exists on the pilot project; the API
+   uploads each original under
+   `{tenant_id}/{invoice_id}/{file_sha256}{ext}` and serves downloads
+   only through the API endpoint (tenant-scoped, never a public URL).
+   If a bucket upload fails, the whole upload fails with 502 and an
+   `invoice_upload_failed` audit event — no invoice row is left
+   behind. Leave `STORAGE_BACKEND=local` only for throwaway runs:
+   files on the Render host's disk are lost when the host restarts.
 5. **Vercel web app**: deploy the web app; set
    `NEXT_PUBLIC_API_BASE_URL` to the pilot API URL and `CORS_ORIGINS`
    to the pilot web URL only.
@@ -101,6 +113,14 @@ dashboard action; this document is the preparation for it.
    tenant → 403; the demo tenant's invoices are not visible to the
    pilot tenant.
 7. Upload the same file twice → second upload is 409 `DUPLICATE_FILE`.
+8. Storage: `GET /invoices/{id}/file` returns the uploaded bytes
+   byte-identical (md5); a tenant-B user gets 404 on tenant A's file;
+   after deleting the object from the bucket, the download is 404.
+9. Login verification (mandatory, founder decision 2026-11-15 Option
+   2 — web login is verified AFTER the pilot deployment): (1)
+   Supabase sign-in, (2) sign-out, (3) session persistence after
+   refresh, (4) protected routes, (5) expired-session handling,
+   (6) tenant and role authorization.
 
 If any step fails, the pilot does not open. The failure goes in
 `docs/PROGRESS.md` with what was seen, not a claim that it passed.
@@ -138,8 +158,15 @@ pilot can affect local dev — the local cluster and `.env` are untouched.
   verify against the live project (Phase 3 item 5 — needs founder
   access). Until then, pilot API access is via tokens obtained from
   Supabase Auth directly.
-- Supabase Storage vs local disk for the pilot's uploaded files
-  (the API's `storage_dir` is local disk by default; the pilot host
-  is ephemeral, so files must live in a bucket or be re-uploaded).
+- Supabase Storage for the pilot's uploaded files: DONE 2026-11-15 —
+  private bucket `invoice-originals` on the pilot project
+  (`STORAGE_BACKEND=supabase`, `SUPABASE_SERVICE_ROLE_KEY` in the
+  Render env; see `apps/api/src/ap_invoice/storage.py`). Verified
+  live against the real bucket: upload → object exists → API
+  download byte-identical (md5), public URL refused, tenant-B user
+  gets 404 on tenant A's file, bucket delete → object gone and API
+  download 404. Local disk (`STORAGE_BACKEND=local`) stays the
+  dev/E2E default. The API has no delete endpoint — deletion is a
+  direct bucket delete with the service role key.
 - Pilot user list and their approval limits.
 - RTO/RPO targets for the pilot backups.

@@ -39,6 +39,8 @@ literal values; `<from file>` means copy from the named file.
 | `LLM_DAILY_CALL_CAP` | `100` |
 | `OCR_ENGINE` | `text_layer` |
 | `STORAGE_BUCKET` | `invoice-originals` |
+| `STORAGE_BACKEND` | `supabase` |
+| `SUPABASE_SERVICE_ROLE_KEY` | The project's service role key (dashboard > Settings > API > `service_role`, or the legacy service_role JWT from the Management API `GET /v1/projects/{ref}/api-keys`). **Secret** — server-side Storage calls only, never in the client bundle, never in the repo, never in chat. Without it the API refuses to start with `STORAGE_BACKEND=supabase`. |
 | `CORS_ORIGINS` | The deployed Vercel web origin, e.g. `https://<pilot-web>.vercel.app` — set AFTER the web deploys (see order below). Until then the API rejects browser calls from any origin. |
 | `SUPABASE_JWT_SECRET` | **Leave unset.** The project signs ES256 tokens verified via JWKS; no JWT secret is needed. (Only legacy HS256 projects need one.) |
 

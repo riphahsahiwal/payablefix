@@ -18,7 +18,7 @@ from uuid import UUID, uuid4
 import psycopg
 
 from ap_invoice.config import settings
-from ap_invoice.db import jsonb
+from ap_invoice.db import get_conn, jsonb, set_rls_context
 from ap_invoice.domain.matching import (
     ContractPriceInput,
     Finding,
@@ -34,6 +34,13 @@ from ap_invoice.domain.matching import (
 )
 from ap_invoice.domain.settings import tolerances_from_row
 from ap_invoice.services import audit_log, repo
+from ap_invoice.storage import (
+    StorageError,
+    SupabaseStorage,
+    media_type_for,
+    object_key,
+    supabase_storage_path,
+)
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 ALLOWED_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg", ".txt"}
@@ -61,6 +68,55 @@ class DuplicateFileError(UploadError):
     def __init__(self, duplicate_of: UUID) -> None:
         super().__init__("DUPLICATE_FILE", "This file was already uploaded.", status=409)
         self.duplicate_of = duplicate_of
+
+
+class StorageUploadError(UploadError):
+    """The bucket upload failed; the whole upload aborts, no invoice row.
+
+    Carries the ids the endpoint needs to audit the failed attempt on
+    a separate connection (the upload's own transaction rolls back).
+    """
+
+    def __init__(
+        self,
+        tenant_id: UUID,
+        user_id: UUID,
+        invoice_id: UUID,
+        file_sha: str,
+        message: str,
+    ) -> None:
+        super().__init__("STORAGE_UPLOAD_FAILED", message, status=502)
+        self.tenant_id = tenant_id
+        self.user_id = user_id
+        self.invoice_id = invoice_id
+        self.file_sha = file_sha
+
+
+def record_storage_upload_failure(
+    tenant_id: UUID,
+    user_id: UUID,
+    invoice_id: UUID,
+    file_sha: str,
+    error: str,
+) -> None:
+    """Audit a bucket-upload failure on its own committed connection.
+
+    The upload's transaction rolls back, so the audit event cannot
+    live in it — this is the only record that the upload was attempted
+    and why it failed. The invoice id was generated but never inserted
+    (``audit_events.entity_id`` has no FK, so it needs no invoice row).
+    """
+    with get_conn() as conn:
+        set_rls_context(conn, user_id)
+        audit_log.write_audit(
+            conn,
+            tenant_id,
+            user_id,
+            "invoice_upload_failed",
+            "invoice",
+            invoice_id,
+            {"file_sha256": file_sha, "error": error},
+        )
 
 
 class CorrectionError(UploadError):
@@ -442,11 +498,18 @@ def process_upload(
     user_id: UUID,
     filename: str,
     content: bytes,
+    *,
+    storage_client: SupabaseStorage | None = None,
 ) -> dict[str, Any]:
     """Validate, store, extract and match one uploaded invoice file.
 
     All DB writes happen in the caller's transaction. The file is stored
-    immutably under its SHA-256 before the transaction commits.
+    immutably under its SHA-256 before the transaction commits. With
+    STORAGE_BACKEND=supabase the same bytes are also uploaded to the
+    private bucket (tenant-scoped key) before the invoice row is
+    inserted; a bucket failure aborts the whole upload via
+    StorageUploadError — no invoice row is left behind. The local file
+    is always written first: it is the extraction source either way.
     """
     ext = Path(filename).suffix.lower()
     if ext not in ALLOWED_EXTENSIONS:
@@ -467,13 +530,25 @@ def process_upload(
     if existing is not None:
         raise DuplicateFileError(existing["id"])
 
+    invoice_id = uuid4()
     storage_dir = Path(settings.storage_dir)
     storage_dir.mkdir(parents=True, exist_ok=True)
     storage_path = storage_dir / f"{file_sha}{ext}"
     if not storage_path.exists():
         storage_path.write_bytes(content)
 
-    invoice_id = uuid4()
+    stored_path = str(storage_path)
+    if settings.storage_backend == "supabase":
+        client = storage_client or SupabaseStorage.from_settings()
+        key = object_key(tenant_id, invoice_id, file_sha, ext)
+        try:
+            client.upload(key, content, media_type_for(ext))
+        except StorageError as exc:
+            raise StorageUploadError(
+                tenant_id, user_id, invoice_id, file_sha, exc.message
+            ) from exc
+        stored_path = supabase_storage_path(tenant_id, invoice_id, file_sha, ext)
+
     with conn.cursor() as cur:
         cur.execute(
             "INSERT INTO public.invoices"
@@ -486,7 +561,7 @@ def process_upload(
                 tenant_id,
                 "PENDING-EXTRACTION",
                 file_sha,
-                str(storage_path),
+                stored_path,
                 user_id,
             ),
         )

@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Header, Query, UploadFile
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel
 
 from ap_invoice.api.deps import (
@@ -24,7 +24,19 @@ from ap_invoice.db import get_conn, set_rls_context
 from ap_invoice.logging import get_logger
 from ap_invoice.services import erp_posting, repo
 from ap_invoice.services import invoices as invoice_service
-from ap_invoice.services.invoices import CorrectionError, DuplicateFileError, UploadError
+from ap_invoice.services.invoices import (
+    CorrectionError,
+    DuplicateFileError,
+    StorageUploadError,
+    UploadError,
+)
+from ap_invoice.storage import (
+    StorageError,
+    SupabaseStorage,
+    is_supabase_path,
+    key_from_storage_path,
+    media_type_for,
+)
 
 logger = get_logger(__name__)
 
@@ -85,6 +97,13 @@ def upload_invoice(
             409,
             details={"duplicate_of": str(exc.duplicate_of)},
         ) from exc
+    except StorageUploadError as exc:
+        # The upload's transaction rolled back (no invoice row); the
+        # failure still gets its audit event on its own connection.
+        invoice_service.record_storage_upload_failure(
+            exc.tenant_id, exc.user_id, exc.invoice_id, exc.file_sha, exc.message
+        )
+        raise ApiError(exc.code, exc.message, exc.status) from exc
     except UploadError as exc:
         raise ApiError(exc.code, exc.message, exc.status) from exc
     # IDs + file size only — never the filename (it can name a vendor),
@@ -159,14 +178,17 @@ def get_invoice(
 @router.get("/{invoice_id}/file")
 def download_invoice_file(
     invoice_id: UUID, ctx: Annotated[RequestContext, Depends(get_context)]
-) -> FileResponse:
+) -> Response:
     """Download the stored original document (tenant-scoped)."""
     with get_conn() as conn:
         set_rls_context(conn, ctx.user.id)
         invoice = repo.get_invoice_with_lines(conn, ctx.tenant_id, invoice_id)
     if invoice is None or not invoice.get("storage_path"):
         raise ApiError("NOT_FOUND", "Invoice file not found.", 404)
-    path = Path(str(invoice["storage_path"]))
+    stored_path = str(invoice["storage_path"])
+    if is_supabase_path(stored_path):
+        return _download_from_bucket(stored_path)
+    path = Path(stored_path)
     try:
         resolved = path.resolve()
         resolved.relative_to(Path(settings.storage_dir).resolve())
@@ -186,6 +208,29 @@ def download_invoice_file(
         resolved,
         media_type=media_types.get(resolved.suffix.lower(), "application/octet-stream"),
         filename=resolved.name,
+    )
+
+
+def _download_from_bucket(stored_path: str) -> Response:
+    """Fetch a bucket-backed original (tenant already checked by RLS).
+
+    The bucket is private and never exposed via a public URL; the
+    bytes come back through this endpoint only.
+    """
+    key = key_from_storage_path(stored_path)
+    filename = key.rsplit("/", 1)[-1]
+    try:
+        content = SupabaseStorage.from_settings().download(key)
+    except StorageError as exc:
+        if exc.not_found:
+            raise ApiError("NOT_FOUND", "Invoice file not found.", 404) from exc
+        raise ApiError(
+            "STORAGE_UNAVAILABLE", "Invoice storage is unavailable.", 502
+        ) from exc
+    return Response(
+        content=content,
+        media_type=media_type_for(Path(filename).suffix),
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
 

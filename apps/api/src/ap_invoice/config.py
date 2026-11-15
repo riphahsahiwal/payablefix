@@ -43,6 +43,14 @@ class Settings(BaseSettings):
     supabase_jwt_secret: str = ""
     database_url: str = "postgresql://postgres:postgres@127.0.0.1:5432/ap_invoice_dev"
     storage_bucket: str = "invoice-originals"
+    # Invoice-original storage backend: "local" (dev/E2E default — the
+    # file lands under storage_dir) or "supabase" (the same bytes are
+    # uploaded to the private STORAGE_BUCKET under a tenant-scoped key;
+    # see ap_invoice/storage.py). The supabase backend needs the
+    # service role key below — server-side Storage calls only, never
+    # shipped to the browser.
+    storage_backend: str = "local"
+    supabase_service_role_key: str = ""
     storage_dir: str = str(_ROOT / "storage" / "invoice-originals")
     jwt_secret: str = _DEFAULT_JWT_SECRET
     jwt_expiry_hours: int = 8
@@ -111,6 +119,33 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "SUPABASE_URL must point at a real Supabase project "
                     "outside dev."
+                )
+        return self
+
+    @model_validator(mode="after")
+    def _validate_storage_backend(self) -> "Settings":
+        """Fail closed at startup on a misconfigured storage backend.
+
+        The Supabase backend needs the service role key and a real
+        project URL; without either, the first upload would fail
+        mid-request and leave the caller guessing why.
+        """
+        if self.storage_backend not in ("local", "supabase"):
+            raise ValueError("STORAGE_BACKEND must be 'local' or 'supabase'.")
+        if self.storage_backend == "supabase":
+            if not self.supabase_service_role_key:
+                raise ValueError(
+                    "SUPABASE_SERVICE_ROLE_KEY is required when "
+                    "STORAGE_BACKEND=supabase."
+                )
+            url = self.supabase_url.strip().rstrip("/")
+            if not url or url in (
+                "http://127.0.0.1:54321",
+                "http://localhost:54321",
+            ):
+                raise ValueError(
+                    "SUPABASE_URL must point at a real Supabase project "
+                    "when STORAGE_BACKEND=supabase."
                 )
         return self
 
