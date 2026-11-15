@@ -3,6 +3,32 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-16 ~02:50 PKT — API URL renamed to `payablefix.onrender.com` (delete-and-recreate)
+
+**Done:** The founder asked for the API at
+`PayableFix.onrender.com`. Renaming the service to
+`payablefix` in Settings changed the name but NOT the URL
+(it stayed `ap-invoice-api-lwvy.onrender.com`) — the old
+lesson confirmed live: a Render rename does not move the
+slug. The old service (never ran, no data) was deleted and
+a new Web Service named **`payablefix`** was created in the
+same PayableFix workspace (repo main, Docker,
+`apps/api/Dockerfile`, Oregon, Free, Auto-Deploy Off,
+`/health`). The name was free — no suffix. Final service:
+ID `srv-dbt2h6mi0phs73egp68g`, URL
+**`https://payablefix.onrender.com`** (verified on the
+service and Environment pages). The 8 non-secret env vars
+are set; `DATABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and
+`CORS_ORIGINS` left unset. **First deploy FAILED (47.1s,
+commit `8c670e2`), as expected:** the Docker build
+succeeded, then the app exited at startup — "SUPABASE_
+SERVICE_ROLE_KEY is required when STORAGE_BACKEND=supabase".
+Not retried. Docs corrected to the new URL
+(`docs/pilot-env-values.md`, `docs/zero-budget-launch-plan.md`
+§9). **Next:** the founder pastes the two secrets in the
+new service, then a redeploy; verify `GET
+https://payablefix.onrender.com/health` → 200.
+
 ## 2026-11-16 ~02:40 PKT — STAGE 2 (Render, new workspace): API service CREATED in the PayableFix workspace; first deploy failed as expected
 
 **Done:** After the founder added a card himself in the

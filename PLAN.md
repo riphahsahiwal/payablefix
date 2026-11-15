@@ -75,23 +75,24 @@
 **$0 pilot launch — STAGE 1 COMPLETE 2026-11-16 ~02:00 PKT.**
 Private repo `riphahsahiwal/payablefix` created and all commits
 pushed to `main`. **STAGE 2 (Render) DONE except secrets:**
-the API now runs in its OWN free workspace "PayableFix" —
-service `ap-invoice-api` (`srv-dbt2bqff3r2c73bnqv5g`), URL
-`https://ap-invoice-api-lwvy.onrender.com`, Free, Oregon,
-Auto-Deploy Off, `/health`; 8 non-secret env vars set; card
-on file (founder-added for Render's identity verification);
-0/750 free hours, $0.00 billed/projected. First deploy
-failed as expected (missing service-role key) — the app
-fail-closes at startup. **Next, founder:** paste
-`DATABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` in the NEW
-service's dashboard, then redeploy; verify `/health` → 200.
-The OLD `-ngrg` service in "My Workspace" is superseded
-(failed, not running, untouched) — the founder decides its
-fate. **STAGE 2 (Netlify) DONE:** site `payablefix`
-(`https://payablefix.netlify.app`), Free, 270/300 credits,
-renders the real login page, left Private; the three
-`NEXT_PUBLIC_*` vars (incl. the new `-lwvy` API URL) are
-founder-added. **STAGE 3 waits on the founder:** the two
+the API is at **`https://payablefix.onrender.com`** — service
+`payablefix` (`srv-dbt2h6mi0phs73egp68g`) in the free
+"PayableFix" workspace, Free, Oregon, Auto-Deploy Off,
+`/health`; 8 non-secret env vars set; card on file
+(founder-added); 0/750 free hours, $0.00 billed/projected.
+(The rename did not move the URL — the old `-lwvy` service
+was deleted and recreated under the clean name.) First
+deploy failed as expected (missing service-role key) — the
+app fail-closes at startup. **Next, founder:** paste
+`DATABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` in the
+`payablefix` service's dashboard, then redeploy; verify
+`/health` → 200. The OLD `-ngrg` service in "My Workspace"
+still exists (failed, not running, untouched) — the founder
+decides its fate. **STAGE 2 (Netlify) DONE:** site
+`payablefix` (`https://payablefix.netlify.app`), Free,
+270/300 credits, renders the real login page, left Private;
+the three `NEXT_PUBLIC_*` vars (incl. the new
+`payablefix.onrender.com` API URL) are founder-added. **STAGE 3 waits on the founder:** the two
 pilot emails + PAT revocation.
 RTO/RPO + backup decision and the screen-reader walkthrough
 still open. OCR stays text-layer only, ERP stays mock, all

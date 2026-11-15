@@ -62,7 +62,7 @@ evidence.
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | `https://aizmwpvdherbyuznpzur.supabase.co` |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | The project's publishable key, from `~/workspace/ap-invoice-pilot-anon-key.txt`. Public by design (it ships in the client bundle); it grants nothing by itself. |
-| `NEXT_PUBLIC_API_BASE_URL` | The deployed Render API URL, e.g. `https://ap-invoice-api-lwvy.onrender.com` — set after the API deploys. |
+| `NEXT_PUBLIC_API_BASE_URL` | The deployed Render API URL, e.g. `https://payablefix.onrender.com` — set after the API deploys. |
 
 ## Apply order (chicken-and-egg, both URLs needed)
 
