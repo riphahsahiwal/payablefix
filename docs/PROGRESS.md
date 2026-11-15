@@ -3,6 +3,21 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-16 ~02:55 PKT — Full launch report delivered (launch IN PROGRESS, not fully complete)
+
+`docs/launch-report-2026-11-16.md` — the complete report of
+the $0 launch so far, written at the founder's request:
+Stages 1–2 done (GitHub verified; Render + Netlify live;
+API down pending the two secrets), Stages 3–5 blocked on
+the founder (secrets + Netlify vars + pilot emails + PAT
+revocation). Live state re-checked for the report at
+~02:52–02:53 PKT: remote HEAD `9feef0e`, API /health does
+not answer (expected), Netlify 270/300 credits with the
+fix deploy still published (four later doc-only pushes
+were cancelled by Netlify, cost 0), site Private, env vars
+unset. The final report (smoke-test results + pilot-open
+decision) follows after the founder steps and verification.
+
 ## 2026-11-16 ~02:50 PKT — API URL renamed to `payablefix.onrender.com` (delete-and-recreate)
 
 **Done:** The founder asked for the API at
