@@ -36,7 +36,7 @@ export default function AuditPage() {
   });
 
   return (
-    <main>
+    <div>
       <h1>Audit log</h1>
       <p className="muted">
         Every state change writes an audit event in the same transaction. Events are
@@ -71,6 +71,6 @@ export default function AuditPage() {
           <AuditTimeline events={data.items} />
         </section>
       )}
-    </main>
+    </div>
   );
 }

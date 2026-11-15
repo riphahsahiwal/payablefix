@@ -34,9 +34,12 @@ Render free tier (FastAPI API, Docker, 512 MB) ──> Supabase Postgres (hosted
   projects for staging and prod. Migrations apply unchanged, except
   the local `auth` stub migration
   (`20261114130000_auth_stub.sql`) is dropped — hosted Supabase
-  provides `auth.users`. Auth switches from the local JWT stub to
-  Supabase Auth JWTs; storage switches from local disk to Supabase
-  Storage (`invoice-originals` bucket).
+  provides `auth.users`. Auth is Supabase Auth (Phase 2 P2 — the API
+  verifies Supabase tokens, HS256 via secret or ES256 via JWKS; the
+  stub password login is disabled in hosted envs). Storage is local
+  disk inside the container for now (`STORAGE_DIR`, set by the
+  Dockerfile); moving to Supabase Storage is still an open founder
+  decision, because the pilot host is ephemeral.
 - **No other services.** No queue, no second vector store, no ORM,
   no LLM endpoint. The LangGraph explainer drafts text from evidence
   only and never calls a network service in the default config.
@@ -51,14 +54,17 @@ placeholder keys for future providers were removed from it on
 | Variable | Read by the code | Production value | How it is set |
 |---|---|---|---|
 | `DATABASE_URL` | yes | hosted Supabase Postgres, app role (not superuser — see `scripts/db-create-app-role.sql`) | Render dashboard (secret) |
-| `JWT_SECRET` | yes | generated, 32+ bytes | Render dashboard (secret); the dev default `dev-only-secret-change-me` must never ship — non-dev envs refuse to start on it (config guard, tested) |
+| `AUTH_PROVIDER` | yes | `supabase` (hosted) — the stub is refused in hosted envs by the startup guard | `render.yaml` / Render dashboard |
 | `SUPABASE_URL` | yes | hosted project URL | Render dashboard |
+| `SUPABASE_JWT_SECRET` | yes (legacy HS256 only) | empty for current (ES256/JWKS) projects; the project's JWT secret only for legacy HS256 | Render dashboard (secret), only if legacy |
+| `JWT_SECRET` | yes (stub only) | **not used in the pilot** — the stub provider is refused in hosted envs. Local dev default only; never set it for the pilot | local `.env` only |
 | `CORS_ORIGINS` | yes | deployed Vercel origin(s) only | Render dashboard |
-| `APP_ENV` | yes | `prod` (or `pilot` for the pilot — see `docs/pilot-prep.md`) | `render.yaml` |
+| `APP_ENV` | yes | `production` (or `pilot` for the pilot — see `docs/pilot-prep.md`). **The guard recognises only `production` / `staging` / `pilot`; `render.yaml` currently sets `prod`, which does NOT trigger the hosted guards — fix it before applying the blueprint** | `render.yaml` |
 | `LLM_PROVIDER` | yes | `none` | `render.yaml` |
 | `ERP_ADAPTER` | yes | `mock` | `render.yaml` |
 | `OCR_ENGINE` | yes | `text_layer` (ADR-005; `tesseract` is the candidate after a hosted smoke test) | `render.yaml` |
 | `STORAGE_BUCKET` | yes | `invoice-originals` | `render.yaml` |
+| `STORAGE_DIR` | yes | `/app/storage/invoice-originals` | set by the Dockerfile (`ENV`), not a dashboard secret |
 | `NEXT_PUBLIC_API_BASE_URL` | web | deployed API origin | Vercel dashboard |
 | `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `LLM_API_KEY`, `LLM_MODEL`, `OLLAMA_*`, `LANGFUSE_*` | **no** (removed from `.env.example` 2026-11-15) | none | not needed; never send real client data to a free LLM endpoint without written permission |
 
@@ -71,11 +77,23 @@ founder, never committed, never pasted in chat.
 
 - `apps/api/Dockerfile` — slim Python 3.12 image, base deps only
   (no OCR packages), non-root user, `/health` healthcheck.
-  **Not build-verified on this VM: the Docker daemon cannot start
-  here (no NET_ADMIN), so the first `docker build` is a deploy-time
-  step, not a claim made here.**
+  **Build-verified 2026-11-15 (Phase 2 P3)** with buildah
+  `--isolation=chroot --storage-driver vfs`: this VM's sandbox
+  blocks the setns(2) call runc needs, so plain `docker build` /
+  `docker run` cannot execute here; the image is the same Dockerfile
+  and builds normally on a host with container support (e.g.
+  Render). The build also caught and fixed a real bug: the app's
+  default storage dir resolves to `/storage` inside the image
+  (config `_ROOT` is `/` there), which the non-root user cannot
+  create — the Dockerfile now sets
+  `ENV STORAGE_DIR=/app/storage/invoice-originals`. Smoke-tested in
+  the image: /health, login, list, upload (extraction + matching),
+  file download byte-identical, pilot guard (stub refused in pilot,
+  Supabase mode starts, login 403). See the Phase 2 report.
 - `render.yaml` — Render blueprint for the API service (free tier,
   `autoDeploy: false`). Applying it is a founder dashboard action.
+  **Fix `APP_ENV` from `prod` to `production` (or `pilot`) first** —
+  see the env table above.
 - `docs/adr/0005-worker-hosting.md` — the hosting decision and its
   measured evidence.
 
@@ -85,32 +103,71 @@ founder, never committed, never pasted in chat.
    Supabase dashboard; note the Postgres connection string and
    project URL.
 2. Apply migrations to the hosted DB **except** the local auth stub;
-   verify `auth.users` exists from Supabase itself.
-3. Generate a real `JWT_SECRET` (32+ bytes) and rotate the demo
-   passwords; remove or isolate the seed data to the demo tenant.
-4. Apply `render.yaml` in the Render dashboard; enter `DATABASE_URL`,
-   `JWT_SECRET`, `CORS_ORIGINS`, `SUPABASE_URL` as secrets.
+   verify `auth.users` exists from Supabase itself. The full list is
+   v1 + three follow-ups + `20261115130000_force_rls_app_role` +
+   `20261115130001_fix_auth_uid_empty_claims` (see
+   `docs/pilot-prep.md` step 1); create the app role with
+   `scripts/db-create-app-role.sql` and the MCP service user in the
+   dashboard.
+3. Validate the pilot env file before entering anything in a
+   dashboard: `bash scripts/validate-pilot-env.sh .env.pilot` — it
+   fails on any leftover placeholder, on a superuser DATABASE_URL,
+   and on a non-pilot APP_ENV. Provision pilot users from
+   `scripts/pilot-users.template.sql` (founder fills in the emails,
+   roles and approval limits); delete the seed demo accounts.
+4. Fix `render.yaml` `APP_ENV` (`prod` → `production` or `pilot`),
+   then apply it in the Render dashboard; enter `DATABASE_URL`,
+   `AUTH_PROVIDER=supabase`, `SUPABASE_URL`, `CORS_ORIGINS` as secrets.
 5. Deploy the web to Vercel; set `NEXT_PUBLIC_API_BASE_URL`.
 6. Verify on the deploy commit: `make ci` + `make eval` green,
    smoke workflow passes, `POST /audit/verify` returns intact,
-   backups enabled on the database.
+   backups scheduled (`scripts/backup-scheduled.sh` +
+   `scripts/backup-cron.txt`) and a restore verified.
 7. Decide the OCR worker (ADR-005 follow-up) only if scanned
    invoices must work in the demo.
 
 ## Known production gaps (carried, not hidden)
 
-- **PO-number correction is missing from the UI.** The correction
-  form cannot edit the PO number (or line prices), so a
-  `PO_NOT_FOUND` exception — now known to be a frequent OCR path
-  (OCR reads `PO-` as `P0-`; 8 of 20 clean scans in the RW eval) —
-  has no UI remedy. A clerk must correct it out-of-band until the
-  form supports it.
 - **OCR is synchronous** (seconds per page in the upload request).
   An async OCR worker is the real fix; deferred with ADR-005.
-- **No backup/restore drill yet** (M4). Backups must be enabled and
-  a restore drilled before real data enters the system.
-- **Local JWT stub + disk storage** are dev-only deviations; the
-  hosted deploy must use Supabase Auth + Storage as above.
+- **Backups are scheduled, not yet run on a host.** The drill passed
+  on dev (2026-11-15) and the scheduled script + retention are
+  verified locally (restore 5 s, restore+verify 8 s on dev data),
+  but no hosted backup has run yet — the pilot host's cron is a
+  founder step (`scripts/backup-cron.txt`).
+- **Local disk storage** is a dev deviation that carries into the
+  pilot container (`STORAGE_DIR` under /app); the hosted deploy must
+  move to Supabase Storage before any real data, or accept the
+  ephemeral-disk risk for the synthetic-data pilot (founder decision).
 - **Document viewer** shows extracted text + bbox as text; the real
   PDF is served by `GET /invoices/{id}/file` but not embedded in
   the viewer yet.
+
+## Docker build verification (Phase 2 P3, 2026-11-15)
+
+What was verified, and what was not:
+
+- **Verified:** the Dockerfile builds (buildah, docker format,
+  930 MB, HEALTHCHECK preserved) and the image runs: /health,
+  stub login, /me, invoice list, upload → exception, file download
+  byte-identical (md5 `2ae59360becaa5034347415057eadb40`), pilot
+  guard behaviour (stub refused in pilot; Supabase mode starts,
+  password login 403, unauthenticated 401). One real bug found and
+  fixed (storage dir `/storage` → `/app/storage/invoice-originals`).
+  The image was loaded into the local Docker daemon via a
+  docker-archive round-trip (`localhost/ap-invoice-api:p2`).
+- **Not verified on this VM:** `docker build` / `docker run`
+  themselves — the sandbox blocks setns(2), so runc cannot start a
+  container here at all (verified: `nsenter -m` fails EPERM even as
+  root with CAP_SYS_ADMIN; `unshare -m` works, which is why
+  buildah's chroot isolation works). Registry pulls are also flaky
+  through the egress proxy (Go TLS handshake timeouts / EOF); the
+  base images were fetched with curl (resumable, hash-verified) and
+  imported. None of this affects Render, which builds and runs
+  containers normally — but the first Render build is still the
+  deploy-time proof, and its log should be kept.
+- **Assumptions recorded:** the image built here is byte-equivalent
+  in content to what `docker build` would produce from the same
+  Dockerfile (same base layers, same uv sync from the same lockfile,
+  same source copy); the layer history differs (buildah/vfs vs
+  Docker/overlay2), which does not affect runtime behaviour.

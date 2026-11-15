@@ -1,0 +1,33 @@
+# Scheduled backups — crontab for the pilot host (Phase 2 P4).
+#
+# Install on the host that runs the pilot database (founder step —
+# the agent never installs a cron on a host it does not own). The
+# script itself is scripts/backup-scheduled.sh; this file is only the
+# schedule + the environment the script needs.
+#
+# Daily at 02:00 host time (low-traffic window for the pilot):
+#   0 2 * * * PGURL='postgresql://BACKUP_ROLE:PASSWORD@HOST:5432' SRC_DB=ap_invoice_pilot STORAGE_SOURCE=/path/to/storage BACKUP_ROOT=/path/to/backups /bin/bash /path/to/ap-invoice-exception-agent/scripts/backup-scheduled.sh >> /var/log/ap-invoice-backup.log 2>&1
+#
+# Notes:
+# - PGURL must be a backup role with SELECT on all tables (the app
+#   role ap_invoice_app can dump the data; the superuser is NOT
+#   needed and must not be used from a cron job). The password lives
+#   in the host's own credential store, never in this file.
+# - STORAGE_SOURCE is the directory the API writes uploads to. On
+#   the pilot host that is the Supabase Storage bucket's local mirror
+#   or the container volume — set it to whatever holds the files; a
+#   backup with the wrong STORAGE_SOURCE is a database-only backup
+#   and is NOT a complete restore (docs/backup-restore.md).
+# - BACKUP_ROOT must have room for 7 daily + 4 weekly copies
+#   (the dev data is ~112 KB dump + ~7 MB storage; the pilot will
+#   be similar while it holds synthetic data only).
+# - Retention is enforced by the script itself (7 daily + 4 weekly);
+#   the cron only triggers it.
+# - Verify the schedule works: after the first cron run, restore
+#   the produced backup into a scratch database with
+#   scripts/backup-drill.sh (it verifies counts, document SHA-256s
+#   and the audit chain) and record the restore time — that time is
+#   the measured RTO for docs/backup-restore.md.
+# - If the cron ever fails, the script exits non-zero and cron mails
+#   the host's mail target; the pilot does not open until a backup
+#   AND a verified restore exist.

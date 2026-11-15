@@ -51,3 +51,6 @@ apps/web/playwright-report/
 
 # Project Postgres data dir (survives VM restarts; never commit)
 .pgdata/
+
+# Scheduled backup artifacts (contain data; never commit)
+backups/

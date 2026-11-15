@@ -119,21 +119,21 @@ export default function InvoiceDetailPage() {
 
   if (isPending) {
     return (
-      <main>
+      <div>
         <h1>Invoice</h1>
         <LoadingSkeleton />
-      </main>
+      </div>
     );
   }
   if (isError || !invoice) {
     return (
-      <main>
+      <div>
         <h1>Invoice</h1>
         <div className="error-box" role="alert">
           Invoice could not be loaded.
           {error instanceof ApiError && error.requestId ? ` Request ${error.requestId}.` : ""}
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -141,7 +141,7 @@ export default function InvoiceDetailPage() {
   const findings = invoice.match?.findings ?? [];
 
   return (
-    <main aria-live="polite">
+    <div aria-live="polite">
       <p>
         <Link href="/invoices">← Invoices</Link>
       </p>
@@ -389,7 +389,7 @@ export default function InvoiceDetailPage() {
           </table>
         )}
       </section>
-    </main>
+    </div>
   );
 }
 

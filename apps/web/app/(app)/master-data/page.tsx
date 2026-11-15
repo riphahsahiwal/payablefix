@@ -22,7 +22,7 @@ export default function MasterDataPage() {
   const [tab, setTab] = useState<Tab>("vendors");
 
   return (
-    <main>
+    <div>
       <h1>Master data</h1>
       <p className="muted">Read-only reference data used by the match engine.</p>
       <div className="tabs" role="tablist" aria-label="Master data">
@@ -43,7 +43,7 @@ export default function MasterDataPage() {
       {tab === "pos" ? <PurchaseOrdersTable /> : null}
       {tab === "grns" ? <GoodsReceiptsTable /> : null}
       {tab === "contracts" ? <ContractsTable /> : null}
-    </main>
+    </div>
   );
 }
 

@@ -65,6 +65,7 @@ export interface Invoice {
 export interface ApiException {
   id: string;
   invoice_id?: string | null;
+  invoice_number?: string | null;
   reason_code: string;
   severity: "low" | "medium" | "high";
   variance_amount?: string | null;

@@ -54,27 +54,27 @@ export default function SettingsPage() {
 
   if (user && user.role !== "admin") {
     return (
-      <main>
+      <div>
         <h1>Settings</h1>
         <p>
           Settings are managed by an administrator. You are signed in as {user.email} (
           {user.role}).
         </p>
-      </main>
+      </div>
     );
   }
 
   if (isPending) {
     return (
-      <main>
+      <div>
         <h1>Settings</h1>
         <LoadingSkeleton />
-      </main>
+      </div>
     );
   }
   if (isError) {
     return (
-      <main>
+      <div>
         <h1>Settings</h1>
         <div className="error-box" role="alert">
           Settings could not be loaded.
@@ -82,7 +82,7 @@ export default function SettingsPage() {
             ? ` Request ${loadError.requestId}.`
             : ""}
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -93,7 +93,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <main>
+    <div>
       <h1>Settings</h1>
       <p className="muted">
         Match tolerances and the confidence threshold. Defaults per PRD US-2: price tolerance 0,
@@ -153,6 +153,6 @@ export default function SettingsPage() {
           Save settings
         </button>
       </form>
-    </main>
+    </div>
   );
 }

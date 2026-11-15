@@ -53,14 +53,40 @@ chain intact for the demo tenant (109 events checked). Backup
 artifacts kept at `_bootstrap-logs/backup-drill/` (112 KB dump,
 6.7 MB storage copy). Full log: `_bootstrap-logs/backup-drill2.log`.
 
-## Production backup plan (not yet in place)
+## Scheduled backups (verified 2026-11-15, Phase 2 P4)
+
+Script: `scripts/backup-scheduled.sh` — the script the pilot host's
+cron runs (`scripts/backup-cron.txt`: daily 02:00 host time).
+Each run creates `backups/backup-YYYYMMDD-HHMMSS/` with the `pg_dump
+-Fc` dump, a copy of the storage directory, a `MANIFEST.txt` (dump
+SHA-256, sizes, file counts) and a `storage.sha256` list, then prunes
+to **7 daily + 4 weekly** copies and refreshes the `LATEST` symlink.
+The script takes `PGURL` / `SRC_DB` / `STORAGE_SOURCE` /
+`BACKUP_ROOT` from the environment (defaults: local dev) and never
+contains a credential.
+
+Verified locally on the dev DB (2026-11-15):
+
+- Backup run: 1.3 s — dump 120 KB, storage 96 files / 6.8 MB,
+  manifest written, retention kept 1 of 1.
+- Restore from the produced backup into a scratch DB: **5 s**;
+  full restore + verification **8 s** (dev data size: 21 tables,
+  counts matched, manifest dump SHA matched, 8 stored documents
+  0 missing / 0 hash mismatches, audit chain intact — demo tenant
+  113 events checked).
+- Retention pruning verified with 12 fake dated dirs + 1 real run:
+  kept 9 (7 daily + 2 weekly), pruned 5 older/superseded ones; the
+  weekly rule keeps the newest backup of each of the last 4 ISO
+  weeks.
+
+## Production backup plan (schedule ready, host pending)
 
 When a hosted database exists, the same shape applies:
 
-- **Database**: scheduled `pg_dump -Fc` (or the host's managed
-  backups — Supabase provides daily backups on paid plans, PITR on
-  Pro). Keep 7 daily + 4 weekly copies; test a restore monthly with
-  this drill script against a scratch database.
+- **Database**: scheduled `pg_dump -Fc` via `scripts/backup-scheduled.sh`
+  (or the host's managed backups — Supabase provides daily backups on paid plans, PITR on
+  Pro). Keep 7 daily + 4 weekly copies (enforced by the script);
+  test a restore monthly with the drill script against a scratch database.
 - **Storage**: bucket versioning or a scheduled copy of the bucket
   (Supabase Storage has no built-in scheduled backup; copy objects
   to a second bucket or download them on the same schedule as the DB
@@ -68,14 +94,22 @@ When a hosted database exists, the same shape applies:
 - **Secrets**: the backup must never contain `.env` or credential
   values — the dump holds data, not secrets. Store backup credentials
   in the password manager, not in the repo.
-- **RTO / RPO** (to be set by the founder): with daily dumps the
-  worst-case data loss is up to 24 h (RPO) and a restore is a
-  `pg_restore` + storage copy, measured at ~10 s locally for this
-  data size (RTO minutes, dominated by host provisioning).
+- **RTO / RPO — measured, not targeted:** on dev data a restore
+  takes ~5 s and restore+verify ~8 s; the restore time on the pilot
+  host will be dominated by host provisioning, not by the data
+  (minutes, not hours, at pilot data sizes). With a daily schedule
+  the worst-case data loss is up to 24 h (RPO). **The founder still
+  sets the targets:** the RTO/RPO numbers above are measurements,
+  not commitments — the pilot's RTO/RPO targets, the backup
+  location, and who holds the backup credentials are founder
+  decisions (see "Decisions needed").
 
 ## Decisions needed
 
 - Hosted database + storage host (founder: hosted Supabase account).
-- Backup schedule and retention (daily is the recommendation).
+- Backup schedule and retention (daily 02:00 + 7 daily / 4 weekly
+  is the recommendation, implemented in `scripts/backup-scheduled.sh`
+  — the founder confirms it when installing the cron).
 - Who holds the backup credentials and where the backups live.
-- RTO/RPO targets for the pilot.
+- RTO/RPO targets for the pilot (measured restore: ~5 s on dev
+  data; the targets themselves are still the founder's call).

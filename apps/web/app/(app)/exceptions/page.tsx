@@ -126,7 +126,7 @@ export default function ExceptionsPage() {
   }
 
   return (
-    <main>
+    <div>
       <h1>Exceptions</h1>
       <p className="muted">
         Keyboard: J/K move · A approve · R reject · / search. Every decision needs a reason and
@@ -216,7 +216,9 @@ export default function ExceptionsPage() {
                   <td>{exc.severity}</td>
                   <td>
                     {exc.invoice_id ? (
-                      <Link href={`/invoices/${exc.invoice_id}`}>{exc.invoice_id.slice(0, 12)}…</Link>
+                      <Link href={`/invoices/${exc.invoice_id}`}>
+                        {exc.invoice_number ?? `${exc.invoice_id.slice(0, 12)}…`}
+                      </Link>
                     ) : (
                       "—"
                     )}
@@ -286,6 +288,6 @@ export default function ExceptionsPage() {
           ) : null}
         </section>
       )}
-    </main>
+    </div>
   );
 }

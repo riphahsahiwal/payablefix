@@ -141,7 +141,7 @@ export default function InvoicesPage() {
   }
 
   return (
-    <main>
+    <div>
       <h1>Invoices</h1>
 
       <section className="card" aria-label="Upload an invoice">
@@ -330,6 +330,6 @@ export default function InvoicesPage() {
           </div>
         </section>
       )}
-    </main>
+    </div>
   );
 }

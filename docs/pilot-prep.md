@@ -52,9 +52,16 @@ dashboard action; this document is the preparation for it.
    in through Supabase Auth (dashboard invites or the hosted login),
    and their memberships are inserted by the founder/admin (SQL),
    never by the API.
-4. **Render API service**: apply `render.yaml` (free tier,
-   `autoDeploy: false`). Enter the pilot values from
-   `.env.pilot.example` as dashboard secrets. Do not commit them.
+4. **Render API service**: fix `render.yaml` first — it sets
+   `APP_ENV: prod`, but the startup guard only recognises
+   `production` / `staging` / `pilot`, so with `prod` the hosted
+   guards do NOT apply. Change it to `production` (or `pilot`),
+   then apply the blueprint (free tier, `autoDeploy: false`). Enter
+   the pilot values from `.env.pilot.example` as dashboard secrets,
+   after validating the filled-in file:
+   `bash scripts/validate-pilot-env.sh .env.pilot` — it fails on any
+   leftover placeholder, on a superuser DATABASE_URL, and on a
+   non-pilot APP_ENV. Do not commit the filled-in file.
 5. **Vercel web app**: deploy the web app; set
    `NEXT_PUBLIC_API_BASE_URL` to the pilot API URL and `CORS_ORIGINS`
    to the pilot web URL only.
@@ -62,14 +69,23 @@ dashboard action; this document is the preparation for it.
    (or the seed step in the deploy checklist). Confirm the seed counts
    match local (21 vendors, 60 POs, 80 GRNs, 15 contracts).
 7. **Pilot accounts**: create one account per pilot user with an
-   individual strong password (clerk + approver roles at minimum).
-   **Delete the demo accounts** (`demo1234`) the seed created from
-   the hosted database — they must never exist outside local dev.
+   individual strong password (clerk + approver roles at minimum),
+   using `scripts/pilot-users.template.sql` — the founder replaces
+   the `<...>` placeholders (emails, roles, approval limits) with
+   the real pilot users; the file invents nothing and refuses to
+   run unfilled. **Delete the demo accounts** (`demo1234`) the seed
+   created from the hosted database — they must never exist outside
+   local dev.
 8. **Smoke test** (below) — all steps must pass before anyone else
    is invited.
-9. **Backups**: confirm the hosted DB's backup schedule (Supabase
+9. **Backups**: install the scheduled backup on the pilot host
+   (`scripts/backup-cron.txt`: daily 02:00,
+   `scripts/backup-scheduled.sh` — 7 daily + 4 weekly retention,
+   verified locally 2026-11-15: restore 5 s, restore+verify 8 s on
+   dev data) and confirm the hosted DB's backup schedule (Supabase
    daily backups) and note where the storage bucket is copied to
-   (`docs/backup-restore.md` — the production plan, not yet in place).
+   (`docs/backup-restore.md` — the schedule is ready; the host
+   install is a founder step).
 
 ## Pilot smoke test (run on the pilot host, synthetic data)
 

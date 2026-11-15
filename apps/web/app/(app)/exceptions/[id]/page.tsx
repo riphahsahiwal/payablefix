@@ -78,28 +78,28 @@ export default function ExceptionDetailPage() {
 
   if (isPending) {
     return (
-      <main>
+      <div>
         <h1>Exception</h1>
         <LoadingSkeleton />
-      </main>
+      </div>
     );
   }
   if (isError || !exception) {
     return (
-      <main>
+      <div>
         <h1>Exception</h1>
         <div className="error-box" role="alert">
           Exception could not be loaded.
           {error instanceof ApiError && error.requestId ? ` Request ${error.requestId}.` : ""}
         </div>
-      </main>
+      </div>
     );
   }
 
   const isTemplate = exception.explanation_source === "template";
 
   return (
-    <main>
+    <div>
       <p>
         <Link href="/exceptions">← Exceptions</Link>
       </p>
@@ -227,6 +227,6 @@ export default function ExceptionDetailPage() {
           </form>
         )}
       </section>
-    </main>
+    </div>
   );
 }

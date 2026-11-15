@@ -17,16 +17,16 @@ export default function DashboardPage() {
 
   if (isPending) {
     return (
-      <main>
+      <div>
         <h1>Dashboard</h1>
         <LoadingSkeleton />
-      </main>
+      </div>
     );
   }
 
   if (isError) {
     return (
-      <main>
+      <div>
         <h1>Dashboard</h1>
         <div className="error-box" role="alert">
           Metrics could not be loaded. Nothing was posted.
@@ -37,7 +37,7 @@ export default function DashboardPage() {
             Retry
           </button>
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -49,7 +49,7 @@ export default function DashboardPage() {
       : "—";
 
   return (
-    <main aria-live="polite">
+    <div aria-live="polite">
       <h1>Dashboard</h1>
       <div className="grid-3">
         <section className="card" aria-label="Total invoices">
@@ -133,6 +133,6 @@ export default function DashboardPage() {
           )}
         </section>
       </div>
-    </main>
+    </div>
   );
 }

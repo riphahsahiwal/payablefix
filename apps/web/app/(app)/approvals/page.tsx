@@ -21,27 +21,27 @@ export default function ApprovalsPage() {
 
   if (isPending) {
     return (
-      <main>
+      <div>
         <h1>Approvals</h1>
         <LoadingSkeleton />
-      </main>
+      </div>
     );
   }
   if (isError) {
     return (
-      <main>
+      <div>
         <h1>Approvals</h1>
         <div className="error-box" role="alert">
           Pending approvals could not be loaded.
           {error instanceof ApiError && error.requestId ? ` Request ${error.requestId}.` : ""}
         </div>
-      </main>
+      </div>
     );
   }
 
   const items = data.items;
   return (
-    <main>
+    <div>
       <h1>Approvals</h1>
       <p className="muted">
         {user
@@ -88,6 +88,6 @@ export default function ApprovalsPage() {
           </tbody>
         </table>
       )}
-    </main>
+    </div>
   );
 }
