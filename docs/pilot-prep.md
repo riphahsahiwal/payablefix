@@ -30,14 +30,28 @@ dashboard action; this document is the preparation for it.
    Postgres connection string and project URL. Apply the migrations
    **without** the local `auth` stub (`20261114130000_auth_stub.sql` —
    hosted Supabase provides `auth.users`); apply v1 + the three
-   follow-ups in order.
+   follow-ups + `20261115130000_force_rls_app_role.sql` (FORCE RLS +
+   the `auth_user_by_id` lookup; its service-user insert and
+   credential function skip themselves on hosted Supabase, where
+   `auth.users` has `encrypted_password`) + `20261115130001` (skips
+   itself on hosted) in order. Create the MCP service user in the
+   Supabase dashboard (email `mcp-service@ap-invoice.internal`, any
+   unusable password — it never logs in) and give it a `viewer`
+   membership in the pilot tenant; the MCP server acts as that user.
 2. **App database role**: run `scripts/db-create-app-role.sql` as the
    database owner with a strong random password. The API connects as
    `ap_invoice_app`, never as the superuser (security review finding
    A). Verify `rolsuper=f, rolbypassrls=f`.
-3. **JWT secret**: generate a strong random value (≥ 32 bytes), store
-   it in the password manager, enter it as `JWT_SECRET` in the Render
-   dashboard. `APP_ENV=pilot` refuses to start on the dev default.
+3. **Supabase Auth**: set `AUTH_PROVIDER=supabase` and `SUPABASE_URL`
+   to the project URL (the startup guard refuses any other
+   combination in the pilot). Current projects sign ES256 — no secret
+   needed, keys come from the project's JWKS. Legacy HS256 projects
+   only: set `SUPABASE_JWT_SECRET` to the project's JWT secret
+   (dashboard > Settings > API). The stub password login
+   (`POST /auth/login`) is disabled in the pilot — pilot users sign
+   in through Supabase Auth (dashboard invites or the hosted login),
+   and their memberships are inserted by the founder/admin (SQL),
+   never by the API.
 4. **Render API service**: apply `render.yaml` (free tier,
    `autoDeploy: false`). Enter the pilot values from
    `.env.pilot.example` as dashboard secrets. Do not commit them.
@@ -98,9 +112,16 @@ pilot can affect local dev — the local cluster and `.env` are untouched.
 
 - OCR worker host (Tesseract vs RapidOCR vs none) — see
   `docs/ocr-comparison.md`. Default for the first pilot: none.
-- Whether the pilot uses Supabase Auth or keeps the local JWT stub
-  for round one (the stub works hosted once `JWT_SECRET` is real,
-  but Supabase Auth is the intended replacement).
+- Web sign-in through Supabase Auth: the API already accepts
+  Supabase tokens (Phase 2, Priority 2 — verified with locally
+  signed tokens), but the web login page still posts to the stub
+  `/auth/login`, which is disabled in the pilot. Before pilot users
+  can sign in through the web UI, wire the login page to Supabase
+  Auth (`@supabase/supabase-js`, `signInWithPassword`, store the
+  session access token in the existing `ap_token` cookie — the
+  Bearer flow is unchanged) and verify it against the live project.
+  Until then, pilot API access is via tokens obtained from Supabase
+  Auth directly.
 - Supabase Storage vs local disk for the pilot's uploaded files
   (the API's `storage_dir` is local disk by default; the pilot host
   is ephemeral, so files must live in a bucket or be re-uploaded).

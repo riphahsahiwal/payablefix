@@ -28,6 +28,15 @@ class Settings(BaseSettings):
     llm_provider: str = "none"
     erp_adapter: str = "mock"
     supabase_url: str = "http://127.0.0.1:54321"
+    # Who issues access tokens: "stub" (local dev/test only — the
+    # password login in api/auth.py) or "supabase" (hosted). Hosted
+    # environments must use "supabase" (enforced below); the stub is
+    # never accepted there, so the dev JWT secret is harmless there.
+    auth_provider: str = "stub"
+    # Legacy Supabase projects sign HS256 with this secret; current
+    # projects sign ES256 and need no secret (keys come from the JWKS).
+    # Empty means HS256 is not configured — HS256 tokens fail closed.
+    supabase_jwt_secret: str = ""
     database_url: str = "postgresql://postgres:postgres@127.0.0.1:5432/ap_invoice_dev"
     storage_bucket: str = "invoice-originals"
     storage_dir: str = str(_ROOT / "storage" / "invoice-originals")
@@ -56,11 +65,21 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _require_production_jwt_secret(self) -> "Settings":
-        """Fail closed: a hosted environment must never run on the
-        public dev JWT secret (anyone who knows it can forge tokens
-        for any user). The check runs at import, so the process exits
-        before serving a single request."""
-        if self.app_env.strip().lower() in ("production", "staging", "pilot"):
+        """Fail closed at startup, before serving a single request.
+
+        * The stub provider is dev/test only: a hosted environment
+          must use Supabase Auth. (The old stub-secret guard is kept
+          first, so a hosted run on the public dev secret still fails
+          with the original message.)
+        * A hosted Supabase run must point at a real project URL.
+        * In dev the default stub secret is allowed, as before.
+        """
+        hosted = self.app_env.strip().lower() in ("production", "staging", "pilot")
+        if self.auth_provider not in ("stub", "supabase"):
+            raise ValueError(
+                "AUTH_PROVIDER must be 'stub' (dev/test only) or 'supabase'."
+            )
+        if self.auth_provider == "stub" and hosted:
             if self.jwt_secret == _DEFAULT_JWT_SECRET:
                 raise ValueError(
                     "JWT_SECRET is the default dev value; set a strong "
@@ -69,6 +88,20 @@ class Settings(BaseSettings):
             if len(self.jwt_secret.encode("utf-8")) < 32:
                 raise ValueError(
                     "JWT_SECRET must be at least 32 bytes outside dev."
+                )
+            raise ValueError(
+                "AUTH_PROVIDER must be 'supabase' outside dev: the local "
+                "JWT stub is not accepted in hosted environments."
+            )
+        if hosted and self.auth_provider == "supabase":
+            url = self.supabase_url.strip().rstrip("/")
+            if not url or url in (
+                "http://127.0.0.1:54321",
+                "http://localhost:54321",
+            ):
+                raise ValueError(
+                    "SUPABASE_URL must point at a real Supabase project "
+                    "outside dev."
                 )
         return self
 

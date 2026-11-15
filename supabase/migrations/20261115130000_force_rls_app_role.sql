@@ -51,13 +51,32 @@
 -- ---------------------------------------------------------------------------
 -- 1. MCP service user (identity for the read-only product MCP server).
 -- ---------------------------------------------------------------------------
-insert into auth.users (id, email, password_hash)
-values (
-  '90000000-0000-4000-8000-000000000001',
-  'mcp-service@ap-invoice.internal',
-  'UNUSABLE-SERVICE-ACCOUNT'
-)
-on conflict (id) do nothing;
+-- Guarded on the stub's password_hash column (same pattern as the
+-- credential function below): on hosted Supabase, auth.users has
+-- encrypted_password instead, and this INSERT would fail on a missing
+-- column. The guard is a no-op locally (the column exists, so the
+-- insert runs exactly as before) and makes this migration runnable on
+-- a hosted project, where the founder creates the service user via
+-- the Supabase dashboard instead. (Edit note 2026-11-15, Phase 2 P2:
+-- this file was already applied to the local dev/test DBs; the guard
+-- changes nothing there — it only skips the insert where the column
+-- does not exist.)
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'auth' and table_name = 'users'
+      and column_name = 'password_hash'
+  ) then
+    insert into auth.users (id, email, password_hash)
+    values (
+      '90000000-0000-4000-8000-000000000001',
+      'mcp-service@ap-invoice.internal',
+      'UNUSABLE-SERVICE-ACCOUNT'
+    )
+    on conflict (id) do nothing;
+  end if;
+end $$;
 
 -- ---------------------------------------------------------------------------
 -- 2. FORCE ROW LEVEL SECURITY on every RLS-enabled tenant table.

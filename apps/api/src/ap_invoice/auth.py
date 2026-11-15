@@ -2,8 +2,10 @@
 
 Passwords are PBKDF2-HMAC-SHA256 hashes (stdlib ``hashlib``, per-user
 salt, 210k iterations). Tokens are HS256 JWTs, 8 h expiry, payload
-``{sub: user_id, email}``. When real Supabase Auth lands, this module is
-replaced by Supabase token verification; the ``auth.users`` table and
+``{sub: user_id, email}``. In hosted environments (``auth_provider``
+``supabase``) this stub is disabled: ``decode_token`` verifies
+Supabase-issued tokens via ``supabase_auth`` instead, and the login
+endpoint refuses password logins. The ``auth.users`` table and
 membership model are unchanged.
 """
 
@@ -65,7 +67,7 @@ def verify_password(password: str, stored: str) -> bool:
 
 
 def create_token(user_id: UUID, email: str) -> str:
-    """Issue an HS256 access token for a user."""
+    """Issue an HS256 access token for a user (stub provider only)."""
     now = datetime.now(UTC)
     payload = {
         "sub": str(user_id),
@@ -77,7 +79,31 @@ def create_token(user_id: UUID, email: str) -> str:
 
 
 def decode_token(token: str) -> dict[str, Any]:
-    """Decode and verify a token; raises 401 on any failure."""
+    """Decode and verify a token; raises 401 on any failure.
+
+    The verifier is chosen by ``auth_provider``: the local stub HS256
+    secret in dev/test, Supabase Auth (HS256 legacy or ES256/JWKS) in
+    hosted environments. A token from one provider never verifies
+    under the other — the secrets and issuers differ.
+    """
+    if settings.auth_provider == "supabase":
+        from ap_invoice.supabase_auth import Unauthenticated, verify_supabase_token
+
+        try:
+            return verify_supabase_token(token)
+        except Unauthenticated as exc:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail={
+                    "code": "UNAUTHENTICATED",
+                    "message": "Invalid or expired token.",
+                },
+            ) from exc
+    if settings.auth_provider != "stub":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={"code": "UNAUTHENTICATED", "message": "Invalid or expired token."},
+        )
     try:
         payload: dict[str, Any] = jwt.decode(token, settings.jwt_secret, algorithms=[ALGORITHM])
     except jwt.PyJWTError as exc:

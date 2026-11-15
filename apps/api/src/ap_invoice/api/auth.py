@@ -12,6 +12,7 @@ from ap_invoice.api.deps import (
     rate_limiter,
 )
 from ap_invoice.auth import AuthUser, create_token, verify_password
+from ap_invoice.config import settings
 from ap_invoice.db import get_conn, set_rls_context
 from ap_invoice.services import repo
 
@@ -34,7 +35,19 @@ class LoginResponse(BaseModel):
 
 @router.post("/login", response_model=LoginResponse)
 def login(body: LoginRequest, request: Request) -> LoginResponse:
-    """Authenticate with email/password; returns a JWT (8 h)."""
+    """Authenticate with email/password; returns a JWT (8 h).
+
+    Stub provider only. In hosted environments (auth_provider
+    ``supabase``) password login is Supabase Auth's job and this
+    endpoint refuses before any credential is checked, so the stub
+    password table is never consulted there.
+    """
+    if settings.auth_provider == "supabase":
+        raise ApiError(
+            "FORBIDDEN",
+            "Password login is disabled: sign in through Supabase Auth.",
+            403,
+        )
     rate_limiter.check(f"login:{client_ip(request)}", 5, 60)
     # Per-account limit as well as per-IP: X-Forwarded-For is client
     # controlled, so an attacker rotating IPs could otherwise brute

@@ -18,6 +18,7 @@ from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from ap_invoice.auth import AuthUser, decode_token
+from ap_invoice.config import settings
 from ap_invoice.db import get_conn, set_rls_context
 from ap_invoice.services import repo
 
@@ -51,31 +52,46 @@ class RequestContext:
     approval_limit: Decimal | None
 
 
-def _load_user(user_id: UUID) -> AuthUser:
-    # The app connects as the non-superuser role, which has no SELECT on
-    # auth.users (migration 20261115130000). User lookup goes through the
-    # SECURITY DEFINER function public.auth_user_by_id, EXECUTE-granted
-    # only to the app role — the role can never dump the user table.
+def _load_user(user_id: UUID, email: str | None = None) -> AuthUser:
+    """Load a user + their memberships.
+
+    With ``email`` (Supabase provider) the email comes from the
+    verified token — the app never reads ``auth.users`` on a hosted
+    Supabase project, where GoTrue owns that table. Without it (stub
+    provider) the lookup goes through the SECURITY DEFINER function
+    public.auth_user_by_id: the app role has no SELECT on auth.users
+    (migration 20261115130000), so it can never dump the user table.
+    Memberships are always read from this project's own DB, with the
+    caller's RLS context set — a token alone grants no tenant access.
+    """
     with get_conn() as conn:
         set_rls_context(conn, user_id)
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT id, email FROM public.auth_user_by_id(%s)", (user_id,)
-            )
-            row = cur.fetchone()
-            if row is None:
-                raise HTTPException(
-                    status_code=status.HTTP_401_UNAUTHORIZED,
-                    detail={"code": "UNAUTHENTICATED", "message": "Unknown user."},
+        if email is None:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT id, email FROM public.auth_user_by_id(%s)", (user_id,)
                 )
+                row = cur.fetchone()
+                if row is None:
+                    raise HTTPException(
+                        status_code=status.HTTP_401_UNAUTHORIZED,
+                        detail={"code": "UNAUTHENTICATED", "message": "Unknown user."},
+                    )
+                email = row["email"]
         memberships = repo.get_memberships(conn, user_id)
-    return AuthUser(id=row["id"], email=row["email"], memberships=memberships)
+    return AuthUser(id=user_id, email=email, memberships=memberships)
 
 
 def get_current_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
 ) -> AuthUser:
-    """Bearer-token authentication (local JWT)."""
+    """Bearer-token authentication.
+
+    The token's issuer depends on ``auth_provider`` (local stub JWT in
+    dev/test, Supabase Auth in hosted environments — see
+    ``auth.decode_token``). Identity comes from the verified token;
+    authorization always comes from this project's memberships.
+    """
     if credentials is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -89,7 +105,10 @@ def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail={"code": "UNAUTHENTICATED", "message": "Invalid token subject."},
         ) from exc
-    user = _load_user(user_id)
+    # A Supabase token carries the verified email; the stub path looks
+    # the user up in auth.users instead (and 401s on an unknown id).
+    email = payload.get("email") if settings.auth_provider == "supabase" else None
+    user = _load_user(user_id, email=email if isinstance(email, str) else None)
     if not user.memberships:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

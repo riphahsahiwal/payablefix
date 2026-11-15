@@ -10,6 +10,7 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from ap_invoice.api import auth as auth_router
@@ -68,6 +69,22 @@ def _envelope(
 async def api_error_handler(request: Request, exc: ApiError) -> JSONResponse:
     """Standard envelope for expected errors."""
     return _envelope(request, exc.code, exc.message, exc.http_status, exc.details)
+
+
+@app.exception_handler(HTTPException)
+async def http_error_handler(request: Request, exc: HTTPException) -> JSONResponse:
+    """Auth errors (raised as HTTPException by the auth dependencies)
+    use the standard envelope too (API.md §6): the deps carry
+    ``detail={"code", "message"}``. Any other HTTPException (e.g. a
+    422 validation error, whose detail is a list) keeps FastAPI's
+    default ``{"detail": ...}`` shape untouched.
+    """
+    detail = exc.detail
+    if isinstance(detail, dict) and "code" in detail and "message" in detail:
+        return _envelope(
+            request, str(detail["code"]), str(detail["message"]), exc.status_code, {}
+        )
+    return JSONResponse(status_code=exc.status_code, content={"detail": detail})
 
 
 @app.exception_handler(Exception)
