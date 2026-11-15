@@ -270,6 +270,53 @@ def test_real_rapidocr_on_rendered_scan(monkeypatch: pytest.MonkeyPatch, tmp_pat
     assert ext.lines[0].qty == 29
 
 
+def test_real_tesseract_on_rendered_scan(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Real Tesseract engine, real scan: generated PDF -> image-only PDF.
+
+    The lightest local OCR path (system binary, no model download).
+    Same generated case as the RapidOCR test so the two engines are
+    comparable; vendor is compared space-insensitively for the same
+    OCR spacing-loss reason.
+    """
+    import shutil
+
+    if shutil.which("tesseract") is None:
+        pytest.skip("tesseract binary not installed")
+    from eval.generator import generate_dataset
+
+    dataset = tmp_path / "ds"
+    generate_dataset(dataset, total=1, seed=7)
+    import json
+
+    case = json.loads((dataset / "labels.json").read_text())["cases"][0]
+    scanned = tmp_path / "scanned.pdf"
+    _make_image_only_pdf(dataset / case["file"], scanned)
+    monkeypatch.setattr("ap_invoice.config.settings.ocr_engine", "tesseract")
+    ext = extract_invoice_pdf(scanned)
+    assert ext.method == "ocr"
+    assert ext.vendor_name.replace(" ", "") == case["vendor"]["name"].replace(" ", "")
+    assert ext.invoice_number == case["invoice_number"]
+    assert ext.total is not None and ext.total > 0
+    assert len(ext.lines) == 1
+    assert ext.lines[0].sku == "KBD-WL"
+    assert ext.lines[0].qty == 29
+
+
+def test_tesseract_words_to_text_groups_lines() -> None:
+    """Word boxes cluster into lines by vertical centre, left to right
+    within a line; a word far below the line starts a new line."""
+    from ap_invoice.extraction.ocr import _tesseract_words_to_text
+
+    words = [
+        {"text": "Total:", "x0": 10.0, "y0": 100.0, "x1": 60.0, "y1": 112.0},
+        {"text": "11800.00", "x0": 70.0, "y0": 101.0, "x1": 130.0, "y1": 113.0},
+        {"text": "Vendor:", "x0": 10.0, "y0": 50.0, "x1": 60.0, "y1": 62.0},
+        {"text": "Alpha", "x0": 70.0, "y0": 51.0, "x1": 110.0, "y1": 63.0},
+    ]
+    assert _tesseract_words_to_text(words) == "Vendor: Alpha\nTotal: 11800.00"
+    assert _tesseract_words_to_text([]) == ""
+
+
 def test_join_split_rows_merges_bare_sku_with_pipe_continuation() -> None:
     """OCR splits a row's first cell onto its own line; the rest of the
     row carries the pipes. The pair is re-joined before parsing."""

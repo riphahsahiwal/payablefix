@@ -7,6 +7,14 @@
 # The OCR extra is deliberately NOT installed here; a future OCR
 # worker (ADR-005) gets its own image on a >=1 GB host.
 #
+# NOTE (2026-11-15 comparison): Tesseract measured 148 MB peak RSS on
+# the same scans and matches or beats RapidOCR on accuracy, so an
+# OCR-enabled image becomes plausible on the 512 MB free tier: add
+# `apt-get install -y tesseract-ocr` here and set OCR_ENGINE=tesseract.
+# That change is NOT made yet — it needs a hosted smoke test first
+# (see docs/ocr-comparison.md), and the Dockerfile is still not
+# build-verified on this VM (no Docker daemon).
+#
 # Build from the repo root:
 #   docker build -f apps/api/Dockerfile -t ap-invoice-api .
 # Run (local dev values only — production values come from the host):

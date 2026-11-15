@@ -10,6 +10,13 @@ Engines (``OCR_ENGINE``):
 - ``rapidocr`` (default): RapidOCR — the PP-OCR models run locally via
   ONNX Runtime. Light, no PaddlePaddle needed. Verified working
   2026-11-15 on this VM.
+- ``tesseract``: Tesseract 5 (LSTM) via the system ``tesseract`` binary
+  (``tesseract-ocr`` package, no Python dependency). Measured 2026-11-15
+  on the same 9 frozen scans as RapidOCR: lines 16/16 vs 15/16, fields
+  27/36 both, ~2.6 s/page vs ~10.2 s/page, peak RSS 148 MB vs 652-693 MB.
+  The lightest engine and the only one that fits the Render free tier
+  (512 MB) alongside the API worker — but like RapidOCR it is only
+  verified on synthetic scans, never on diverse real-world documents.
 - ``paddleocr``: the real PaddleOCR package (PP-OCRv5 via PaddleX).
   Installed but NOT runnable on this VM: PaddlePaddle 3.3.1 fails at
   inference with ``NotImplementedError ... onednn ... PIR`` (tried
@@ -94,6 +101,86 @@ def _rapidocr_pages(path: Path) -> tuple[list[str], list[list[dict[str, Any]]]]:
             pages.append("\n".join(texts))
             words_by_page.append(words)
         return pages, words_by_page
+
+
+def _tesseract_words_to_text(words: list[dict[str, Any]]) -> str:
+    """Rebuild page text from Tesseract word boxes.
+
+    Words are clustered into lines by vertical centre (15 px at 200 DPI
+    separates lines) and ordered left-to-right within a line.
+    """
+    if not words:
+        return ""
+    ordered = sorted(words, key=lambda w: (w["y0"], w["x0"]))
+    lines: list[list[dict[str, Any]]] = []
+    for word in ordered:
+        y_center = (word["y0"] + word["y1"]) / 2
+        if lines:
+            last = lines[-1]
+            last_y = sum((w["y0"] + w["y1"]) / 2 for w in last) / len(last)
+            if abs(y_center - last_y) < 15:
+                last.append(word)
+                continue
+        lines.append([word])
+    return "\n".join(
+        " ".join(w["text"] for w in sorted(line, key=lambda w: w["x0"]))
+        for line in lines
+    )
+
+
+def _tesseract_pages(path: Path) -> tuple[list[str], list[list[dict[str, Any]]]]:
+    """Run Tesseract (system binary) over a PDF/image.
+
+    ``tesseract <png> stdout --psm 6 tsv`` yields word boxes with a
+    0-100 confidence; boxes are converted to the same per-word dict
+    shape RapidOCR returns, so parsing and confidence capping are
+    identical across engines. Raises ExtractionError when the binary
+    is missing.
+    """
+    import csv
+    import io
+    import shutil
+    import subprocess
+    import tempfile
+
+    if shutil.which("tesseract") is None:
+        raise ExtractionError(
+            "OCR engine 'tesseract' is configured but the tesseract "
+            "binary is not installed (apt install tesseract-ocr)"
+        )
+    texts: list[str] = []
+    words_by_page: list[list[dict[str, Any]]] = []
+    with tempfile.TemporaryDirectory(prefix="ap-tess-") as tmp:
+        for image in _render_page_images(path, Path(tmp)):
+            proc = subprocess.run(
+                ["tesseract", str(image), "stdout", "--psm", "6", "tsv"],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            words: list[dict[str, Any]] = []
+            reader = csv.DictReader(io.StringIO(proc.stdout), delimiter="\t")
+            for row in reader:
+                text = (row.get("text") or "").strip()
+                if not text or int(row.get("level", "0")) != 5:
+                    continue
+                try:
+                    conf = float(row["conf"]) / 100.0
+                except (KeyError, ValueError):
+                    conf = 0.0
+                words.append(
+                    {
+                        "text": _normalize_ocr_text(text),
+                        "x0": float(row["left"]),
+                        "y0": float(row["top"]),
+                        "x1": float(row["left"]) + float(row["width"]),
+                        "y1": float(row["top"]) + float(row["height"]),
+                        "score": max(0.0, min(1.0, conf)),
+                    }
+                )
+            words_by_page.append(words)
+            texts.append(_tesseract_words_to_text(words))
+    return texts, words_by_page
 
 
 def _normalize_ocr_text(text: str) -> str:
@@ -270,12 +357,14 @@ def ocr_pages(path: Path | str) -> tuple[list[str], list[list[dict[str, Any]]]]:
     if engine in ("", "text_layer", "none"):
         raise ExtractionError(
             "no readable text in document and OCR is not enabled "
-            "(set OCR_ENGINE=rapidocr)"
+            "(set OCR_ENGINE=rapidocr or OCR_ENGINE=tesseract)"
         )
     if engine == "paddleocr":
         return _paddleocr_pages(Path(path))
     if engine == "rapidocr":
         return _rapidocr_pages(Path(path))
+    if engine == "tesseract":
+        return _tesseract_pages(Path(path))
     raise ExtractionError(f"OCR engine '{engine}' is not supported")
 
 
