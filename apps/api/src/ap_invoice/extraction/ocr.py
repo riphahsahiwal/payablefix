@@ -306,7 +306,12 @@ def _paddleocr_pages(path: Path) -> tuple[list[str], list[list[dict[str, Any]]]]
     ExtractionError when the ``paddleocr`` package is not installed.
     """
     try:
-        from paddleocr import PaddleOCR  # type: ignore[import-untyped]
+        # Bare ignore on purpose: paddleocr is an optional, lazily
+        # imported engine — absent from the lock-managed venv (error
+        # import-not-found) but present-but-untyped when installed for
+        # OCR comparisons (error import-untyped). Either code alone
+        # fails lint in the other environment.
+        from paddleocr import PaddleOCR  # type: ignore
     except ImportError as exc:
         raise ExtractionError(
             "OCR engine 'paddleocr' is configured but the paddleocr "
