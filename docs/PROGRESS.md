@@ -3,6 +3,33 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-16 ~02:00 PKT — STAGE 1 COMPLETE: private GitHub repo `payablefix` created and pushed (verified)
+
+**Done:** repo `riphahsahiwal/payablefix` created PRIVATE
+(`https://github.com/riphahsahiwal/payablefix`); all 41 local
+commits pushed to `main`; remote HEAD = local HEAD
+`c28aaf1`. The CI workflow file (`.github/workflows/ci.yml`)
+is on the remote — the push initially failed because the `gh`
+OAuth token lacked the `workflow` scope; the founder
+authorized the scope himself in the browser (device code
++ password confirmation, success page shown), after which the
+push succeeded.
+
+**Independently verified:** fresh clone from GitHub — HEAD
+matches, 41 commits, 541 files; secret scan of the CLONED
+tree clean (0 Supabase tokens, 0 long JWTs); repo visibility
+PRIVATE confirmed via API; workflow file present on remote.
+
+**Cost:** $0 (GitHub private repos are free; no payment method
+involved). **Failures/limitations:** one — the `workflow`
+scope gap, resolved by the founder's click; no code or history
+was changed to work around it. **Remaining:** Stage 2 (Render
+Free API + Netlify Free web) — browser work started for the
+Render blueprint; the two dashboard secrets (app-role
+DATABASE_URL, service-role key) are founder-pasted; Stage 3
+waits on the two pilot emails; PAT revocation still owed by
+the founder; pilot NOT open.
+
 ## 2026-11-16 ~01:45 PKT — Pre-push audit PASS; free-tier deployment preparation complete (nothing created or pushed)
 
 At the founder's order, the project was prepared for a free-tier

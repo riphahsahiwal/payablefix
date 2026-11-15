@@ -72,28 +72,26 @@
 | F11 Dashboard | in progress | Frontend agent | Phase 2 |
 
 ## Currently active task
-**Free-tier deployment preparation — COMPLETE 2026-11-16 ~01:45
-PKT; waiting on founder approval to create the repo and push.**
-Pre-push audit **PASS** (`docs/pre-push-audit-report-2026-11-16.md`):
-40 commits, 540 files, no secrets anywhere in history or tree
-(0 PAT/secret-key values, 0 long JWTs, 0 private keys); the only
-password in the repo is the local-dev `demo1234`, never created
-on hosted. Vendor verification against the vendors' own pages:
-Netlify Free ($0 forever, commercial use allowed, cannot incur
-costs), Render Free (no card, suspends instead of billing),
-Supabase Free ($0, no backups, pauses after 1 week idle). Domain
-strategy set (provider subdomains, no purchase). **Next, in
-order:** founder approves repo creation + push (`payablefix`,
-private); pilot emails + PAT revocation; Render approval;
-Netlify approval; RTO/RPO + backup decision; screen-reader
-walkthrough. Each external step executes only on its own
-explicit approval. OCR stays text-layer only, ERP stays mock,
-all tests/gates/audit integrity/human approval preserved. The
-pilot opens only after the hosted login, the six-point auth
-checklist, isolation, upload, exception workflow, approval
-controls, audit verification, and backup procedure all pass.
-Interviews for Phase 0 remain the open M0 item, after the
-pilot.
+**$0 pilot launch — STAGE 1 COMPLETE 2026-11-16 ~02:00 PKT.**
+Private repo `riphahsahiwal/payablefix` created and all 41
+commits pushed to `main`, independently verified (fresh clone:
+HEAD matches, 41 commits, 541 files, secret scan clean,
+visibility PRIVATE, workflow file present). The push needed
+one founder click: the `gh` OAuth token lacked the `workflow`
+scope, and he authorized it in the browser himself. **STAGE 2
+in progress:** Render Free API (browser applying the
+`render.yaml` blueprint; the two dashboard secrets are
+founder-pasted) then Netlify Free web. **STAGE 3 waits on the
+founder:** the two pilot emails + PAT revocation. RTO/RPO +
+backup decision and the screen-reader walkthrough still open.
+OCR stays text-layer only, ERP stays mock, all tests/gates/
+audit integrity/human approval preserved. The pilot opens only
+after the hosted login, the six-point auth checklist,
+isolation, upload, exception workflow, approval controls,
+audit verification, and backup procedure all pass — and only
+on the founder's explicit approval of the final smoke-test
+results. Interviews for Phase 0 remain the open M0 item,
+after the pilot.
 
 ## Blockers & dependencies
 - Access to 1-3 real design partners/accountant (not yet confirmed).
