@@ -72,15 +72,18 @@
 | F11 Dashboard | in progress | Frontend agent | Phase 2 |
 
 ## Currently active task
-Phase 2 production-readiness work complete 2026-11-15 (priorities
-1–5: RLS app role + FORCE RLS, Supabase Auth, Docker build verified,
-pilot ops + accessibility, OCR safety — see
-`docs/PROGRESS.md` latest entry and `docs/phase2-report-2026-11-15.md`).
-Final validation re-run pending, then the report goes to the
-founder. **Awaiting founder decisions** — pilot user list +
-approval limits, RTO/RPO targets, deploy approval, real documents
-for the OCR eval set, the `render.yaml` APP_ENV fix, a live
-Supabase project + keys, web login wiring to Supabase Auth.
+Phase 2 production-readiness work COMPLETE 2026-11-15 ~15:55 PKT
+(priorities 1–5 + final validation; report
+`docs/phase2-report-2026-11-15.md` written). Final validation:
+lint exit 0; API 218 passed / 1 skipped; web 30 passed; eval v1
+all gates pass; eval-rw under Tesseract: FAA 0.0, overbilling
+recall 0.75, `reason_checks_pass` gate FAILED (1 false-positive
+TAX_MISMATCH + 2 vendor misreads — safe direction, gate not
+loosened, OCR stays not production-ready); E2E 20 passed;
+`pnpm build` exit 0. **Awaiting founder decisions** — pilot user
+list + approval limits, RTO/RPO targets, deploy approval, real
+documents for the OCR eval set, the `render.yaml` APP_ENV fix, a
+live Supabase project + keys, web login wiring to Supabase Auth.
 Closed in Phase 2: RLS app-role + FORCE RLS (was a founder
 decision), Supabase Auth vs JWT stub (Supabase Auth implemented),
 manual accessibility pass (done, 2 findings fixed). Nothing
@@ -124,7 +127,7 @@ the open M0 item). Living progress: [docs/PROGRESS.md](docs/PROGRESS.md).
 | Over-claiming accuracy | Low | High | Publish dataset, splits, failure cases |
 
 ## Recently completed
-- 2026-11-15: Phase 2 production-readiness work complete (P1–P5): RLS app role + FORCE RLS with the `auth.uid()` empty-claims fix; Supabase Auth (HS256 + JWKS) with the stub refused in hosted envs; Docker image build-verified via buildah with one real bug fixed (container storage path); pilot env validator, users template, scheduled backup + restore verification, accessibility review (2 findings fixed), observability review; OCR safety (text-layer pilot default, fail-safe probe 0 false auto-approvals, real-document eval harness). Commits `a46f62f`–`6da5678` + P5 commits pending. Full numbers in `docs/phase2-report-2026-11-15.md` (pending final validation).
+- 2026-11-15: Phase 2 production-readiness work complete (P1–P5) + final validation: RLS app role + FORCE RLS with the `auth.uid()` empty-claims fix; Supabase Auth (HS256 + JWKS) with the stub refused in hosted envs; Docker image build-verified via buildah with one real bug fixed (container storage path); pilot env validator, users template, scheduled backup + restore verification, accessibility review (2 findings fixed), observability review; OCR safety (text-layer pilot default, fail-safe probe 0 false auto-approvals, real-document eval harness). Final validation: lint 0; API 218 passed / 1 skipped; web 30; eval v1 all gates pass; eval-rw Tesseract FAA 0.0, overbilling recall 0.75, reason gate FAILED (documented, not loosened); E2E 20 passed; `pnpm build` 0. Commits `a46f62f`–`f6573ad`. Full numbers in `docs/phase2-report-2026-11-15.md`.
 - 2026-11-14: MVP development started. Database blocker resolved: local PostgreSQL 16.15 installed via apt, verified live at 127.0.0.1:5432 with `ap_invoice_dev` / `ap_invoice_test` (Docker daemon still blocked, no paid service used). Implementation contract written ([docs/implementation-contract.md](docs/implementation-contract.md)); API deps added (psycopg, PyJWT, pdfplumber, PyMuPDF, langgraph, langchain-core, mcp, reportlab, hypothesis) and web deps added (@tanstack/react-query, lucide-react); four specialist agents dispatched in parallel (Backend/Database, Document AI, Frontend, AI/MCP) with exclusive file ownership. Progress tracked in [docs/PROGRESS.md](docs/PROGRESS.md).
 - 2026-11-14: Agent bootstrap run (AGENT_BOOTSTRAP.md): 14/14 project skills installed and verified; repo scaffolded (FastAPI health endpoint + Decimal money helpers, 5 pytest tests passing; Next.js scaffold, 1 Vitest test passing, build passes, `make ci` green); v1 core-schema migration written (19 tables, RLS in-migration, syntax-validated, not yet applied — local Supabase blocked on Docker daemon); seven engineering-agent role briefs written to `docs/agents/`; full report in `docs/agent-setup-report.md`.
 - 2026-11-14: Project selected; documentation set drafted.

@@ -3,6 +3,46 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-15 ~15:55 PKT — Phase 2 final validation complete; report written
+
+**Final validation on the final tree (commits through `f6573ad`):**
+
+- `make lint` exit 0 (ruff + mypy + eslint + prettier).
+- API tests: **218 passed, 1 skipped** (282s, log
+  `final-test-api.log`; the 1 skip is the real-PaddleOCR test,
+  engine broken on this VM). 219 collected: +2 new P5 tests vs P2,
+  and one real-engine OCR test that was skipped at P2 now passes
+  (rapidocr/tesseract).
+- Web tests: **30 passed** (`final-test-web.log`).
+- `make eval` (v1, 200 cases): all gates pass — field F1 1.0,
+  line accuracy 1.0, duplicate recall 1.0, overbilling recall 1.0,
+  false auto-approval 0.0 (`final-eval.log`).
+- `make eval-rw` under Tesseract 5.3.4 (98 cases): false
+  auto-approval **0.0**, overbilling recall **0.75**, line accuracy
+  1.0 — but the `reason_checks_pass` gate **FAILED** (1 clean scan
+  falsely flagged TAX_MISMATCH + 2 vendor misreads; all false
+  positives, safe direction). Gate NOT loosened; OCR stays not
+  production-ready; pilot stays text-layer
+  (`p5-eval-rw-tesseract2.log`, `eval/reports/rw/2026-11-15.json`).
+- Playwright E2E: **20 passed (1 setup + 19 browser), 0 failed**
+  (`final-e2e2.log`). The first attempt failed 2/20 because
+  `pnpm build` had been run while `next dev` was serving, which
+  corrupted the dev server's `.next` cache (all `/_next/static/*`
+  404, no client JS at all). Root-caused with a browser probe,
+  fixed by killing the servers, removing `.next`, and letting
+  `make e2e` start its own servers; recorded in AGENTS.md.
+- `pnpm build` exit 0 (`final-build.log`).
+- VM replacement at ~15:09 PKT killed the first Tesseract eval-rw
+  run and the in-flight API suite; Postgres/Tesseract reinstalled
+  from the local apt cache, cluster + data intact, servers
+  restarted, runs repeated — nothing lost.
+
+Phase 2 report: `docs/phase2-report-2026-11-15.md`. Phase 2 is
+COMPLETE as technical work; the pilot now waits on founder
+decisions (deploy approval, live Supabase project + keys, pilot
+users/limits, RTO/RPO, OCR host, real documents for the OCR eval,
+`render.yaml` APP_ENV fix, web login wiring to Supabase Auth).
+
 ## 2026-11-15 ~14:30 PKT — Phase 2 production-readiness work complete (priorities 1–5), final validation pending
 
 Founder order 2026-11-15 11:16 PKT: close the remaining technical

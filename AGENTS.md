@@ -60,6 +60,7 @@ See [RULES.md](RULES.md). Python `snake_case`, TS `camelCase`, components `Pasca
 - **API login rate limit: 5 logins per 60s per IP.** E2E logs in once per role in `auth.setup.ts` and reuses storageState; never add per-test UI logins or extra API logins in debug scripts right before a run — a 429 fails setup.
 - **VM restarts wipe `/var/lib/postgresql`.** The project Postgres cluster lives at `.pgdata/` in the repo root; run `scripts/db-start.sh` first whenever the DB seems down.
 - **`/tmp` is a 512M tmpfs.** Set `TMPDIR` under the project (e.g. `_bootstrap-logs/tmp`) for Playwright/pytest runs.
+- **NEVER run `pnpm build` while `next dev` is serving from the same directory (2026-11-15 lesson).** The production build replaces `.next` and the running dev server then 404s every `/_next/static/*` asset (`main-app.js`, `layout.js`, …), so pages render SSR HTML only: no hydration, no form submits, no client fetches. Symptom: login page renders but Sign in does nothing (URL gains a bare `?`), dashboard renders an empty `<main>`, and the API log shows ZERO login POSTs. The first final-validation E2E run failed 2/20 this way. Fix: kill servers by port, `rm -rf apps/web/.next`, let `make e2e` start its own servers via the Playwright webServer command — the same run then went 20/20. Always build with the dev server stopped, or after the E2E run, never before it.
 
 ## Don't
 - Don't add dependencies without justification (see RULES §4).
