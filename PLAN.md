@@ -73,34 +73,26 @@
 
 ## Currently active task
 **$0 pilot launch — STAGE 1 COMPLETE 2026-11-16 ~02:00 PKT.**
-Private repo `riphahsahiwal/payablefix` created and all 42
-commits pushed to `main` (HEAD `010bde2`, then the Netlify
-fix `4833c42`), independently verified. **STAGE 2 in
-progress:** Render API service `ap-invoice-api` created on
-Free (real URL `https://ap-invoice-api-ngrg.onrender.com`;
-first deploy failed as expected — the two dashboard secrets
-are founder-pasted) — **BLOCKED on a founder decision: the
-workspace's free hours are 628.48/750 for November (shared
-with the 4 Elarigent services; ~a day left) and a card
-(MasterCard ending 0412, pre-existing) is on file, so the
-no-billing guarantee does not hold for this workspace;
-options are a separate free workspace (recommended), suspend
-Elarigent, or leave as is.** The founder chose a separate
-workspace (2026-11-16 ~02:26); the new free "PayableFix"
-workspace exists (0/750 hours, no card on file, $0.00) —
-**but Render demands a card for identity verification
-before ANY service can be created in it (Blueprint and manual
-paths both hit the "Add Card" dialog; temporary $1
-authorization, "You won't be charged"; no card entered, no
-service created). BLOCKED on his decision: he adds a card
-himself in the new workspace, or the API stays in the old
-workspace.** Netlify web site `payablefix`
-created on Free ($0, 285/300 credits, no card, env vars
-unset); the first deploy 404'd because the Next.js Runtime
-did not engage for this monorepo — fixed by pinning
-`@netlify/plugin-nextjs` 5.16.7 explicitly (commit
-`4833c42`); redeploy verification running. **STAGE 3 waits
-on the founder:** the two pilot emails + PAT revocation.
+Private repo `riphahsahiwal/payablefix` created and all commits
+pushed to `main`. **STAGE 2 (Render) DONE except secrets:**
+the API now runs in its OWN free workspace "PayableFix" —
+service `ap-invoice-api` (`srv-dbt2bqff3r2c73bnqv5g`), URL
+`https://ap-invoice-api-lwvy.onrender.com`, Free, Oregon,
+Auto-Deploy Off, `/health`; 8 non-secret env vars set; card
+on file (founder-added for Render's identity verification);
+0/750 free hours, $0.00 billed/projected. First deploy
+failed as expected (missing service-role key) — the app
+fail-closes at startup. **Next, founder:** paste
+`DATABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` in the NEW
+service's dashboard, then redeploy; verify `/health` → 200.
+The OLD `-ngrg` service in "My Workspace" is superseded
+(failed, not running, untouched) — the founder decides its
+fate. **STAGE 2 (Netlify) DONE:** site `payablefix`
+(`https://payablefix.netlify.app`), Free, 270/300 credits,
+renders the real login page, left Private; the three
+`NEXT_PUBLIC_*` vars (incl. the new `-lwvy` API URL) are
+founder-added. **STAGE 3 waits on the founder:** the two
+pilot emails + PAT revocation.
 RTO/RPO + backup decision and the screen-reader walkthrough
 still open. OCR stays text-layer only, ERP stays mock, all
 tests/gates/ audit integrity/human approval preserved. The

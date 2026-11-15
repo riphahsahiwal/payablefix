@@ -3,6 +3,38 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-16 ~02:40 PKT — STAGE 2 (Render, new workspace): API service CREATED in the PayableFix workspace; first deploy failed as expected
+
+**Done:** After the founder added a card himself in the
+PayableFix workspace (he clicked "Deploy web service" on the
+already-configured form himself), the service was created:
+**`ap-invoice-api`**, ID `srv-dbt2bqff3r2c73bnqv5g`, URL
+**`https://ap-invoice-api-lwvy.onrender.com`** (Render
+assigned a different suffix this time — `-lwvy`, not the old
+service's `-ngrg`), plan **Free** ("Docker Free"; workspace
+plan Hobby), repo `riphahsahiwal/payablefix` main, Docker,
+`apps/api/Dockerfile`, Oregon, Auto-Deploy Off, `/health` —
+all verified on the Settings page. The 8 non-secret env vars
+are confirmed set; `DATABASE_URL`,
+`SUPABASE_SERVICE_ROLE_KEY` and `CORS_ORIGINS` are not
+present. Billing: card on file (founder-added), Free
+Instance Hours **0 / 750**, unbilled $0.00, projected
+November $0.00. The old workspace was not touched.
+
+**First deploy FAILED (45.5s, commit `7545cfe`), as
+expected:** the app raised a Settings validation error at
+startup — "SUPABASE_SERVICE_ROLE_KEY is required when
+STORAGE_BACKEND=supabase" — and exited before the health
+check. This is the designed fail-closed behaviour, not a
+bug. **Next:** the founder pastes `DATABASE_URL` +
+`SUPABASE_SERVICE_ROLE_KEY` in the new service's dashboard,
+then a redeploy; verify `GET /health` → 200. Docs corrected
+to the `-lwvy` URL (`docs/pilot-env-values.md`,
+`docs/zero-budget-launch-plan.md` §9). The old `-ngrg`
+service still exists in "My Workspace" (failed, not
+running); it is superseded, not deleted — the founder
+decides what to do with it.
+
 ## 2026-11-16 ~02:30 PKT — STAGE 2 (Render workspace): new "PayableFix" workspace created — but Render demands a card to create ANY service; BLOCKED on a founder decision
 
 **Done:** New workspace **`PayableFix`** created on the Hobby

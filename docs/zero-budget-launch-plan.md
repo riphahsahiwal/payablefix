@@ -491,10 +491,12 @@ the providers' free subdomains:
 - **Web:** `https://<site>.netlify.app` — site name chosen at
   creation; try `payablefix` first, fall back to
   `payablefix-pilot` if taken. Free SSL is included.
-- **API:** `https://ap-invoice-api-ngrg.onrender.com` (the Render
+- **API:** `https://ap-invoice-api-lwvy.onrender.com` (the Render
   service name from `render.yaml` is `ap-invoice-api`, but Render
-  assigned the `-ngrg` suffix — the URL in the dashboard is the
-  real one; use it for `NEXT_PUBLIC_API_BASE_URL`).
+  assigned a random suffix — the first service in the old
+  workspace got `-ngrg`, this one in the new PayableFix
+  workspace got `-lwvy`. The URL in the dashboard is the real
+  one; use it for `NEXT_PUBLIC_API_BASE_URL`).
 - **Database/Auth/Storage:**
   `https://aizmwpvdherbyuznpzur.supabase.co` (already live).
 
