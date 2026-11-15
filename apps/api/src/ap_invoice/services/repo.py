@@ -196,13 +196,65 @@ def find_duplicate_candidates(
         return [dict(r) for r in cur.fetchall()]
 
 
-def get_invoice_with_lines(
-    conn: psycopg.Connection[Any], tenant_id: UUID, invoice_id: UUID
-) -> dict[str, Any] | None:
-    """Invoice row plus its lines, or None."""
+def get_prior_invoiced_qty(
+    conn: psycopg.Connection[Any],
+    tenant_id: UUID,
+    po_id: UUID,
+    po_number: str,
+    exclude_invoice_id: UUID,
+) -> dict[str, Decimal]:
+    """Quantities already invoiced against each PO line, by PO line id.
+
+    Sums the (signed) line quantities of every other invoice of this
+    tenant whose latest extraction names this PO — credit-note lines
+    count negative, so a credit returns quantity. Rejected and failed
+    invoices do not consume quantity; every other status does (an open
+    exception may yet be approved, so its quantity stays reserved
+    until it is rejected, after which a re-match releases it).
+    """
+    from decimal import Decimal
+
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT * FROM public.invoices WHERE tenant_id = %s AND id = %s",
+            "SELECT pl.id AS po_line_id, COALESCE(SUM(il.qty), 0) AS invoiced_qty"
+            " FROM public.invoices i"
+            " JOIN LATERAL ("
+            "  SELECT raw_output FROM public.extraction_runs er"
+            "  WHERE er.tenant_id = i.tenant_id AND er.invoice_id = i.id"
+            "  ORDER BY er.created_at DESC LIMIT 1"
+            " ) er ON true"
+            " JOIN public.invoice_lines il"
+            "  ON il.tenant_id = i.tenant_id AND il.invoice_id = i.id"
+            " JOIN public.po_lines pl"
+            "  ON pl.tenant_id = i.tenant_id AND pl.po_id = %s AND pl.sku = il.sku"
+            " WHERE i.tenant_id = %s AND i.id <> %s"
+            "  AND i.status NOT IN ('rejected', 'failed')"
+            "  AND er.raw_output ->> 'po_number' = %s"
+            " GROUP BY pl.id",
+            (po_id, tenant_id, exclude_invoice_id, po_number),
+        )
+        return {
+            str(row["po_line_id"]): Decimal(str(row["invoiced_qty"]))
+            for row in cur.fetchall()
+        }
+
+
+def get_invoice_with_lines(
+    conn: psycopg.Connection[Any],
+    tenant_id: UUID,
+    invoice_id: UUID,
+    for_update: bool = False,
+) -> dict[str, Any] | None:
+    """Invoice row plus its lines, or None.
+
+    ``for_update`` locks the invoice row for the transaction, so two
+    concurrent operations on the same invoice (e.g. two ERP posts)
+    serialize instead of both reading the pre-post status.
+    """
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM public.invoices WHERE tenant_id = %s AND id = %s"
+            + (" FOR UPDATE" if for_update else ""),
             (tenant_id, invoice_id),
         )
         inv = cur.fetchone()

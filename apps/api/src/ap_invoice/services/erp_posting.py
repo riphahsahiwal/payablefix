@@ -31,8 +31,14 @@ def post_invoice(
     invoice_id: UUID,
     idempotency_key: str,
 ) -> dict[str, Any]:
-    """Post an approved invoice as a draft to the ERP adapter."""
-    invoice = repo.get_invoice_with_lines(conn, tenant_id, invoice_id)
+    """Post an approved invoice as a draft to the ERP adapter.
+
+    The invoice row is locked for the transaction, so two concurrent
+    posts on the same invoice serialize: the second sees the posted
+    status (or the first post's idempotency row) instead of posting
+    a second draft.
+    """
+    invoice = repo.get_invoice_with_lines(conn, tenant_id, invoice_id, for_update=True)
     if invoice is None:
         raise PostingError("NOT_FOUND", "Invoice not found.", status=404)
     with conn.cursor() as cur:
@@ -56,6 +62,23 @@ def post_invoice(
             "replayed": True,
         }
     if invoice["status"] != "approved":
+        # Re-check for a posting first: a concurrent post with this key
+        # may have completed since the pre-check above, in which case
+        # this is a replay, not a conflict.
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT response FROM public.erp_postings"
+                " WHERE tenant_id = %s AND idempotency_key = %s",
+                (tenant_id, idempotency_key),
+            )
+            completed = cur.fetchone()
+        if completed is not None:
+            return {
+                "invoice_id": str(invoice_id),
+                "status": "posted",
+                "draft_id": (completed["response"] or {}).get("draft_id"),
+                "replayed": True,
+            }
         raise PostingError(
             "CONFLICT",
             f"Only approved invoices can be posted (current: {invoice['status']}).",
@@ -68,6 +91,15 @@ def post_invoice(
         idempotency_key,
         invoice["invoice_number"],
     )
+    if result.get("replayed"):
+        # A concurrent post with this key already posted (and audited)
+        # the invoice; return its draft without a second audit event.
+        return {
+            "invoice_id": str(invoice_id),
+            "status": "posted",
+            "draft_id": result.get("draft_id"),
+            "replayed": True,
+        }
     with conn.cursor() as cur:
         cur.execute(
             "UPDATE public.invoices SET status = 'posted', updated_at = now()"

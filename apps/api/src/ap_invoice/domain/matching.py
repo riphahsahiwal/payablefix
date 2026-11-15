@@ -20,7 +20,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-ENGINE_VERSION = "0.3.0"
+ENGINE_VERSION = "0.4.0"
 RULES_VERSION = "2026.11.1"
 
 REASON_DUPLICATE = "DUPLICATE_INVOICE"
@@ -193,9 +193,24 @@ def match_invoice(
     contract_prices: list[ContractPriceInput],
     duplicate_candidates: list[dict[str, object]],
     tolerances: Tolerances,
+    prior_invoiced: dict[str, Decimal] | None = None,
 ) -> MatchResult:
-    """Run the four-leg match. Returns findings; empty means clear."""
+    """Run the four-leg match. Returns findings; empty means clear.
+
+    ``prior_invoiced`` maps PO line id → quantity already invoiced
+    against that line by other invoices of the same tenant (the
+    service layer supplies it; the eval harness leaves it empty).
+    The GRN check is cumulative: this invoice's quantity plus the
+    prior invoiced quantity must not exceed what was received, so
+    several invoices cannot together overbill the same PO line.
+    Prior invoices in any non-terminal state count (matched, approved,
+    posted, and open exceptions — the conservative choice: an open
+    exception may yet be approved, so its quantity is reserved until
+    it is rejected, after which a re-match releases it). Rejected and
+    failed invoices do not consume quantity.
+    """
     findings: list[Finding] = []
+    prior = prior_invoiced or {}
 
     if duplicate_candidates:
         findings.append(
@@ -258,6 +273,7 @@ def match_invoice(
             po_lines_by_sku,
             po_lines_by_no,
             received,
+            prior,
             contract_prices,
             tolerances,
             findings,
@@ -293,6 +309,7 @@ def _check_line(
     by_sku: dict[str, POLineInput],
     by_no: dict[int, POLineInput],
     received: dict[str, Decimal],
+    prior_invoiced: dict[str, Decimal],
     contract_prices: list[ContractPriceInput],
     tolerances: Tolerances,
     findings: list[Finding],
@@ -306,7 +323,11 @@ def _check_line(
 
     if line.qty is not None and po_line is not None and po_line.id is not None:
         qty_received = received.get(str(po_line.id), Decimal(0))
-        if not _within(abs(line.qty), qty_received, tolerances.qty_tolerance_pct):
+        # Cumulative check: this invoice plus everything already
+        # invoiced against the PO line must not exceed receipts.
+        prior_qty = prior_invoiced.get(str(po_line.id), Decimal(0))
+        cumulative_qty = prior_qty + abs(line.qty)
+        if not _within(cumulative_qty, qty_received, tolerances.qty_tolerance_pct):
             findings.append(
                 _finding(
                     REASON_QTY_EXCEEDS_GRN,
@@ -315,9 +336,11 @@ def _check_line(
                         "sku": line.sku,
                         "invoice_qty": str(line.qty),
                         "qty_received": str(qty_received),
+                        "prior_invoiced_qty": str(prior_qty),
+                        "cumulative_qty": str(cumulative_qty),
                         "po_number": po.po_number if po else None,
                     },
-                    variance=abs(line.qty) - qty_received,
+                    variance=cumulative_qty - qty_received,
                 )
             )
 

@@ -23,7 +23,7 @@ from ap_invoice.config import settings
 from ap_invoice.db import get_conn, set_rls_context
 from ap_invoice.services import erp_posting, repo
 from ap_invoice.services import invoices as invoice_service
-from ap_invoice.services.invoices import DuplicateFileError, UploadError
+from ap_invoice.services.invoices import CorrectionError, DuplicateFileError, UploadError
 
 router = APIRouter(prefix="/invoices", tags=["invoices"])
 
@@ -183,11 +183,14 @@ def patch_fields(
 ) -> dict[str, object]:
     """Correct extracted fields; re-runs the match."""
     fields = body.model_dump(exclude_unset=True)
-    with get_conn() as conn:
-        set_rls_context(conn, ctx.user.id)
-        detail = invoice_service.patch_invoice_fields(
-            conn, ctx.tenant_id, ctx.user.id, invoice_id, fields
-        )
+    try:
+        with get_conn() as conn:
+            set_rls_context(conn, ctx.user.id)
+            detail = invoice_service.patch_invoice_fields(
+                conn, ctx.tenant_id, ctx.user.id, invoice_id, fields
+            )
+    except CorrectionError as exc:
+        raise ApiError(exc.code, exc.message, exc.status) from exc
     if detail is None:
         raise ApiError("NOT_FOUND", "Invoice not found.", 404)
     return detail

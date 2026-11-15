@@ -24,6 +24,12 @@ def post_draft(
     """Post a draft to the mock ERP, idempotently.
 
     Returns ``{"posted": bool, "draft_id": str, "replayed": bool}``.
+
+    Concurrency: two simultaneous posts with the same key must not
+    create two postings. The INSERT uses ON CONFLICT DO NOTHING, so
+    the loser waits for the winner's commit, inserts nothing, and
+    re-reads the winner's row as a replay instead of raising a
+    unique-violation 500.
     """
     with conn.cursor() as cur:
         cur.execute(
@@ -50,7 +56,22 @@ def post_draft(
         cur.execute(
             "INSERT INTO public.erp_postings"
             " (tenant_id, invoice_id, adapter, idempotency_key, status, response)"
-            " VALUES (%s, %s, 'mock', %s, 'posted', %s)",
+            " VALUES (%s, %s, 'mock', %s, 'posted', %s)"
+            " ON CONFLICT (tenant_id, idempotency_key) DO NOTHING"
+            " RETURNING id",
             (tenant_id, invoice_id, idempotency_key, jsonb(response)),
         )
+        if cur.fetchone() is None:
+            # A concurrent post with the same key won the race; its row
+            # is committed by now (the conflicting insert waited on it).
+            cur.execute(
+                "SELECT response FROM public.erp_postings"
+                " WHERE tenant_id = %s AND idempotency_key = %s",
+                (tenant_id, idempotency_key),
+            )
+            winner = cur.fetchone()
+            assert winner is not None
+            replayed = dict(winner["response"] or {})
+            replayed["replayed"] = True
+            return replayed
         return response

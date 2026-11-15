@@ -10,6 +10,7 @@ import {
   formatMoney,
   getInvoice,
   listExceptions,
+  listVendors,
   newIdempotencyKey,
   patchInvoiceFields,
   postInvoiceToErp,
@@ -403,21 +404,67 @@ function CorrectFieldsForm({
   const { showToast } = useToast();
   const [number, setNumber] = useState(invoice.invoice_number ?? "");
   const [date, setDate] = useState(invoice.invoice_date ?? "");
+  const [poNumber, setPoNumber] = useState(invoice.po_number ?? "");
+  const [vendorId, setVendorId] = useState(invoice.vendor_id ?? "");
   const [currency, setCurrency] = useState(invoice.currency ?? "");
   const [subtotal, setSubtotal] = useState(invoice.subtotal ?? "");
   const [taxTotal, setTaxTotal] = useState(invoice.tax_total ?? "");
   const [total, setTotal] = useState(invoice.total ?? "");
+  const [lines, setLines] = useState<LineDraft[]>(
+    (invoice.lines ?? []).map((ln) => ({
+      line_no: ln.line_no,
+      sku: ln.sku ?? "",
+      description: ln.description ?? "",
+      qty: ln.qty ?? "",
+      unit_price: ln.unit_price ?? "",
+      amount: ln.amount ?? "",
+      tax_rate: ln.tax_rate ?? "",
+    })),
+  );
   const [error, setError] = useState<string | null>(null);
+
+  const { data: vendorsData } = useQuery({
+    queryKey: ["vendors"],
+    queryFn: listVendors,
+  });
+  const vendors = vendorsData?.items ?? [];
+
+  function updateLine(index: number, patch: Partial<LineDraft>) {
+    setLines((prev) => prev.map((ln, i) => (i === index ? { ...ln, ...patch } : ln)));
+  }
+
+  function addLine() {
+    const nextNo = lines.reduce((max, ln) => Math.max(max, ln.line_no), 0) + 1;
+    setLines((prev) => [
+      ...prev,
+      { line_no: nextNo, sku: "", description: "", qty: "", unit_price: "", amount: "", tax_rate: "" },
+    ]);
+  }
+
+  function removeLine(index: number) {
+    setLines((prev) => prev.filter((_, i) => i !== index));
+  }
 
   const save = useMutation({
     mutationFn: () =>
       patchInvoiceFields(invoice.id, {
         invoice_number: number || null,
         invoice_date: date || null,
+        po_number: poNumber || null,
+        vendor_id: vendorId || null,
         currency: currency || null,
         subtotal: subtotal || null,
         tax_total: taxTotal || null,
         total: total || null,
+        lines: lines.map((ln) => ({
+          line_no: ln.line_no,
+          sku: ln.sku || null,
+          description: ln.description || null,
+          qty: ln.qty || null,
+          unit_price: ln.unit_price || null,
+          amount: ln.amount || null,
+          tax_rate: ln.tax_rate || null,
+        })),
       }),
     onSuccess: (updated) => {
       queryClient.setQueryData(["invoice", invoice.id], updated);
@@ -444,7 +491,8 @@ function CorrectFieldsForm({
     <form onSubmit={handleSubmit} className="card" aria-label="Correct extracted fields" style={{ marginTop: 16 }}>
       <h3>Correct extracted fields</h3>
       <p className="muted">
-        Corrections re-run the deterministic match. The AI never changes amounts — you do.
+        Corrections re-run the deterministic match and are recorded in the audit trail with
+        their old and new values. The AI never changes amounts — you do.
       </p>
       <div className="field">
         <label htmlFor="cf-number">Invoice number</label>
@@ -453,6 +501,26 @@ function CorrectFieldsForm({
       <div className="field">
         <label htmlFor="cf-date">Invoice date</label>
         <input id="cf-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+      </div>
+      <div className="field">
+        <label htmlFor="cf-po">PO number</label>
+        <input
+          id="cf-po"
+          value={poNumber}
+          onChange={(e) => setPoNumber(e.target.value)}
+          placeholder="PO-2026-0001"
+        />
+      </div>
+      <div className="field">
+        <label htmlFor="cf-vendor">Vendor</label>
+        <select id="cf-vendor" value={vendorId} onChange={(e) => setVendorId(e.target.value)}>
+          <option value="">— keep current vendor —</option>
+          {vendors.map((v) => (
+            <option key={v.id} value={v.id}>
+              {v.name}
+            </option>
+          ))}
+        </select>
       </div>
       <div className="field">
         <label htmlFor="cf-currency">Currency</label>
@@ -485,6 +553,94 @@ function CorrectFieldsForm({
           onChange={(e) => setTotal(e.target.value)}
         />
       </div>
+
+      <h4 style={{ marginTop: 16 }}>Lines</h4>
+      {lines.length === 0 ? (
+        <p className="muted">No lines — add one below.</p>
+      ) : (
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">SKU</th>
+              <th scope="col">Description</th>
+              <th scope="col">Qty</th>
+              <th scope="col">Unit price</th>
+              <th scope="col">Amount</th>
+              <th scope="col">Tax %</th>
+              <th scope="col">
+                <span className="sr-only">Remove</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map((ln, i) => (
+              <tr key={ln.line_no}>
+                <td>
+                  <input
+                    aria-label={`Line ${ln.line_no} SKU`}
+                    value={ln.sku}
+                    onChange={(e) => updateLine(i, { sku: e.target.value })}
+                  />
+                </td>
+                <td>
+                  <input
+                    aria-label={`Line ${ln.line_no} description`}
+                    value={ln.description}
+                    onChange={(e) => updateLine(i, { description: e.target.value })}
+                  />
+                </td>
+                <td>
+                  <input
+                    aria-label={`Line ${ln.line_no} quantity`}
+                    inputMode="decimal"
+                    value={ln.qty}
+                    onChange={(e) => updateLine(i, { qty: e.target.value })}
+                  />
+                </td>
+                <td>
+                  <input
+                    aria-label={`Line ${ln.line_no} unit price`}
+                    inputMode="decimal"
+                    value={ln.unit_price}
+                    onChange={(e) => updateLine(i, { unit_price: e.target.value })}
+                  />
+                </td>
+                <td>
+                  <input
+                    aria-label={`Line ${ln.line_no} amount`}
+                    inputMode="decimal"
+                    value={ln.amount}
+                    onChange={(e) => updateLine(i, { amount: e.target.value })}
+                  />
+                </td>
+                <td>
+                  <input
+                    aria-label={`Line ${ln.line_no} tax rate`}
+                    inputMode="decimal"
+                    value={ln.tax_rate}
+                    onChange={(e) => updateLine(i, { tax_rate: e.target.value })}
+                  />
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    aria-label={`Remove line ${ln.line_no}`}
+                    onClick={() => removeLine(i)}
+                  >
+                    Remove
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <div style={{ marginTop: 8 }}>
+        <button type="button" className="button button-secondary" onClick={addLine}>
+          Add line
+        </button>
+      </div>
       {error ? (
         <p className="field-error" role="alert">
           {error}
@@ -495,4 +651,14 @@ function CorrectFieldsForm({
       </button>
     </form>
   );
+}
+
+interface LineDraft {
+  line_no: number;
+  sku: string;
+  description: string;
+  qty: string;
+  unit_price: string;
+  amount: string;
+  tax_rate: string;
 }

@@ -228,6 +228,76 @@ def test_match_qty_no_grn_flags():
     assert _codes(result) == ["QTY_EXCEEDS_GRN"]
 
 
+def test_match_cumulative_qty_within_received_clears():
+    """60 already invoiced + 40 now = 100 received: still clear."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "40", "1000")]),
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [_contract("RB-100", "1000")],
+        [],
+        Tolerances(),
+        prior_invoiced={str(po_line.id): Decimal(60)},
+    )
+    assert result.outcome == "clear"
+    assert result.findings == []
+
+
+def test_match_cumulative_qty_exceeding_received_flags():
+    """60 already invoiced + 60 now = 120 > 100 received: overbilling
+    across invoices is caught, with the prior quantity in evidence."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "60", "1000")]),
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [_contract("RB-100", "1000")],
+        [],
+        Tolerances(),
+        prior_invoiced={str(po_line.id): Decimal(60)},
+    )
+    assert _codes(result) == ["QTY_EXCEEDS_GRN"]
+    evidence = result.findings[0].evidence
+    assert evidence["prior_invoiced_qty"] == "60"
+    assert evidence["cumulative_qty"] == "120"
+    assert evidence["qty_received"] == "100"
+    assert result.findings[0].variance_amount == Decimal(20)
+
+
+def test_match_cumulative_qty_ignores_other_po_lines():
+    """Prior invoicing against a different PO line does not affect
+    this line's check."""
+    po_line_1 = _po_line(1, "RB-100", "100", "1000")
+    po_line_2 = _po_line(2, "RB-101", "50", "500")
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "100", "1000")]),
+        _po([po_line_1, po_line_2]),
+        [_grn(po_line_1, "100"), _grn(po_line_2, "50")],
+        [],
+        [],
+        Tolerances(),
+        prior_invoiced={str(po_line_2.id): Decimal(50)},
+    )
+    assert result.outcome == "clear"
+
+
+def test_match_credit_note_prior_returns_quantity():
+    """A prior credit note (-60) returns quantity: 60 credited + 100
+    now = 40 net against 100 received, so the new invoice clears."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "100", "1000")]),
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [_contract("RB-100", "1000")],
+        [],
+        Tolerances(),
+        prior_invoiced={str(po_line.id): Decimal(-60)},
+    )
+    assert result.outcome == "clear"
+
+
 def test_match_price_above_contract_evidence():
     """Overbilling cites contract price, clause, dates, variance and %."""
     po_line = _po_line(1, "RB-100", "100", "1000")
@@ -542,7 +612,7 @@ def test_match_engine_and_rules_versions():
         [],
         Tolerances(),
     )
-    assert result.engine_version == "0.3.0"
+    assert result.engine_version == "0.4.0"
     assert result.rules_version == "2026.11.1"
 
 

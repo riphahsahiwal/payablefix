@@ -63,6 +63,29 @@ class DuplicateFileError(UploadError):
         self.duplicate_of = duplicate_of
 
 
+class CorrectionError(UploadError):
+    """Field correction rejected (e.g. invoice already posted)."""
+
+
+def _change_value(value: Any) -> str | None:
+    """Render an audited old/new value as a plain string (or None).
+
+    Decimals render without trailing zeros (``1150.0000`` → ``1150``)
+    so a value read back from the database compares equal to the same
+    value as sent in the correction.
+    """
+    if value is None:
+        return None
+    if isinstance(value, Decimal):
+        text = format(value, "f")
+        if "." in text:
+            text = text.rstrip("0").rstrip(".")
+        return text
+    if isinstance(value, date):
+        return value.isoformat()
+    return str(value)
+
+
 def _dec(value: Any) -> Decimal | None:
     """Convert an extracted number to Decimal via its string form."""
     if value is None:
@@ -213,13 +236,16 @@ def _load_match_inputs(
     tenant_id: UUID,
     invoice: dict[str, Any],
     lines: list[dict[str, Any]],
-) -> tuple[InvoiceInput, POInput | None, list[GRNInput], list[ContractPriceInput]]:
+) -> tuple[
+    InvoiceInput, POInput | None, list[GRNInput], list[ContractPriceInput], dict[str, Decimal]
+]:
     """Assemble engine inputs from stored invoice + master data."""
     vendor_id = invoice.get("vendor_id")
     po = None
     po_row = repo.get_po_by_number(conn, tenant_id, invoice.get("po_number"))
     po_lines: list[POLineInput] = []
     grns: list[GRNInput] = []
+    prior_invoiced: dict[str, Decimal] = {}
     if po_row is not None:
         po_lines = [
             POLineInput(
@@ -254,6 +280,9 @@ def _load_match_inputs(
             )
             for grn in repo.get_grns_for_po(conn, tenant_id, po_row["id"])
         ]
+        prior_invoiced = repo.get_prior_invoiced_qty(
+            conn, tenant_id, po_row["id"], po_row["po_number"], invoice["id"]
+        )
     contracts: list[ContractPriceInput] = []
     if vendor_id is not None:
         for r in repo.get_contract_prices(conn, tenant_id, vendor_id):
@@ -289,7 +318,7 @@ def _load_match_inputs(
         ],
         field_confidence=invoice.get("field_confidence") or {},
     )
-    return invoice_input, po, grns, contracts
+    return invoice_input, po, grns, contracts, prior_invoiced
 
 
 def _run_match_and_store(
@@ -301,7 +330,9 @@ def _run_match_and_store(
     tolerances: Tolerances,
 ) -> tuple[MatchResult, str]:
     """Run the engine, store the result + exceptions, return outcome status."""
-    invoice_input, po, grns, contracts = _load_match_inputs(conn, tenant_id, invoice, lines)
+    invoice_input, po, grns, contracts, prior_invoiced = _load_match_inputs(
+        conn, tenant_id, invoice, lines
+    )
     duplicates = repo.find_duplicate_candidates(
         conn,
         tenant_id,
@@ -310,7 +341,9 @@ def _run_match_and_store(
         invoice_input.total,
         exclude_id=invoice["id"],
     )
-    result = match_invoice(invoice_input, po, grns, contracts, duplicates, tolerances)
+    result = match_invoice(
+        invoice_input, po, grns, contracts, duplicates, tolerances, prior_invoiced
+    )
     # Invoice-level facts for the explainer's flat evidence shape.
     vendor_name: str | None = None
     if invoice.get("vendor_id") is not None:
@@ -732,11 +765,79 @@ def patch_invoice_fields(
     """Correct extracted fields, then re-run the match.
 
     Replaces lines wholesale when ``lines`` is present. Only open
-    exceptions are regenerated; decided exceptions are history.
+    exceptions are regenerated; decided exceptions are history. Every
+    correction is written to the audit trail as an
+    ``invoice_fields_updated`` event carrying the old → new value of
+    each changed field (and of each changed line field), so a reviewer
+    can see exactly what a clerk changed and re-run the match on the
+    corrected values. Posted and rejected invoices are terminal and
+    cannot be corrected.
     """
     invoice = repo.get_invoice_with_lines(conn, tenant_id, invoice_id)
     if invoice is None:
         return None
+    if invoice.get("status") in ("posted", "rejected"):
+        raise CorrectionError(
+            "INVOICE_TERMINAL",
+            f"Invoice in status '{invoice.get('status')}' cannot be corrected.",
+            status=409,
+        )
+    # Snapshot the pre-correction values for the audit trail.
+    old_po_number = _latest_po_number(conn, tenant_id, invoice_id)
+    old_lines = {int(ln.get("line_no") or 0): ln for ln in invoice.get("lines") or []}
+    if "lines" in fields and fields["lines"] is not None:
+        for raw in fields["lines"]:
+            qty = _dec(raw.get("qty"))
+            unit_price = _dec(raw.get("unit_price"))
+            tax_rate = _dec(raw.get("tax_rate"))
+            if qty is not None and qty < 0:
+                raise CorrectionError(
+                    "VALIDATION_ERROR", "Line quantity cannot be negative.", status=400
+                )
+            if unit_price is not None and unit_price < 0:
+                raise CorrectionError(
+                    "VALIDATION_ERROR", "Line unit price cannot be negative.", status=400
+                )
+            if tax_rate is not None and not (0 <= tax_rate <= 100):
+                raise CorrectionError(
+                    "VALIDATION_ERROR", "Line tax rate must be between 0 and 100.", status=400
+                )
+    changes: list[dict[str, Any]] = []
+
+    def _record(field: str, old: Any, new: Any) -> None:
+        old_s, new_s = _change_value(old), _change_value(new)
+        if old_s != new_s:
+            changes.append({"field": field, "old": old_s, "new": new_s})
+
+    for column in (
+        "invoice_number",
+        "invoice_date",
+        "currency",
+        "subtotal",
+        "tax_total",
+        "total",
+        "vendor_id",
+    ):
+        if column in fields and fields[column] is not None:
+            _record(column, invoice.get(column), fields[column])
+    if "po_number" in fields and fields["po_number"] is not None:
+        _record("po_number", old_po_number, fields["po_number"])
+    if "lines" in fields and fields["lines"] is not None:
+        new_lines = {int(raw.get("line_no") or 0): raw for raw in fields["lines"]}
+        for line_no, raw in new_lines.items():
+            old = old_lines.get(line_no)
+            if old is None:
+                changes.append(
+                    {"field": f"lines[{line_no}]", "old": None, "new": "line added"}
+                )
+                continue
+            for name in ("sku", "description", "qty", "unit_price", "amount", "tax_rate"):
+                _record(f"lines[{line_no}].{name}", old.get(name), raw.get(name))
+        for line_no in old_lines:
+            if line_no not in new_lines:
+                changes.append(
+                    {"field": f"lines[{line_no}]", "old": "line removed", "new": None}
+                )
     sets: list[str] = []
     params: list[Any] = []
     for column in (
@@ -781,11 +882,11 @@ def patch_invoice_fields(
                 "DELETE FROM public.invoice_lines WHERE tenant_id = %s AND invoice_id = %s",
                 (tenant_id, invoice_id),
             )
-        new_lines: list[dict[str, Any]] = []
+        insert_lines: list[dict[str, Any]] = []
         for raw in fields["lines"]:
-            new_lines.append(
+            insert_lines.append(
                 {
-                    "line_no": int(raw.get("line_no") or len(new_lines) + 1),
+                    "line_no": int(raw.get("line_no") or len(insert_lines) + 1),
                     "sku": raw.get("sku"),
                     "description": raw.get("description"),
                     "qty": _dec(raw.get("qty")),
@@ -796,7 +897,7 @@ def patch_invoice_fields(
                     "field_confidence": raw.get("field_confidence") or {},
                 }
             )
-        repo.insert_invoice_lines(conn, tenant_id, invoice_id, new_lines)
+        repo.insert_invoice_lines(conn, tenant_id, invoice_id, insert_lines)
     audit_log.write_audit(
         conn,
         tenant_id,
@@ -804,22 +905,14 @@ def patch_invoice_fields(
         "invoice_fields_updated",
         "invoice",
         invoice_id,
-        {"fields": sorted(fields.keys())},
+        {"fields": sorted(fields.keys()), "changes": changes},
     )
     repo.delete_open_exceptions_and_matches(conn, tenant_id, invoice_id)
     stored = repo.get_invoice_with_lines(conn, tenant_id, invoice_id)
     assert stored is not None
     # po_number is not stored on the invoice row; re-derive from the
     # latest extraction run, if any.
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT raw_output FROM public.extraction_runs"
-            " WHERE tenant_id = %s AND invoice_id = %s"
-            " ORDER BY created_at DESC LIMIT 1",
-            (tenant_id, invoice_id),
-        )
-        run = cur.fetchone()
-    stored["po_number"] = (run["raw_output"] or {}).get("po_number") if run else None
+    stored["po_number"] = _latest_po_number(conn, tenant_id, invoice_id)
     stored["field_confidence"] = {}
     tolerances = tolerances_from_row(repo.get_tenant_settings_row(conn, tenant_id))
     _result, status = _run_match_and_store(
@@ -831,6 +924,21 @@ def patch_invoice_fields(
             (status, invoice_id),
         )
     return get_invoice_detail(conn, tenant_id, invoice_id)
+
+
+def _latest_po_number(
+    conn: psycopg.Connection[Any], tenant_id: UUID, invoice_id: UUID
+) -> str | None:
+    """PO number from the latest extraction run (it lives there, not on the invoice row)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT raw_output FROM public.extraction_runs"
+            " WHERE tenant_id = %s AND invoice_id = %s"
+            " ORDER BY created_at DESC LIMIT 1",
+            (tenant_id, invoice_id),
+        )
+        run = cur.fetchone()
+    return (run["raw_output"] or {}).get("po_number") if run else None
 
 
 def rematch_invoice(

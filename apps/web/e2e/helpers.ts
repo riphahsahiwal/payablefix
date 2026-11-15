@@ -47,7 +47,13 @@ export async function uploadInvoice(page: Page, fixture: string): Promise<string
   );
   await fileInput.setInputFiles(path.resolve(__dirname, 'fixtures', fixture));
   await page.getByRole('button', { name: /upload and extract/i }).click();
-  await expect(page).toHaveURL(/\/invoices\/[0-9a-f-]+/);
+  // 30s, not the 10s default: the first navigation to /invoices/[id] after
+  // a fresh `next dev` start (or after [id]/page.tsx changed) cold-compiles
+  // that route, which took ~9s on this VM and tripped the default timeout
+  // even though the upload itself had already returned 202. A failed
+  // upload still surfaces inline (uploadError) and never navigates, so
+  // the longer window does not mask an app failure.
+  await expect(page).toHaveURL(/\/invoices\/[0-9a-f-]+/, { timeout: 30000 });
   return page.url().split('/invoices/')[1];
 }
 
