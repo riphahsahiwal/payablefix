@@ -3,6 +3,32 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-16 ~11:35 PKT — Hosted verification: API up, DB down (never connected); pilot NOT OPEN
+
+`docs/hosted-verification-report-2026-11-16.md` — the
+founder configured the Render secrets and created the two
+Auth users; verification ran the same morning. Live deploy
+`26e7d20` (11:21, succeeded) answers /health but reports
+db down; the app has NEVER connected (0 sessions as
+ap_invoice_app) while the DB is healthy and the role can
+log in — the pasted DATABASE_URL is wrong, most likely
+the wrong password. Fix given to the founder (reset the
+app-role password in the SQL editor, re-paste DATABASE_URL,
+redeploy). PAT revocation CONFIRMED by the founder
+(11:26). Users labelled: clerk
+abdullahshafique9d16363@gmail.com, approver
+abdullahshafique2019@gmail.com; filled membership SQL
+prepared and pre-checked (admin block removed — no admin
+user exists), NOT applied — PKR 500,000 limit confirmation
+still owed. Supabase re-verified ALL PASS + chain PASS +
+bucket private. Unauthenticated API call returns clean
+401. Render billing $0.00 (0.12/750h); Netlify Free,
+255/300 credits, published 176f166, Private. Smoke test
+mostly NOT RUN; backup drill NOT RUN (needs his dump).
+CORRECTION: the browser's "ashfaq-ahmed-muhammad/ap-invoice-api"
+repo does not exist (GitHub 404); the deployed commit is
+verified on riphahsahiwal/payablefix.
+
 ## 2026-11-16 ~03:05 PKT — Pilot launch execution: agent-side work complete; launch NOT OPEN
 
 `docs/pilot-launch-execution-report-2026-11-16.md` — the
