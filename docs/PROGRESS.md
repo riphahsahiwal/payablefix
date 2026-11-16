@@ -3,6 +3,26 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-16 ~17:45 PKT — Evening re-verification: state unchanged, chain PASS
+
+Fresh checks (health, DB counts, sessions, Auth users, audit
+chain, repo): /health `{"status":"ok","db":"up",
+"schema_version":"v1+v2-applied"}`; counts unchanged since
+the smoke test (23 invoices, 72 audit events, 9 open
+exceptions, 2 postings, 2 memberships, 21 vendors);
+`ap_invoice_app` sessions live; project ACTIVE_HEALTHY;
+audit chain **PASS**; repo HEAD `9d76e77`, clean. No pilot
+activity since noon — the two users' last sign-ins are the
+agent's own smoke-test sessions (12:10 and 12:16 PKT), so
+the founder's web sign-in round-trip is still outstanding.
+**Observation:** the free Render instance took about 6
+minutes of retries before the first health check answered
+this evening (timeouts/502s while it woke). The pilot's
+first request after idle can be slow — minutes, not
+seconds — on the free tier. Still owed: the founder's web
+sign-in round-trip, the first manual backup + restore
+drill. **Pilot still NOT OPEN.**
+
 ## 2026-11-16 ~12:20 PKT — Memberships applied; hosted API smoke test PASSES; free plans re-verified
 
 **Memberships applied (founder-confirmed PKR 500,000 limit).**
