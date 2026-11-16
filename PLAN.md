@@ -73,7 +73,7 @@
 
 ## Currently active task
 **$0 pilot launch — DATABASE FIXED 2026-11-16 ~12:00 PKT; pilot NOT OPEN yet.**
-Private repo `riphahsahiwal/payablefix`, main @ `c767438`,
+Private repo `riphahsahiwal/payablefix`, main @ `0a52dcb`,
 pushed and clean. **Render:** service `payablefix`
 (`https://payablefix.onrender.com`), live deploy
 `dep-dbtainbm8hqs73abmdog` (commit `c767438`, 11:57,
@@ -89,15 +89,25 @@ by the agent.) **Supabase re-verified:** ALL CHECKS PASS,
 chain PASS, bucket private. **Users:** clerk
 abdullahshafique9d16363@gmail.com, approver
 abdullahshafique2019@gmail.com (both confirmed, signed
-in); memberships prepared + pre-checked, NOT applied —
-PKR 500,000 limit confirmation still owed. **PAT:**
-revocation CONFIRMED by the founder (11:26). **Billing
-$0:** Render Hobby $0.00; Netlify Free 255/300 credits,
-published 176f166, Private. Next: apply memberships once
-the limit is confirmed, run the hosted smoke test, run the
-backup drill (needs his dump). Pilot opens only after all
-critical checks pass and his explicit approval of the
-results.
+in); memberships APPLIED 12:10 (clerk `ap_clerk`, approver
+`approver` limit PKR 500,000; exactly 2 memberships).
+**PAT:** revocation CONFIRMED by the founder (11:26).
+**API smoke test PASSES 20/20** (12:15). **Web:** clerk
+sign-in, dashboard, refresh, sign-out confirmed by the
+founder (22:00); protected routes + expired-session
+handling checked by the founder himself (22:46). Netlify
+site Public (production + previews, founder-set 21:42 —
+previews should go back to Private); sign-up disabled.
+**Billing $0:** Render Hobby $0.00; Netlify Free 254.9/300
+credits, published 176f166. **Backup/restore: DEFERRED BY
+FOUNDER 2026-11-16 ~23:07** — he will not do the manual
+backup or the restore drill now and accepts the risk of
+losing the current synthetic pilot data; do not claim
+backup or recovery readiness. Next: finish the remaining
+hosted verification (permissions, RLS, audit, mock ERP),
+then the final validation report for his approval to open
+a restricted, synthetic-data-only demo. Pilot opens only
+on his explicit approval.
 pilot emails + PAT revocation.
 RTO/RPO + backup decision and the screen-reader walkthrough
 still open. OCR stays text-layer only, ERP stays mock, all

@@ -33,7 +33,7 @@ literal values; `<from file>` means copy from the named file.
 | `APP_ENV` | `pilot` |
 | `AUTH_PROVIDER` | `supabase` |
 | `SUPABASE_URL` | `https://aizmwpvdherbyuznpzur.supabase.co` |
-| `DATABASE_URL` | `postgresql://ap_invoice_app:<app-role password>@db.aizmwpvdherbyuznpzur.supabase.co:5432/postgres` — password from `~/workspace/ap-invoice-pilot-app-role-pw.txt`. Never the superuser (`postgres`) — it bypasses RLS. |
+| `DATABASE_URL` | `postgresql://ap_invoice_app.aizmwpvdherbyuznpzur:<app-role password>@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres` — Session pooler, `<user>.<project-ref>` form, port 5432. Password from `~/workspace/ap-invoice-pilot-app-role-pw.txt`. **Corrected 2026-11-16:** the direct-host form (`db.<ref>.supabase.co:5432`) does NOT work from Render — the value and password were both proven correct and the connection still failed with zero sessions; the pooler form is the working one (verified live 12:00 PKT). Never the superuser (`postgres`) — it bypasses RLS. |
 | `LLM_PROVIDER` | `none` |
 | `ERP_ADAPTER` | `mock` |
 | `OCR_ENGINE` | `text_layer` |

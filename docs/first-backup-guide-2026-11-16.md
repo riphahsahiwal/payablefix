@@ -1,5 +1,16 @@
 # First manual backup — PayableFix pilot (2026-11-16)
 
+> **DEFERRED BY FOUNDER — 2026-11-16 ~23:07 PKT.** The
+> founder decided not to perform the manual database
+> backup or the restore drill at this stage, and explicitly
+> accepts the risk of losing the current synthetic pilot
+> data. Backup and restore are **deferred, not completed**
+> — do not present them as done, and do not claim backup or
+> recovery readiness. This guide is retained unchanged for
+> when he asks for it. Do not keep requesting dump files,
+> PostgreSQL installations, or scratch Supabase projects
+> for it.
+
 Your first backup of the live pilot. About 15 minutes.
 Do the database and the files in the same sitting, and keep
 them together — a database copy without its files is not a

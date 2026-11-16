@@ -1,5 +1,16 @@
 # Backup and restore verification — PayableFix hosted pilot
 
+> **DEFERRED BY FOUNDER — 2026-11-16 ~23:07 PKT.** The
+> founder decided not to perform the manual database
+> backup or the restore drill at this stage, and explicitly
+> accepts the risk of losing the current synthetic pilot
+> data. Backup and restore are **deferred, not completed**
+> — do not present them as done, and do not claim backup or
+> recovery readiness. This procedure is retained unchanged
+> for when he asks for it. Do not keep requesting dump
+> files, PostgreSQL installations, or scratch Supabase
+> projects for it.
+
 Prepared 2026-11-15 (Phase 5). This is the procedure for the HOSTED
 pilot project `ap-invoice-pilot` (ref `aizmwpvdherbyuznpzur`). It
 replaces nothing in `docs/backup-restore.md` — that runbook covers

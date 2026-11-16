@@ -3,6 +3,99 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-16 ~23:13 PKT — Final hosted validation COMPLETE; report delivered for approval
+
+Fresh verification battery (`_bootstrap-logs/tmp/verify-final.py`,
+log `verify-final.log`): health ok/db up; project
+ACTIVE_HEALTHY, PG 17.11; counts 23 invoices / 72 audit /
+14 exceptions (9 open) / 21 vendors / 2 memberships /
+2 postings at battery start; 6 hosted migrations, auth stub
+absent; FORCE RLS 20; DELETE grants exact; RLS probe —
+pilot member sees pilot rows only, 0 other-tenant rows,
+no-context 0 rows; unauthenticated/invalid token 401;
+clerk + approver memberships correct (limit 500000);
+clerk decide 403; approver above-limit 403
+APPROVAL_LIMIT_EXCEEDED; **segregation of duties verified**
+— approver uploaded E2E-1002, forced TOTAL_MISMATCH, then
+got 403 SEGREGATION_OF_DUTIES (that exception stays open
+by design, one approver only); mock ERP — INV-2026-203
+approved + posted (draft MOCK-A5A5091A4311), idempotent
+replay, 409 on a new key, exactly 1 posting; storage
+download byte-identical; /audit/verify intact (81).
+Two battery checks first printed FAIL and were traced to
+script-expectation bugs, not the pilot: the bucket held a
+leftover Phase 4 test .txt (so 2 objects, not 1) and a
+migration-name substring matched "auth" inside the
+legitimate fix_auth_uid_empty_claims migration — both
+re-verified by hand. Audit chain script: **PASS** (81
+events, coverage complete, append-only trigger blocks
+UPDATE). Billing re-verified (read-only browser check):
+Render Hobby 4.98/750h, $0.00; Netlify Free 254.7/300
+credits, no card; Supabase Free. The browser saw the
+dashboard because its profile held the clerk's signed-in
+session — not a leak; anonymous visitors still see only
+the login page (verified 21:44). Final state: 24 invoices,
+81 audit, 9 open exceptions, 3 postings, 3 bucket objects.
+**Backup/restore DEFERRED BY FOUNDER (23:07)** — no
+recovery readiness claimed. Final report:
+`docs/hosted-validation-report-2026-11-16.md` — delivered
+for his approval to open a restricted,
+synthetic-data-only demo. Pilot NOT open. Still open
+(founder-side): approver web sign-in, Netlify previews
+back to Private, individual strong passwords, real
+screen-reader walkthrough.
+
+## 2026-11-16 ~23:07 PKT — FOUNDER DECISION: backup and restore DEFERRED
+
+The founder decided **not** to perform the manual database
+backup or the restore drill at this stage. He explicitly
+accepts the risk of losing the current synthetic pilot
+data. Backup and restore are **DEFERRED BY FOUNDER, not
+completed** — no dump files, PostgreSQL installs, or
+scratch Supabase projects are to be requested for them.
+Backup/recovery readiness is **not** claimed anywhere.
+The corrected restore procedure (v3, `-L` list selection,
+Auth recovery) and the backup guide are retained
+unchanged for when he asks for them. The PG 17 client
+install on this VM is no longer needed and is dropped.
+Remaining work: the hosted verification battery
+(protected routes, expired-session handling, clerk and
+approver permissions, RLS, audit integrity, mock ERP),
+free-plan confirmation, then a final validation report
+for his approval to open a restricted,
+synthetic-data-only demo. The pilot is NOT open.
+
+## 2026-11-16 ~22:46 PKT — Remaining web checks done by the founder himself
+
+The founder checked the last two web items himself
+(protected routes for an authenticated clerk;
+expired-session handling). The browser task was closed as
+superseded — its cookie-clearing step was no longer
+needed, and no session was left signed in. The 6-point
+web checklist is now founder-verified in full: sign-in,
+dashboard, refresh/session persistence, sign-out (22:00),
+plus the two items above (22:46). Outcomes for the two
+new items to be confirmed with him for the final report.
+
+## 2026-11-16 ~22:32 PKT — Browser checks NOT performed: vault filled the approver account
+
+The two remaining web checks (protected routes for an
+authenticated clerk; expired-session handling) were
+attempted twice and **not performed**. The browser's
+credential service filled the login form with the
+**approver** account (abdullahshafique2019@gmail.com) both
+times, not the clerk. The browser correctly refused to
+sign in as the approver and stopped with no session
+created. No data was viewed, nothing was changed. The
+vault holds exactly one saved login for
+payablefix.netlify.app — the evidence (two fills with the
+approver) says it is the approver's login, not the
+clerk's. Fix: the founder saves the clerk's login via a
+fresh secure-entry card (which replaces the saved login),
+then the browser checks are retried. The clerk's own
+login test (sign-in, dashboard, refresh, sign-out) was
+already confirmed by the founder at 22:00.
+
 ## 2026-11-16 ~22:25 PKT — Restore procedure corrected on 7 points (founder review)
 
 Verified against the PostgreSQL 17 `pg_restore` manual:

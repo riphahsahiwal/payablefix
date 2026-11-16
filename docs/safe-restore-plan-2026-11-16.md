@@ -1,5 +1,16 @@
 # Safe restore plan — PayableFix pilot (2026-11-16, corrected v3)
 
+> **DEFERRED BY FOUNDER — 2026-11-16 ~23:07 PKT.** The
+> founder decided not to perform the manual database
+> backup or the restore drill at this stage, and explicitly
+> accepts the risk of losing the current synthetic pilot
+> data. Backup and restore are **deferred, not completed**
+> — do not present them as done, and do not claim backup or
+> recovery readiness. This plan is retained unchanged for
+> when he asks for it. Do not keep requesting dump files,
+> PostgreSQL installations, or scratch Supabase projects
+> for it.
+
 For the first restore drill, and every one after it. The restore
 target is always a **separate scratch project** — never the pilot
 project `ap-invoice-pilot`.

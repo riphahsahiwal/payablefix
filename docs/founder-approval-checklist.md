@@ -120,6 +120,14 @@ message.
   sign in.
 
 ### 3. RTO / RPO targets for pilot backups
+- **Status — DEFERRED BY FOUNDER 2026-11-16 ~23:07 PKT:**
+  the founder decided not to perform the manual database
+  backup or the restore drill at this stage, and explicitly
+  accepts the risk of losing the current synthetic pilot
+  data. Backup and restore are deferred, not completed; do
+  not claim backup or recovery readiness. The procedure
+  (`docs/pilot-backup-restore.md`) is retained for when he
+  asks for it.
 - **What:** how much data loss and downtime the pilot tolerates.
 - **CORRECTED 2026-11-15 (Phase 5 + launch plan): the Supabase
   free tier has NO automatic backups** — daily backups with

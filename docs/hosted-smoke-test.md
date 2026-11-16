@@ -73,6 +73,15 @@ reuses one session, do not add per-test logins.
 
 ## D. Backup and restore verification
 
+> **DEFERRED BY FOUNDER — 2026-11-16 ~23:07 PKT.** The
+> founder decided not to perform the manual database
+> backup or the restore drill at this stage, and explicitly
+> accepts the risk of losing the current synthetic pilot
+> data. This section is **deferred, not completed** — do
+> not present it as done, and do not claim backup or
+> recovery readiness. The checks below are retained for
+> when he asks for them.
+
 **Corrected 2026-11-15 (Phase 5): the Supabase FREE tier has NO
 automatic backups** — daily backups with 7-day retention are a Pro
 feature ($25/month). The pilot project is on the free Nano plan, so

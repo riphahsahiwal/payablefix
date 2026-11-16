@@ -112,3 +112,9 @@ _(none yet)_
 - Everything free-tier where possible.
 - Portfolio goal: agentic AI engineer; show evals, guardrails, HITL, MCP.
 - Wants markdown docs kept in sync with code.
+
+## Hosted validation — final (2026-11-16 ~23:13 PKT)
+- API smoke test 20/20 PASS (12:15); fresh battery 16 checks PASS (23:08–23:13); audit chain PASS (81 events, API + script); RLS probe PASS (pilot-only rows, no-context 0); SoD verified (approver cannot decide own upload, 403); mock ERP verified (MOCK draft, idempotent, 409 on new key, 1 posting/invoice); storage download byte-identical.
+- **Backup/restore DEFERRED BY FOUNDER (23:07)** — no manual backup, no restore drill; he accepts the risk of losing the synthetic pilot data. No recovery readiness claimed. Docs marked DEFERRED (guide, restore plan v3, pilot-backup-restore, smoke-test §D, checklist decision 3).
+- Final report: docs/hosted-validation-report-2026-11-16.md. Pilot NOT open; approval to open a restricted synthetic-data-only demo is owed. Still open (founder-side): approver web sign-in, Netlify previews back to Private, individual strong passwords, real screen-reader walkthrough.
+- Live state: 24 invoices, 81 audit events, 9 open exceptions, 3 mock postings, 2 memberships, 3 bucket objects (incl. a leftover Phase 4 test .txt). DATABASE_URL pooler form (ap_invoice_app.<ref>@pooler:5432) is the working one; direct host does not work from Render. docs/pilot-env-values.md corrected.
