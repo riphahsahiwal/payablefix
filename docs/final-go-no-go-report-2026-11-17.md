@@ -149,9 +149,11 @@ at 00:37 PKT.
   Render Free spins down after ~15 minutes (first request after idle
   can take minutes — the evening wake took ~6 minutes once).
 - **Free-tier limits.** Netlify 239.5 of 300 credits left this period;
-  Render 6 of 750 hours; Supabase within its free limits. No overage
-  billing is possible on the free plans, but services can pause at the
-  caps.
+  Render 6 of 750 hours; Supabase within its free limits. Current
+  charges are $0; monitor usage and billing. (A card is on file in
+  the Render workspace, so the "nothing can bill" guarantee does not
+  hold as stated — the $0 figure is what the dashboards show, not a
+  guarantee.) Services can pause at the caps.
 - **The two unconfirmed web checks** (§7 item 2).
 - **The SoD exception on E2E-1002 stays open by design** — only one
   approver exists and he uploaded that invoice, so nobody can decide

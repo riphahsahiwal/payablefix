@@ -38,7 +38,7 @@ the Supabase dashboard.
   exceptions as the approver, and post approved invoices.
 - Everything is audited: every state change writes an audit event.
 - The demo data is the seeded synthetic set (24 invoices, 21 vendors)
-  plus whatever the two pilot users upload. One seeded invoice
+  plus whatever the two pilot users upload. One synthetic test invoice
   (E2E-1002) has an exception nobody can decide — the approver
   uploaded it, so segregation of duties blocks him. That is the
   control working, not a bug.
@@ -57,13 +57,14 @@ the Supabase dashboard.
 
 - **First load can be slow.** The free API service sleeps after ~15
   minutes idle; the first request can take up to a few minutes to
-  wake it. Wait and retry — it always wakes.
+  wake it. Wait and retry — it normally wakes after inactivity; report
+  persistent failures.
 - **Supabase pauses after 7 days without activity.** If the app
   stops answering with a database error after a quiet week, tell
   the founder — the project is resumed from the Supabase dashboard.
 - **Quotas:** Netlify 239.5 of 300 credits left this period;
-  Render 6 of 750 free hours; Supabase within free limits. Nothing
-  can bill on the free plans.
+  Render 6 of 750 free hours; Supabase within free limits. Current
+  charges are $0; monitor usage and billing.
 
 ## If something goes wrong
 
