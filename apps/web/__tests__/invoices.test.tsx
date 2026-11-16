@@ -83,6 +83,64 @@ describe("Invoices list page", () => {
     );
   });
 
+  it("shows the vendor name from the vendors list when the list row has only vendor_id", async () => {
+    const fetchMock = installFetchMock();
+    fetchMock.routes.push({
+      match: (url) => url.includes("/invoices"),
+      response: {
+        items: [
+          {
+            id: "inv-3",
+            status: "matched",
+            vendor: null,
+            vendor_id: "v1",
+            invoice_number: "AS-3000",
+            invoice_date: "2026-11-04",
+            currency: "PKR",
+            total: "1000.0000",
+          },
+        ],
+        next_cursor: null,
+      },
+    });
+    fetchMock.routes.push({
+      match: (url) => url.includes("/vendors"),
+      response: { items: [{ id: "v1", name: "Alpha Steel Ltd" }], next_cursor: null },
+    });
+
+    renderPage(<InvoicesPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText("AS-3000")).toBeDefined();
+      expect(screen.getByText("Alpha Steel Ltd")).toBeDefined();
+    });
+  });
+
+  it("shows the chosen file name and size before uploading", async () => {
+    const fetchMock = installFetchMock();
+    fetchMock.routes.push({
+      match: (url) => url.includes("/invoices"),
+      response: { items: [], next_cursor: null },
+    });
+
+    renderPage(<InvoicesPage />);
+    await waitFor(() => {
+      expect(screen.getByText(/No invoices match/i)).toBeDefined();
+    });
+
+    const file = new File(["%PDF-1.4"], "clean-1.pdf", { type: "application/pdf" });
+    const input = screen.getByLabelText(/Invoice file/i) as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [file] } });
+
+    await waitFor(() => {
+      expect(screen.getByText(/clean-1\.pdf/)).toBeDefined();
+      expect(screen.getByText(/8 B/)).toBeDefined();
+    });
+    expect(
+      (screen.getByRole("button", { name: /Upload and extract/i }) as HTMLButtonElement).disabled,
+    ).toBe(false);
+  });
+
   it("rejects an unsupported file type before uploading", async () => {
     const fetchMock = installFetchMock();
     fetchMock.routes.push({
