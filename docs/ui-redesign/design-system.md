@@ -50,7 +50,23 @@ tabular numerals (`.amount`); money is formatted by
 | `ConfidenceChip` | `components/ConfidenceChip.tsx` | Unchanged. |
 | `reasonLabel` | `lib/reasons.ts` | Maps the 11 engine reason codes (`matching.py`) to readable labels ("Price above PO"); unknown codes fall back to title-case so new reasons never render as raw SCREAMING_SNAKE. |
 | `Shell` | `components/Shell.tsx` | Dark navy sidebar (Phase 2 restyle); role display via `activeMembership` + `roleLabel` — untouched by the redesign. |
-| `EmptyState`, `LoadingSkeleton`, `Toast`, `AuditTimeline`, `EvidencePanel` | `components/` | Existing; styles inherit the new tokens. |
+| `DecisionConfirm` | `components/DecisionConfirm.tsx` | Two-step confirmation for consequential decisions: restates decision, invoice, amount, the reviewer's own approval limit, and the reason; Confirm + Back. Used on the exceptions queue and the exception detail page. |
+
+## Phase 3 polish notes (2026-11-17)
+
+- `.brand-mark` is a **global** rule (teal `var(--accent)`), not
+  sidebar-scoped — the login wordmark and the sidebar share the same
+  teal "Fix".
+- `.chip` has `white-space: nowrap` — the "no score" chip wrapped to
+  two lines in the detail Lines table.
+- The invoice-detail Document empty state says what is true: no
+  extracted text; a stored file is downloadable from the header, and
+  seeded invoices stored no original file. The old "a PDF preview
+  needs a file endpoint" copy was stale (GET /invoices/{id}/file
+  exists).
+- The dashboard's bottom "Signed in as…" line was removed — the role
+  already shows in the sidebar footer and the subtitle is
+  role-aware.
 
 ## Rules for new screens
 

@@ -162,4 +162,23 @@ describe("Invoices list page", () => {
       expect(screen.getByText(/Unsupported file type/i)).toBeDefined();
     });
   });
+
+  it("shows a hint when submitting with no file chosen", async () => {
+    const fetchMock = installFetchMock();
+    fetchMock.routes.push({
+      match: (url) => url.includes("/invoices"),
+      response: { items: [], next_cursor: null },
+    });
+
+    renderPage(<InvoicesPage />);
+    await waitFor(() => {
+      expect(screen.getByText(/No invoices match/i)).toBeDefined();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Upload and extract/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Choose a file first.")).toBeDefined();
+    });
+  });
 });

@@ -17,7 +17,8 @@ test('unsupported file type is refused before upload', async ({ browser }) => {
     await fileInput.setInputFiles(
       path.resolve(__dirname, 'fixtures', 'not-an-invoice.exe'),
     );
-    await page.getByRole('button', { name: /upload and extract/i }).click();
+    // Validation runs on selection, so the refusal shows before any upload
+    // is attempted and no submit click is needed.
     await expect(page.getByText(/Unsupported file type/)).toBeVisible();
   } finally {
     await ctx.close();
@@ -48,7 +49,8 @@ test('viewer cannot decide an exception (API refuses with 403)', async ({ browse
     await viewerPage.goto(exceptionUrl);
     await viewerPage.getByRole('button', { name: 'Approve', exact: true }).click();
     await viewerPage.getByLabel('Reason (required)').fill('viewer tries to approve');
-    await viewerPage.getByRole('button', { name: /submit decision/i }).click();
+    await viewerPage.getByRole('button', { name: /review decision/i }).click();
+    await viewerPage.getByRole('button', { name: /confirm approval/i }).click();
     await expect(viewerPage.locator('#exc-decision-error')).toBeVisible();
     await expect(viewerPage.locator('#exc-decision-error')).toContainText(/cannot perform/);
   } finally {
@@ -64,7 +66,7 @@ test('viewer can read but the approvals queue shows no decision controls', async
   try {
     await page.goto('/approvals');
     await expect(page.getByRole('heading', { name: 'Approvals' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /submit decision/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /review decision/i })).toHaveCount(0);
   } finally {
     await ctx.close();
   }

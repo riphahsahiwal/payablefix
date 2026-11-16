@@ -122,6 +122,8 @@ export default function InvoicesPage() {
     if (problem) {
       setUploadError(problem);
       setSelectedFile(null);
+      // Clear the input too, so submit cannot fall back to the rejected file.
+      if (fileRef.current) fileRef.current.value = "";
       return;
     }
     setSelectedFile(file);
@@ -142,13 +144,22 @@ export default function InvoicesPage() {
 
   async function handleUpload(event: FormEvent) {
     event.preventDefault();
-    setUploadError(null);
-    setDuplicateOf(null);
     const file = selectedFile ?? fileRef.current?.files?.[0];
     if (!file) {
-      setUploadError("Choose a file first.");
+      // A selection-time validation message (unsupported type, too large)
+      // stays put; the hint only appears when nothing was chosen at all.
+      if (!uploadError) setUploadError("Choose a file first.");
       return;
     }
+    // Re-validate: the input can still hold a file that selection-time
+    // validation rejected (jsdom keeps files after value is cleared).
+    const problem = validateFile(file);
+    if (problem) {
+      setUploadError(problem);
+      return;
+    }
+    setUploadError(null);
+    setDuplicateOf(null);
     setUploading(true);
     try {
       const created = await uploadInvoice(file);
@@ -264,7 +275,7 @@ export default function InvoicesPage() {
             </p>
           ) : null}
           <div style={{ marginTop: 12 }}>
-            <button type="submit" className="button" disabled={uploading || !selectedFile}>
+            <button type="submit" className="button" disabled={uploading}>
               {uploading ? "Uploading…" : "Upload and extract"}
             </button>
           </div>

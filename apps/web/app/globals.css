@@ -48,6 +48,7 @@
   --sidebar-bg: #0f172a;
   --sidebar-text: #e2e8f0;
   --sidebar-muted: #94a3b8;
+  --sidebar-accent: #14b8a6; /* light teal: 7.17:1 on the navy sidebar (WCAG AA) */
   --sidebar-hover: rgb(255 255 255 / 0.06);
   --sidebar-active-bg: #1e293b;
   --sidebar-active-text: #ffffff;
@@ -263,6 +264,10 @@ a {
 
 .brand-mark {
   color: var(--accent);
+}
+
+.sidebar-brand .brand-mark {
+  color: var(--sidebar-accent);
 }
 
 .sidebar-tagline {
@@ -573,7 +578,7 @@ td {
 thead th {
   font-size: 12px;
   line-height: 18px;
-  color: var(--text-muted);
+  color: var(--neutral-text); /* #475569 on #eef2f7 = 6.74:1 (WCAG AA); muted was 4.23:1 */
   font-weight: 600;
   background: var(--surface-muted);
 }

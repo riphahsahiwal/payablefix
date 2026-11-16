@@ -20,7 +20,8 @@ test('audit log lists events and the hash chain verifies intact', async ({ brows
     await approverPage.goto(exceptionUrl);
     await approverPage.getByRole('button', { name: 'Approve', exact: true }).click();
     await approverPage.getByLabel('Reason (required)').fill('Verified against PO; approve.');
-    await approverPage.getByRole('button', { name: /submit decision/i }).click();
+    await approverPage.getByRole('button', { name: /review decision/i }).click();
+    await approverPage.getByRole('button', { name: /confirm approval/i }).click();
     // The toast says "Exception approved." without the audit event id;
     // the status card includes it, so match the card's full text.
     await expect(approverPage.getByText(/Exception approved\. Audit event/)).toBeVisible();

@@ -55,12 +55,11 @@ export default function LoginPage() {
   return (
     <main className="main" style={{ maxWidth: 480 }}>
       <div style={{ textAlign: "center", marginBottom: 24 }}>
-        <div
-          style={{ fontSize: 28, lineHeight: "36px", fontWeight: 700, letterSpacing: "-0.01em" }}
-          aria-label="PayableFix"
+        <h1
+          style={{ fontSize: 28, lineHeight: "36px", fontWeight: 700, letterSpacing: "-0.01em", margin: 0 }}
         >
           Payable<span className="brand-mark">Fix</span>
-        </div>
+        </h1>
         <p className="muted" style={{ marginTop: 4, marginBottom: 0 }}>
           AI reads and explains. Deterministic code decides. Humans approve.
         </p>
