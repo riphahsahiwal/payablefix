@@ -92,13 +92,15 @@ synthetic-data-only demo. The pilot is NOT open.
 
 The founder checked the last two web items himself
 (protected routes for an authenticated clerk;
-expired-session handling). The browser task was closed as
-superseded — its cookie-clearing step was no longer
-needed, and no session was left signed in. The 6-point
-web checklist is now founder-verified in full: sign-in,
-dashboard, refresh/session persistence, sign-out (22:00),
-plus the two items above (22:46). Outcomes for the two
-new items to be confirmed with him for the final report.
+expired-session handling). **Outcomes not confirmed by
+him — recorded as checked, not passed.** The browser
+task was closed as superseded — its cookie-clearing step
+was no longer needed, and no session was left signed in.
+The 6-point web checklist is founder-confirmed for
+sign-in, dashboard, refresh/session persistence, and
+sign-out (22:00); the protected-routes and
+expired-session outcomes remain open until he confirms
+whether they behaved as expected.
 
 ## 2026-11-16 ~22:32 PKT — Browser checks NOT performed: vault filled the approver account
 

@@ -61,21 +61,22 @@ needed.
 - **2026-11-16 22:00 + 22:46 PKT — web checks, done by
   the founder himself** (see §2).
 
-## 2. Web checks (founder-verified)
+## 2. Web checks (founder-verified, with two outcomes unconfirmed)
 
-The six-point login checklist, all confirmed by the
-founder on the live site:
+The six-point login checklist:
 
 1. Supabase sign-in — clerk, confirmed 22:00.
 2. Sign-out — confirmed 22:00.
 3. Session persistence after refresh — confirmed 22:00.
 4. Protected routes — checked by the founder himself,
-   22:46. (The browser task's earlier check also showed
-   the clerk's dashboard, one invoice, one open
+   22:46. **Outcome not confirmed by him — not recorded
+   as passed.** (The browser task's earlier check also
+   showed the clerk's dashboard, one invoice, one open
    exception, and approve/reject controls, with no
    Other Traders data.)
 5. Expired-session handling — checked by the founder
-   himself, 22:46. (API level, verified tonight:
+   himself, 22:46. **Outcome not confirmed by him — not
+   recorded as passed.** (API level, verified tonight:
    an invalid token gets 401.)
 6. Tenant and role authorization — API level verified
    tonight (§3, §4). Web level: the clerk's role was
