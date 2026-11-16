@@ -122,9 +122,20 @@ def main() -> None:
         f" '{args.tenant}' AND status IN ('approved', 'rejected')",
     )
     decided_expected = decided_rows[0]["n"]
+    # Posted-invoice count is read from the DB, like the decided check:
+    # the seeded pilot has 1, but any invoice posted through the API
+    # (e.g. a hosted smoke test) legitimately raises it. Comparing
+    # against a hardcoded 1 made the script FAIL after a valid post.
+    posted_rows = _mgmt(
+        args.project_ref,
+        "SELECT count(*) AS n FROM public.invoices WHERE tenant_id ="
+        f" '{args.tenant}' AND status = 'posted'",
+    )
+    posted_expected = posted_rows[0]["n"]
     print(
         f"exception_decided: {decided} (decided exceptions in DB:"
-        f" {decided_expected}), invoice_posted: {posted} (seeded: 1)"
+        f" {decided_expected}), invoice_posted: {posted} (posted invoices"
+        f" in DB: {posted_expected})"
     )
 
     trigger_ok = None
@@ -147,7 +158,7 @@ def main() -> None:
         and not missing_upload
         and not missing_created
         and decided == decided_expected
-        and posted == 1
+        and posted == posted_expected
         and (args.no_trigger_check or trigger_ok is True)
     )
     print("AUDIT VERIFICATION:", "PASS" if ok else "FAIL")

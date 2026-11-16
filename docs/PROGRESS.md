@@ -3,6 +3,72 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-16 ~12:20 PKT — Memberships applied; hosted API smoke test PASSES; free plans re-verified
+
+**Memberships applied (founder-confirmed PKR 500,000 limit).**
+clerk abdullahshafique9d16363@gmail.com → `ap_clerk`, limit NULL;
+approver abdullahshafique2019@gmail.com → `approver`, limit
+500000.0000. Verified in the DB: exactly 2 memberships, no demo
+accounts. The prepared SQL (`_bootstrap-logs/tmp/pilot-users-filled.sql`)
+was applied through the Management API SQL endpoint.
+
+**API smoke test — 20 checks, all PASS** (results in
+`_bootstrap-logs/tmp/smoke-api-results.txt`; sessions minted via
+Admin API magiclinks, no passwords used or needed):
+unauthenticated/invalid-token → 401; `/auth/me` shows the right
+tenant + role for clerk, approver and a temp other-tenant user;
+clerk lists 22 seeded invoices and 10 open exceptions; exception
+detail carries the template explanation ("Field total was
+extracted with low confidence (0.5)…"); fresh upload of
+`clean-1.pdf` → 202, matched cleanly (E2E-1001, PKR 11,800,
+match clear, 0 exceptions); the uploaded original downloads
+byte-identical (md5 match — proves the service-role key against
+Storage end to end); clerk deciding → 403; approver approving
+TAX_MISMATCH on INV-2026-202 (PKR 448,993) → 200, invoice
+approved then posted to the mock ERP (draft MOCK-585681C592C7);
+re-post with the same key → idempotent replay, with a different
+key → 409, exactly 1 posting in the DB; approver approving
+PRICE_ABOVE_PO on INV-2026-209 (PKR 638,641) → 403
+APPROVAL_LIMIT_EXCEEDED — the PKR 500,000 limit is enforced;
+audit verify → intact, 72 events; the temp other-tenant user
+lists 0 invoices and gets 404 on the pilot invoice and its
+file. Cleanup done: temp user + membership deleted,
+memberships back to 2. Data after the test: 23 invoices,
+72 audit events, 9 open exceptions, 2 postings, 1 file object
+in the bucket.
+
+**Audit-chain script fix** (`scripts/verify-audit-chain.py`): the
+verdict required `posted == 1` (the seeded count), so it reported
+FAIL after the smoke test legitimately posted a second invoice
+even though the chain recomputed intact. It now compares the
+posted count against the DB, like the decided check. Re-run:
+**PASS** (72 events, chain intact, coverage complete,
+append-only trigger blocks UPDATE).
+
+**Auth config fix (hosted):** Supabase Auth `site_url` was still
+`http://localhost:3000` with an empty redirect allowlist, so every
+email sign-in link would have landed on a dead page. Set to
+`https://payablefix.netlify.app` with the allowlist
+`https://payablefix.netlify.app,http://localhost:3000`
+(local dev kept). Verified by re-reading the config.
+
+**Free plans re-verified 12:18–12:19 (browser, read-only):**
+Render Hobby, live deploy `dep-dbtainbm8hqs73abmdog` (c767438,
+11:57), 0.98/750 free hours, $0.00 unbilled and $0.00
+projected, card on file (founder-added), 9 MB/5 GB bandwidth;
+Netlify Free, 254.9/300 credits, published deploy 176f166
+(03:00), site still Private, login page shows the pilot
+sign-in text, no demo hint; Supabase Free (1 of 2 projects).
+The four newer Netlify deploys (doc-only commits) are Canceled
+by design — the published site is the tested 4833c42 build.
+
+Still owed: the founder's web sign-in round-trip (6-point
+login checklist — sign-in, sign-out, session persistence,
+protected routes, expired session, tenant/role), his OS for
+the exact backup commands, the first manual DB dump + storage
+backup, and the restore drill in a scratch project. **Pilot
+still NOT OPEN.**
+
 ## 2026-11-16 ~12:00 PKT — Database connection FIXED as the restricted role (pooler)
 
 `docs/hosted-verification-report-2026-11-16.md` (state update).
