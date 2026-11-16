@@ -1,5 +1,17 @@
 # PayableFix hosted verification report (2026-11-16, ~11:35 PKT)
 
+**UPDATE 12:00 PKT — the database connection is FIXED.**
+The direct host is not reachable from Render (the saved
+value was proven exact and the password proven correct,
+yet the app could not connect). The connection was
+switched to the Supabase pooler with the app role, and it
+is verified live: `/health` reads database "up" and the
+database shows live `ap_invoice_app` sessions. The
+superuser connection is gone and row security holds.
+Details in §10. Everything else in this report still
+stands. The pilot is still NOT OPEN — the smoke test and
+the backup drill are still to run.
+
 **Pilot: NOT OPEN. One fault blocks everything else.**
 The API is deployed and answers, but it has never
 connected to the database. The database itself is healthy,
@@ -267,6 +279,69 @@ is expected.
 8. Issue the final report. The pilot opens only when
    every critical check passes and the founder
    approves the results.
+
+## 10. Update 12:00 PKT — database connection FIXED
+
+What happened after §2 was written:
+
+- The founder delegated full execution ("do all things
+  by yourself, i trust on you") and pasted a second
+  postgres pooler URL with a different password in
+  chat. Neither pasted password is used — both are
+  treated as exposed.
+- The agent rotated both credentials itself through the
+  Supabase Management API: the app-role password
+  (ALTER ROLE, HTTP 201) and the database password
+  (PATCH, HTTP 200). The new values live only in
+  mode-600 files on this machine
+  (`~/workspace/ap-invoice-pilot-app-role-pw.txt`,
+  `~/workspace/ap-invoice-pilot-db-pw.txt`); they were
+  never printed in chat, never stored in memory, and
+  never put in the repo.
+- The first corrected value (direct host, app role)
+  was saved in Render and deployed
+  (dep-dbtac3l6e07s73bt3an0, c767438, succeeded), but
+  the health check still read database down and zero
+  `ap_invoice_app` sessions appeared. A SCRAM-SHA-256
+  check proved the database side correct — the stored
+  hash matches the fresh password — so the saved value
+  was first suspected mistyped. The password was
+  shortened to 16 characters and re-set (SCRAM match
+  confirmed).
+- The value was then set twice more (deploys
+  dep-dbtaedjbc2fs73djf0b0 11:48 and dep-dbtagdm1egvs73fthqd0
+  11:52, both succeeded) and verified character by
+  character, including revealing the saved secret — it
+  matches exactly, and the password matches the
+  database. The app code is a plain
+  `psycopg.connect(settings.database_url)` and the
+  health check fails fast (no hang). Conclusion: the
+  DIRECT host (`db.<ref>.supabase.co:5432`) is not
+  reachable from Render, while the pooler host is
+  proven reachable (the app connected through it as
+  postgres).
+- **Fix applied:** DATABASE_URL switched to the pooler
+  form with the app role —
+  `postgresql://ap_invoice_app.<ref>:<password>
+  @aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres`
+  (port 5432 = session mode; the `<user>.<ref>` form
+  is required by the pooler). No password change.
+  Deploy `dep-dbtainbm8hqs73abmdog` (commit `c767438`,
+  11:57, succeeded, 23.3s).
+- **Verified live (12:00, re-checked 12:04):**
+  `/health` reads `{"status":"ok","db":"up",
+  "schema_version":"v1+v2-applied"}`; the database
+  shows live `ap_invoice_app` sessions through the
+  pooler (6/6 polls at 12:00; 2 sessions at 12:04);
+  the only `postgres` session is Supabase's internal
+  pg_net worker. The superuser connection is gone and
+  row security holds.
+
+§2's founder-side fix steps are superseded — the fix
+was done by the agent under the founder's delegation.
+What remains is §9 items 2 (confirm the PKR 500,000
+approver limit), 3 (first manual dump), 4–8 (re-check,
+memberships, smoke test, restore drill, final report).
 
 ## Appendix — evidence
 
