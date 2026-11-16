@@ -3,6 +3,29 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-17 ~00:42 PKT — Founder APPROVED GO: restricted internal demo is OPEN
+
+The founder explicitly approved opening PayableFix as a **restricted,
+synthetic-data-only internal demo**. Scope (strict): the two existing
+pilot users only (AP Clerk, Approver); synthetic data only; mock ERP
+only — no real postings or payments; existing RLS, segregation of
+duties, audit logging, and the PKR 500,000 approval limit; public
+production login page, private deployment previews; free hosting only,
+no paid upgrades; no new accounts, external invitations, or public
+launch announcement. He acknowledged backup/restore are deferred
+(synthetic pilot activity may be lost) and that the protected-route
+and expired-session browser outcomes remain unconfirmed — they stay
+documented and must be verified before any real-data use. **This is
+NOT approval to onboard customers, process real invoices, connect a
+real ERP, or incur charges. Do not expand the scope without his
+explicit authorization.** Approval recorded in the GO/NO-GO report
+§10 (`docs/final-go-no-go-report-2026-11-17.md`) and the launch
+checklist. Operating instructions:
+`docs/restricted-demo-operating-instructions-2026-11-17.md`. Live
+URLs verified up at approval time: web https://payablefix.netlify.app
+(login 200, pilot sign-in text), API https://payablefix.onrender.com
+(/health `{"status":"ok","db":"up"}`).
+
 ## 2026-11-17 ~00:37 PKT — FINAL GO/NO-GO verification COMPLETE: verdict GO (founder approval still required)
 
 All four founder tasks are done and verified, the role-display defect

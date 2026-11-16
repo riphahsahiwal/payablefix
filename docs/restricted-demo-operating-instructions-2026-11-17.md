@@ -1,0 +1,93 @@
+# PayableFix — Restricted Internal Demo: operating instructions
+
+**Status: OPEN as a restricted, synthetic-data-only internal demo**
+(approved by the founder 2026-11-17 ~00:42 PKT).
+**This is NOT a public launch, NOT customer onboarding, and NOT approval
+for real invoices, a real ERP, or any charges.**
+
+## Live URLs
+
+- **Web app (sign in here):** https://payablefix.netlify.app
+- **API:** https://payablefix.onrender.com
+- API health: https://payablefix.onrender.com/health
+  (should read `{"status":"ok","db":"up",...}`).
+- Repo (private): https://github.com/riphahsahiwal/payablefix
+
+## Who can use it
+
+Exactly two existing pilot users. No new accounts, no invitations,
+no self-registration (sign-up is disabled).
+
+- **AP Clerk** — uploads invoices, corrects fields, views exceptions.
+  Cannot approve anything.
+- **Approver** — decides exceptions and posts approved invoices.
+  Approval limit **PKR 500,000** per invoice. Cannot decide an
+  exception on an invoice he uploaded or last edited (segregation
+  of duties).
+
+Sign in with the password set for your own account. Never share
+passwords in chat. If you forget yours, the founder resets it in
+the Supabase dashboard.
+
+## What you can do
+
+- Upload a synthetic invoice (text-layer PDF). The app extracts it,
+  matches it against the PO, GRN, contract price, tax, and totals,
+  and explains any exception.
+- Review exceptions, correct invoice fields, approve or reject
+  exceptions as the approver, and post approved invoices.
+- Everything is audited: every state change writes an audit event.
+- The demo data is the seeded synthetic set (24 invoices, 21 vendors)
+  plus whatever the two pilot users upload. One seeded invoice
+  (E2E-1002) has an exception nobody can decide — the approver
+  uploaded it, so segregation of duties blocks him. That is the
+  control working, not a bug.
+
+## What you must NOT do
+
+- Do not upload real supplier invoices or real customer data.
+- Do not connect a real ERP or make a real payment. Postings are
+  mock-only (draft IDs start with `MOCK-`).
+- Do not scan invoices for automatic processing — scanned invoices
+  go to manual review. The app reads text-layer PDFs only.
+- Do not create accounts, invite anyone, or announce the demo.
+- Do not upgrade any service or add a payment method.
+
+## Free-tier behaviour (normal, not faults)
+
+- **First load can be slow.** The free API service sleeps after ~15
+  minutes idle; the first request can take up to a few minutes to
+  wake it. Wait and retry — it always wakes.
+- **Supabase pauses after 7 days without activity.** If the app
+  stops answering with a database error after a quiet week, tell
+  the founder — the project is resumed from the Supabase dashboard.
+- **Quotas:** Netlify 239.5 of 300 credits left this period;
+  Render 6 of 750 free hours; Supabase within free limits. Nothing
+  can bill on the free plans.
+
+## If something goes wrong
+
+- Tell the founder exactly what you did and what you saw. Do not
+  retry a payment or a posting more than once — re-posting with a
+  different key is blocked by design (409).
+- Do not touch the Render, Netlify, or Supabase dashboards yourself.
+- **There is no backup.** Backup and restore are deferred by the
+  founder. If the hosted data is lost, it is re-seeded and every
+  pilot decision since seeding is lost. That is the accepted risk.
+
+## Before any real-data use (standing condition)
+
+The protected-routes and expired-session browser checks were checked
+by the founder but their outcomes were never confirmed. They stay
+recorded as *checked, not passed* and their verification must be
+completed before any real-data use. Real-data use itself needs a
+separate explicit founder approval — this demo approval does not
+cover it.
+
+## Scope lock
+
+The demo's scope is exactly what the founder approved: two pilot
+users, synthetic data only, mock ERP, existing RLS / segregation of
+duties / audit / PKR 500,000 limit, public production login page,
+private deployment previews, free hosting only. Do not expand it
+without his explicit authorization.

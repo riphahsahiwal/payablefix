@@ -85,14 +85,17 @@ checklist item 9, founder-side since Phase 3.
 
 ## Final step — the launch decision
 
-When all four items above pass verification, the agent
-presents the **final restricted-demo launch decision**
-for the founder's explicit approval: a short summary of
-what passed, what is still open (if anything), and the
-exact scope of the demo (the two pilot users only,
-synthetic data only, no external users invited).
-**No external users are invited automatically, and the
-demo does not open until he explicitly approves.**
+**APPROVED by the founder 2026-11-17 ~00:42 PKT.** PayableFix is open
+as a **restricted, synthetic-data-only internal demo** for the two
+pilot users only. The GO/NO-GO report is
+`docs/final-go-no-go-report-2026-11-17.md` (verdict GO, approval
+recorded in §10). Operating instructions:
+`docs/restricted-demo-operating-instructions-2026-11-17.md`.
+**This is NOT approval to onboard customers, process real invoices,
+connect a real ERP, or incur charges. Do not expand the scope without
+his explicit authorization.** The protected-route and expired-session
+browser outcomes remain *checked, not passed* — their verification
+must be completed before any real-data use.
 
 ## Baselines (recorded 2026-11-16 ~23:22 PKT)
 
