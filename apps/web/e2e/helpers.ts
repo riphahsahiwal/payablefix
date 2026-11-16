@@ -31,7 +31,8 @@ export async function pageAs(
 export async function login(page: Page, user: { email: string; password: string }) {
   await page.goto('/login');
   await page.getByLabel('Email').fill(user.email);
-  await page.getByLabel('Password').fill(user.password);
+  // Exact: the show/hide password toggle is also labelled "*password".
+  await page.getByLabel('Password', { exact: true }).fill(user.password);
   await page.getByRole('button', { name: /sign in/i }).click();
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 }
@@ -91,6 +92,10 @@ export async function openExceptionFromInvoice(page: Page, reason: string) {
       await page.waitForURL(/\/exceptions\/[0-9a-f-]+/, { timeout: 5000 });
       return;
     } catch {
+      // The click can land after the wait gives up (slow navigation):
+      // check the URL first, or the re-check runs on the exception
+      // page, where no such link exists.
+      if (/\/exceptions\/[0-9a-f-]+/.test(page.url())) return;
       await expect(link).toBeVisible();
     }
   }

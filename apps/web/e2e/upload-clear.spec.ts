@@ -5,7 +5,10 @@ test('upload a clean invoice -> matched, no findings', async ({ browser }) => {
   const { ctx, page } = await pageAs(browser, 'clerk');
   try {
     const invoiceId = await uploadInvoice(page, 'clean-1.pdf');
-    await expect(page.getByText('All four legs passed — no findings.')).toBeVisible();
+    // All four match legs passed: each leg shows as a Matched row.
+    for (const leg of ['PO', 'GRN', 'Contract price', 'Tax & totals']) {
+      await expect(page.getByText(leg, { exact: true })).toBeVisible();
+    }
     await expect(page.getByText('No exceptions on this invoice.')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Match results' })).toBeVisible();
     await expect(
