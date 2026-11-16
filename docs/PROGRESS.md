@@ -3,6 +3,19 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-16 ~21:55 PKT — Pilot users' passwords reset at the founder's request
+
+The founder asked for both pilot users' passwords to be
+reset to a single known password for the sign-in test. Done
+via the Supabase Admin API (PUT /admin/users/{id}, HTTP
+200 for both) and verified by a password-grant sign-in for
+each user (HTTP 200, token issued, user ID matches). The
+password value is not recorded here or anywhere else. The
+two users can now sign in on the public login page with the
+password the founder set. Note: it is a shared, simple
+password, suitable only for this test — the pilot users
+need individual strong passwords before the pilot opens.
+
 ## 2026-11-16 ~21:45 PKT — Backup guide corrected (PG 17 + Session pooler); safe restore plan written; public-exposure security verified
 
 **Backup correction — the guide said PostgreSQL 16; the
