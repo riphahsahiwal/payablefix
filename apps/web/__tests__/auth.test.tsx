@@ -28,7 +28,17 @@ vi.mock("@supabase/supabase-js", () => sbMocks);
 
 const URL = "https://xyzcompany.supabase.co";
 const ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.test";
-const CLERK: Me = { id: "user-clerk", email: "clerk@demo.test", role: "ap_clerk" };
+const CLERK: Me = {
+  id: "user-clerk",
+  email: "clerk@demo.test",
+  memberships: [
+    {
+      tenant_id: "11111111-1111-4111-8111-111111111111",
+      role: "ap_clerk",
+      approval_limit: null,
+    },
+  ],
+};
 
 async function loadAuth() {
   vi.resetModules();

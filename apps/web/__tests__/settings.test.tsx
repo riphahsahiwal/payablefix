@@ -23,7 +23,20 @@ describe("Settings page", () => {
       },
     });
 
-    renderPage(<SettingsPage />, { user: { ...DEMO_USER, role: "admin" } });
+    renderPage(<SettingsPage />, {
+      user: {
+        ...DEMO_USER,
+        id: "user-admin",
+        email: "admin@demo.test",
+        memberships: [
+          {
+            tenant_id: "11111111-1111-4111-8111-111111111111",
+            role: "admin",
+            approval_limit: null,
+          },
+        ],
+      },
+    });
 
     await waitFor(() => {
       expect(screen.getByLabelText(/Price tolerance/i)).toBeDefined();
@@ -46,7 +59,7 @@ describe("Settings page", () => {
 
   it("explains that settings are admin-only to other roles", async () => {
     installFetchMock();
-    renderPage(<SettingsPage />, { user: { ...DEMO_USER, role: "ap_clerk" } });
+    renderPage(<SettingsPage />, { user: DEMO_USER });
 
     await waitFor(() => {
       expect(screen.getByText(/managed by an administrator/i)).toBeDefined();

@@ -31,7 +31,18 @@ describe("Approvals page", () => {
     });
 
     renderPage(<ApprovalsPage />, {
-      user: { ...DEMO_USER, role: "approver", approval_limit: "500000.0000" },
+      user: {
+        ...DEMO_USER,
+        id: "user-approver",
+        email: "approver@demo.test",
+        memberships: [
+          {
+            tenant_id: "11111111-1111-4111-8111-111111111111",
+            role: "approver",
+            approval_limit: "500000.0000",
+          },
+        ],
+      },
     });
 
     await waitFor(() => {

@@ -157,9 +157,18 @@ export interface Page<T> {
   next_cursor: string | null;
 }
 
+export interface Membership {
+  tenant_id: string;
+  role: string;
+  approval_limit?: string | number | null;
+}
+
+/** Current user, exactly as GET /auth/me returns it: the role lives
+ *  inside `memberships`, one entry per tenant — there is no top-level
+ *  `role` field. See lib/membership.ts for how the displayed role is
+ *  derived from this. */
 export interface Me {
   id: string;
   email: string;
-  role: string;
-  approval_limit?: string | number | null;
+  memberships: Membership[];
 }

@@ -15,6 +15,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 
 import { useAuth } from "../lib/auth";
+import { activeMembership, roleLabel } from "../lib/membership";
 import { LoadingSkeleton } from "./LoadingSkeleton";
 
 const NAV = [
@@ -47,6 +48,11 @@ export function Shell({ children }: { children: ReactNode }) {
   }
   if (user === undefined) return null;
 
+  // The role comes from the user's membership for the active tenant
+  // (GET /auth/me nests it under `memberships`); with no unambiguous
+  // membership, no role is shown rather than another tenant's.
+  const membership = activeMembership(user);
+
   return (
     <div className="shell">
       <aside className="sidebar" aria-label="Main navigation">
@@ -66,11 +72,13 @@ export function Shell({ children }: { children: ReactNode }) {
         <div className="sidebar-footer">
           <div>
             <div>{user.email}</div>
-            <small className="muted">Role: {user.role}</small>
-            {user.approval_limit ? (
+            {membership ? (
+              <small className="muted">Role: {roleLabel(membership.role)}</small>
+            ) : null}
+            {membership?.approval_limit ? (
               <div>
                 <small className="muted">
-                  Approval limit: <span className="amount">{String(user.approval_limit)}</span>
+                  Approval limit: <span className="amount">{String(membership.approval_limit)}</span>
                 </small>
               </div>
             ) : null}

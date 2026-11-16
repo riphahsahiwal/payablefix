@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import { ApiError, getSettings, updateSettings } from "../../../lib/api";
 import { useAuth } from "../../../lib/auth";
+import { activeMembership, roleLabel } from "../../../lib/membership";
 import { LoadingSkeleton } from "../../../components/LoadingSkeleton";
 import { useToast } from "../../../components/Toast";
 
@@ -14,6 +15,9 @@ export default function SettingsPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
+  // The admin gate reads the role from the user's membership for the
+  // active tenant (GET /auth/me nests it under `memberships`).
+  const membership = activeMembership(user);
   const [price, setPrice] = useState("");
   const [qty, setQty] = useState("");
   const [amount, setAmount] = useState("");
@@ -23,7 +27,7 @@ export default function SettingsPage() {
   const { data, isPending, isError, error: loadError } = useQuery({
     queryKey: ["settings"],
     queryFn: getSettings,
-    enabled: user?.role === "admin",
+    enabled: membership?.role === "admin",
   });
 
   useEffect(() => {
@@ -52,13 +56,13 @@ export default function SettingsPage() {
     },
   });
 
-  if (user && user.role !== "admin") {
+  if (user && membership?.role !== "admin") {
     return (
       <div>
         <h1>Settings</h1>
         <p>
-          Settings are managed by an administrator. You are signed in as {user.email} (
-          {user.role}).
+          Settings are managed by an administrator. You are signed in as {user.email}
+          {membership ? ` (${roleLabel(membership.role)})` : ""}.
         </p>
       </div>
     );

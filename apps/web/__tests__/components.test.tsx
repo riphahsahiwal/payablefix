@@ -9,6 +9,7 @@ import { EvidencePanel } from "../components/EvidencePanel";
 import { LoadingSkeleton } from "../components/LoadingSkeleton";
 import { Shell } from "../components/Shell";
 import { StatusBadge } from "../components/StatusBadge";
+import type { Me } from "../lib/types";
 
 describe("StatusBadge", () => {
   it("pairs an icon with text for every status", () => {
@@ -114,9 +115,70 @@ describe("Shell", () => {
     );
     expect(screen.getByText("AP Invoice Exception Agent")).toBeDefined();
     expect(screen.getByText("clerk@demo.test")).toBeDefined();
-    expect(screen.getByText("Role: ap_clerk")).toBeDefined();
+    expect(screen.getByText("Role: AP Clerk")).toBeDefined();
     const invoicesLink = screen.getByRole("link", { name: /Invoices/ });
     expect(invoicesLink.getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("button", { name: /Sign out/i })).toBeDefined();
+  });
+});
+
+describe("Shell role display", () => {
+  const PILOT_TENANT = "11111111-1111-4111-8111-111111111111";
+  const OTHER_TENANT = "22222222-2222-4222-8222-222222222222";
+  const APPROVER: Me = {
+    id: "user-approver",
+    email: "approver@demo.test",
+    memberships: [
+      {
+        tenant_id: PILOT_TENANT,
+        role: "approver",
+        approval_limit: "500000.0000",
+      },
+    ],
+  };
+
+  function renderShell(user: Me) {
+    vi.clearAllMocks();
+    navMocks.pathname = "/";
+    renderPage(
+      <Shell>
+        <p>content</p>
+      </Shell>,
+      { user },
+    );
+  }
+
+  it("shows AP Clerk for the clerk's membership and no approval limit", () => {
+    renderShell(DEMO_USER);
+    expect(screen.getByText("Role: AP Clerk")).toBeDefined();
+    expect(screen.queryByText(/Approval limit:/)).toBeNull();
+  });
+
+  it("shows Approver and the approval limit for the approver's membership", () => {
+    renderShell(APPROVER);
+    expect(screen.getByText("Role: Approver")).toBeDefined();
+    expect(screen.getByText(/Approval limit:/)).toBeDefined();
+    expect(screen.getByText("500000.0000")).toBeDefined();
+  });
+
+  it("shows no role when the user has no memberships", () => {
+    renderShell({ id: "user-none", email: "none@demo.test", memberships: [] });
+    expect(screen.queryByText(/Role:/)).toBeNull();
+  });
+
+  it("shows no role when the user has several memberships (never another tenant's role)", () => {
+    renderShell({
+      id: "user-multi",
+      email: "multi@demo.test",
+      memberships: [
+        {
+          tenant_id: PILOT_TENANT,
+          role: "approver",
+          approval_limit: "500000.0000",
+        },
+        { tenant_id: OTHER_TENANT, role: "viewer", approval_limit: null },
+      ],
+    });
+    expect(screen.queryByText(/Role:/)).toBeNull();
   });
 });

@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import { ApiError, formatMoney, listExceptions } from "../../../lib/api";
 import { useAuth } from "../../../lib/auth";
+import { activeMembership, roleLabel } from "../../../lib/membership";
 import { EmptyState } from "../../../components/EmptyState";
 import { LoadingSkeleton } from "../../../components/LoadingSkeleton";
 import { StatusBadge } from "../../../components/StatusBadge";
@@ -40,15 +41,19 @@ export default function ApprovalsPage() {
   }
 
   const items = data.items;
+  const membership = activeMembership(user);
   return (
     <div>
       <h1>Approvals</h1>
       <p className="muted">
         {user
-          ? `Signed in as ${user.email} (${user.role})` +
-            (user.approval_limit
-              ? ` — your approval limit is ${String(user.approval_limit)}`
-              : " — no approval limit recorded (admins are unlimited)")
+          ? `Signed in as ${user.email}` +
+            (membership
+              ? ` (${roleLabel(membership.role)})` +
+                (membership.approval_limit
+                  ? ` — your approval limit is ${String(membership.approval_limit)}`
+                  : " — no approval limit recorded (admins are unlimited)")
+              : "")
           : ""}
         . Approving an exception you uploaded or edited is blocked by segregation of duties.
       </p>

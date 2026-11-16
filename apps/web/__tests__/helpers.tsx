@@ -57,7 +57,13 @@ vi.mock("next/link", () => ({
 export const DEMO_USER: Me = {
   id: "user-clerk",
   email: "clerk@demo.test",
-  role: "ap_clerk",
+  memberships: [
+    {
+      tenant_id: "11111111-1111-4111-8111-111111111111",
+      role: "ap_clerk",
+      approval_limit: null,
+    },
+  ],
 };
 
 export interface FetchRoute {
