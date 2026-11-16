@@ -3,22 +3,41 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 
-import { ApiError, formatMoney, getMetrics } from "../../lib/api";
+import { ApiError, formatMoney, getMetrics, listExceptions } from "../../lib/api";
+import { useAuth } from "../../lib/auth";
+import { activeMembership, roleLabel } from "../../lib/membership";
+import { reasonLabel } from "../../lib/reasons";
 import { EmptyState } from "../../components/EmptyState";
 import { LoadingSkeleton } from "../../components/LoadingSkeleton";
+import { MetricCard } from "../../components/MetricCard";
+import { PageHeader } from "../../components/PageHeader";
+import { SeverityBadge } from "../../components/SeverityBadge";
+import { StatusBadge } from "../../components/StatusBadge";
 
 /** Dashboard (DESIGN.md §6, PRD F11): volume, exception rate, open
- *  exceptions by reason, flagged savings. */
+ *  exceptions by reason, flagged savings, and the queue of open
+ *  exceptions that needs a human next. */
 export default function DashboardPage() {
+  const { user } = useAuth();
   const { data, isPending, isError, error } = useQuery({
     queryKey: ["metrics"],
     queryFn: getMetrics,
   });
+  const attention = useQuery({
+    queryKey: ["exceptions", "attention"],
+    queryFn: () => listExceptions({ status: "open", limit: 5 }),
+  });
+
+  const role = user ? activeMembership(user)?.role : undefined;
+  const subtitle =
+    role === "approver"
+      ? "Decisions waiting for you, and what has already been approved."
+      : "Review what is waiting, upload new invoices, and clear exceptions.";
 
   if (isPending) {
     return (
       <div>
-        <h1>Dashboard</h1>
+        <PageHeader title="Dashboard" subtitle={subtitle} />
         <LoadingSkeleton />
       </div>
     );
@@ -27,7 +46,7 @@ export default function DashboardPage() {
   if (isError) {
     return (
       <div>
-        <h1>Dashboard</h1>
+        <PageHeader title="Dashboard" subtitle={subtitle} />
         <div className="error-box" role="alert">
           Metrics could not be loaded. Nothing was posted.
           {error instanceof ApiError && error.requestId
@@ -47,32 +66,96 @@ export default function DashboardPage() {
     data.exception_rate !== undefined
       ? `${(data.exception_rate * 100).toFixed(1)}%`
       : "—";
+  const openCount = data.open_exceptions ?? Object.values(reasons).reduce((a, b) => a + b, 0);
 
   return (
     <div aria-live="polite">
-      <h1>Dashboard</h1>
+      <PageHeader title="Dashboard" subtitle={subtitle} />
       <div className="grid-3">
-        <section className="card" aria-label="Total invoices">
-          <h2>Total invoices</h2>
-          <p style={{ fontSize: 30, lineHeight: "38px", fontWeight: 600 }}>
-            {data.total_invoices ?? Object.values(counts).reduce((a, b) => a + b, 0)}
-          </p>
-        </section>
-        <section className="card" aria-label="Open exceptions">
-          <h2>Open exceptions</h2>
-          <p style={{ fontSize: 30, lineHeight: "38px", fontWeight: 600 }}>
-            {data.open_exceptions ?? Object.values(reasons).reduce((a, b) => a + b, 0)}
-          </p>
-          <p className="muted">Exception rate: {exceptionRate}</p>
-        </section>
-        <section className="card" aria-label="Flagged savings">
-          <h2>Flagged savings</h2>
-          <p style={{ fontSize: 30, lineHeight: "38px", fontWeight: 600 }}>
-            <span className="amount">{formatMoney(data.flagged_savings ?? null)}</span>
-          </p>
-          <p className="muted">Sum of price-above-contract variances on open exceptions.</p>
-        </section>
+        <MetricCard
+          label="Total invoices"
+          value={data.total_invoices ?? Object.values(counts).reduce((a, b) => a + b, 0)}
+        />
+        <MetricCard
+          label="Open exceptions"
+          value={openCount}
+          sub={`Exception rate: ${exceptionRate}`}
+        />
+        <MetricCard
+          label="Flagged savings"
+          value={formatMoney(data.flagged_savings ?? null, "PKR")}
+          sub="Sum of price-above-contract variances on open exceptions."
+          tone="accent"
+        />
       </div>
+
+      <section className="card" aria-label="Needs your attention">
+        <h2>
+          {role === "approver" ? "Needs your decision" : "Needs your attention"}
+          {openCount > 0 ? ` (${openCount} open)` : ""}
+        </h2>
+        {attention.isPending ? (
+          <LoadingSkeleton />
+        ) : attention.isError ? (
+          <p className="muted">
+            The attention queue could not be loaded. The figures above are still current;{" "}
+            <Link href="/exceptions">open the exceptions queue</Link> to review them.
+          </p>
+        ) : attention.data.items.length === 0 ? (
+          <EmptyState
+            message="No open exceptions. Upload an invoice to begin."
+            action={
+              <Link href="/invoices" className="button">
+                Go to Invoices
+              </Link>
+            }
+          />
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Exception</th>
+                  <th scope="col">Invoice</th>
+                  <th scope="col">Severity</th>
+                  <th scope="col" style={{ textAlign: "right" }}>
+                    Variance
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {attention.data.items.map((exception) => (
+                  <tr key={exception.id}>
+                    <td>
+                      <Link href={`/exceptions/${exception.id}`}>
+                        {reasonLabel(exception.reason_code)}
+                      </Link>
+                    </td>
+                    <td>{exception.invoice_number ?? "—"}</td>
+                    <td>
+                      <SeverityBadge severity={exception.severity} />
+                    </td>
+                    <td className="amount" style={{ textAlign: "right" }}>
+                      {formatMoney(exception.variance_amount ?? null)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {attention.data && attention.data.items.length > 0 ? (
+          <p style={{ marginTop: 12, marginBottom: 0 }}>
+            <Link href="/exceptions">View all open exceptions</Link>
+            {role === "approver" ? (
+              <>
+                {" · "}
+                <Link href="/approvals">My pending approvals</Link>
+              </>
+            ) : null}
+          </p>
+        ) : null}
+      </section>
 
       <div className="grid-2">
         <section className="card" aria-label="Invoices by status">
@@ -87,22 +170,30 @@ export default function DashboardPage() {
               }
             />
           ) : (
-            <div className="table-wrap"><table>
-              <thead>
-                <tr>
-                  <th scope="col">Status</th>
-                  <th scope="col">Count</th>
-                </tr>
-              </thead>
-              <tbody>
-                {Object.entries(counts).map(([status, count]) => (
-                  <tr key={status}>
-                    <td>{status}</td>
-                    <td className="amount">{count}</td>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Status</th>
+                    <th scope="col" style={{ textAlign: "right" }}>
+                      Count
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table></div>
+                </thead>
+                <tbody>
+                  {Object.entries(counts).map(([status, count]) => (
+                    <tr key={status}>
+                      <td>
+                        <StatusBadge status={status} />
+                      </td>
+                      <td className="amount" style={{ textAlign: "right" }}>
+                        {count}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
         <section className="card" aria-label="Open exceptions by reason">
@@ -110,29 +201,41 @@ export default function DashboardPage() {
           {Object.keys(reasons).length === 0 ? (
             <p className="muted">No open exceptions.</p>
           ) : (
-            <div className="table-wrap"><table>
-              <thead>
-                <tr>
-                  <th scope="col">Reason</th>
-                  <th scope="col">Count</th>
-                </tr>
-              </thead>
-              <tbody>
-                {Object.entries(reasons).map(([reason, count]) => (
-                  <tr key={reason}>
-                    <td>
-                      <Link href={`/exceptions?reason_code=${encodeURIComponent(reason)}`}>
-                        {reason}
-                      </Link>
-                    </td>
-                    <td className="amount">{count}</td>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Reason</th>
+                    <th scope="col" style={{ textAlign: "right" }}>
+                      Count
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table></div>
+                </thead>
+                <tbody>
+                  {Object.entries(reasons).map(([reason, count]) => (
+                    <tr key={reason}>
+                      <td>
+                        <Link href={`/exceptions?reason_code=${encodeURIComponent(reason)}`}>
+                          {reasonLabel(reason)}
+                        </Link>
+                      </td>
+                      <td className="amount" style={{ textAlign: "right" }}>
+                        {count}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
       </div>
+      {role ? (
+        <p className="muted">
+          Signed in as {roleLabel(role)}
+          {role === "approver" ? " — you decide exceptions and post approved invoices." : " — you upload invoices, correct fields, and review exceptions."}
+        </p>
+      ) : null}
     </div>
   );
 }

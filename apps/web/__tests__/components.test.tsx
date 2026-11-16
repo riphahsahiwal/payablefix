@@ -113,7 +113,10 @@ describe("Shell", () => {
       </Shell>,
       { user: DEMO_USER },
     );
-    expect(screen.getByText("AP Invoice Exception Agent")).toBeDefined();
+    expect(screen.getByLabelText("PayableFix")).toBeDefined();
+    expect(screen.getByText("Invoice exception management")).toBeDefined();
+    expect(screen.getByText("Restricted demo")).toBeDefined();
+    expect(screen.getByRole("button", { name: /Collapse sidebar/i })).toBeDefined();
     expect(screen.getByText("clerk@demo.test")).toBeDefined();
     expect(screen.getByText("Role: AP Clerk")).toBeDefined();
     const invoicesLink = screen.getByRole("link", { name: /Invoices/ });

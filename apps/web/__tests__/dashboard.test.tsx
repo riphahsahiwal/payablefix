@@ -25,14 +25,43 @@ describe("Dashboard page", () => {
       },
     });
 
+    fetchMock.routes.push({
+      match: (url) => url.includes("/exceptions?"),
+      response: {
+        items: [
+          {
+            id: "exc-1",
+            invoice_number: "INV-2026-209",
+            reason_code: "PRICE_ABOVE_CONTRACT",
+            severity: "high",
+            variance_amount: "10852.8000",
+            status: "open",
+          },
+          {
+            id: "exc-2",
+            invoice_number: "INV-2026-202",
+            reason_code: "TAX_MISMATCH",
+            severity: "high",
+            variance_amount: "-1000.0000",
+            status: "open",
+          },
+        ],
+        next_cursor: null,
+      },
+    });
+
     renderPage(<DashboardPage />, { user: DEMO_USER });
 
     await waitFor(() => {
       expect(screen.getAllByText("42").length).toBeGreaterThan(0);
       expect(screen.getAllByText("7").length).toBeGreaterThan(0);
       expect(screen.getByText(/16.7%/)).toBeDefined();
-      expect(screen.getByText("PRICE_ABOVE_CONTRACT")).toBeDefined();
+      // The label appears in both the attention queue and the
+      // open-by-reason table.
+      expect(screen.getAllByText("Price above contract").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("Tax mismatch").length).toBeGreaterThan(0);
       expect(screen.getByText(/150,000.00/)).toBeDefined();
+      expect(screen.getByText("INV-2026-209")).toBeDefined();
     });
   });
 

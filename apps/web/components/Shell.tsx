@@ -2,6 +2,8 @@
 
 import {
   AlertTriangle,
+  ChevronsLeft,
+  ChevronsRight,
   Database,
   FileText,
   LayoutDashboard,
@@ -12,7 +14,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { useAuth } from "../lib/auth";
 import { activeMembership, roleLabel } from "../lib/membership";
@@ -28,16 +30,42 @@ const NAV = [
   { href: "/settings", label: "Settings", Icon: Settings },
 ];
 
-/** App shell (DESIGN.md §6): sidebar navigation + signed-in user footer.
- *  Redirects unauthenticated visitors to /login. */
+const COLLAPSE_KEY = "payablefix-sidebar-collapsed";
+
+/** App shell (DESIGN.md §6): dark navy sidebar + signed-in user
+ *  footer. Redirects unauthenticated visitors to /login. The role
+ *  display is unchanged from the 2026-11-17 fix: it comes from the
+ *  user's membership for the active tenant, and nothing is shown
+ *  when no single membership is unambiguous. */
 export function Shell({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
+  const [collapsed, setCollapsed] = useState(false);
 
   useEffect(() => {
     if (user === undefined) router.replace("/login");
   }, [user, router]);
+
+  useEffect(() => {
+    try {
+      setCollapsed(window.localStorage.getItem(COLLAPSE_KEY) === "1");
+    } catch {
+      // Private mode: the sidebar simply stays expanded.
+    }
+  }, []);
+
+  function toggleCollapsed() {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(COLLAPSE_KEY, next ? "1" : "0");
+      } catch {
+        // Private mode: the preference is not persisted.
+      }
+      return next;
+    });
+  }
 
   if (user === null) {
     return (
@@ -54,17 +82,33 @@ export function Shell({ children }: { children: ReactNode }) {
   const membership = activeMembership(user);
 
   return (
-    <div className="shell">
+    <div className={`shell${collapsed ? " shell-collapsed" : ""}`}>
       <aside className="sidebar" aria-label="Main navigation">
-        <div className="sidebar-brand">AP Invoice Exception Agent</div>
+        <button
+          type="button"
+          className="sidebar-collapse-btn"
+          onClick={toggleCollapsed}
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          {collapsed ? (
+            <ChevronsRight size={20} aria-hidden="true" />
+          ) : (
+            <ChevronsLeft size={20} aria-hidden="true" />
+          )}
+        </button>
+        <div className="sidebar-brand" aria-label="PayableFix">
+          Payable<span className="brand-mark">Fix</span>
+        </div>
+        <div className="sidebar-tagline">Invoice exception management</div>
         <nav>
           {NAV.map(({ href, label, Icon }) => {
             const active =
               href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
             return (
-              <Link key={href} href={href} aria-current={active ? "page" : undefined}>
+              <Link key={href} href={href} aria-current={active ? "page" : undefined} title={label}>
                 <Icon size={20} aria-hidden="true" />
-                {label}
+                <span>{label}</span>
               </Link>
             );
           })}
@@ -83,6 +127,7 @@ export function Shell({ children }: { children: ReactNode }) {
               </div>
             ) : null}
           </div>
+          <span className="sidebar-demo">Restricted demo</span>
           <button
             type="button"
             className="button button-ghost"
@@ -92,7 +137,7 @@ export function Shell({ children }: { children: ReactNode }) {
             }}
           >
             <LogOut size={20} aria-hidden="true" />
-            Sign out
+            <span>Sign out</span>
           </button>
         </div>
       </aside>

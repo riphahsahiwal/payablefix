@@ -357,7 +357,77 @@ a {
   }
 }
 
-/* --- Cards, tables, forms ----------------------------------------- */
+/* --- Sidebar collapse (desktop only) ------------------------------ */
+.sidebar-collapse-btn {
+  align-self: flex-end;
+  background: none;
+  border: 0;
+  color: var(--sidebar-muted);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: var(--radius-input);
+  display: inline-flex;
+  line-height: 0;
+}
+
+.sidebar-collapse-btn:hover {
+  color: var(--sidebar-active-text);
+  background: var(--sidebar-hover);
+}
+
+@media (min-width: 769px) {
+  .shell-collapsed .sidebar {
+    width: 72px;
+    padding: 16px 8px;
+    align-items: center;
+  }
+
+  .shell-collapsed .sidebar-brand,
+  .shell-collapsed .sidebar-tagline,
+  .shell-collapsed .sidebar-footer > div,
+  .shell-collapsed .sidebar nav a span,
+  .shell-collapsed .sidebar-footer .button span {
+    display: none;
+  }
+
+  .shell-collapsed .sidebar nav a {
+    justify-content: center;
+    padding: 8px;
+  }
+
+  .shell-collapsed .sidebar-footer {
+    border-top: 0;
+    padding: 8px;
+    align-items: center;
+  }
+
+  .shell-collapsed .sidebar-footer .button {
+    padding: 8px;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 768px) {
+  .sidebar-collapse-btn {
+    display: none;
+  }
+}
+
+.sidebar-demo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  color: var(--sidebar-muted);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+  align-self: flex-start;
+}
+
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
