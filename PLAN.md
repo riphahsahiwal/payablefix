@@ -72,42 +72,8 @@
 | F11 Dashboard | in progress | Frontend agent | Phase 2 |
 
 ## Currently active task
-**$0 pilot launch — DATABASE FIXED 2026-11-16 ~12:00 PKT; pilot NOT OPEN yet.**
-Private repo `riphahsahiwal/payablefix`, main @ `0a52dcb`,
-pushed and clean. **Render:** service `payablefix`
-(`https://payablefix.onrender.com`), live deploy
-`dep-dbtainbm8hqs73abmdog` (commit `c767438`, 11:57,
-succeeded). /health reads `{"status":"ok","db":"up",
-"schema_version":"v1+v2-applied"}` and the database shows
-live `ap_invoice_app` sessions through the pooler — the
-app connects as the RESTRICTED role; the superuser
-connection is gone and row security holds. (The direct
-host is not reachable from Render; the pooler form with
-`ap_invoice_app.<ref>` is the fix. The two chat-pasted
-passwords were never used; both credentials were rotated
-by the agent.) **Supabase re-verified:** ALL CHECKS PASS,
-chain PASS, bucket private. **Users:** clerk
-abdullahshafique9d16363@gmail.com, approver
-abdullahshafique2019@gmail.com (both confirmed, signed
-in); memberships APPLIED 12:10 (clerk `ap_clerk`, approver
-`approver` limit PKR 500,000; exactly 2 memberships).
-**PAT:** revocation CONFIRMED by the founder (11:26).
-**API smoke test PASSES 20/20** (12:15). **Web:** clerk
-sign-in, dashboard, refresh, sign-out confirmed by the
-founder (22:00); protected routes + expired-session
-handling checked by the founder himself (22:46). Netlify
-site Public (production + previews, founder-set 21:42 —
-previews should go back to Private); sign-up disabled.
-**Billing $0:** Render Hobby $0.00; Netlify Free 254.9/300
-credits, published 176f166. **Backup/restore: DEFERRED BY
-FOUNDER 2026-11-16 ~23:07** — he will not do the manual
-backup or the restore drill now and accepts the risk of
-losing the current synthetic pilot data; do not claim
-backup or recovery readiness. Next: finish the remaining
-hosted verification (permissions, RLS, audit, mock ERP),
-then the final validation report for his approval to open
-a restricted, synthetic-data-only demo. Pilot opens only
-on his explicit approval.
+**$0 pilot launch — FINAL GO/NO-GO verification COMPLETE 2026-11-17 ~00:37 PKT; verdict GO; pilot NOT OPEN until the founder explicitly approves the GO decision.**
+Private repo `riphahsahiwal/payablefix`, main @ `9799b28` (role fix) — final report commit to follow. **Role fix verified live for both accounts:** approver "Role: Approver" + "Approval limit: 500000.0000", clerk "Role: AP Clerk" with no limit line (Netlify deploy `6afb534d90896e485e34b2f8`, Published 00:02). **All four founder tasks PASS:** separate strong passwords, Netlify Production Public + Deploy Preview Private, approver web sign-in (twice), Windows Narrator walkthrough PASSED. **Final battery 17 checks PASS; audit chain PASS (81 events); RLS probe PASS; API healthy on the restricted role.** **Billing $0:** Render Free 6/750 h, $0.00; Netlify Free 239.5/300 credits; Supabase org Free, spend cap on. **Backup/restore: DEFERRED BY FOUNDER 2026-11-16 ~23:07** — no backup, no recovery readiness claimed. Open (not GO blockers): protected-routes + expired-session web outcomes remain *checked, not passed*. Pilot opens only on his explicit approval of the GO decision in `docs/final-go-no-go-report-2026-11-17.md`.
 pilot emails + PAT revocation.
 RTO/RPO + backup decision and the screen-reader walkthrough
 still open. OCR stays text-layer only, ERP stays mock, all

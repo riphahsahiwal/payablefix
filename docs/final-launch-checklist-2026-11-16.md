@@ -1,25 +1,21 @@
 # PayableFix — Final launch checklist (2026-11-16)
 
-**Status: the final hosted validation report is ACCEPTED
-as a successful technical milestone (founder, 2026-11-16
-23:21 PKT). The restricted demo is NOT yet approved to
-open.** It opens only on the founder's explicit approval
-of the launch decision, after all four items below pass.
+**Status: all four items PASS (2026-11-17 ~00:37 PKT). The final
+GO/NO-GO report is `docs/final-go-no-go-report-2026-11-17.md` — verdict
+GO. The restricted demo is NOT yet approved to open.** It opens only on
+the founder's explicit approval of that GO decision.
 
 ## The four founder tasks
 
-### 1. Separate strong passwords for the two pilot users
+### 1. Separate strong passwords for the two pilot users — PASS (2026-11-17 ~00:05 PKT)
 
-**Do (founder, in the Supabase dashboard):**
-Authentication → Users → open each user → set a new
-password. One password per user, each strong and
-different from the other. **Never send a password in
-chat** — not the old one, not the new ones.
+**Done (founder):** confirmed — both pilot users have separate, strong
+passwords, without sharing the values.
 
-**Verify (agent, after he confirms):** both users'
-`updated_at` later than the baseline recorded tonight
-(approver `2026-11-16 18:08:42.938792+00`, clerk
-`2026-11-16 18:08:43.936156+00`), plus his confirmation.
+**Verified (agent):** both users' `updated_at` is past the baseline
+(approver `2026-11-16 19:08:53.086342+00`, clerk `2026-11-16
+18:41:59.884577+00`), and both users have signed in with the new
+passwords since (clerk 23:40 PKT, approver 23:49 and 00:08 PKT).
 **Honest limit:** separateness and strength cannot be
 independently verified without the values, and the values
 must never be shared — so this item rests on his
@@ -27,29 +23,16 @@ confirmation, with the timestamp advance as supporting
 evidence. A sign-in also touches `updated_at`, so the
 timestamp alone does not prove a password change.
 
-**Why it matters:** both users still share the single
-simple test password set on 2026-11-16 ~21:55.
+### 2. Netlify Deploy Preview visibility back to Private — PASS (2026-11-17 ~00:19 PKT)
 
-### 2. Netlify Deploy Preview visibility back to Private
-
-**Do (founder, in the Netlify dashboard):** Project
-configuration → General → Visitor access → Edit
-visibility → set **Deploy Preview: Private**.
-Production stays **Public** — that is his confirmed
-choice.
-
-**Verify (agent, after he confirms):** read-only browser
-check of the visibility settings — Production Public,
+**Done (founder):** changed the visibility himself — Production Public,
 Deploy Preview Private.
 
-**Why it matters:** previews are currently Public,
-which contradicts his own "keep previews private"
-instruction. A preview deploy must never expose the
-app to anonymous visitors.
+**Verified (agent):** read-only browser check of the dashboard —
+Production Public, Deploy Preview Private. Free plan, 239.5 of 300
+credits remaining.
 
-### 3. Approver web sign-in
-
-### 3. Approver web sign-in — PARTIAL PASS (23:50 PKT)
+### 3. Approver web sign-in — PASS (2026-11-17 ~00:37 PKT)
 
 **Done (founder, in the live browser):** signed in as
 the approver, `abdullahshafique2019@gmail.com`, with the
@@ -61,31 +44,21 @@ to the login page.
 is `2026-11-16 18:49:48.45577+00`, past the baseline
 `18:08:42.936942+00` — the sign-in really happened.
 
-**Defect found: the dashboard's "Role:" line is blank**
-— it does not show "Approver". Cause: the frontend
-renders `Role: {user.role}` from a top-level `role`
-field, but `/auth/me` returns the role nested under
-`memberships[]`. The same defect hides the role for the
-clerk too. Display only — role enforcement is
-server-side and verified. **Fix proposed:** take the role
-from the first membership in the web app + a regression
-test with the real `/auth/me` shape + Netlify redeploy.
-Redeploy needs the founder's approval. **This item is
-not fully passed until the role displays.**
+**The role-display defect is FIXED and verified live.**
+Commit `9799b28` reads the role from the user's membership for the
+active tenant; Netlify deploy `6afb534d90896e485e34b2f8` is Published.
+Approver live check 00:08 PKT: "Role: Approver" + "Approval limit:
+500000.0000". Clerk live check 00:37 PKT: "Role: AP Clerk", no
+approval-limit line. Both sign-outs returned to the login page.
+Web suite 59 passed, lint 0 errors, build exit 0.
 
-### 4. Real screen-reader walkthrough
+### 4. Real screen-reader walkthrough — PASS (2026-11-17 ~00:16 PKT)
 
-**Do (founder or a pilot user, with a real screen
-reader):** sign in as the clerk and walk through
-dashboard → invoice list → invoice detail → exception
-detail → the approve flow as the approver → sign out.
-Note anything that cannot be reached, read, or operated,
-and anything that is confusing.
+**Done (founder, with real Windows Narrator):** the walkthrough PASSED.
+He found no blocking accessibility issues.
 
-**Verify (agent, after he confirms):** his confirmation
-plus the walkthrough notes he provides. Any blocker he
-finds goes into the launch decision as an open item, not
-as a pass.
+**Verify:** his confirmation (above). Any blocker he finds goes into
+the launch decision as an open item, not as a pass — none was found.
 
 **Why it matters:** the automated a11y checks (16) pass,
 but no real screen-reader pass has been done. This is

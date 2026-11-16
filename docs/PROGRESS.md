@@ -3,6 +3,66 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-17 ~00:37 PKT — FINAL GO/NO-GO verification COMPLETE: verdict GO (founder approval still required)
+
+All four founder tasks are done and verified, the role-display defect
+is fixed and verified live for both accounts, and the final verification
+battery passes. **Report: `docs/final-go-no-go-report-2026-11-17.md`
+(verdict GO). The restricted demo is NOT open — it opens only on the
+founder's explicit approval of this GO decision.**
+
+**Role fix (commit `9799b28`, Netlify deploy `6afb534d90896e485e34b2f8`,
+Published 00:02–00:03 PKT, 59 s):** the web `Me` type now matches
+`GET /auth/me` (role nested under `memberships[]`); new
+`lib/membership.ts` derives the displayed role from the active tenant's
+membership (exactly one membership wins; zero or several show no role,
+never another tenant's role) and maps raw roles to labels. Shell,
+approvals page, and the settings admin gate all read through it.
+Tests first (red): new `membership.test.tsx` (10 tests) + 4 Shell role
+cases; web suite **59 passed** (was 45), `make lint` 0 errors (1
+pre-existing warning), `pnpm build` exit 0. Server-side authorization,
+RLS, limits, and SoD untouched. One real catch during the work: vitest
+only includes `*.test.tsx`, so the regression file had to be renamed
+from `.test.ts` (it silently never ran). **Live verification, both
+accounts:** approver 00:08 PKT — "Role: Approver" + "Approval limit:
+500000.0000"; clerk 00:37 PKT — "Role: AP Clerk", no limit line. Both
+sign-outs returned to the login page.
+
+**Final verification battery (00:05–00:25 PKT, 17 checks, 0 failed):**
+project ACTIVE_HEALTHY, PG 17.11; counts unchanged (24 invoices, 81
+audit, 15 exceptions / 9 open, 21 vendors, 2 memberships, 3 postings,
+3 bucket objects); 6 migrations, no auth stub; FORCE RLS 20; DELETE
+grants exactly {exceptions, invoice_lines, match_results}; RLS probe
+(pilot sees 24/20/81, other tenant 0, no-context 0); exactly 2 Auth
+users, both `updated_at` past the password baseline; approver limit
+500000.0000, clerk no authority; self-registration disabled
+(`disable_signup: true`); site_url is the Netlify origin; bucket
+private; above-limit exception still open; SoD exception still open;
+no invoice posted twice. Audit chain script PASS (81 events, trigger
+blocks UPDATE). API /health 200 on first try; live sessions are 2
+`ap_invoice_app` via the pooler. The authenticated API checks (clerk
+403, limit 403, SoD 403, mock ERP idempotency) rest on the 23:13 PKT
+battery — the API code and live Render deploy are unchanged since
+(the only change is the web frontend).
+
+**Founder tasks, all PASS:** (1) separate strong passwords — his
+confirmation + both `updated_at` past baseline + both signed in with
+the new passwords; (2) Netlify Production Public + Deploy Preview
+Private — verified live in the dashboard; (3) approver web sign-in —
+verified live twice, role label now correct; (4) Windows Narrator
+walkthrough — his confirmation, PASSED, no blocking issues.
+
+**Billing $0:** Netlify Free 239.5/300 credits; Render Free service,
+6/750 hours, $0.00 unbilled/projected; Supabase org Free, spend cap
+on, no invoices. Launch checklist: all four items PASS
+(`docs/final-launch-checklist-2026-11-16.md`).
+
+**Open items (not GO blockers):** protected-routes + expired-session
+web outcomes remain *checked, not passed* (founder checked them
+himself 22:46, never confirmed the outcome); mitigating evidence is
+recorded in the GO/NO-GO report §7. Backup/restore remain DEFERRED
+BY FOUNDER — no recovery readiness claimed.
+
 ## 2026-11-16 ~23:50 PKT — Approver web sign-in: sign-in/refresh/sign-out PASS; Role display BLANK (defect)
 
 The founder signed in as the approver in the live
