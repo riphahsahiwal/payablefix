@@ -13,11 +13,11 @@ test('upload -> exception -> evidence -> approve -> ERP post', async ({ browser 
     // Clerk: upload and force a TOTAL_MISMATCH by correcting the total.
     const invoiceId = await uploadInvoice(page, 'clean-3.pdf');
     await forceTotalMismatch(page);
-    await expect(page.getByText('TOTAL_MISMATCH').first()).toBeVisible();
+    await expect(page.getByText('Total mismatch').first()).toBeVisible();
 
     // Evidence + explanation on the exception detail page.
     await openExceptionFromInvoice(page, 'TOTAL_MISMATCH');
-    await expect(page.getByText('TOTAL_MISMATCH')).toBeVisible();
+    await expect(page.getByText('Total mismatch')).toBeVisible();
     await expect(page.getByText(/Agent explanation/)).toBeVisible();
     await expect(page.getByText(/Source: template/)).toBeVisible();
     await expect(page.getByText(/Proposed action/)).toBeVisible();
@@ -28,7 +28,8 @@ test('upload -> exception -> evidence -> approve -> ERP post', async ({ browser 
     // to the decision form's own error element.)
     await page.getByRole('button', { name: 'Approve', exact: true }).click();
     await page.getByLabel('Reason (required)').fill('self approve attempt');
-    await page.getByRole('button', { name: /submit decision/i }).click();
+    await page.getByRole('button', { name: /review decision/i }).click();
+    await page.getByRole('button', { name: /confirm approval/i }).click();
     await expect(page.locator('#exc-decision-error')).toBeVisible();
     await expect(page.locator('#exc-decision-error')).toContainText(/cannot perform/);
 
@@ -39,7 +40,8 @@ test('upload -> exception -> evidence -> approve -> ERP post', async ({ browser 
     await approverPage
       .getByLabel('Reason (required)')
       .fill('Credit note agreed with vendor.');
-    await approverPage.getByRole('button', { name: /submit decision/i }).click();
+    await approverPage.getByRole('button', { name: /review decision/i }).click();
+    await approverPage.getByRole('button', { name: /confirm approval/i }).click();
     await expect(approverPage.getByText(/Exception approved\. Audit event/)).toBeVisible();
 
     // Invoice is approved; posting to the mock ERP works.

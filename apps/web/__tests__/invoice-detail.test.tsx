@@ -70,7 +70,7 @@ describe("Invoice detail page", () => {
       expect(screen.getAllByText("Alpha Steel Ltd").length).toBeGreaterThan(0);
       expect(screen.getByText(/99% high/)).toBeDefined();
       expect(screen.getByText(/65% low/)).toBeDefined();
-      expect(screen.getByText("PRICE_ABOVE_CONTRACT")).toBeDefined();
+      expect(screen.getByText("Price above contract")).toBeDefined();
       expect(screen.getByText(/150,000.00/)).toBeDefined();
       expect(screen.getByText(/Total 1,462,500\.00/)).toBeDefined();
     });

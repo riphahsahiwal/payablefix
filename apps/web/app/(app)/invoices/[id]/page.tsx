@@ -7,8 +7,10 @@ import { useState, type FormEvent } from "react";
 
 import {
   ApiError,
+  downloadInvoiceFileUrl,
   formatMoney,
   getInvoice,
+  getToken,
   listExceptions,
   listVendors,
   newIdempotencyKey,
@@ -17,11 +19,20 @@ import {
   rematchInvoice,
 } from "../../../../lib/api";
 import type { Invoice } from "../../../../lib/types";
+import { reasonLabel } from "../../../../lib/reasons";
 import { ConfidenceChip } from "../../../../components/ConfidenceChip";
 import { EmptyState } from "../../../../components/EmptyState";
 import { LoadingSkeleton } from "../../../../components/LoadingSkeleton";
+import { PageHeader } from "../../../../components/PageHeader";
+import { SeverityBadge } from "../../../../components/SeverityBadge";
 import { StatusBadge } from "../../../../components/StatusBadge";
 import { useToast } from "../../../../components/Toast";
+
+/** The four legs of the deterministic match (PRD, matching.py).
+ *  When the match reports no findings, every leg passed — the
+ *  detail page shows the four legs as passed rather than a single
+ *  sentence, so a reviewer can see what was checked. */
+const MATCH_LEGS = ["PO", "GRN", "Contract price", "Tax & totals"];
 
 /** Invoice detail (DESIGN.md §6): document panel left, extracted data
  *  right. The backend serves no file-download endpoint in the contract,
@@ -51,7 +62,13 @@ function FieldRow({
       <td>{label}</td>
       <td className="amount">{value}</td>
       <td>
-        <ConfidenceChip value={confidence} />
+        {/* A confidence chip only when the extractor scored the field:
+         * a "no score" chip on every row is noise, not information. */}
+        {confidence !== undefined && confidence !== null ? (
+          <ConfidenceChip value={confidence} />
+        ) : (
+          <span className="muted">—</span>
+        )}
         {bbox ? (
           <div>
             <small className="muted mono">
@@ -73,6 +90,30 @@ export default function InvoiceDetailPage() {
   const [showForm, setShowForm] = useState(false);
   const [postResult, setPostResult] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState(false);
+
+  async function handleDownloadOriginal() {
+    setActionError(null);
+    setDownloading(true);
+    try {
+      const token = getToken();
+      const res = await fetch(downloadInvoiceFileUrl(id), {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error(`Download failed (${res.status})`);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `${invoice?.invoice_number ?? id}.pdf`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setActionError("The original file is not available for this invoice.");
+    } finally {
+      setDownloading(false);
+    }
+  }
 
   const { data: invoice, isPending, isError, error } = useQuery({
     queryKey: ["invoice", id],
@@ -120,7 +161,7 @@ export default function InvoiceDetailPage() {
   if (isPending) {
     return (
       <div>
-        <h1>Invoice</h1>
+        <PageHeader title="Invoice" />
         <LoadingSkeleton />
       </div>
     );
@@ -128,7 +169,7 @@ export default function InvoiceDetailPage() {
   if (isError || !invoice) {
     return (
       <div>
-        <h1>Invoice</h1>
+        <PageHeader title="Invoice" />
         <div className="error-box" role="alert">
           Invoice could not be loaded.
           {error instanceof ApiError && error.requestId ? ` Request ${error.requestId}.` : ""}
@@ -145,10 +186,54 @@ export default function InvoiceDetailPage() {
       <p>
         <Link href="/invoices">← Invoices</Link>
       </p>
-      <h1>
-        Invoice {invoice.invoice_number ?? invoice.id}{" "}
-        <StatusBadge status={invoice.status} />
-      </h1>
+      <PageHeader
+        title={
+          <>
+            Invoice {invoice.invoice_number ?? invoice.id}{" "}
+            <StatusBadge status={invoice.status} />
+          </>
+        }
+        subtitle={`${invoice.vendor?.name ?? "Unknown vendor"} · ${invoice.invoice_date ?? "—"} · ${formatMoney(invoice.total, invoice.currency)}`}
+        actions={
+          <>
+            {invoice.storage_path ? (
+              <button
+                type="button"
+                className="button button-secondary"
+                disabled={downloading}
+                onClick={handleDownloadOriginal}
+              >
+                {downloading ? "Downloading…" : "Download original"}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => setShowForm((v) => !v)}
+            >
+              {showForm ? "Hide correction form" : "Correct fields"}
+            </button>
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={rematch.isPending}
+              onClick={() => rematch.mutate()}
+            >
+              Re-run match
+            </button>
+            {invoice.status === "approved" ? (
+              <button
+                type="button"
+                className="button"
+                disabled={postToErp.isPending}
+                onClick={() => postToErp.mutate()}
+              >
+                Post draft to ERP
+              </button>
+            ) : null}
+          </>
+        }
+      />
       {invoice.status === "extracting" || invoice.status === "uploaded" ? (
         <p role="status">Extraction in progress — this page refreshes automatically.</p>
       ) : null}
@@ -276,7 +361,7 @@ export default function InvoiceDetailPage() {
                 {invoice.lines?.map((line) => (
                   <tr key={line.line_no}>
                     <td>{line.line_no}</td>
-                    <td>{line.sku ?? "—"}</td>
+                    <td className="nowrap">{line.sku ?? "—"}</td>
                     <td>{line.description ?? "—"}</td>
                     <td className="amount">{line.qty ?? "—"}</td>
                     <td className="amount">{formatMoney(line.unit_price, invoice.currency)}</td>
@@ -291,31 +376,9 @@ export default function InvoiceDetailPage() {
           )}
 
           <div style={{ display: "flex", gap: 8, marginTop: 16, flexWrap: "wrap" }}>
-            <button
-              type="button"
-              className="button button-secondary"
-              onClick={() => setShowForm((v) => !v)}
-            >
-              {showForm ? "Hide correction form" : "Correct fields"}
-            </button>
-            <button
-              type="button"
-              className="button button-secondary"
-              disabled={rematch.isPending}
-              onClick={() => rematch.mutate()}
-            >
-              Re-run match
-            </button>
-            {invoice.status === "approved" ? (
-              <button
-                type="button"
-                className="button"
-                disabled={postToErp.isPending}
-                onClick={() => postToErp.mutate()}
-              >
-                Post draft to ERP
-              </button>
-            ) : null}
+            <p className="muted" style={{ margin: 0 }}>
+              Corrections re-run the deterministic match and are recorded in the audit trail.
+            </p>
           </div>
           {showForm ? <CorrectFieldsForm invoice={invoice} onDone={() => setShowForm(false)} /> : null}
         </section>
@@ -333,22 +396,43 @@ export default function InvoiceDetailPage() {
           {invoice.match?.rules_version ?? "—"}
         </p>
         {findings.length === 0 ? (
-          <p>All four legs passed — no findings.</p>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Check</th>
+                  <th scope="col">Result</th>
+                </tr>
+              </thead>
+              <tbody>
+                {MATCH_LEGS.map((leg) => (
+                  <tr key={leg}>
+                    <td>{leg}</td>
+                    <td>
+                      <StatusBadge status="matched" />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : (
           <div className="table-wrap"><table>
             <thead>
               <tr>
                 <th scope="col">Reason</th>
                 <th scope="col">Severity</th>
-                <th scope="col">Variance</th>
+                <th scope="col" style={{ textAlign: "right" }}>Variance</th>
               </tr>
             </thead>
             <tbody>
               {findings.map((finding, i) => (
                 <tr key={`${finding.reason_code}-${i}`}>
-                  <td>{finding.reason_code}</td>
-                  <td>{finding.severity}</td>
-                  <td className="amount">
+                  <td>{reasonLabel(finding.reason_code)}</td>
+                  <td>
+                    <SeverityBadge severity={finding.severity} />
+                  </td>
+                  <td className="amount" style={{ textAlign: "right" }}>
                     {formatMoney(finding.variance_amount, invoice.currency)}
                   </td>
                 </tr>
@@ -376,9 +460,11 @@ export default function InvoiceDetailPage() {
               {exceptions.map((exc) => (
                 <tr key={exc.id}>
                   <td>
-                    <Link href={`/exceptions/${exc.id}`}>{exc.reason_code}</Link>
+                    <Link href={`/exceptions/${exc.id}`}>{reasonLabel(exc.reason_code)}</Link>
                   </td>
-                  <td>{exc.severity}</td>
+                  <td>
+                    <SeverityBadge severity={exc.severity} />
+                  </td>
                   <td>
                     <StatusBadge status={exc.status} />
                   </td>

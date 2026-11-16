@@ -92,16 +92,21 @@ describe("Exception detail page", () => {
     });
 
     // No reason yet: refused client-side.
-    fireEvent.click(screen.getByRole("button", { name: /Submit decision/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Review decision/i }));
     await waitFor(() => {
       expect(screen.getByText(/A reason is required/i)).toBeDefined();
     });
 
-    // With a reason: the API 403 is translated into plain language.
+    // With a reason: the confirmation step appears, then the API 403
+    // is translated into plain language.
     fireEvent.change(screen.getByLabelText(/Reason \(required\)/i), {
       target: { value: "Vendor agreed a credit note." },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Submit decision/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Review decision/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /Confirm approval/i })).toBeDefined();
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Confirm approval/i }));
     await waitFor(() => {
       expect(screen.getByText(/you uploaded or edited the invoice/i)).toBeDefined();
     });

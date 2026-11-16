@@ -13,8 +13,14 @@ import {
   getInvoice,
   newIdempotencyKey,
 } from "../../../../lib/api";
+import { useAuth } from "../../../../lib/auth";
+import { activeMembership } from "../../../../lib/membership";
+import { reasonLabel } from "../../../../lib/reasons";
+import { DecisionConfirm } from "../../../../components/DecisionConfirm";
 import { EvidencePanel } from "../../../../components/EvidencePanel";
 import { LoadingSkeleton } from "../../../../components/LoadingSkeleton";
+import { PageHeader } from "../../../../components/PageHeader";
+import { SeverityBadge } from "../../../../components/SeverityBadge";
 import { StatusBadge } from "../../../../components/StatusBadge";
 import { useToast } from "../../../../components/Toast";
 
@@ -27,10 +33,12 @@ export default function ExceptionDetailPage() {
   const id = String(params.id);
   const queryClient = useQueryClient();
   const { showToast } = useToast();
+  const { user } = useAuth();
   const [decision, setDecision] = useState<"approve" | "reject">("approve");
   const [reason, setReason] = useState("");
   const [decisionError, setDecisionError] = useState<string | null>(null);
   const [decided, setDecided] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
 
   const { data: exception, isPending, isError, error } = useQuery({
     queryKey: ["exception", id],
@@ -73,13 +81,18 @@ export default function ExceptionDetailPage() {
       return;
     }
     setDecisionError(null);
+    setConfirming(true);
+  }
+
+  function confirmDecision() {
+    setConfirming(false);
     decide.mutate();
   }
 
   if (isPending) {
     return (
       <div>
-        <h1>Exception</h1>
+        <PageHeader title="Exception" />
         <LoadingSkeleton />
       </div>
     );
@@ -87,7 +100,7 @@ export default function ExceptionDetailPage() {
   if (isError || !exception) {
     return (
       <div>
-        <h1>Exception</h1>
+        <PageHeader title="Exception" />
         <div className="error-box" role="alert">
           Exception could not be loaded.
           {error instanceof ApiError && error.requestId ? ` Request ${error.requestId}.` : ""}
@@ -97,15 +110,22 @@ export default function ExceptionDetailPage() {
   }
 
   const isTemplate = exception.explanation_source === "template";
+  const limit = user ? activeMembership(user)?.approval_limit : undefined;
+  const limitText = limit ? formatMoney(limit, "PKR") : "No approval authority";
 
   return (
     <div>
       <p>
         <Link href="/exceptions">← Exceptions</Link>
       </p>
-      <h1>
-        {exception.reason_code} <StatusBadge status={exception.status} />
-      </h1>
+      <PageHeader
+        title={
+          <>
+            {reasonLabel(exception.reason_code)} <StatusBadge status={exception.status} />
+          </>
+        }
+        subtitle={`${invoice?.invoice_number ?? exception.invoice_number ?? "—"} · ${invoice?.vendor?.name ?? "—"} · Variance ${formatMoney(exception.variance_amount, invoice?.currency)}`}
+      />
       {isTemplate ? (
         <div className="banner" role="status">
           AI explanations are unavailable; rule-based details are shown.
@@ -124,7 +144,9 @@ export default function ExceptionDetailPage() {
             <tbody>
               <tr>
                 <td>Severity</td>
-                <td>{exception.severity}</td>
+                <td>
+                  <SeverityBadge severity={exception.severity} />
+                </td>
               </tr>
               <tr>
                 <td>Variance</td>
@@ -186,8 +208,23 @@ export default function ExceptionDetailPage() {
             This exception is already <strong>{exception.status}</strong>. Decisions are final;
             a new decision is not possible here.
           </p>
+        ) : confirming ? (
+          <DecisionConfirm
+            decision={decision}
+            invoiceText={invoice?.invoice_number ?? exception.invoice_number ?? "—"}
+            amountText={formatMoney(invoice?.total, invoice?.currency)}
+            limitText={limitText}
+            reason={reason}
+            pending={decide.isPending}
+            onConfirm={confirmDecision}
+            onCancel={() => setConfirming(false)}
+          />
         ) : (
           <form onSubmit={handleSubmit}>
+            <p className="muted">
+              Invoice total {formatMoney(invoice?.total, invoice?.currency)} · Your approval
+              limit {limitText}.
+            </p>
             <div style={{ display: "flex", gap: 8, marginBottom: 12 }} role="group" aria-label="Decision">
               <button
                 type="button"
@@ -222,7 +259,7 @@ export default function ExceptionDetailPage() {
               </p>
             ) : null}
             <button type="submit" className="button" disabled={decide.isPending}>
-              Submit decision
+              Review decision
             </button>
           </form>
         )}

@@ -45,9 +45,9 @@ describe("Exceptions queue page", () => {
     renderPage(<ExceptionsPage />);
 
     await waitFor(() => {
-      expect(screen.getAllByText("PRICE_ABOVE_CONTRACT").length).toBeGreaterThan(0);
-      expect(screen.getAllByText("TAX_MISMATCH").length).toBeGreaterThan(0);
-      expect(screen.getByText(/150,000.00/)).toBeDefined();
+      expect(screen.getAllByText("Price above contract").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("Tax mismatch").length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/150,000.00/).length).toBeGreaterThan(0);
     });
   });
 
@@ -62,20 +62,20 @@ describe("Exceptions queue page", () => {
     // Wait for the rows to load (variance only renders with data) before
     // pressing J, otherwise the selection clamps against an empty list.
     await waitFor(() => {
-      expect(screen.getByText(/150,000.00/)).toBeDefined();
+      expect(screen.getAllByText(/150,000.00/).length).toBeGreaterThan(0);
     });
 
-    // J moves selection to the second row (TAX_MISMATCH).
+    // J moves selection to the second row (Tax mismatch).
     fireEvent.keyDown(window, { key: "j" });
     await waitFor(() => {
       expect(
-        screen.getByRole("heading", { name: /Decide: TAX_MISMATCH/ }),
+        screen.getByRole("heading", { name: /Decide: Tax mismatch/ }),
       ).toBeDefined();
     });
 
     // A arms the Approve decision; submitting without a reason is refused.
     fireEvent.keyDown(window, { key: "a" });
-    fireEvent.click(screen.getByRole("button", { name: /Submit decision/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Review decision/i }));
     await waitFor(() => {
       expect(screen.getByText(/A reason is required/i)).toBeDefined();
     });
@@ -95,14 +95,20 @@ describe("Exceptions queue page", () => {
 
     renderPage(<ExceptionsPage />);
     await waitFor(() => {
-      expect(screen.getByText(/Decide: PRICE_ABOVE_CONTRACT/)).toBeDefined();
+      expect(screen.getByText(/Decide: Price above contract/)).toBeDefined();
     });
 
     fireEvent.click(screen.getByRole("button", { name: /^Approve \(A\)/i }));
     fireEvent.change(screen.getByLabelText(/Reason \(required\)/i), {
       target: { value: "Credit note agreed with vendor." },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Submit decision/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Review decision/i }));
+    // The confirmation step restates the decision, amount, and limit.
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /Confirm approval/i })).toBeDefined();
+      expect(screen.getByText(/Credit note agreed with vendor\./)).toBeDefined();
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Confirm approval/i }));
 
     await waitFor(() => {
       const call = fetchMock.calls.find((c) => c.url.includes("/decision"));

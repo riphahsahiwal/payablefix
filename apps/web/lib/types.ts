@@ -57,6 +57,10 @@ export interface Invoice {
   field_bbox?: Record<string, { page: number; x0: number; y0: number; x1: number; y1: number }>;
   raw_text?: string | null;
   file_sha256?: string | null;
+  /** Storage path of the original file, when one was uploaded.
+   *  Null for seeded invoices (no file stored). Drives the
+   *  "Download original" action on the detail page. */
+  storage_path?: string | null;
   duplicate_of?: string | null;
   created_at?: string | null;
   updated_at?: string | null;

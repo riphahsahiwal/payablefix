@@ -21,7 +21,8 @@ test('approver can reject an exception with a reason', async ({ browser }) => {
     await approverPage
       .getByLabel('Reason (required)')
       .fill('Total does not add up; vendor must reissue.');
-    await approverPage.getByRole('button', { name: /submit decision/i }).click();
+    await approverPage.getByRole('button', { name: /review decision/i }).click();
+    await approverPage.getByRole('button', { name: /confirm rejection/i }).click();
     await expect(approverPage.getByText(/Exception rejected\. Audit event/)).toBeVisible();
   } finally {
     await ctx.close();
@@ -42,7 +43,7 @@ test('decision without a reason is refused', async ({ browser }) => {
     const approverPage = approver.page;
     await approverPage.goto(exceptionUrl);
     await approverPage.getByRole('button', { name: 'Approve', exact: true }).click();
-    await approverPage.getByRole('button', { name: /submit decision/i }).click();
+    await approverPage.getByRole('button', { name: /review decision/i }).click();
     await expect(approverPage.getByText(/reason is required/i)).toBeVisible();
   } finally {
     await ctx.close();

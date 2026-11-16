@@ -11,8 +11,14 @@ import {
   listExceptions,
   newIdempotencyKey,
 } from "../../../lib/api";
+import { useAuth } from "../../../lib/auth";
+import { activeMembership } from "../../../lib/membership";
+import { reasonLabel } from "../../../lib/reasons";
+import { DecisionConfirm } from "../../../components/DecisionConfirm";
 import { EmptyState } from "../../../components/EmptyState";
 import { LoadingSkeleton } from "../../../components/LoadingSkeleton";
+import { PageHeader } from "../../../components/PageHeader";
+import { SeverityBadge } from "../../../components/SeverityBadge";
 import { StatusBadge } from "../../../components/StatusBadge";
 import { useToast } from "../../../components/Toast";
 
@@ -25,6 +31,7 @@ import { useToast } from "../../../components/Toast";
 export default function ExceptionsPage() {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
+  const { user } = useAuth();
   const searchRef = useRef<HTMLInputElement>(null);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
   const [status, setStatus] = useState("open");
@@ -34,23 +41,29 @@ export default function ExceptionsPage() {
   const [decision, setDecision] = useState<"approve" | "reject" | null>(null);
   const [reason, setReason] = useState("");
   const [decisionError, setDecisionError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
 
   const { data, isPending, isError, error } = useQuery({
     queryKey: ["exceptions", status, reasonCode],
     queryFn: () => listExceptions({ status: status || undefined, reason_code: reasonCode || undefined, limit: 25 }),
   });
 
-  const items = (data?.items ?? []).filter(
-    (exc) =>
-      !query ||
-      exc.reason_code.toLowerCase().includes(query.toLowerCase()) ||
-      (exc.invoice_id ?? "").toLowerCase().includes(query.toLowerCase()),
-  );
+  const items = (data?.items ?? []).filter((exc) => {
+    if (!query) return true;
+    const q = query.toLowerCase();
+    return (
+      exc.reason_code.toLowerCase().includes(q) ||
+      reasonLabel(exc.reason_code).toLowerCase().includes(q) ||
+      (exc.invoice_number ?? "").toLowerCase().includes(q) ||
+      (exc.invoice_id ?? "").toLowerCase().includes(q)
+    );
+  });
   const selectedExc = items[Math.max(0, Math.min(selected, items.length - 1))];
 
   useEffect(() => {
     setSelected(0);
     setDecision(null);
+    setConfirming(false);
   }, [status, reasonCode]);
 
   useEffect(() => {
@@ -122,16 +135,20 @@ export default function ExceptionsPage() {
       return;
     }
     setDecisionError(null);
+    setConfirming(true);
+  }
+
+  function confirmDecision() {
+    setConfirming(false);
     decide.mutate();
   }
 
   return (
     <div>
-      <h1>Exceptions</h1>
-      <p className="muted">
-        Keyboard: J/K move · A approve · R reject · / search. Every decision needs a reason and
-        is written to the audit log.
-      </p>
+      <PageHeader
+        title="Exceptions"
+        subtitle="Keyboard: J/K move · A approve · R reject · / search. Every decision needs a reason and is written to the audit log."
+      />
 
       <section className="card" aria-label="Filters">
         <div className="grid-3">
@@ -145,7 +162,7 @@ export default function ExceptionsPage() {
             </select>
           </div>
           <div className="field">
-            <label htmlFor="exc-reason">Reason code</label>
+            <label htmlFor="exc-reason">Reason</label>
             <select id="exc-reason" value={reasonCode} onChange={(e) => setReasonCode(e.target.value)}>
               <option value="">All reasons</option>
               {[
@@ -162,7 +179,7 @@ export default function ExceptionsPage() {
                 "LOW_CONFIDENCE_FIELD",
               ].map((code) => (
                 <option key={code} value={code}>
-                  {code}
+                  {reasonLabel(code)}
                 </option>
               ))}
             </select>
@@ -173,7 +190,7 @@ export default function ExceptionsPage() {
               id="exc-search"
               ref={searchRef}
               type="search"
-              placeholder="Reason code or invoice id…"
+              placeholder="Reason or invoice number…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -192,13 +209,16 @@ export default function ExceptionsPage() {
         <EmptyState message="No exceptions. Upload an invoice to begin." />
       ) : (
         <section aria-live="polite">
+          <p className="muted">
+            Showing {items.length} exception{items.length === 1 ? "" : "s"}.
+          </p>
           <div className="table-wrap"><table>
             <thead>
               <tr>
                 <th scope="col">Reason</th>
                 <th scope="col">Severity</th>
                 <th scope="col">Invoice</th>
-                <th scope="col">Variance</th>
+                <th scope="col" style={{ textAlign: "right" }}>Variance</th>
                 <th scope="col">Status</th>
               </tr>
             </thead>
@@ -211,9 +231,11 @@ export default function ExceptionsPage() {
                   style={{ cursor: "pointer" }}
                 >
                   <td>
-                    <Link href={`/exceptions/${exc.id}`}>{exc.reason_code}</Link>
+                    <Link href={`/exceptions/${exc.id}`}>{reasonLabel(exc.reason_code)}</Link>
                   </td>
-                  <td>{exc.severity}</td>
+                  <td>
+                    <SeverityBadge severity={exc.severity} />
+                  </td>
                   <td>
                     {exc.invoice_id ? (
                       <Link href={`/invoices/${exc.invoice_id}`}>
@@ -223,7 +245,9 @@ export default function ExceptionsPage() {
                       "—"
                     )}
                   </td>
-                  <td className="amount">{formatMoney(exc.variance_amount)}</td>
+                  <td className="amount" style={{ textAlign: "right" }}>
+                    {formatMoney(exc.variance_amount)}
+                  </td>
                   <td>
                     <StatusBadge status={exc.status} />
                   </td>
@@ -233,16 +257,35 @@ export default function ExceptionsPage() {
           </table></div>
 
           {selectedExc ? (
+            confirming && decision ? (
+              <DecisionConfirm
+                decision={decision}
+                invoiceText={selectedExc.invoice_number ?? "—"}
+                amountText={`Variance ${formatMoney(selectedExc.variance_amount)}`}
+                limitText={
+                  user && activeMembership(user)?.approval_limit
+                    ? formatMoney(activeMembership(user)?.approval_limit, "PKR")
+                    : "No approval authority"
+                }
+                reason={reason}
+                pending={decide.isPending}
+                onConfirm={confirmDecision}
+                onCancel={() => setConfirming(false)}
+              />
+            ) : (
             <form
               onSubmit={handleDecisionSubmit}
               className="card"
               aria-label="Decide selected exception"
               style={{ marginTop: 16 }}
             >
-              <h2>
-                Decide: {selectedExc.reason_code}{" "}
-                <small className="muted">({selectedExc.id})</small>
-              </h2>
+              <h2>Decide: {reasonLabel(selectedExc.reason_code)}</h2>
+              <p className="muted">
+                Invoice {selectedExc.invoice_number ?? "—"}
+                {selectedExc.variance_amount
+                  ? ` · Variance ${formatMoney(selectedExc.variance_amount)}`
+                  : ""}
+              </p>
               <p>{selectedExc.agent_explanation ?? "No explanation recorded."}</p>
               <div style={{ display: "flex", gap: 8, marginBottom: 12 }} role="group" aria-label="Decision">
                 <button
@@ -282,9 +325,10 @@ export default function ExceptionsPage() {
                 </p>
               ) : null}
               <button type="submit" className="button" disabled={decide.isPending || !decision}>
-                Submit decision
+                Review decision
               </button>
             </form>
+            )
           ) : null}
         </section>
       )}

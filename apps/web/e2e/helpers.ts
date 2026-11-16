@@ -1,6 +1,8 @@
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import path from 'node:path';
 
+import { reasonLabel } from '../lib/reasons';
+
 export const CLERK = { email: 'clerk@demo.test', password: 'demo1234' };
 export const APPROVER = { email: 'approver@demo.test', password: 'demo1234' };
 export const VIEWER = { email: 'viewer@demo.test', password: 'demo1234' };
@@ -63,18 +65,21 @@ export async function forceTotalMismatch(page: Page, badTotal = '12000.00') {
   const total = page.getByLabel('Total', { exact: true });
   await total.fill(badTotal);
   await page.getByRole('button', { name: /save corrections/i }).click();
-  // Two TOTAL_MISMATCH nodes exist once the Exceptions list refreshes
+  // Two "Total mismatch" nodes exist once the Exceptions list refreshes
   // (match table cell + link), so assert on the first.
-  await expect(page.getByText('TOTAL_MISMATCH').first()).toBeVisible();
+  await expect(page.getByText('Total mismatch').first()).toBeVisible();
 }
 
-/** Open the given exception from the invoice detail page. */
+/** Open the given exception from the invoice detail page.
+ *  `reason` is the engine reason code (e.g. TOTAL_MISMATCH); the UI
+ *  shows the readable label, so the link is found by that label. */
 export async function openExceptionFromInvoice(page: Page, reason: string) {
+  const label = reasonLabel(reason);
   // Wait for the link itself, not just the reason text: after a
   // correction the match table re-renders first and the Exceptions
   // list a beat later, and clicking a link that React Query is about
   // to replace can land on a detached node with no navigation.
-  const link = page.getByRole('link', { name: reason }).first();
+  const link = page.getByRole('link', { name: label }).first();
   await expect(link).toBeVisible();
   // Retry the click: the list can re-render between the visibility
   // check and the click, swallowing it (audit.spec failed this way

@@ -166,6 +166,10 @@ a {
   white-space: nowrap;
 }
 
+.nowrap {
+  white-space: nowrap;
+}
+
 .muted {
   color: var(--text-muted);
 }
