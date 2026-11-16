@@ -3,6 +3,35 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-16 ~23:50 PKT — Approver web sign-in: sign-in/refresh/sign-out PASS; Role display BLANK (defect)
+
+The founder signed in as the approver in the live
+browser (23:49 PKT) and the browser verified: dashboard
+loads (24 invoices, 9 open exceptions), refresh keeps
+the session, sign-out returns to the login page. The
+approver's `last_sign_in_at` independently verified:
+2026-11-16 18:49:48 UTC (baseline 18:08:42) — the
+sign-in really happened. **Defect: the dashboard's
+"Role:" line is blank — it does not show "Approver".**
+Cause: `Shell.tsx:69` renders `Role: {user.role}` from
+a top-level `role` field (`Me`, types.ts:160), but the
+API's `/auth/me` returns the role nested under
+`memberships[]`, so `user.role` is undefined. The same
+defect hides the role for the clerk too (the final
+report's earlier claim that the clerk's role was visible
+is withdrawn — it was never verified). The unit test
+passes only because it renders Shell with a hardcoded
+DEMO_USER that has a top-level role; it never exercises
+the real `/auth/me` shape. **Impact: display only.**
+Role enforcement is server-side and verified (§3 of the
+report); no permission or data is affected. **Fix
+proposed:** take the role (and approval limit) from the
+first membership in the web app, add a regression test
+with the real `/auth/me` shape, redeploy the web app on
+Netlify. **Redeploy needs the founder's approval**
+(no deploys without approval). Launch checklist item 3
+is therefore a PARTIAL pass until the role displays.
+
 ## 2026-11-16 ~23:21 PKT — Final validation report ACCEPTED; launch checklist prepared
 
 The founder **accepted the final hosted validation report

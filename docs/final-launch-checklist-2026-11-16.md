@@ -49,23 +49,29 @@ app to anonymous visitors.
 
 ### 3. Approver web sign-in
 
-**Do (founder, on the live site):** sign in as the
-approver, `abdullahshafique2019@gmail.com`, and check
-sign-in, dashboard, refresh/session persistence, and
-sign-out — the same round-trip the clerk already passed
-at 22:00.
+### 3. Approver web sign-in — PARTIAL PASS (23:50 PKT)
 
-**Verify (agent, after he confirms):** his confirmation,
-plus the approver's `last_sign_in_at` later than the
-baseline `2026-11-16 18:08:42.936942+00`. No agent
-session will be minted for the approver in between, so
-an advance means a real sign-in happened.
+**Done (founder, in the live browser):** signed in as
+the approver, `abdullahshafique2019@gmail.com`, with the
+new password. Dashboard loaded (24 invoices, 9 open
+exceptions), refresh kept the session, sign-out returned
+to the login page.
 
-**Why it matters:** the approver's permissions are
-verified at the API level (approve under the limit,
-blocked above it), but the approver has never signed in
-on the live website. The clerk's web round-trip is
-confirmed; the approver's is the missing half.
+**Verified (agent):** the approver's `last_sign_in_at`
+is `2026-11-16 18:49:48.45577+00`, past the baseline
+`18:08:42.936942+00` — the sign-in really happened.
+
+**Defect found: the dashboard's "Role:" line is blank**
+— it does not show "Approver". Cause: the frontend
+renders `Role: {user.role}` from a top-level `role`
+field, but `/auth/me` returns the role nested under
+`memberships[]`. The same defect hides the role for the
+clerk too. Display only — role enforcement is
+server-side and verified. **Fix proposed:** take the role
+from the first membership in the web app + a regression
+test with the real `/auth/me` shape + Netlify redeploy.
+Redeploy needs the founder's approval. **This item is
+not fully passed until the role displays.**
 
 ### 4. Real screen-reader walkthrough
 

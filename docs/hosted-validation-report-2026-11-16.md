@@ -79,9 +79,22 @@ The six-point login checklist:
    recorded as passed.** (API level, verified tonight:
    an invalid token gets 401.)
 6. Tenant and role authorization — API level verified
-   tonight (§3, §4). Web level: the clerk's role was
-   visible in the dashboard; the approver's own web
-   sign-in has not been done yet (§11).
+   tonight (§3, §4). Web level: the approver signed in on
+   the live site 23:49 PKT (sign-in, dashboard, refresh,
+   sign-out all pass; `last_sign_in_at` verified
+   18:49:48 UTC). **Defect found: the dashboard's Role
+   line is blank for both users.** The frontend renders
+   `Role: {user.role}` from a top-level `role` field
+   (`Shell.tsx:69`, `Me` in `types.ts:160`), but
+   `/auth/me` returns the role nested under
+   `memberships[]`, so nothing displays. The earlier
+   claim that the clerk's role was visible is withdrawn
+   — it was never verified and the same defect hides it
+   for the clerk too. Role *enforcement* is server-side
+   and unaffected (verified §3); only the label is
+   missing. Fix proposed: take the role from the first
+   membership in the web app and redeploy the web app;
+   approval owed (no deploys without approval).
 
 ## 3. Permissions — clerk and approver
 
