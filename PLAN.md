@@ -72,28 +72,32 @@
 | F11 Dashboard | in progress | Frontend agent | Phase 2 |
 
 ## Currently active task
-**$0 pilot launch — HOSTED VERIFICATION 2026-11-16 ~11:35 PKT: API up, DB DOWN; pilot NOT OPEN.**
-Private repo `riphahsahiwal/payablefix`, main @ `d1b547d`,
+**$0 pilot launch — DATABASE FIXED 2026-11-16 ~12:00 PKT; pilot NOT OPEN yet.**
+Private repo `riphahsahiwal/payablefix`, main @ `c767438`,
 pushed and clean. **Render:** service `payablefix`
-(`https://payablefix.onrender.com`), live deploy `26e7d20`
-(11:21, succeeded); /health answers but db is DOWN — the
-app NEVER connected (0 sessions as `ap_invoice_app`);
-DB healthy, role can log in; the pasted DATABASE_URL is
-wrong (most likely the wrong password). **Founder fix:**
-reset the app-role password in the SQL editor, re-paste
-DATABASE_URL, redeploy; then /health should read db up.
-**Supabase re-verified:** ALL CHECKS PASS, chain PASS,
-bucket private. **Users:** clerk
+(`https://payablefix.onrender.com`), live deploy
+`dep-dbtainbm8hqs73abmdog` (commit `c767438`, 11:57,
+succeeded). /health reads `{"status":"ok","db":"up",
+"schema_version":"v1+v2-applied"}` and the database shows
+live `ap_invoice_app` sessions through the pooler — the
+app connects as the RESTRICTED role; the superuser
+connection is gone and row security holds. (The direct
+host is not reachable from Render; the pooler form with
+`ap_invoice_app.<ref>` is the fix. The two chat-pasted
+passwords were never used; both credentials were rotated
+by the agent.) **Supabase re-verified:** ALL CHECKS PASS,
+chain PASS, bucket private. **Users:** clerk
 abdullahshafique9d16363@gmail.com, approver
 abdullahshafique2019@gmail.com (both confirmed, signed
 in); memberships prepared + pre-checked, NOT applied —
 PKR 500,000 limit confirmation still owed. **PAT:**
 revocation CONFIRMED by the founder (11:26). **Billing
-$0:** Render Hobby $0.00 (0.12/750h); Netlify Free
-255/300 credits, published 176f166, Private. Smoke test
-mostly NOT RUN; backup drill NOT RUN (needs his dump).
-Pilot opens only after the DB fix, the smoke test, the
-drill, and his explicit approval of the results.
+$0:** Render Hobby $0.00; Netlify Free 255/300 credits,
+published 176f166, Private. Next: apply memberships once
+the limit is confirmed, run the hosted smoke test, run the
+backup drill (needs his dump). Pilot opens only after all
+critical checks pass and his explicit approval of the
+results.
 pilot emails + PAT revocation.
 RTO/RPO + backup decision and the screen-reader walkthrough
 still open. OCR stays text-layer only, ERP stays mock, all

@@ -3,6 +3,30 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-16 ~12:00 PKT — Database connection FIXED as the restricted role (pooler)
+
+`docs/hosted-verification-report-2026-11-16.md` (state update).
+The direct host (`db.<ref>.supabase.co:5432`) is not
+reachable from Render — the Render value was proven exact
+and the password proven correct (SCRAM), yet the app could
+not connect. Switched DATABASE_URL to the pooler form with
+the app role
+(`postgresql://ap_invoice_app.<ref>:<16-char password>
+@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres`,
+port 5432 = session mode). Deploy `dep-dbtainbm8hqs73abmdog`
+(commit `c767438`, 11:57, succeeded). **Verified live:**
+/health reads `{"status":"ok","db":"up",
+"schema_version":"v1+v2-applied"}` and the database shows
+live `ap_invoice_app` sessions through the pooler (6/6
+polls); the only `postgres` session is Supabase's internal
+pg_net worker. The superuser connection is gone; row
+security holds. The two chat-pasted passwords were never
+used; the app-role password and the DB password were both
+rotated by the agent and are stored only in mode-600 files.
+Still owed from the founder: the PKR 500,000 approver
+limit confirmation (memberships are prepared), then the
+hosted smoke test and the first manual DB dump.
+
 ## 2026-11-16 ~11:35 PKT — Hosted verification: API up, DB down (never connected); pilot NOT OPEN
 
 `docs/hosted-verification-report-2026-11-16.md` — the
