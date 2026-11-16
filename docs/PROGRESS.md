@@ -3,6 +3,46 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-16 ~22:25 PKT — Restore procedure corrected on 7 points (founder review)
+
+Verified against the PostgreSQL 17 `pg_restore` manual:
+(1) **pg_restore has no `--exclude-table-data` option**
+(that flag belongs to `pg_dump`) — the previous plan's
+flag would have failed. The selection is now the
+archive's own table of contents: `pg_restore --list`,
+remove exactly the `schema_migrations` TABLE DATA line,
+restore with `-L restore-list.txt` (Windows:
+`findstr /V /L /C:"TABLE DATA public schema_migrations"`;
+macOS/Linux: `grep -v`). (2) Archive description
+corrected in both docs: a custom-format public-schema
+archive contains **both schema definitions and data**;
+the drill restores data only. (3) `schema_migrations`
+data is excluded by that one list line, so it cannot be
+inserted twice. (4) **Auth and membership recovery is now
+a real procedure, not a "known gap":** a second backup
+file (`payablefix-auth-2026-11-16.dump`, data-only,
+`auth.users` + `auth.identities`) is restored first, so
+the membership rows find their users and land with their
+original IDs; verification requires exactly 2 users and 2
+memberships in scratch plus a successful sign-in for each
+user. If the Auth restore fails, the fallback (Admin API
+re-create + remap) is reported as **PARTIAL**, never
+complete. Recovery is complete only when every access
+record is present. (5) No foreign-key operation is made
+to fail on purpose; the only exclusion is the one list
+line, written down in the procedure. (6) Verification
+checklist made explicit: chain, RLS probe, counts
+(incl. memberships), file SHA-256, both restore logs in
+full with a 0-error expectation. (7) The two remaining
+browser checks (protected routes for an authenticated
+clerk, expired-session handling) are running in a browser
+task as the clerk — report pending. PG 17 client install
+on this VM is still blocked by the platform's own
+package-recovery pass (apt lock held by its `apt-get
+update`); the flag correction was verified from the
+official PG 17 manual instead. No production deploys;
+pilot unchanged; $0.
+
 ## 2026-11-16 ~22:00 PKT — Clerk web login test PASSED (founder); restore plan reconciled with Supabase's official CLI guidance
 
 **Web sign-in test — PASSED, reported by the founder:**
