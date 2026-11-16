@@ -95,29 +95,33 @@ It should print `pg_dump (PostgreSQL) 17.x`.
 
 ## Step 2 — Take the database backup
 
-Run this one command. It connects through the Supabase
-**Session pooler** (port 5432 — never the Transaction
-pooler on port 6543, which cannot run backups) and will ask
-for the password you just set in the dashboard — type it
-when prompted. The password never appears in the command
-or in your history.
+Run this one command. It backs up **only the pilot's own
+schema** (`--schema=public`), with no ownership or
+privilege statements (`--no-owner --no-acl`) — this is the
+form Supabase's official CLI guidance uses, and it is why
+the restore does not trip over Supabase-managed schemas.
+It connects through the Supabase **Session pooler** (port
+5432 — never the Transaction pooler on port 6543, which
+cannot run backups) and will ask for the password you just
+set in the dashboard — type it when prompted. The password
+never appears in the command or in your history.
 
 **Windows (PowerShell):**
 
 ```powershell
-& "C:\Program Files\PostgreSQL\17\bin\pg_dump.exe" -d "postgresql://postgres.aizmwpvdherbyuznpzur@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require" -Fc -W -f payablefix-pilot-2026-11-16.dump
+& "C:\Program Files\PostgreSQL\17\bin\pg_dump.exe" -d "postgresql://postgres.aizmwpvdherbyuznpzur@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require" -Fc --schema=public --no-owner --no-acl -W -f payablefix-pilot-2026-11-16.dump
 ```
 
 **macOS:**
 
 ```bash
-/opt/homebrew/opt/libpq/bin/pg_dump -d "postgresql://postgres.aizmwpvdherbyuznpzur@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require" -Fc -W -f payablefix-pilot-2026-11-16.dump
+/opt/homebrew/opt/libpq/bin/pg_dump -d "postgresql://postgres.aizmwpvdherbyuznpzur@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require" -Fc --schema=public --no-owner --no-acl -W -f payablefix-pilot-2026-11-16.dump
 ```
 
 **Linux:**
 
 ```bash
-pg_dump -d "postgresql://postgres.aizmwpvdherbyuznpzur@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require" -Fc -W -f payablefix-pilot-2026-11-16.dump
+pg_dump -d "postgresql://postgres.aizmwpvdherbyuznpzur@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require" -Fc --schema=public --no-owner --no-acl -W -f payablefix-pilot-2026-11-16.dump
 ```
 
 When it finishes, check the file exists and is not empty:
@@ -130,13 +134,28 @@ It should be a few hundred kilobytes. Keep this file — it
 is the backup. Do not delete it until the restore drill
 below is verified.
 
+Then list what is inside the archive, and send the agent
+that list (or the file itself) so the archive contents can
+be inspected before anything is restored:
+
+```bash
+pg_restore --list payablefix-pilot-2026-11-16.dump > dump-contents.txt
+```
+
+The list should show **only** `public`-schema objects
+(tables, policies, data). If it shows `auth`, `storage`,
+`realtime` or any other managed schema, the backup was
+taken with the old full-database command — tell the agent;
+that archive is still usable, but the restore needs the
+schema filter (see the restore plan).
+
 If the pooler command fails with a connection error, try
 the direct host instead (same command, only the connection
 string changes — host `db.aizmwpvdherbyuznpzur.supabase.co`
 and username `postgres`):
 
 ```bash
-pg_dump -d "postgresql://postgres@db.aizmwpvdherbyuznpzur.supabase.co:5432/postgres?sslmode=require" -Fc -W -f payablefix-pilot-2026-11-16.dump
+pg_dump -d "postgresql://postgres@db.aizmwpvdherbyuznpzur.supabase.co:5432/postgres?sslmode=require" -Fc --schema=public --no-owner --no-acl -W -f payablefix-pilot-2026-11-16.dump
 ```
 
 ## Step 3 — Back up the invoice files
@@ -169,35 +188,40 @@ always tested in a separate scratch project first.
 
 Before you run the restore, send the agent the scratch
 project's ref. The agent must prepare the scratch project
-first — it pre-creates the application's database role,
-which is not stored in the backup file. If the restore runs
-before that step, the permissions in the backup fail to
-restore. Wait for the agent to confirm the scratch project
-is prepared.
+first — it applies the project's own migration files there,
+which create the tables, the row-security rules, the
+permissions and the application's database role. The backup
+file carries only the data. If the restore runs before
+that step, there is nothing for the data to land in. Wait
+for the agent to confirm the scratch project is prepared.
 
 ## Step 6 — Restore the backup into the scratch project
 
 From the same folder as the dump, run the restore through
 the Session pooler, using your scratch project's ref and
-password. **Save the complete output to a log file** — the
-log is part of the drill and every error line in it gets
-checked. Start a timer when you run it and stop it when it
-finishes — that time is the measured restore time.
+password. It restores **data only** — the schema already
+exists from the migrations. **Save the complete output to
+a log file** — the log is part of the drill and every error
+line in it gets checked. Start a timer when you run it and
+stop it when it finishes — that time is the measured
+restore time.
 
 **Windows (PowerShell):**
 
 ```powershell
-& "C:\Program Files\PostgreSQL\17\bin\pg_restore.exe" -d "postgresql://postgres.<scratch-project-ref>@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require" -W payablefix-pilot-2026-11-16.dump > restore.log 2>&1
+& "C:\Program Files\PostgreSQL\17\bin\pg_restore.exe" -d "postgresql://postgres.<scratch-project-ref>@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require" -W --data-only --no-owner --no-acl --exclude-table-data=public.schema_migrations payablefix-pilot-2026-11-16.dump > restore.log 2>&1
 ```
 
 **macOS / Linux:**
 
 ```bash
-pg_restore -d "postgresql://postgres.<scratch-project-ref>@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require" -W payablefix-pilot-2026-11-16.dump > restore.log 2>&1
+pg_restore -d "postgresql://postgres.<scratch-project-ref>@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require" -W --data-only --no-owner --no-acl --exclude-table-data=public.schema_migrations payablefix-pilot-2026-11-16.dump > restore.log 2>&1
 ```
 
-Do not treat any error in `restore.log` as harmless on
-your own. The full restore rules — what the backup does
+If the archive was taken with the old full-database command
+instead, add the schema filter `-n public` to the command
+above. Do not treat any error in `restore.log` as harmless
+on your own. The full restore rules — what the backup does
 and does not contain, which errors are expected, which
 must be investigated, and the known gaps (the two pilot
 users' memberships and the file bytes) — are in

@@ -3,6 +3,51 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-16 ~22:00 PKT — Clerk web login test PASSED (founder); restore plan reconciled with Supabase's official CLI guidance
+
+**Web sign-in test — PASSED, reported by the founder:**
+sign-in, dashboard, refresh/session persistence, sign-out
+all worked for the clerk on the public site. The 6-point
+checklist is now 4 of 6 confirmed by the founder; still
+open are protected-route behaviour for a signed-in user
+(anonymous checks already proved `/invoices` and
+`/exceptions` redirect to `/login`) and expired-session
+handling. The pilot users' passwords were reset at his
+request just before the test (Admin API, verified by a
+password-grant sign-in for each); the value is not recorded
+anywhere.
+
+**Restore plan reconciled with the official Supabase CLI
+reference (`supabase db dump`, read 2026-11-16).** Three
+changes: (1) the backup is now `--schema=public
+--no-owner --no-acl` — the CLI excludes managed schemas
+(auth, storage, extension-created schemas) by default, so
+the previous full-database dump (and its "expected"
+managed-schema errors) is replaced by never dumping those
+schemas at all. (2) Schema, data and roles are now three
+separate steps, as the CLI treats them: the migrations
+carry schema + roles + grants + policies into the scratch
+project, the backup carries data only
+(`pg_restore --data-only --exclude-table-data=
+public.schema_migrations`). (3) The CLI's privilege note
+explains the broad `anon`/`authenticated` grants found on
+the pilot — tables inherit ALL privileges from the
+target's default privileges, in both projects, so the
+scratch verification expects the same pattern and the RLS
+probe is the real test. A full-database archive (old
+command) remains usable via the `-n public` restore
+filter. **Archive inspection is still pending: no pilot
+dump file has been shared yet** (only old local dev dumps
+exist in the workspace). When the founder sends the
+`.dump` file or its `pg_restore --list` output, the
+inspection runs: the list must show only `public` objects
+(tables, policies, data, migration records) and must show
+no Auth users, no managed schemas and no custom role.
+PG 17 client install attempted on this VM so the archive
+can be inspected here (the installed tools are 16.15,
+too old for a PG 17 archive). No production deploys made;
+all services stay on free plans.
+
 ## 2026-11-16 ~21:55 PKT — Pilot users' passwords reset at the founder's request
 
 The founder asked for both pilot users' passwords to be
