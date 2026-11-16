@@ -8,6 +8,13 @@ restore.
 There is no automatic backup on the free plan. Until this
 first manual backup exists, the pilot has no recovery at all.
 
+**Corrected 2026-11-16 evening:** the pilot database runs
+PostgreSQL **17**, so the tools must be version **17 or
+newer** (version 16 cannot back up a version-17 server).
+The backup and restore commands now use the Supabase
+**Session pooler** as the primary connection — it is the
+connection already proven working for this project.
+
 ## Before you start
 
 You need: the Supabase dashboard open on project
@@ -25,27 +32,30 @@ in the dashboard — it takes 30 seconds:
    chat.** You will type it when the backup command asks
    for it, and nothing else needs it.
 
-## Step 1 — Install the backup tools
+## Step 1 — Install the backup tools (version 17 or newer)
 
 Pick your computer's section. You only need the small
-command-line tools, not a database server.
+command-line tools, not a database server. After installing,
+check the version — it must print **17 or newer**. If it
+prints 16, the backup will fail, so stop and fix the
+install first.
 
 ### Windows
 
-Download the PostgreSQL 16 installer from
+Download the **PostgreSQL 17** installer from
 postgresql.org/download/windows/ and run it. On the
 components screen, tick **Command Line Tools** (you can
 untick the server and the other extras). Note the install
 folder — it is normally
-`C:\Program Files\PostgreSQL\16`.
+`C:\Program Files\PostgreSQL\17`.
 
 Then open **PowerShell** and check it works:
 
 ```powershell
-& "C:\Program Files\PostgreSQL\16\bin\pg_dump.exe" --version
+& "C:\Program Files\PostgreSQL\17\bin\pg_dump.exe" --version
 ```
 
-It should print a version number (16.x). If the path is
+It should print `pg_dump (PostgreSQL) 17.x`. If the path is
 different on your machine, use your install folder instead.
 
 ### macOS
@@ -63,39 +73,51 @@ Then check it:
 ```
 
 (If you use an Intel Mac, the path is
-`/usr/local/opt/libpq/bin/pg_dump` instead.)
+`/usr/local/opt/libpq/bin/pg_dump` instead.) Homebrew's
+`libpq` tracks the current PostgreSQL release, so it will
+be 17 or newer — but check the printed number anyway.
 
 ### Linux (Ubuntu / Debian)
 
-In a terminal:
+Ubuntu 24.04's built-in packages only offer version 16,
+which is too old for this server. Add the official
+PostgreSQL repository first, then install version 17:
 
 ```bash
-sudo apt update && sudo apt install -y postgresql-client-16
+sudo apt install -y postgresql-common
+sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh
+sudo apt update
+sudo apt install -y postgresql-client-17
 pg_dump --version
 ```
 
+It should print `pg_dump (PostgreSQL) 17.x`.
+
 ## Step 2 — Take the database backup
 
-Run this one command. It will ask for the password you
-just set in the dashboard — type it when prompted. The
-password never appears in the command or in your history.
+Run this one command. It connects through the Supabase
+**Session pooler** (port 5432 — never the Transaction
+pooler on port 6543, which cannot run backups) and will ask
+for the password you just set in the dashboard — type it
+when prompted. The password never appears in the command
+or in your history.
 
 **Windows (PowerShell):**
 
 ```powershell
-& "C:\Program Files\PostgreSQL\16\bin\pg_dump.exe" -h db.aizmwpvdherbyuznpzur.supabase.co -p 5432 -U postgres -d postgres -Fc -W -f payablefix-pilot-2026-11-16.dump
+& "C:\Program Files\PostgreSQL\17\bin\pg_dump.exe" -d "postgresql://postgres.aizmwpvdherbyuznpzur@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require" -Fc -W -f payablefix-pilot-2026-11-16.dump
 ```
 
 **macOS:**
 
 ```bash
-/opt/homebrew/opt/libpq/bin/pg_dump -h db.aizmwpvdherbyuznpzur.supabase.co -p 5432 -U postgres -d postgres -Fc -W -f payablefix-pilot-2026-11-16.dump
+/opt/homebrew/opt/libpq/bin/pg_dump -d "postgresql://postgres.aizmwpvdherbyuznpzur@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require" -Fc -W -f payablefix-pilot-2026-11-16.dump
 ```
 
 **Linux:**
 
 ```bash
-pg_dump -h db.aizmwpvdherbyuznpzur.supabase.co -p 5432 -U postgres -d postgres -Fc -W -f payablefix-pilot-2026-11-16.dump
+pg_dump -d "postgresql://postgres.aizmwpvdherbyuznpzur@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require" -Fc -W -f payablefix-pilot-2026-11-16.dump
 ```
 
 When it finishes, check the file exists and is not empty:
@@ -108,12 +130,13 @@ It should be a few hundred kilobytes. Keep this file — it
 is the backup. Do not delete it until the restore drill
 below is verified.
 
-If the command fails with a connection error, try the
-pooler host instead (same command, only the `-h` value
-changes, and the username becomes `postgres.aizmwpvdherbyuznpzur`):
+If the pooler command fails with a connection error, try
+the direct host instead (same command, only the connection
+string changes — host `db.aizmwpvdherbyuznpzur.supabase.co`
+and username `postgres`):
 
 ```bash
-pg_dump -h aws-0-ap-southeast-1.pooler.supabase.com -p 5432 -U postgres.aizmwpvdherbyuznpzur -d postgres -Fc -W -f payablefix-pilot-2026-11-16.dump
+pg_dump -d "postgresql://postgres@db.aizmwpvdherbyuznpzur.supabase.co:5432/postgres?sslmode=require" -Fc -W -f payablefix-pilot-2026-11-16.dump
 ```
 
 ## Step 3 — Back up the invoice files
@@ -142,39 +165,60 @@ always tested in a separate scratch project first.
    dashboard URL (the part after `/project/`, a 20-character
    code like `aizmwpvdherbyuznpzur`).
 
-## Step 5 — Restore the backup into the scratch project
+## Step 5 — Send the agent the scratch project ref FIRST
 
-From the same folder as the dump, run the restore. Use
-your scratch project's ref and password. Start a timer
-when you run it and stop it when it finishes — that time
-is the measured restore time.
+Before you run the restore, send the agent the scratch
+project's ref. The agent must prepare the scratch project
+first — it pre-creates the application's database role,
+which is not stored in the backup file. If the restore runs
+before that step, the permissions in the backup fail to
+restore. Wait for the agent to confirm the scratch project
+is prepared.
+
+## Step 6 — Restore the backup into the scratch project
+
+From the same folder as the dump, run the restore through
+the Session pooler, using your scratch project's ref and
+password. **Save the complete output to a log file** — the
+log is part of the drill and every error line in it gets
+checked. Start a timer when you run it and stop it when it
+finishes — that time is the measured restore time.
 
 **Windows (PowerShell):**
 
 ```powershell
-& "C:\Program Files\PostgreSQL\16\bin\pg_restore.exe" -h db.<scratch-project-ref>.supabase.co -p 5432 -U postgres -d postgres -W payablefix-pilot-2026-11-16.dump
+& "C:\Program Files\PostgreSQL\17\bin\pg_restore.exe" -d "postgresql://postgres.<scratch-project-ref>@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require" -W payablefix-pilot-2026-11-16.dump > restore.log 2>&1
 ```
 
 **macOS / Linux:**
 
 ```bash
-pg_restore -h db.<scratch-project-ref>.supabase.co -p 5432 -U postgres -d postgres -W payablefix-pilot-2026-11-16.dump
+pg_restore -d "postgresql://postgres.<scratch-project-ref>@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres?sslmode=require" -W payablefix-pilot-2026-11-16.dump > restore.log 2>&1
 ```
 
-Some errors about objects that already exist (the scratch
-project's own auth tables) are expected and harmless — the
-restore continues past them. What matters is the result in
-the next step, not a clean log.
+Do not treat any error in `restore.log` as harmless on
+your own. The full restore rules — what the backup does
+and does not contain, which errors are expected, which
+must be investigated, and the known gaps (the two pilot
+users' memberships and the file bytes) — are in
+`docs/safe-restore-plan-2026-11-16.md`. Send the agent the
+log file (or paste its error lines) along with the restore
+time.
 
-## Step 6 — Tell the agent the scratch project ref
+## Step 7 — Tell the agent the restore is done
 
-Send the agent the scratch project's ref and the restore
-time. The agent will verify, without touching the pilot:
+Send the agent the scratch project's ref, the restore time,
+and the `restore.log` file. The agent will verify, without
+touching the pilot:
 
 - the table counts match the pilot (right now: 23 invoices,
   72 audit events, 14 exceptions, 21 vendors, 2 postings);
 - the audit chain passes on the restored copy;
-- how long the restore took.
+- the row-security rules and permissions restored
+  correctly;
+- the downloaded invoice file's fingerprint matches the
+  restored database;
+- every error line in the restore log, classified.
 
 If anything does not match, the agent will say so plainly
 and the pilot stays closed until it is understood.
@@ -183,9 +227,10 @@ and the pilot stays closed until it is understood.
 
 Delete the scratch project in the dashboard once the
 verification passes — do not leave scratch projects lying
-around. Keep the backup file and the downloaded invoice
-files somewhere safe, and repeat this backup after every
-pilot session in which data changes (at minimum weekly).
+around. Keep the backup file, the downloaded invoice files,
+and the `restore.log` somewhere safe, and repeat this
+backup after every pilot session in which data changes (at
+minimum weekly).
 
 ## What not to do
 
@@ -195,3 +240,6 @@ pilot session in which data changes (at minimum weekly).
   a file you share. The backup command asks for it with
   `-W` so it is never written down.
 - Never delete the backup file before the drill is verified.
+- Never use the Transaction pooler (port 6543) for a backup
+  or a restore — it cannot run them. Session pooler, port
+  5432, only.

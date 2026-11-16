@@ -3,6 +3,60 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-16 ~21:45 PKT — Backup guide corrected (PG 17 + Session pooler); safe restore plan written; public-exposure security verified
+
+**Backup correction — the guide said PostgreSQL 16; the
+server runs 17.11, and pg_dump 16 cannot dump a PG 17
+server (it aborts on version mismatch).** The founder was
+about to install the wrong version. The guide now requires
+client tools **17 or newer** (Windows: PG 17 installer;
+macOS: Homebrew libpq, version-checked; Linux: PGDG repo +
+`postgresql-client-17`, since Ubuntu 24.04's own repo only
+has 16). Backup and restore commands now use the
+**Session pooler as primary** — `aws-0-ap-southeast-1.
+pooler.supabase.com:5432`, user `postgres.<ref>`,
+`sslmode=require`, connection-string form with `-W`
+(password prompted, never in the command) — with the
+direct host as fallback. Transaction pooler (6543) is
+explicitly forbidden for dump/restore. New doc
+`docs/safe-restore-plan-2026-11-16.md`: what `pg_dump -Fc`
+contains (public schema + data, policies, FORCE RLS,
+grants, triggers, managed schemas) and does NOT contain
+(roles — `pg_dump` never dumps them; file bytes); the
+scratch project must have `ap_invoice_app` pre-created
+(NOLOGIN) + `GRANT ap_invoice_app TO postgres` before the
+restore, or all 66 grants and the policies naming the role
+fail; the restore log must be saved and every error
+classified (expected: already-exists for Supabase-managed
+schemas/extensions only; investigate: anything in
+`public.`, anything naming the app role, any COPY/FK
+failure, any permission error); known gaps (2 membership
+rows fail on the auth.users FK — users are re-created and
+memberships re-applied; storage.objects is metadata only —
+the file is verified by SHA-256). Guide step order fixed:
+the scratch ref goes to the agent BEFORE the restore runs.
+
+**Public exposure verified (site made Public by the
+founder ~21:42).** Anonymous browser check: `/` redirects
+to `/login`, login page only; `/invoices` and `/exceptions`
+redirect to `/login`; no data visible anywhere; wrong
+password correctly rejected ("Invalid login credentials").
+Anonymous API: 401 on every data endpoint. PostgREST as
+anon: 0 rows on invoices, memberships, vendors,
+audit_events, exceptions — RLS holds (the broad
+anon/authenticated grants are the Supabase default and are
+gated by the 21 policies). Storage as anon: list returns
+`[]`, direct file URL 400. **Sign-up disabled by the
+agent (Management API PATCH, verified true)** — no one can
+self-register now that the login page is public. **Flag:**
+Netlify shows Deploy Preview visibility **Public**, but
+the founder's instruction was to keep previews private —
+he must set previews back to Private via Edit visibility.
+Production Public is the change he confirmed. Verdict
+given: safe to expose the login page publicly; the pilot
+stays closed until the sign-in test and the backup/restore
+drill pass.
+
 ## 2026-11-16 ~17:45 PKT — Evening re-verification: state unchanged, chain PASS
 
 Fresh checks (health, DB counts, sessions, Auth users, audit
