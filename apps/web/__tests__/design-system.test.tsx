@@ -1,0 +1,78 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { MetricCard } from "../components/MetricCard";
+import { PageHeader } from "../components/PageHeader";
+import { SeverityBadge } from "../components/SeverityBadge";
+import { REASON_LABELS, reasonLabel } from "../lib/reasons";
+
+describe("PageHeader", () => {
+  it("renders the title, subtitle and actions", () => {
+    render(
+      <PageHeader
+        title="Invoices"
+        subtitle="Review and upload supplier invoices."
+        actions={<button type="button">Upload</button>}
+      />,
+    );
+    expect(screen.getByRole("heading", { level: 1, name: "Invoices" })).toBeTruthy();
+    expect(screen.getByText("Review and upload supplier invoices.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Upload" })).toBeTruthy();
+  });
+
+  it("renders without subtitle or actions", () => {
+    render(<PageHeader title="Dashboard" />);
+    expect(screen.getByRole("heading", { level: 1, name: "Dashboard" })).toBeTruthy();
+  });
+});
+
+describe("MetricCard", () => {
+  it("renders label, value and sub-line", () => {
+    render(<MetricCard label="Open exceptions" value={10} sub="Exception rate: 40.9%" />);
+    expect(screen.getByLabelText("Open exceptions")).toBeTruthy();
+    expect(screen.getByText("10")).toBeTruthy();
+    expect(screen.getByText("Exception rate: 40.9%")).toBeTruthy();
+  });
+
+  it("applies the accent tone to the value", () => {
+    const { container } = render(<MetricCard label="Flagged savings" value="PKR 0.00" tone="accent" />);
+    expect(container.querySelector(".metric-accent")).toBeTruthy();
+  });
+});
+
+describe("SeverityBadge", () => {
+  it.each([
+    ["high", "High"],
+    ["medium", "Medium"],
+    ["low", "Low"],
+  ])("renders %s as %s", (severity, label) => {
+    render(<SeverityBadge severity={severity} />);
+    expect(screen.getByText(label)).toBeTruthy();
+  });
+
+  it("falls back to the raw severity for unknown values", () => {
+    render(<SeverityBadge severity="critical" />);
+    expect(screen.getByText("critical")).toBeTruthy();
+  });
+});
+
+describe("reasonLabel", () => {
+  it("maps every engine reason code to a readable label", () => {
+    expect(Object.keys(REASON_LABELS)).toHaveLength(11);
+    expect(reasonLabel("PRICE_ABOVE_PO")).toBe("Price above PO");
+    expect(reasonLabel("PRICE_ABOVE_CONTRACT")).toBe("Price above contract");
+    expect(reasonLabel("QTY_EXCEEDS_GRN")).toBe("Quantity exceeds GRN");
+    expect(reasonLabel("DUPLICATE_INVOICE")).toBe("Duplicate invoice");
+    expect(reasonLabel("LOW_CONFIDENCE_FIELD")).toBe("Low-confidence field");
+    expect(reasonLabel("TAX_MISMATCH")).toBe("Tax mismatch");
+    expect(reasonLabel("TOTAL_MISMATCH")).toBe("Total mismatch");
+    expect(reasonLabel("CURRENCY_MISMATCH")).toBe("Currency mismatch");
+    expect(reasonLabel("VENDOR_UNKNOWN")).toBe("Vendor unknown");
+    expect(reasonLabel("PO_NOT_FOUND")).toBe("PO not found");
+    expect(reasonLabel("PO_CLOSED")).toBe("PO closed");
+  });
+
+  it("title-cases unknown codes instead of showing raw SCREAMING_SNAKE", () => {
+    expect(reasonLabel("SOME_NEW_CODE")).toBe("Some New Code");
+  });
+});

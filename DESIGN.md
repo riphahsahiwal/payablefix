@@ -11,38 +11,55 @@
 **Tone:** professional, concise, neutral. Example: "Unit price 1,250.00 exceeds contract price 1,100.00 (+13.6%)."
 
 ## 2. Color tokens (CSS variables; AA contrast verified at build)
+Calm Finance (2026-11-17 redesign): app background `#F7F9FC`, dark
+navy sidebar `#0F172A`, primary `#2563EB`, premium financial accent
+teal `#0F766E`. Badge labels use the darker `*-text` tokens on the
+soft `*-bg` tints so 12px semibold text keeps ≥ 4.5:1 contrast.
 | Token | Light | Dark |
 |---|---|---|
-| `--bg` | #FFFFFF | #0F1115 |
-| `--surface` | #F6F7F9 | #171A21 |
-| `--surface-raised` | #FFFFFF | #1E222B |
-| `--border` | #D9DCE3 | #2C313C |
-| `--text` | #14171F | #ECEEF3 |
-| `--text-muted` | #4B5365 | #A3AABA |
-| `--primary` | #2457D6 | #6C95FF |
-| `--primary-contrast` | #FFFFFF | #0F1115 |
-| `--success` | #1B7F4B | #4CC38A |
-| `--warning` | #A15C00 | #F2A33A |
-| `--danger` | #B3261E | #FF7B72 |
-| `--info` | #0B6E99 | #5CC0E8 |
+| `--bg` | #F7F9FC | #0B1220 |
+| `--surface` | #FFFFFF | #111827 |
+| `--surface-raised` | #FFFFFF | #1F2937 |
+| `--surface-muted` | #EEF2F7 | #1E293B |
+| `--border` | #E2E8F0 | #334155 |
+| `--border-strong` | #CBD5E1 | #475569 |
+| `--text` | #111827 | #F1F5F9 |
+| `--text-muted` | #64748B | #94A3B8 |
+| `--primary` | #2563EB | #60A5FA |
+| `--primary-hover` | #1D4ED8 | #93C5FD |
+| `--primary-contrast` | #FFFFFF | #0F172A |
+| `--accent` | #0F766E | #2DD4BF |
+| `--success` | #15803D | #4ADE80 |
+| `--success-text` / `--success-bg` | #166534 / #DCFCE7 | #86EFAC / #14532D |
+| `--warning` | #B45309 | #FBBF24 |
+| `--warning-text` / `--warning-bg` | #92400E / #FEF3C7 | #FCD34D / #451A03 |
+| `--danger` | #B91C1C | #F87171 |
+| `--danger-text` / `--danger-bg` | #991B1B / #FEE2E2 | #FCA5A5 / #450A0A |
+| `--info` | #0369A1 | #38BDF8 |
+| `--info-text` / `--info-bg` | #075985 / #DBEAFE | #7DD3FC / #0C4A6E |
+| `--sidebar-bg` | #0F172A | #0F172A |
+| `--sidebar-text` | #E2E8F0 | #E2E8F0 |
+| `--sidebar-muted` | #94A3B8 | #94A3B8 |
+| `--sidebar-active-bg` | #1E293B | #1E293B |
 Rules: never use color alone to convey status (always icon + text). Re-verify contrast with a checker after any change.
 
 ## 3. Typography
-Font: system UI stack (`Inter` optional via self-hosted file); numerals **tabular** for amounts.
+Font: system UI stack (no external font calls); numerals **tabular** for amounts.
 | Role | Size / line | Weight |
 |---|---|---|
 | Display | 30 / 38 | 600 |
-| H1 | 24 / 32 | 600 |
+| H1 (page title) | 28 / 36 | 600 |
 | H2 | 20 / 28 | 600 |
-| H3 | 16 / 24 | 600 |
+| H3 / card title | 16 / 24 | 600 |
 | Body | 14 / 22 | 400 |
-| Small | 12 / 18 | 400 |
+| Table cells | 13 / 20 | 400 |
+| Small / metadata | 12 / 18 | 400 |
 | Mono (IDs, hashes) | 13 / 20 | 400 |
 
 ## 4. Spacing, grid, radius
 - Spacing scale (px): 4, 8, 12, 16, 24, 32, 48.
 - Grid: 12 columns, 24 px gutters, max content width 1280 px; breakpoints 360 / 768 / 1024 / 1280.
-- Radius: 6 (inputs, buttons), 10 (cards), 14 (modals). Borders 1 px; shadows only on raised overlays.
+- Radius: 8 (inputs, buttons), 12 (cards), 14 (modals). Borders 1 px; shadows only on raised overlays (toast, modal); cards are flat with a 1 px border.
 
 ## 5. Reusable components & states
 | Component | States to design/test |
