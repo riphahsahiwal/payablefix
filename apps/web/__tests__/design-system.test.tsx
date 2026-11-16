@@ -1,6 +1,7 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
+import { DecisionConfirm } from "../components/DecisionConfirm";
 import { MetricCard } from "../components/MetricCard";
 import { PageHeader } from "../components/PageHeader";
 import { SeverityBadge } from "../components/SeverityBadge";
@@ -53,6 +54,51 @@ describe("SeverityBadge", () => {
   it("falls back to the raw severity for unknown values", () => {
     render(<SeverityBadge severity="critical" />);
     expect(screen.getByText("critical")).toBeTruthy();
+  });
+});
+
+describe("DecisionConfirm", () => {
+  it("restates the decision, amount, limit and reason before confirming", () => {
+    const onConfirm = vi.fn();
+    const onCancel = vi.fn();
+    render(
+      <DecisionConfirm
+        decision="approve"
+        invoiceText="INV-2026-209"
+        amountText="PKR 638,641.72"
+        limitText="PKR 500,000.00"
+        reason="Credit note agreed with vendor."
+        pending={false}
+        onConfirm={onConfirm}
+        onCancel={onCancel}
+      />,
+    );
+    expect(screen.getByRole("heading", { name: /Confirm approval/i })).toBeDefined();
+    expect(screen.getByText("INV-2026-209")).toBeDefined();
+    expect(screen.getByText("PKR 638,641.72")).toBeDefined();
+    expect(screen.getByText("PKR 500,000.00")).toBeDefined();
+    expect(screen.getByText("Credit note agreed with vendor.")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: /Confirm approval/i }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: /Back/i }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("labels a rejection as a rejection", () => {
+    render(
+      <DecisionConfirm
+        decision="reject"
+        invoiceText="INV-2026-202"
+        amountText="Variance -1,000.00"
+        limitText="No approval authority"
+        reason="Total does not add up."
+        pending={false}
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("heading", { name: /Confirm rejection/i })).toBeDefined();
+    expect(screen.getByRole("button", { name: /Confirm rejection/i })).toBeDefined();
   });
 });
 

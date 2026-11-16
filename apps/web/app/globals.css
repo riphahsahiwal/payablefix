@@ -261,7 +261,7 @@ a {
   padding: 8px 12px 4px;
 }
 
-.sidebar-brand .brand-mark {
+.brand-mark {
   color: var(--accent);
 }
 
@@ -748,6 +748,7 @@ textarea[aria-invalid="true"] {
   line-height: 18px;
   border: 1px solid var(--border);
   color: var(--text-muted);
+  white-space: nowrap;
 }
 
 /* --- Misc --------------------------------------------------------- */

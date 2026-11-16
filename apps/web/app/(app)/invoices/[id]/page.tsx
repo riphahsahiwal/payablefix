@@ -35,11 +35,11 @@ import { useToast } from "../../../../components/Toast";
 const MATCH_LEGS = ["PO", "GRN", "Contract price", "Tax & totals"];
 
 /** Invoice detail (DESIGN.md §6): document panel left, extracted data
- *  right. The backend serves no file-download endpoint in the contract,
- *  so the "document" panel shows the extracted text plus each field's
- *  source coordinates as text (DESIGN.md §9), rather than a fake PDF.
- *  A real PDF embed needs a file endpoint from the backend — flagged
- *  as an integration follow-up.
+ *  right. The backend serves the original file at GET
+ *  /invoices/{id}/file (tenant-scoped, via the secure file API); the
+ *  "document" panel shows the extracted text plus each field's source
+ *  coordinates as text (DESIGN.md §9). There is no inline PDF embed —
+ *  the reviewer downloads the original from the header action.
  *
  *  PATCH /invoices/{id}/fields body shape is not pinned in the
  *  contract; this page sends flat header fields plus a `lines` array of
@@ -260,8 +260,10 @@ export default function InvoiceDetailPage() {
             <div className="doc-panel">{invoice.raw_text}</div>
           ) : (
             <p className="muted">
-              No extracted text available for this invoice. The original file is stored
-              immutably; a PDF preview needs a file endpoint from the API.
+              No extracted text available for this invoice.
+              {invoice.storage_path
+                ? " Use Download original above for the stored file."
+                : " No original file was stored for this invoice."}
             </p>
           )}
           {invoice.file_sha256 ? (

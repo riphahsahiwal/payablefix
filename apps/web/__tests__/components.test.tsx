@@ -123,6 +123,24 @@ describe("Shell", () => {
     expect(invoicesLink.getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("button", { name: /Sign out/i })).toBeDefined();
   });
+
+  it("collapses and expands the sidebar", () => {
+    vi.clearAllMocks();
+    navMocks.pathname = "/";
+    renderPage(
+      <Shell>
+        <p>content</p>
+      </Shell>,
+      { user: DEMO_USER },
+    );
+    const shell = document.querySelector(".shell");
+    expect(shell?.classList.contains("shell-collapsed")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: /Collapse sidebar/i }));
+    expect(shell?.classList.contains("shell-collapsed")).toBe(true);
+    expect(screen.getByRole("button", { name: /Expand sidebar/i })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: /Expand sidebar/i }));
+    expect(shell?.classList.contains("shell-collapsed")).toBe(false);
+  });
 });
 
 describe("Shell role display", () => {

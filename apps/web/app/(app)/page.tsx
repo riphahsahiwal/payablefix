@@ -5,7 +5,7 @@ import Link from "next/link";
 
 import { ApiError, formatMoney, getMetrics, listExceptions } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { activeMembership, roleLabel } from "../../lib/membership";
+import { activeMembership } from "../../lib/membership";
 import { reasonLabel } from "../../lib/reasons";
 import { EmptyState } from "../../components/EmptyState";
 import { LoadingSkeleton } from "../../components/LoadingSkeleton";
@@ -230,12 +230,6 @@ export default function DashboardPage() {
           )}
         </section>
       </div>
-      {role ? (
-        <p className="muted">
-          Signed in as {roleLabel(role)}
-          {role === "approver" ? " — you decide exceptions and post approved invoices." : " — you upload invoices, correct fields, and review exceptions."}
-        </p>
-      ) : null}
     </div>
   );
 }

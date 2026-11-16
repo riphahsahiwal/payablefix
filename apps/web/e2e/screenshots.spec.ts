@@ -5,7 +5,7 @@
 import { test, type Page } from "@playwright/test";
 import path from "node:path";
 
-const OUT = path.resolve(__dirname, "..", "..", "docs", "ui-redesign", "before");
+const OUT = path.resolve(__dirname, "..", "..", "..", "docs", "ui-redesign", "after");
 const CLERK = path.resolve(__dirname, ".auth", "clerk.json");
 
 test.use({ storageState: CLERK });
