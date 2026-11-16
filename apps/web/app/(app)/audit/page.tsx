@@ -7,6 +7,7 @@ import { ApiError, listAudit, verifyAuditChain } from "../../../lib/api";
 import { AuditTimeline } from "../../../components/AuditTimeline";
 import { EmptyState } from "../../../components/EmptyState";
 import { LoadingSkeleton } from "../../../components/LoadingSkeleton";
+import { PageHeader } from "../../../components/PageHeader";
 
 /** Audit log (PRD US-7): append-only hash-chained events + Verify chain.
  *  Verify reports "intact" or the first broken link — tamper detection. */
@@ -37,21 +38,20 @@ export default function AuditPage() {
 
   return (
     <div>
-      <h1>Audit log</h1>
-      <p className="muted">
-        Every state change writes an audit event in the same transaction. Events are
-        append-only and hash-chained; the chain can be verified at any time.
-      </p>
-      <div style={{ marginBottom: 16 }}>
-        <button
-          type="button"
-          className="button"
-          disabled={verify.isPending}
-          onClick={() => verify.mutate()}
-        >
-          {verify.isPending ? "Verifying…" : "Verify chain"}
-        </button>
-      </div>
+      <PageHeader
+        title="Audit log"
+        subtitle="Every state change writes an audit event in the same transaction. Events are append-only and hash-chained; the chain can be verified at any time."
+        actions={
+          <button
+            type="button"
+            className="button"
+            disabled={verify.isPending}
+            onClick={() => verify.mutate()}
+          >
+            {verify.isPending ? "Verifying…" : "Verify chain"}
+          </button>
+        }
+      />
       {verifyResult ? (
         <p role="status" className="card">
           {verifyResult}

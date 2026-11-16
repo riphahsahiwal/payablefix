@@ -13,6 +13,7 @@ import {
 } from "../../../lib/api";
 import { EmptyState } from "../../../components/EmptyState";
 import { LoadingSkeleton } from "../../../components/LoadingSkeleton";
+import { PageHeader } from "../../../components/PageHeader";
 
 type Tab = "vendors" | "pos" | "grns" | "contracts";
 
@@ -23,8 +24,10 @@ export default function MasterDataPage() {
 
   return (
     <div>
-      <h1>Master data</h1>
-      <p className="muted">Read-only reference data used by the match engine.</p>
+      <PageHeader
+        title="Master data"
+        subtitle="Read-only reference data used by the match engine."
+      />
       <div className="tabs" role="tablist" aria-label="Master data">
         {(
           [

@@ -46,8 +46,8 @@ describe("Approvals page", () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByText("PRICE_ABOVE_CONTRACT")).toBeDefined();
-      expect(screen.getByText(/approval limit is 500000.0000/i)).toBeDefined();
+      expect(screen.getByText("Price above contract")).toBeDefined();
+      expect(screen.getByText(/approval limit is PKR 500,000.00/i)).toBeDefined();
     });
   });
 

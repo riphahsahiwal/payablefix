@@ -7,6 +7,7 @@ import { ApiError, getSettings, updateSettings } from "../../../lib/api";
 import { useAuth } from "../../../lib/auth";
 import { activeMembership, roleLabel } from "../../../lib/membership";
 import { LoadingSkeleton } from "../../../components/LoadingSkeleton";
+import { PageHeader } from "../../../components/PageHeader";
 import { useToast } from "../../../components/Toast";
 
 /** Settings (API.md §4): match tolerances and confidence threshold.
@@ -59,7 +60,7 @@ export default function SettingsPage() {
   if (user && membership?.role !== "admin") {
     return (
       <div>
-        <h1>Settings</h1>
+        <PageHeader title="Settings" />
         <p>
           Settings are managed by an administrator. You are signed in as {user.email}
           {membership ? ` (${roleLabel(membership.role)})` : ""}.
@@ -71,7 +72,7 @@ export default function SettingsPage() {
   if (isPending) {
     return (
       <div>
-        <h1>Settings</h1>
+        <PageHeader title="Settings" />
         <LoadingSkeleton />
       </div>
     );
@@ -79,7 +80,7 @@ export default function SettingsPage() {
   if (isError) {
     return (
       <div>
-        <h1>Settings</h1>
+        <PageHeader title="Settings" />
         <div className="error-box" role="alert">
           Settings could not be loaded.
           {loadError instanceof ApiError && loadError.requestId
@@ -98,11 +99,10 @@ export default function SettingsPage() {
 
   return (
     <div>
-      <h1>Settings</h1>
-      <p className="muted">
-        Match tolerances and the confidence threshold. Defaults per PRD US-2: price tolerance 0,
-        quantity tolerance 2%.
-      </p>
+      <PageHeader
+        title="Settings"
+        subtitle="Match tolerances and the confidence threshold. Defaults per PRD US-2: price tolerance 0, quantity tolerance 2%."
+      />
       <form onSubmit={handleSubmit} className="card" aria-label="Match settings">
         <div className="field">
           <label htmlFor="set-price">Price tolerance (fraction, 0 = exact)</label>
@@ -114,7 +114,7 @@ export default function SettingsPage() {
             aria-describedby="set-price-help"
           />
           <small id="set-price-help" className="muted">
-            e.g. 0.02 allows a 2% overcharge before PRICE_ABOVE_CONTRACT fires.
+            e.g. 0.02 allows a 2% overcharge before &ldquo;Price above contract&rdquo; fires.
           </small>
         </div>
         <div className="field">
@@ -145,7 +145,8 @@ export default function SettingsPage() {
             aria-describedby="set-confidence-help"
           />
           <small id="set-confidence-help" className="muted">
-            Extracted fields below this confidence raise LOW_CONFIDENCE_FIELD.
+            Extracted fields below this confidence raise a &ldquo;Low-confidence field&rdquo;
+            exception.
           </small>
         </div>
         {error ? (
