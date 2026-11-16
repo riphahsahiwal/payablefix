@@ -3,6 +3,29 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
+## 2026-11-16 ~23:21 PKT — Final validation report ACCEPTED; launch checklist prepared
+
+The founder **accepted the final hosted validation report
+as a successful technical milestone**. The restricted demo
+is **NOT yet approved to open**. He will complete the four
+remaining founder tasks: (1) separate strong passwords,
+(2) Netlify Deploy Preview visibility back to Private,
+(3) approver web sign-in, (4) real screen-reader
+walkthrough. **Final launch checklist prepared:**
+`docs/final-launch-checklist-2026-11-16.md` — each item
+with the exact verification method and the baselines
+recorded tonight (approver `last_sign_in_at`
+2026-11-16 18:08:42.936942+00, clerk 18:08:40.721174+00;
+both `updated_at` 18:08:42/43 — all from the agent's
+23:08 verification-battery session mint). Standing
+conditions preserved: $0, synthetic-only, mock ERP,
+text-layer OCR, RLS, audit integrity, human approval.
+**Backup/restore remain DEFERRED BY FOUNDER** — no
+recovery readiness claimed. After all four items pass
+verification, the agent presents the final restricted-demo
+launch decision for his explicit approval. No external
+users invited automatically.
+
 ## 2026-11-16 ~23:13 PKT — Final hosted validation COMPLETE; report delivered for approval
 
 Fresh verification battery (`_bootstrap-logs/tmp/verify-final.py`,
