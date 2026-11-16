@@ -72,29 +72,28 @@
 | F11 Dashboard | in progress | Frontend agent | Phase 2 |
 
 ## Currently active task
-**$0 pilot launch — EXECUTION 2026-11-16 ~03:05 PKT: agent-side work COMPLETE; launch NOT OPEN.**
-Private repo `riphahsahiwal/payablefix`, main @ `176f166`,
-pushed and clean. **Netlify DONE:** site `payablefix`
-(`https://payablefix.netlify.app`), Free, 270/300 credits,
-3 public-safe vars set by the agent, redeployed 03:00
-(main@176f166), login page shows the pilot sign-in text,
-still Private. **Render:** service `payablefix`
-(`https://payablefix.onrender.com`), Free, Oregon,
-Auto-Deploy Off, `/health`; 9 env keys set incl.
-CORS_ORIGINS (Save only, no redeploy); card on file
-(founder-added); 0/750 free hours, $0.00 billed/projected.
-**Supabase re-verified 03:00:** ALL CHECKS PASS, audit
-chain PASS, bucket private; org holds 1 project (scratch
-slot free). **NOT DONE / BLOCKED on founder:** paste
-`DATABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` in the
-`payablefix` service + redeploy (then verify `/health` →
-200); send the 2 pilot emails (+ create the Auth users);
-revoke the chat-exposed PAT; take the first manual DB
-dump (this VM cannot reach the hosted DB). Smoke test and
-backup drill NOT RUN until the API is up. Pilot opens only
-on his explicit approval of the final results. The OLD
-`-ngrg` service in "My Workspace" still exists (failed,
-not running) — founder decides its fate.
+**$0 pilot launch — HOSTED VERIFICATION 2026-11-16 ~11:35 PKT: API up, DB DOWN; pilot NOT OPEN.**
+Private repo `riphahsahiwal/payablefix`, main @ `d1b547d`,
+pushed and clean. **Render:** service `payablefix`
+(`https://payablefix.onrender.com`), live deploy `26e7d20`
+(11:21, succeeded); /health answers but db is DOWN — the
+app NEVER connected (0 sessions as `ap_invoice_app`);
+DB healthy, role can log in; the pasted DATABASE_URL is
+wrong (most likely the wrong password). **Founder fix:**
+reset the app-role password in the SQL editor, re-paste
+DATABASE_URL, redeploy; then /health should read db up.
+**Supabase re-verified:** ALL CHECKS PASS, chain PASS,
+bucket private. **Users:** clerk
+abdullahshafique9d16363@gmail.com, approver
+abdullahshafique2019@gmail.com (both confirmed, signed
+in); memberships prepared + pre-checked, NOT applied —
+PKR 500,000 limit confirmation still owed. **PAT:**
+revocation CONFIRMED by the founder (11:26). **Billing
+$0:** Render Hobby $0.00 (0.12/750h); Netlify Free
+255/300 credits, published 176f166, Private. Smoke test
+mostly NOT RUN; backup drill NOT RUN (needs his dump).
+Pilot opens only after the DB fix, the smoke test, the
+drill, and his explicit approval of the results.
 pilot emails + PAT revocation.
 RTO/RPO + backup decision and the screen-reader walkthrough
 still open. OCR stays text-layer only, ERP stays mock, all
