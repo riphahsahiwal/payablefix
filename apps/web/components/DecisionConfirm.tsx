@@ -9,6 +9,7 @@ export function DecisionConfirm({
   decision,
   invoiceText,
   amountText,
+  varianceText,
   limitText,
   reason,
   pending,
@@ -18,6 +19,7 @@ export function DecisionConfirm({
   decision: "approve" | "reject";
   invoiceText: string;
   amountText: string;
+  varianceText?: string;
   limitText: string;
   reason: string;
   pending: boolean;
@@ -40,12 +42,22 @@ export function DecisionConfirm({
         </div>
         <div style={{ display: "flex", gap: 8 }}>
           <dt className="muted" style={{ minWidth: 120 }}>
-            Amount
+            Invoice total
           </dt>
           <dd style={{ margin: 0 }} className="amount">
             {amountText}
           </dd>
         </div>
+        {varianceText ? (
+          <div style={{ display: "flex", gap: 8 }}>
+            <dt className="muted" style={{ minWidth: 120 }}>
+              Variance
+            </dt>
+            <dd style={{ margin: 0 }} className="amount">
+              {varianceText}
+            </dd>
+          </div>
+        ) : null}
         <div style={{ display: "flex", gap: 8 }}>
           <dt className="muted" style={{ minWidth: 120 }}>
             Your approval limit

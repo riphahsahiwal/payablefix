@@ -13,9 +13,10 @@ import {
   newIdempotencyKey,
 } from "../../../lib/api";
 import { useAuth } from "../../../lib/auth";
-import { activeMembership, roleLabel } from "../../../lib/membership";
+import { activeMembership, approvalLimitText, decisionLimitText, roleLabel } from "../../../lib/membership";
 import { reasonLabel } from "../../../lib/reasons";
 import { canDecide, sodMessage, useSodBlock } from "../../../lib/sod";
+import { formatVariance } from "../../../lib/variance";
 import { DecisionConfirm } from "../../../components/DecisionConfirm";
 import { EmptyState } from "../../../components/EmptyState";
 import { LoadingSkeleton } from "../../../components/LoadingSkeleton";
@@ -71,6 +72,7 @@ export default function ExceptionsPage() {
     enabled: !!selectedExc,
   });
   const role = user ? activeMembership(user)?.role : undefined;
+  const limit = user ? activeMembership(user)?.approval_limit : undefined;
   const sodBlock = useSodBlock(
     user?.id,
     selectedExc?.invoice_id,
@@ -219,7 +221,7 @@ export default function ExceptionsPage() {
         <LoadingSkeleton />
       ) : isError ? (
         <div className="error-box" role="alert">
-          Exceptions could not be loaded. Nothing was posted.
+          Exceptions could not be loaded.
           {error instanceof ApiError && error.requestId ? ` Request ${error.requestId}.` : ""}
         </div>
       ) : items.length === 0 ? (
@@ -227,7 +229,8 @@ export default function ExceptionsPage() {
       ) : (
         <section aria-live="polite">
           <p className="muted">
-            Showing {items.length} exception{items.length === 1 ? "" : "s"}.
+            Showing {items.length} {status ? `${status} ` : ""}exception{items.length === 1 ? "" : "s"}
+            {!query && data?.next_cursor ? " (first 25 — refine the filters to see more)" : ""}.
           </p>
           <div className="table-wrap"><table>
             <thead>
@@ -263,7 +266,7 @@ export default function ExceptionsPage() {
                     )}
                   </td>
                   <td className="amount" style={{ textAlign: "right" }}>
-                    {formatMoney(exc.variance_amount, exc.invoice_currency)}
+                    {formatVariance(exc.reason_code, exc.variance_amount, exc.invoice_currency)}
                   </td>
                   <td>
                     <StatusBadge status={exc.status} />
@@ -289,8 +292,12 @@ export default function ExceptionsPage() {
                 <p className="muted">
                   Invoice {selectedExc.invoice_number ?? "—"}
                   {selectedExc.variance_amount
-                    ? ` · Variance ${formatMoney(selectedExc.variance_amount, selectedExc.invoice_currency)}`
+                    ? ` · Variance ${formatVariance(selectedExc.reason_code, selectedExc.variance_amount, selectedExc.invoice_currency)}`
                     : ""}
+                  {` · ${decisionLimitText(limit)}.`}
+                </p>
+                <p>
+                  <Link href={`/exceptions/${selectedExc.id}`}>Full detail</Link>
                 </p>
               </div>
             ) : sodBlock ? (
@@ -306,20 +313,28 @@ export default function ExceptionsPage() {
                 <p className="muted">
                   Invoice {selectedExc.invoice_number ?? "—"}
                   {selectedExc.variance_amount
-                    ? ` · Variance ${formatMoney(selectedExc.variance_amount, selectedExc.invoice_currency)}`
+                    ? ` · Variance ${formatVariance(selectedExc.reason_code, selectedExc.variance_amount, selectedExc.invoice_currency)}`
                     : ""}
+                  {` · ${decisionLimitText(limit)}.`}
+                </p>
+                <p>
+                  <Link href={`/exceptions/${selectedExc.id}`}>Full detail</Link>
                 </p>
               </div>
             ) : confirming && decision ? (
               <DecisionConfirm
                 decision={decision}
                 invoiceText={selectedExc.invoice_number ?? "—"}
-                amountText={`Variance ${formatMoney(selectedExc.variance_amount, selectedExc.invoice_currency)}`}
-                limitText={
-                  user && activeMembership(user)?.approval_limit
-                    ? formatMoney(activeMembership(user)?.approval_limit, "PKR")
-                    : "No approval authority"
+                // The approval limit is checked against the invoice
+                // total, not the variance — the confirmation must show
+                // the total as the amount, with the variance alongside.
+                amountText={formatMoney(selectedExc.invoice_total, selectedExc.invoice_currency)}
+                varianceText={
+                  selectedExc.variance_amount
+                    ? formatVariance(selectedExc.reason_code, selectedExc.variance_amount, selectedExc.invoice_currency)
+                    : undefined
                 }
+                limitText={approvalLimitText(limit)}
                 reason={reason}
                 pending={decide.isPending}
                 onConfirm={confirmDecision}
@@ -336,10 +351,23 @@ export default function ExceptionsPage() {
               <p className="muted">
                 Invoice {selectedExc.invoice_number ?? "—"}
                 {selectedExc.variance_amount
-                  ? ` · Variance ${formatMoney(selectedExc.variance_amount, selectedExc.invoice_currency)}`
+                  ? ` · Variance ${formatVariance(selectedExc.reason_code, selectedExc.variance_amount, selectedExc.invoice_currency)}`
                   : ""}
+                {` · ${decisionLimitText(limit)}.`}
               </p>
+              <h3>
+                {selectedExc.explanation_source === "template"
+                  ? "Rule-based explanation"
+                  : "AI-generated explanation"}
+              </h3>
               <p>{selectedExc.agent_explanation ?? "No explanation recorded."}</p>
+              <p className="muted">
+                <small>
+                  {selectedExc.explanation_source === "template"
+                    ? "Source: rule-based template — no AI model ran."
+                    : `Source: ${selectedExc.explanation_source ?? "unknown"}.`}
+                </small>
+              </p>
               <div style={{ display: "flex", gap: 8, marginBottom: 12 }} role="group" aria-label="Decision">
                 <button
                   type="button"

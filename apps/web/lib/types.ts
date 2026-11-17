@@ -79,6 +79,10 @@ export interface ApiException {
   /** Currency of the invoice this exception belongs to (the API joins
    *  it in). Drives PKR-consistent variance formatting. */
   invoice_currency?: string | null;
+  /** Total of the invoice this exception belongs to (the API joins
+   *  it in). The approval limit is checked against this total, so
+   *  the decision confirmation shows it as the amount. */
+  invoice_total?: string | null;
   /** Auth user id of the invoice uploader (the API joins it in on
    *  getException). Drives the segregation-of-duties UI. */
   uploaded_by?: string | null;

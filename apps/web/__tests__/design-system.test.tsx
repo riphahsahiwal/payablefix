@@ -89,8 +89,9 @@ describe("DecisionConfirm", () => {
       <DecisionConfirm
         decision="reject"
         invoiceText="INV-2026-202"
-        amountText="Variance -1,000.00"
-        limitText="No approval authority"
+        amountText="PKR 12,000.00"
+        varianceText="PKR -1,000.00"
+        limitText="None"
         reason="Total does not add up."
         pending={false}
         onConfirm={vi.fn()}

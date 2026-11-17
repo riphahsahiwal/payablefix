@@ -13,6 +13,8 @@ const EXCEPTIONS = {
       severity: "high",
       variance_amount: "150000.0000",
       invoice_currency: "PKR",
+      invoice_total: "1150000.0000",
+      explanation_source: "template",
       agent_explanation: "Unit price 12,500 exceeds contract price 11,000 (+13.6%).",
       status: "open",
     },
@@ -23,6 +25,8 @@ const EXCEPTIONS = {
       severity: "medium",
       variance_amount: "5000.0000",
       invoice_currency: "PKR",
+      invoice_total: "205000.0000",
+      explanation_source: "template",
       agent_explanation: "Tax total does not match the recomputed tax.",
       status: "open",
     },
@@ -112,10 +116,17 @@ describe("Exceptions queue page", () => {
       target: { value: "Credit note agreed with vendor." },
     });
     fireEvent.click(screen.getByRole("button", { name: /Review decision/i }));
-    // The confirmation step restates the decision, amount, and limit.
+    // The confirmation step restates the decision, the invoice total
+    // (the amount the approval limit is checked against — not the
+    // variance), the variance, and the limit.
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: /Confirm approval/i })).toBeDefined();
       expect(screen.getByText(/Credit note agreed with vendor\./)).toBeDefined();
+      expect(screen.getByText("PKR 1,150,000.00")).toBeDefined();
+      // The variance appears twice: the queue row and the
+      // confirmation's own Variance row.
+      expect(screen.getAllByText("PKR 150,000.00").length).toBe(2);
+      expect(screen.getByText("PKR 500,000.00")).toBeDefined();
     });
     fireEvent.click(screen.getByRole("button", { name: /Confirm approval/i }));
 
