@@ -16,10 +16,10 @@ describe("Login page", () => {
     const login = vi.fn().mockResolvedValue(undefined);
     renderPage(<LoginPage />, { user: undefined, login });
 
-    fireEvent.change(screen.getByLabelText(/Email/i), {
+    fireEvent.change(screen.getByLabelText("Email"), {
       target: { value: "clerk@demo.test" },
     });
-    fireEvent.change(screen.getByLabelText(/Password/i), {
+    fireEvent.change(screen.getByLabelText("Password"), {
       target: { value: "demo1234" },
     });
     fireEvent.click(screen.getByRole("button", { name: /Sign in/i }));
@@ -30,6 +30,17 @@ describe("Login page", () => {
     });
   });
 
+  it("shows and hides the password", () => {
+    renderPage(<LoginPage />, { user: undefined, login: vi.fn() });
+
+    const password = screen.getByLabelText("Password") as HTMLInputElement;
+    expect(password.type).toBe("password");
+    fireEvent.click(screen.getByRole("button", { name: /Show password/i }));
+    expect(password.type).toBe("text");
+    fireEvent.click(screen.getByRole("button", { name: /Hide password/i }));
+    expect(password.type).toBe("password");
+  });
+
   it("shows the API error and request id on failure", async () => {
     const { ApiError } = await import("../lib/api");
     const login = vi
@@ -38,10 +49,10 @@ describe("Login page", () => {
 
     renderPage(<LoginPage />, { user: undefined, login });
 
-    fireEvent.change(screen.getByLabelText(/Email/i), {
+    fireEvent.change(screen.getByLabelText("Email"), {
       target: { value: "clerk@demo.test" },
     });
-    fireEvent.change(screen.getByLabelText(/Password/i), {
+    fireEvent.change(screen.getByLabelText("Password"), {
       target: { value: "wrong" },
     });
     fireEvent.click(screen.getByRole("button", { name: /Sign in/i }));

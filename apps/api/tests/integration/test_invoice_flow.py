@@ -9,6 +9,8 @@ from pathlib import Path
 
 import psycopg
 import pytest
+from reportlab.lib.pagesizes import A4
+from reportlab.pdfgen import canvas
 
 from ap_invoice.db import get_conn, set_rls_context
 from ap_invoice.services import invoices as invoice_service
@@ -238,10 +240,22 @@ def test_invoice_detail_shapes_for_frontend(client, tokens, monkeypatch):
     assert "INV-1" in body["extraction"]["raw_text"]
 
 
-def test_download_invoice_file(client, tokens, monkeypatch):
+def test_download_invoice_file(client, tokens, monkeypatch, tmp_path: Path):
     """GET /invoices/{id}/file returns the stored original PDF."""
-    sample = Path(__file__).parents[4] / "eval" / "datasets" / "samples" / "sample-01.pdf"
-    with sample.open("rb") as fh:
+    # Build the PDF inline (same reportlab pattern as test_extraction_pdf):
+    # the file used to come from eval/datasets/samples/, which is
+    # gitignored, so CI checkouts never had it and this test failed
+    # there with FileNotFoundError. The download only round-trips the
+    # stored bytes, so any valid PDF works.
+    pdf = tmp_path / "sample-01.pdf"
+    c = canvas.Canvas(str(pdf), pagesize=A4)
+    c.setFont("Courier", 10)
+    c.drawString(48, A4[1] - 48, "TAX INVOICE")
+    c.drawString(48, A4[1] - 62, "Invoice number INV-2026-100")
+    c.drawString(48, A4[1] - 76, "Total 12000.00")
+    c.showPage()
+    c.save()
+    with pdf.open("rb") as fh:
         upload = client.post(
             "/api/v1/invoices",
             files={"file": ("sample-01.pdf", fh, "application/pdf")},

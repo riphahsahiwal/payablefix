@@ -1,6 +1,8 @@
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import path from 'node:path';
 
+import { reasonLabel } from '../lib/reasons';
+
 export const CLERK = { email: 'clerk@demo.test', password: 'demo1234' };
 export const APPROVER = { email: 'approver@demo.test', password: 'demo1234' };
 export const VIEWER = { email: 'viewer@demo.test', password: 'demo1234' };
@@ -29,7 +31,8 @@ export async function pageAs(
 export async function login(page: Page, user: { email: string; password: string }) {
   await page.goto('/login');
   await page.getByLabel('Email').fill(user.email);
-  await page.getByLabel('Password').fill(user.password);
+  // Exact: the show/hide password toggle is also labelled "*password".
+  await page.getByLabel('Password', { exact: true }).fill(user.password);
   await page.getByRole('button', { name: /sign in/i }).click();
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 }
@@ -46,7 +49,7 @@ export async function uploadInvoice(page: Page, fixture: string): Promise<string
     'section[aria-label="Upload an invoice"] input[type="file"]',
   );
   await fileInput.setInputFiles(path.resolve(__dirname, 'fixtures', fixture));
-  await page.getByRole('button', { name: /upload and extract/i }).click();
+  await page.getByRole('button', { name: /upload invoice/i }).click();
   // 30s, not the 10s default: the first navigation to /invoices/[id] after
   // a fresh `next dev` start (or after [id]/page.tsx changed) cold-compiles
   // that route, which took ~9s on this VM and tripped the default timeout
@@ -63,30 +66,50 @@ export async function forceTotalMismatch(page: Page, badTotal = '12000.00') {
   const total = page.getByLabel('Total', { exact: true });
   await total.fill(badTotal);
   await page.getByRole('button', { name: /save corrections/i }).click();
-  // Two TOTAL_MISMATCH nodes exist once the Exceptions list refreshes
+  // Two "Total mismatch" nodes exist once the Exceptions list refreshes
   // (match table cell + link), so assert on the first.
-  await expect(page.getByText('TOTAL_MISMATCH').first()).toBeVisible();
+  await expect(page.getByText('Total mismatch').first()).toBeVisible();
 }
 
-/** Open the given exception from the invoice detail page. */
+/** Open the given exception from the invoice detail page.
+ *  `reason` is the engine reason code (e.g. TOTAL_MISMATCH); the UI
+ *  shows the readable label, so the link is found by that label. */
 export async function openExceptionFromInvoice(page: Page, reason: string) {
+  const label = reasonLabel(reason);
   // Wait for the link itself, not just the reason text: after a
   // correction the match table re-renders first and the Exceptions
   // list a beat later, and clicking a link that React Query is about
   // to replace can land on a detached node with no navigation.
-  const link = page.getByRole('link', { name: reason }).first();
+  const link = page.getByRole('link', { name: label }).first();
   await expect(link).toBeVisible();
   // Retry the click: the list can re-render between the visibility
   // check and the click, swallowing it (audit.spec failed this way
   // once — the click landed, the URL never changed, no error). Each
   // attempt re-resolves the link, so a replaced node is re-found.
+  // The click itself gets a short timeout: on a slow run the link can
+  // stay unstable for 30 s (invoice polling + match re-run after a
+  // correction), and one unbounded click would eat the whole test
+  // budget before the retry loop ever runs (audit.spec, full suite
+  // 2026-11-17). A failed click falls through to the next attempt.
   for (let attempt = 0; attempt < 3; attempt++) {
-    await link.click();
     try {
+      await link.click({ timeout: 5000 });
       await page.waitForURL(/\/exceptions\/[0-9a-f-]+/, { timeout: 5000 });
       return;
     } catch {
-      await expect(link).toBeVisible();
+      // The click can land after the wait gives up (slow navigation):
+      // check the URL first, or the re-check runs on the exception
+      // page, where no such link exists. The navigation can also land
+      // between that check and the re-check, so if the link check
+      // then fails, look at the URL once more before giving up
+      // (fix-screenshots.spec hit this race on a cold run, 2026-11-17).
+      if (/\/exceptions\/[0-9a-f-]+/.test(page.url())) return;
+      try {
+        await expect(link).toBeVisible();
+      } catch (err) {
+        if (/\/exceptions\/[0-9a-f-]+/.test(page.url())) return;
+        throw err;
+      }
     }
   }
   await expect(page).toHaveURL(/\/exceptions\/[0-9a-f-]+/, { timeout: 10000 });

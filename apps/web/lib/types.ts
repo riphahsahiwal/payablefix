@@ -57,6 +57,13 @@ export interface Invoice {
   field_bbox?: Record<string, { page: number; x0: number; y0: number; x1: number; y1: number }>;
   raw_text?: string | null;
   file_sha256?: string | null;
+  /** Storage path of the original file, when one was uploaded.
+   *  Null for seeded invoices (no file stored). Drives the
+   *  "Download original" action on the detail page. */
+  storage_path?: string | null;
+  /** Auth user id of the uploader (the API selects it on invoice
+   *  detail). Drives the segregation-of-duties UI. */
+  uploaded_by?: string | null;
   duplicate_of?: string | null;
   created_at?: string | null;
   updated_at?: string | null;
@@ -69,6 +76,16 @@ export interface ApiException {
   reason_code: string;
   severity: "low" | "medium" | "high";
   variance_amount?: string | null;
+  /** Currency of the invoice this exception belongs to (the API joins
+   *  it in). Drives PKR-consistent variance formatting. */
+  invoice_currency?: string | null;
+  /** Total of the invoice this exception belongs to (the API joins
+   *  it in). The approval limit is checked against this total, so
+   *  the decision confirmation shows it as the amount. */
+  invoice_total?: string | null;
+  /** Auth user id of the invoice uploader (the API joins it in on
+   *  getException). Drives the segregation-of-duties UI. */
+  uploaded_by?: string | null;
   evidence?: Record<string, unknown>;
   agent_explanation?: string | null;
   explanation_source?: string | null;

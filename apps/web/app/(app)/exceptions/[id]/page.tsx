@@ -13,8 +13,17 @@ import {
   getInvoice,
   newIdempotencyKey,
 } from "../../../../lib/api";
+import { useAuth } from "../../../../lib/auth";
+import { formatDateTime } from "../../../../lib/dates";
+import { activeMembership, approvalLimitText, decisionLimitText, roleLabel } from "../../../../lib/membership";
+import { reasonLabel } from "../../../../lib/reasons";
+import { canDecide, sodMessage, useSodBlock } from "../../../../lib/sod";
+import { formatVariance, varianceExplanation } from "../../../../lib/variance";
+import { DecisionConfirm } from "../../../../components/DecisionConfirm";
 import { EvidencePanel } from "../../../../components/EvidencePanel";
 import { LoadingSkeleton } from "../../../../components/LoadingSkeleton";
+import { PageHeader } from "../../../../components/PageHeader";
+import { SeverityBadge } from "../../../../components/SeverityBadge";
 import { StatusBadge } from "../../../../components/StatusBadge";
 import { useToast } from "../../../../components/Toast";
 
@@ -27,10 +36,12 @@ export default function ExceptionDetailPage() {
   const id = String(params.id);
   const queryClient = useQueryClient();
   const { showToast } = useToast();
+  const { user } = useAuth();
   const [decision, setDecision] = useState<"approve" | "reject">("approve");
   const [reason, setReason] = useState("");
   const [decisionError, setDecisionError] = useState<string | null>(null);
   const [decided, setDecided] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
 
   const { data: exception, isPending, isError, error } = useQuery({
     queryKey: ["exception", id],
@@ -42,6 +53,19 @@ export default function ExceptionDetailPage() {
     queryFn: () => getInvoice(exception?.invoice_id ?? ""),
     enabled: !!exception?.invoice_id,
   });
+
+  // Segregation of duties, mirrored from data the page already has:
+  // the exception carries its invoice's uploader, and the audit list
+  // carries the last field editor. The server still enforces it — this
+  // only explains the block before a decision is attempted. Called
+  // unconditionally (above the loading/error returns) so the hook
+  // order stays stable across renders; it no-ops until the exception
+  // loads.
+  const sodBlock = useSodBlock(
+    user?.id,
+    exception?.invoice_id,
+    exception?.uploaded_by ?? invoice?.uploaded_by,
+  );
 
   const decide = useMutation({
     mutationFn: () => decideException(id, decision, reason, newIdempotencyKey()),
@@ -73,13 +97,18 @@ export default function ExceptionDetailPage() {
       return;
     }
     setDecisionError(null);
+    setConfirming(true);
+  }
+
+  function confirmDecision() {
+    setConfirming(false);
     decide.mutate();
   }
 
   if (isPending) {
     return (
       <div>
-        <h1>Exception</h1>
+        <PageHeader title="Exception" />
         <LoadingSkeleton />
       </div>
     );
@@ -87,7 +116,7 @@ export default function ExceptionDetailPage() {
   if (isError || !exception) {
     return (
       <div>
-        <h1>Exception</h1>
+        <PageHeader title="Exception" />
         <div className="error-box" role="alert">
           Exception could not be loaded.
           {error instanceof ApiError && error.requestId ? ` Request ${error.requestId}.` : ""}
@@ -97,15 +126,30 @@ export default function ExceptionDetailPage() {
   }
 
   const isTemplate = exception.explanation_source === "template";
+  const limit = user ? activeMembership(user)?.approval_limit : undefined;
+  const role = user ? activeMembership(user)?.role : undefined;
+  // The invoice currency arrives on the exception itself, so amounts
+  // stay PKR-consistent even before the invoice query resolves.
+  const currency = exception.invoice_currency ?? invoice?.currency;
+  const explanation = varianceExplanation(
+    exception.reason_code,
+    exception.variance_amount,
+    currency,
+  );
 
   return (
     <div>
       <p>
         <Link href="/exceptions">← Exceptions</Link>
       </p>
-      <h1>
-        {exception.reason_code} <StatusBadge status={exception.status} />
-      </h1>
+      <PageHeader
+        title={
+          <>
+            {reasonLabel(exception.reason_code)} <StatusBadge status={exception.status} />
+          </>
+        }
+        subtitle={`${invoice?.invoice_number ?? exception.invoice_number ?? "—"} · ${invoice?.vendor?.name ?? "—"} · Variance ${formatVariance(exception.reason_code, exception.variance_amount, currency)}`}
+      />
       {isTemplate ? (
         <div className="banner" role="status">
           AI explanations are unavailable; rule-based details are shown.
@@ -123,17 +167,26 @@ export default function ExceptionDetailPage() {
           <div className="table-wrap"><table>
             <tbody>
               <tr>
-                <td>Severity</td>
-                <td>{exception.severity}</td>
-              </tr>
-              <tr>
-                <td>Variance</td>
-                <td className="amount">
-                  {formatMoney(exception.variance_amount, invoice?.currency)}
+                <th scope="row">Severity</th>
+                <td>
+                  <SeverityBadge severity={exception.severity} />
                 </td>
               </tr>
               <tr>
-                <td>Invoice</td>
+                <th scope="row">Variance</th>
+                <td>
+                  <div className="amount">
+                    {formatVariance(exception.reason_code, exception.variance_amount, currency)}
+                  </div>
+                  {explanation ? (
+                    <div>
+                      <small className="muted">{explanation}</small>
+                    </div>
+                  ) : null}
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Invoice</th>
                 <td>
                   {exception.invoice_id ? (
                     <Link href={`/invoices/${exception.invoice_id}`}>
@@ -145,24 +198,27 @@ export default function ExceptionDetailPage() {
                 </td>
               </tr>
               <tr>
-                <td>Vendor</td>
+                <th scope="row">Vendor</th>
                 <td>{invoice?.vendor?.name ?? "—"}</td>
               </tr>
               <tr>
-                <td>Created</td>
-                <td>
-                  {exception.created_at ? new Date(exception.created_at).toLocaleString() : "—"}
-                </td>
+                <th scope="row">Created</th>
+                <td>{formatDateTime(exception.created_at)}</td>
               </tr>
             </tbody>
           </table></div>
 
-          <h3>Agent explanation</h3>
+          {/* The heading names the provenance: with LLM_PROVIDER=none
+           *  the explanation is the graph's rule-based template draft,
+           *  not an AI narrative — calling it "Agent explanation" next
+           *  to the "AI unavailable" banner contradicts itself. */}
+          <h3>{isTemplate ? "Rule-based explanation" : "AI-generated explanation"}</h3>
           <p>{exception.agent_explanation ?? "No explanation recorded."}</p>
           <p className="muted">
             <small>
-              Source: {exception.explanation_source ?? "unknown"} — the explanation cites only
-              values from the evidence below.
+              {isTemplate
+                ? "Source: rule-based template — no AI model ran. The explanation cites only values from the evidence below."
+                : `Source: ${exception.explanation_source ?? "unknown"} — the explanation cites only values from the evidence below.`}
             </small>
           </p>
           {exception.proposed_action ? (
@@ -186,8 +242,42 @@ export default function ExceptionDetailPage() {
             This exception is already <strong>{exception.status}</strong>. Decisions are final;
             a new decision is not possible here.
           </p>
+        ) : !canDecide(role) ? (
+          <>
+            <div className="banner" role="status">
+              {role
+                ? `Your role (${roleLabel(role)}) cannot decide exceptions — an approver must decide this exception.`
+                : "Your account has no role in this tenant, so you cannot decide exceptions."}
+            </div>
+            <p className="muted">
+              Invoice total {formatMoney(invoice?.total, currency)} · {decisionLimitText(limit, role)}.
+            </p>
+          </>
+        ) : sodBlock ? (
+          <>
+            <div className="banner" role="status">
+              {sodMessage(sodBlock)}
+            </div>
+            <p className="muted">
+              Invoice total {formatMoney(invoice?.total, currency)} · {decisionLimitText(limit, role)}.
+            </p>
+          </>
+        ) : confirming ? (
+          <DecisionConfirm
+            decision={decision}
+            invoiceText={invoice?.invoice_number ?? exception.invoice_number ?? "—"}
+            amountText={formatMoney(invoice?.total, currency)}
+            limitText={approvalLimitText(limit)}
+            reason={reason}
+            pending={decide.isPending}
+            onConfirm={confirmDecision}
+            onCancel={() => setConfirming(false)}
+          />
         ) : (
           <form onSubmit={handleSubmit}>
+            <p className="muted">
+              Invoice total {formatMoney(invoice?.total, currency)} · {decisionLimitText(limit, role)}.
+            </p>
             <div style={{ display: "flex", gap: 8, marginBottom: 12 }} role="group" aria-label="Decision">
               <button
                 type="button"
@@ -222,7 +312,7 @@ export default function ExceptionDetailPage() {
               </p>
             ) : null}
             <button type="submit" className="button" disabled={decide.isPending}>
-              Submit decision
+              Review decision
             </button>
           </form>
         )}

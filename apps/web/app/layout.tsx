@@ -7,9 +7,16 @@ import { QueryProvider } from "../lib/query";
 import { ToastProvider } from "../components/Toast";
 
 export const metadata: Metadata = {
-  title: "AP Invoice Exception Agent",
+  title: "PayableFix — Invoice exception management",
   description:
-    "AI-assisted accounts-payable workflow: only the exceptions reach a human approver.",
+    "PayableFix: AI reads and explains supplier invoices. Deterministic code decides. Humans approve.",
+};
+
+export const viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F7F9FC" },
+    { media: "(prefers-color-scheme: dark)", color: "#0B1220" },
+  ],
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

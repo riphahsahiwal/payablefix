@@ -1,5 +1,6 @@
 "use client";
 
+import { Eye, EyeOff } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
@@ -20,6 +21,7 @@ export default function LoginPage() {
   const supabaseMode = isSupabaseAuthEnabled();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [requestId, setRequestId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -52,10 +54,16 @@ export default function LoginPage() {
 
   return (
     <main className="main" style={{ maxWidth: 480 }}>
-      <h1>AP Invoice Exception Agent</h1>
-      <p className="muted">
-        AI reads and explains. Deterministic code decides. Humans approve.
-      </p>
+      <div style={{ textAlign: "center", marginBottom: 24 }}>
+        <h1
+          style={{ fontSize: 28, lineHeight: "36px", fontWeight: 700, letterSpacing: "-0.01em", margin: 0 }}
+        >
+          Payable<span className="brand-mark">Fix</span>
+        </h1>
+        <p className="muted" style={{ marginTop: 4, marginBottom: 0 }}>
+          AI reads and explains. Deterministic code decides. Humans approve.
+        </p>
+      </div>
       <form onSubmit={handleSubmit} className="card" aria-label="Sign in">
         <div className="field">
           <label htmlFor="email">Email</label>
@@ -72,14 +80,29 @@ export default function LoginPage() {
         </div>
         <div className="field">
           <label htmlFor="password">Password</label>
-          <input
-            id="password"
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
+          <div style={{ display: "flex", gap: 8 }}>
+            <input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+            <button
+              type="button"
+              className="button button-secondary"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+              onClick={() => setShowPassword((v) => !v)}
+            >
+              {showPassword ? (
+                <EyeOff size={18} aria-hidden="true" />
+              ) : (
+                <Eye size={18} aria-hidden="true" />
+              )}
+            </button>
+          </div>
         </div>
         {error ? (
           <p id="login-error" className="field-error" role="alert">

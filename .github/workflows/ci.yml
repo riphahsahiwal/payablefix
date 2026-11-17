@@ -37,7 +37,14 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install dependencies
-        run: uv sync --frozen
+        run: uv sync --frozen --extra dev --extra ocr
+        # --extra dev: ruff/mypy/pytest live in [project.optional-dependencies]
+        # dev, which plain `uv sync` does not install — without it `uv run
+        # ruff` fails to spawn (CI was red on main for this since 2026-11-16).
+        # --extra ocr: mypy type-checks the rapidocr import in
+        # extraction/ocr.py, so the package must be present (it is locked
+        # in uv.lock); pytest skips the RapidOCR test when it is absent,
+        # but mypy fails instead.
       - name: Ruff
         run: uv run ruff check src tests
       - name: Mypy

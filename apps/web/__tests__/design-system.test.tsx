@@ -1,0 +1,168 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { useState } from "react";
+
+import { DecisionConfirm } from "../components/DecisionConfirm";
+import { MetricCard } from "../components/MetricCard";
+import { PageHeader } from "../components/PageHeader";
+import { SeverityBadge } from "../components/SeverityBadge";
+import { REASON_LABELS, reasonLabel } from "../lib/reasons";
+
+describe("PageHeader", () => {
+  it("renders the title, subtitle and actions", () => {
+    render(
+      <PageHeader
+        title="Invoices"
+        subtitle="Review and upload supplier invoices."
+        actions={<button type="button">Upload</button>}
+      />,
+    );
+    expect(screen.getByRole("heading", { level: 1, name: "Invoices" })).toBeTruthy();
+    expect(screen.getByText("Review and upload supplier invoices.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Upload" })).toBeTruthy();
+  });
+
+  it("renders without subtitle or actions", () => {
+    render(<PageHeader title="Dashboard" />);
+    expect(screen.getByRole("heading", { level: 1, name: "Dashboard" })).toBeTruthy();
+  });
+});
+
+describe("MetricCard", () => {
+  it("renders label, value and sub-line", () => {
+    render(<MetricCard label="Open exceptions" value={10} sub="Exception rate: 40.9%" />);
+    expect(screen.getByLabelText("Open exceptions")).toBeTruthy();
+    expect(screen.getByText("10")).toBeTruthy();
+    expect(screen.getByText("Exception rate: 40.9%")).toBeTruthy();
+  });
+
+  it("applies the accent tone to the value", () => {
+    const { container } = render(<MetricCard label="Flagged overcharge" value="PKR 0.00" tone="accent" />);
+    expect(container.querySelector(".metric-accent")).toBeTruthy();
+  });
+});
+
+describe("SeverityBadge", () => {
+  it.each([
+    ["high", "High"],
+    ["medium", "Medium"],
+    ["low", "Low"],
+  ])("renders %s as %s", (severity, label) => {
+    render(<SeverityBadge severity={severity} />);
+    expect(screen.getByText(label)).toBeTruthy();
+  });
+
+  it("falls back to the raw severity for unknown values", () => {
+    render(<SeverityBadge severity="critical" />);
+    expect(screen.getByText("critical")).toBeTruthy();
+  });
+});
+
+describe("DecisionConfirm", () => {
+  it("restates the decision, amount, limit and reason before confirming", () => {
+    const onConfirm = vi.fn();
+    const onCancel = vi.fn();
+    render(
+      <DecisionConfirm
+        decision="approve"
+        invoiceText="INV-2026-209"
+        amountText="PKR 638,641.72"
+        limitText="PKR 500,000.00"
+        reason="Credit note agreed with vendor."
+        pending={false}
+        onConfirm={onConfirm}
+        onCancel={onCancel}
+      />,
+    );
+    expect(screen.getByRole("heading", { name: /Confirm approval/i })).toBeDefined();
+    expect(screen.getByText("INV-2026-209")).toBeDefined();
+    expect(screen.getByText("PKR 638,641.72")).toBeDefined();
+    expect(screen.getByText("PKR 500,000.00")).toBeDefined();
+    expect(screen.getByText("Credit note agreed with vendor.")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: /Confirm approval/i }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: /Back/i }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("labels a rejection as a rejection", () => {
+    render(
+      <DecisionConfirm
+        decision="reject"
+        invoiceText="INV-2026-202"
+        amountText="PKR 12,000.00"
+        varianceText="PKR -1,000.00"
+        limitText="None"
+        reason="Total does not add up."
+        pending={false}
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("heading", { name: /Confirm rejection/i })).toBeDefined();
+    expect(screen.getByRole("button", { name: /Confirm rejection/i })).toBeDefined();
+  });
+
+  it("takes focus when it opens and returns it when it closes", () => {
+    const onCancel = vi.fn();
+    function Wrapper() {
+      const [open, setOpen] = useState(false);
+      return (
+        <div>
+          <button type="button" onClick={() => setOpen(true)}>
+            Review decision
+          </button>
+          {open ? (
+            <DecisionConfirm
+              decision="approve"
+              invoiceText="INV-2026-209"
+              amountText="PKR 638,641.72"
+              limitText="PKR 500,000.00"
+              reason="Credit note agreed with vendor."
+              pending={false}
+              onConfirm={vi.fn()}
+              onCancel={() => {
+                onCancel();
+                setOpen(false);
+              }}
+            />
+          ) : null}
+        </div>
+      );
+    }
+    // Earlier tests in this file render DecisionConfirm directly
+    // without unmounting, so scope every query to this render's
+    // container rather than the shared document.
+    const { container } = render(<Wrapper />);
+    const scope = within(container);
+    const reviewButton = scope.getByRole("button", { name: /Review decision/i });
+    reviewButton.focus();
+    fireEvent.click(reviewButton);
+    const heading = scope.getByRole("heading", { name: /Confirm approval/i });
+    expect(document.activeElement).toBe(heading);
+    fireEvent.click(scope.getByRole("button", { name: /Back/i }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(reviewButton);
+  });
+});
+
+describe("reasonLabel", () => {
+  it("maps every engine reason code to a readable label", () => {
+    expect(Object.keys(REASON_LABELS)).toHaveLength(11);
+    expect(reasonLabel("PRICE_ABOVE_PO")).toBe("Price above PO");
+    expect(reasonLabel("PRICE_ABOVE_CONTRACT")).toBe("Price above contract");
+    expect(reasonLabel("QTY_EXCEEDS_GRN")).toBe("Quantity exceeds GRN");
+    expect(reasonLabel("DUPLICATE_INVOICE")).toBe("Duplicate invoice");
+    expect(reasonLabel("LOW_CONFIDENCE_FIELD")).toBe("Low-confidence field");
+    expect(reasonLabel("TAX_MISMATCH")).toBe("Tax mismatch");
+    expect(reasonLabel("TOTAL_MISMATCH")).toBe("Total mismatch");
+    expect(reasonLabel("CURRENCY_MISMATCH")).toBe("Currency mismatch");
+    expect(reasonLabel("VENDOR_UNKNOWN")).toBe("Vendor unknown");
+    expect(reasonLabel("PO_NOT_FOUND")).toBe("PO not found");
+    expect(reasonLabel("PO_CLOSED")).toBe("PO closed");
+  });
+
+  it("title-cases unknown codes instead of showing raw SCREAMING_SNAKE", () => {
+    expect(reasonLabel("SOME_NEW_CODE")).toBe("Some New Code");
+  });
+});

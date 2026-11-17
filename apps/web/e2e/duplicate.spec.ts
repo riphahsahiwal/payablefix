@@ -11,7 +11,7 @@ test('uploading the same file twice is a duplicate', async ({ browser }) => {
       'section[aria-label="Upload an invoice"] input[type="file"]',
     );
     await fileInput.setInputFiles(path.resolve(__dirname, 'fixtures', 'clean-2.pdf'));
-    await page.getByRole('button', { name: /upload and extract/i }).click();
+    await page.getByRole('button', { name: /upload invoice/i }).click();
     await expect(page.getByText('This file was already uploaded.')).toBeVisible();
     await expect(page).toHaveURL(/\/invoices$/);
   } finally {

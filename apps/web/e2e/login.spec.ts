@@ -9,7 +9,8 @@ test('clerk can sign in and reaches the dashboard', async ({ page }) => {
 test('wrong password shows an error and stays on login', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Email').fill(CLERK.email);
-  await page.getByLabel('Password').fill('wrong-password');
+  // Exact: the show/hide password toggle is also labelled "*password".
+  await page.getByLabel('Password', { exact: true }).fill('wrong-password');
   await page.getByRole('button', { name: /sign in/i }).click();
   await expect(page.getByRole('alert')).toBeVisible();
   await expect(page).toHaveURL(/\/login/);

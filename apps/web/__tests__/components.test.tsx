@@ -9,6 +9,7 @@ import { EvidencePanel } from "../components/EvidencePanel";
 import { LoadingSkeleton } from "../components/LoadingSkeleton";
 import { Shell } from "../components/Shell";
 import { StatusBadge } from "../components/StatusBadge";
+import { Tabs } from "../components/Tabs";
 import type { Me } from "../lib/types";
 
 describe("StatusBadge", () => {
@@ -80,6 +81,10 @@ describe("AuditTimeline", () => {
     expect(screen.getByText("exception.approved")).toBeDefined();
     expect(screen.getByText(/approver@demo.test/)).toBeDefined();
     expect(screen.getByText(/hash deadbeef0123/)).toBeDefined();
+    // The timestamp names its timezone instead of relying on the
+    // viewer's locale default. The zone itself is the runtime's
+    // (GMT+5 on the dev VM, UTC on CI) — either is explicit.
+    expect(screen.getByText(/Nov 14, 2026, \d{1,2}:\d{2} [AP]M (GMT[+-]\d+|[A-Z]{3,5})/)).toBeDefined();
   });
 
   it("renders an empty message when there are no events", () => {
@@ -113,12 +118,33 @@ describe("Shell", () => {
       </Shell>,
       { user: DEMO_USER },
     );
-    expect(screen.getByText("AP Invoice Exception Agent")).toBeDefined();
+    expect(screen.getByLabelText("PayableFix")).toBeDefined();
+    expect(screen.getByText("Invoice exception management")).toBeDefined();
+    expect(screen.getByText("Restricted demo")).toBeDefined();
+    expect(screen.getByRole("button", { name: /Collapse sidebar/i })).toBeDefined();
     expect(screen.getByText("clerk@demo.test")).toBeDefined();
     expect(screen.getByText("Role: AP Clerk")).toBeDefined();
     const invoicesLink = screen.getByRole("link", { name: /Invoices/ });
     expect(invoicesLink.getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("button", { name: /Sign out/i })).toBeDefined();
+  });
+
+  it("collapses and expands the sidebar", () => {
+    vi.clearAllMocks();
+    navMocks.pathname = "/";
+    renderPage(
+      <Shell>
+        <p>content</p>
+      </Shell>,
+      { user: DEMO_USER },
+    );
+    const shell = document.querySelector(".shell");
+    expect(shell?.classList.contains("shell-collapsed")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: /Collapse sidebar/i }));
+    expect(shell?.classList.contains("shell-collapsed")).toBe(true);
+    expect(screen.getByRole("button", { name: /Expand sidebar/i })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: /Expand sidebar/i }));
+    expect(shell?.classList.contains("shell-collapsed")).toBe(false);
   });
 });
 
@@ -158,7 +184,7 @@ describe("Shell role display", () => {
     renderShell(APPROVER);
     expect(screen.getByText("Role: Approver")).toBeDefined();
     expect(screen.getByText(/Approval limit:/)).toBeDefined();
-    expect(screen.getByText("500000.0000")).toBeDefined();
+    expect(screen.getByText("PKR 500,000.00")).toBeDefined();
   });
 
   it("shows no role when the user has no memberships", () => {
@@ -180,5 +206,39 @@ describe("Shell role display", () => {
       ],
     });
     expect(screen.queryByText(/Role:/)).toBeNull();
+  });
+});
+
+describe("Tabs", () => {
+  const TABS = [
+    { id: "a", label: "First" },
+    { id: "b", label: "Second" },
+    { id: "c", label: "Third" },
+  ];
+
+  it("moves between tabs with arrow keys and labels the panel", () => {
+    render(
+      <Tabs tabs={TABS} label="Example">
+        {(activeId) => <p>Panel {activeId}</p>}
+      </Tabs>,
+    );
+    const first = screen.getByRole("tab", { name: "First" });
+    const second = screen.getByRole("tab", { name: "Second" });
+    const third = screen.getByRole("tab", { name: "Third" });
+    expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe("tab-a");
+    expect(screen.getByText("Panel a")).toBeDefined();
+    expect(first.getAttribute("aria-selected")).toBe("true");
+
+    first.focus();
+    fireEvent.keyDown(first, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(second);
+    expect(second.getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByText("Panel b")).toBeDefined();
+    expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe("tab-b");
+
+    fireEvent.keyDown(second, { key: "End" });
+    expect(document.activeElement).toBe(third);
+    fireEvent.keyDown(third, { key: "Home" });
+    expect(document.activeElement).toBe(first);
   });
 });

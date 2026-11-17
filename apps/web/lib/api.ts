@@ -219,6 +219,13 @@ export async function postInvoiceToErp(
   });
 }
 
+/** URL of the stored original file for an invoice (GET /invoices/{id}/file).
+ *  Fetched with the Bearer token (same blob-download pattern as the
+ *  CSV export); the server 404s when no file was stored. */
+export function downloadInvoiceFileUrl(id: string): string {
+  return `${API_V1}/invoices/${encodeURIComponent(id)}/file`;
+}
+
 export function exportInvoicesCsvUrl(filters: InvoiceFilters): string {
   return `${API_V1}/invoices/export${buildQuery({
     format: "csv",

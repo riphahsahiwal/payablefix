@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import path from 'node:path';
-import { pageAs, uploadInvoice, type Role } from './helpers';
+import { uploadInvoice, type Role } from './helpers';
 
 // Phase 3 (item 4): 200% zoom at a 1280px window is a 640 CSS px layout
 // viewport, and WCAG 1.4.10 reflow is 320 CSS px — so this spec checks
@@ -69,7 +69,7 @@ test('200% zoom (640px): dashboard, invoices and exceptions', async ({ browser }
 
     await page.goto('/invoices');
     await expectZoomOk(page, 'invoices @640');
-    await expect(page.getByRole('button', { name: /upload and extract/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /upload invoice/i })).toBeVisible();
 
     await page.goto('/exceptions');
     await expectZoomOk(page, 'exceptions @640');

@@ -1,3 +1,4 @@
+import { formatDateTime } from "../lib/dates";
 import type { AuditEvent } from "../lib/types";
 
 /** Audit timeline (DESIGN.md §5): event, actor, time, hash chip. */
@@ -18,7 +19,7 @@ export function AuditTimeline({ events }: { events: AuditEvent[] }) {
           </div>
           <div>
             <small className="muted">
-              {event.created_at ? new Date(event.created_at).toLocaleString() : "—"}
+              {event.created_at ? formatDateTime(event.created_at) : "—"}
               {event.entity_type && event.entity_id
                 ? ` · ${event.entity_type} ${event.entity_id}`
                 : ""}

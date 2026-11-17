@@ -216,16 +216,17 @@ test('dashboard Tab order announces every stop, nav first', async ({ browser }) 
   }
 });
 
-test('login Tab order is email, password, sign in', async ({ browser }) => {
+test('login Tab order is email, password, show password, sign in', async ({ browser }) => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   try {
     await page.goto('/login');
     const stops = await tabStops(page);
-    expect(stops.length).toBeGreaterThanOrEqual(3);
+    expect(stops.length).toBe(4);
     expect(stops[0]).toMatch(/email/i);
     expect(stops[1]).toMatch(/password/i);
-    expect(stops[2]).toMatch(/sign in/i);
+    expect(stops[2]).toMatch(/show password/i);
+    expect(stops[3]).toMatch(/sign in/i);
   } finally {
     await ctx.close();
   }

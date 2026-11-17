@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
-
 import { formatMoney } from "../lib/api";
+import { Tabs } from "./Tabs";
 
 /** Evidence panel for one exception (DESIGN.md §5): tabs for the PO,
  *  GRN and Contract evidence. The mismatch row is highlighted and the
@@ -36,6 +35,17 @@ function prettyValue(value: unknown): string {
   return String(value);
 }
 
+/** Duplicate candidates are {id, invoice_number, invoice_date, total}
+ *  rows from the match engine — render them as a readable list, not a
+ *  raw JSON blob. */
+function isCandidateList(value: unknown): value is Array<Record<string, unknown>> {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every((item) => typeof item === "object" && item !== null && "invoice_number" in item)
+  );
+}
+
 /** Keys whose values are amounts to highlight as the mismatch. */
 const MISMATCH_KEYS = new Set([
   "invoice_unit_price",
@@ -56,51 +66,60 @@ export function EvidencePanel({
   evidence: Record<string, unknown>;
   currency?: string | null;
 }) {
-  const [tab, setTab] = useState<TabKey>("po");
   const entries = Object.entries(evidence ?? {});
   const tabs = TAB_KEYS.filter(
     (key) => key === "po" || entries.some(([k]) => tabForKey(k) === key),
-  );
-  const visible = entries.filter(([key]) => tabForKey(key) === tab);
+  ).map((key) => ({ id: key, label: TAB_LABELS[key] }));
 
   return (
-    <section aria-label="Evidence">
-      <div className="tabs" role="tablist" aria-label="Evidence source">
-        {tabs.map((key) => (
-          <button
-            key={key}
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => setTab(key)}
-          >
-            {TAB_LABELS[key]}
-          </button>
-        ))}
-      </div>
-      {visible.length === 0 ? (
-        <p className="muted">No {TAB_LABELS[tab].toLowerCase()} evidence recorded for this exception.</p>
-      ) : (
-        <div className="table-wrap"><table>
-          <thead>
-            <tr>
-              <th scope="col">Field</th>
-              <th scope="col">Value</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map(([key, value]) => (
-              <tr key={key} className={MISMATCH_KEYS.has(key) ? "evidence-mismatch" : undefined}>
-                <td>{prettyKey(key)}</td>
-                <td className="amount">
-                  {key.includes("price") || key.includes("amount") || key.includes("total") || key.includes("tax")
-                    ? formatMoney(typeof value === "string" || typeof value === "number" ? value : null, currency)
-                    : prettyValue(value)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table></div>
-      )}
-    </section>
+    // A plain div, not a nested <section>: the parent page already
+    // provides the labelled Evidence section.
+    <Tabs tabs={tabs} label="Evidence source">
+      {(activeId) => {
+        const tab = activeId as TabKey;
+        const visible = entries.filter(([key]) => tabForKey(key) === tab);
+        return visible.length === 0 ? (
+          <p className="muted">
+            No {TAB_LABELS[tab].toLowerCase()} evidence recorded for this exception.
+          </p>
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Field</th>
+                  <th scope="col">Value</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map(([key, value]) => (
+                  <tr key={key} className={MISMATCH_KEYS.has(key) ? "evidence-mismatch" : undefined}>
+                    <td>{prettyKey(key)}</td>
+                    <td className="amount">
+                      {isCandidateList(value) ? (
+                        <ul style={{ margin: 0, paddingLeft: 16 }}>
+                          {value.map((candidate) => (
+                            <li key={String(candidate.id ?? candidate.invoice_number)}>
+                              {String(candidate.invoice_number)}
+                              {candidate.invoice_date ? ` · ${String(candidate.invoice_date)}` : ""}
+                              {candidate.total !== undefined && candidate.total !== null &&
+                              (typeof candidate.total === "string" || typeof candidate.total === "number")
+                                ? ` · ${formatMoney(candidate.total, currency)}`
+                                : ""}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : key.includes("price") || key.includes("amount") || key.includes("total") || key.includes("tax")
+                        ? formatMoney(typeof value === "string" || typeof value === "number" ? value : null, currency)
+                        : prettyValue(value)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+      }}
+    </Tabs>
   );
 }

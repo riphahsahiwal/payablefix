@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activeMembership, roleLabel } from "../lib/membership";
+import { activeMembership, approvalLimitText, decisionLimitText, roleLabel } from "../lib/membership";
 import type { Me } from "../lib/types";
 
 const PILOT_TENANT = "11111111-1111-4111-8111-111111111111";
@@ -82,5 +82,32 @@ describe("roleLabel", () => {
 
   it("falls back to the raw value for an unknown role", () => {
     expect(roleLabel("super_user")).toBe("super_user");
+  });
+});
+
+describe("approvalLimitText", () => {
+  it("formats a limit in PKR to two decimals", () => {
+    expect(approvalLimitText("500000.0000")).toBe("PKR 500,000.00");
+  });
+
+  it("says None when no limit is recorded", () => {
+    expect(approvalLimitText(null)).toBe("None");
+    expect(approvalLimitText(undefined)).toBe("None");
+  });
+});
+
+describe("decisionLimitText", () => {
+  it("states the limit as a full clause", () => {
+    expect(decisionLimitText("500000.0000")).toBe("Your approval limit is PKR 500,000.00");
+  });
+
+  it("states the lack of authority as a full clause, not a dangling noun", () => {
+    expect(decisionLimitText(null)).toBe("You have no approval authority");
+  });
+
+  it("says an approver with no recorded limit is unlimited, not unauthorised", () => {
+    expect(decisionLimitText(null, "approver")).toBe(
+      "You have no approval limit — you can approve any amount",
+    );
   });
 });

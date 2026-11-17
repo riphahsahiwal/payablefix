@@ -1,9 +1,10 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { FileUp, UploadCloud, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type DragEvent, type FormEvent } from "react";
 
 import {
   ApiError,
@@ -11,20 +12,35 @@ import {
   formatMoney,
   getToken,
   listInvoices,
+  listVendors,
   uploadInvoice,
   type InvoiceFilters,
 } from "../../../lib/api";
+import { formatDate } from "../../../lib/dates";
 import { EmptyState } from "../../../components/EmptyState";
 import { LoadingSkeleton } from "../../../components/LoadingSkeleton";
+import { PageHeader } from "../../../components/PageHeader";
 import { StatusBadge } from "../../../components/StatusBadge";
 import { useToast } from "../../../components/Toast";
 
 const ACCEPTED_EXTENSIONS = [".pdf", ".png", ".jpg", ".jpeg", ".txt"];
 const MAX_BYTES = 10 * 1024 * 1024;
 
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 /** Invoices list + upload (PRD US-1/US-2, API.md §4).
- *  Upload: multipart, ≤ 10 MB, PDF/PNG/JPG/TXT only. A 409 DUPLICATE_FILE
- *  links to the original invoice instead of silently failing. */
+ *  Upload: multipart, ≤ 10 MB, PDF/PNG/JPG/TXT only. Text-layer PDFs
+ *  and TXT files are read automatically; scanned PDFs, PNG, and JPG
+ *  images have no text to read and go to manual entry. A 409
+ *  DUPLICATE_FILE links to the original invoice instead of silently
+ *  failing.
+ *  Vendor names come from the master-data vendors list: the list
+ *  endpoint returns `vendor_id` but no vendor name, so the page
+ *  joins them client-side rather than showing an empty column. */
 export default function InvoicesPage() {
   const router = useRouter();
   const { showToast } = useToast();
@@ -33,9 +49,13 @@ export default function InvoicesPage() {
   const [query, setQuery] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
+  const activeDateFilters = (dateFrom ? 1 : 0) + (dateTo ? 1 : 0);
   const [sort, setSort] = useState("-created_at");
   const [cursor, setCursor] = useState<string | undefined>(undefined);
   const [cursorStack, setCursorStack] = useState<string[]>([]);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [dragging, setDragging] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [duplicateOf, setDuplicateOf] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -80,27 +100,71 @@ export default function InvoicesPage() {
     queryKey: ["invoices", filters],
     queryFn: () => listInvoices(filters),
   });
+  const { data: vendors } = useQuery({
+    queryKey: ["vendors"],
+    queryFn: listVendors,
+    staleTime: 5 * 60 * 1000,
+  });
+  const vendorNameById = useMemo(
+    () => new Map((vendors?.items ?? []).map((v) => [v.id, v.name])),
+    [vendors],
+  );
+
+  function validateFile(file: File): string | null {
+    const ext = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
+    if (!ACCEPTED_EXTENSIONS.includes(ext)) {
+      return `Unsupported file type. Accepted: PDF, PNG, JPG, TXT (got ${ext || "no extension"}).`;
+    }
+    if (file.size > MAX_BYTES) return "File is too large. Maximum size is 10 MB.";
+    return null;
+  }
+
+  function pickFile(file: File | undefined) {
+    setUploadError(null);
+    setDuplicateOf(null);
+    if (!file) return;
+    const problem = validateFile(file);
+    if (problem) {
+      setUploadError(problem);
+      setSelectedFile(null);
+      // Clear the input too, so submit cannot fall back to the rejected file.
+      if (fileRef.current) fileRef.current.value = "";
+      return;
+    }
+    setSelectedFile(file);
+  }
+
+  function handleDrop(event: DragEvent) {
+    event.preventDefault();
+    setDragging(false);
+    pickFile(event.dataTransfer.files?.[0]);
+  }
+
+  function clearFile() {
+    setSelectedFile(null);
+    setUploadError(null);
+    setDuplicateOf(null);
+    if (fileRef.current) fileRef.current.value = "";
+  }
 
   async function handleUpload(event: FormEvent) {
     event.preventDefault();
+    const file = selectedFile ?? fileRef.current?.files?.[0];
+    if (!file) {
+      // A selection-time validation message (unsupported type, too large)
+      // stays put; the hint only appears when nothing was chosen at all.
+      if (!uploadError) setUploadError("Choose a file first.");
+      return;
+    }
+    // Re-validate: the input can still hold a file that selection-time
+    // validation rejected (jsdom keeps files after value is cleared).
+    const problem = validateFile(file);
+    if (problem) {
+      setUploadError(problem);
+      return;
+    }
     setUploadError(null);
     setDuplicateOf(null);
-    const file = fileRef.current?.files?.[0];
-    if (!file) {
-      setUploadError("Choose a file first.");
-      return;
-    }
-    const ext = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
-    if (!ACCEPTED_EXTENSIONS.includes(ext)) {
-      setUploadError(
-        `Unsupported file type. Accepted: PDF, PNG, JPG, TXT (got ${ext || "no extension"}).`,
-      );
-      return;
-    }
-    if (file.size > MAX_BYTES) {
-      setUploadError("File is too large. Maximum size is 10 MB.");
-      return;
-    }
     setUploading(true);
     try {
       const created = await uploadInvoice(file);
@@ -142,21 +206,72 @@ export default function InvoicesPage() {
 
   return (
     <div>
-      <h1>Invoices</h1>
+      <PageHeader
+        title="Invoices"
+        subtitle="Upload, search, and review supplier invoices."
+        actions={
+          <button
+            type="button"
+            className="button button-secondary"
+            disabled={exporting}
+            onClick={handleExportCsv}
+          >
+            {exporting ? "Preparing CSV…" : "Download CSV"}
+          </button>
+        }
+      />
+      {exportError ? (
+        <p className="field-error" role="alert">
+          {exportError}
+        </p>
+      ) : null}
 
       <section className="card" aria-label="Upload an invoice">
         <h2>Upload an invoice</h2>
         <form onSubmit={handleUpload}>
-          <div className="field">
-            <label htmlFor="invoice-file">Invoice file (PDF, PNG, JPG or TXT, max 10 MB)</label>
+          <label
+            className={`dropzone${dragging ? " dropzone-dragging" : ""}`}
+            htmlFor="invoice-file"
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={handleDrop}
+          >
+            <UploadCloud size={24} aria-hidden="true" />
+            <span className="dropzone-title">Drop a file here, or choose one</span>
+            <span className="dropzone-sub">
+              PDF, PNG, JPG or TXT, max 10 MB. Text-layer PDFs and TXT files
+              are read automatically; scanned PDFs, PNG, and JPG images have
+              no text to read, so they are saved for manual entry.
+            </span>
             <input
               id="invoice-file"
               ref={fileRef}
               type="file"
               accept=".pdf,.png,.jpg,.jpeg,.txt"
-              aria-describedby="upload-error"
+              className="sr-only"
+              aria-label="Invoice file (PDF, PNG, JPG or TXT, max 10 MB)"
+              aria-describedby={uploadError ? "upload-error" : undefined}
+              onChange={(e) => pickFile(e.target.files?.[0])}
             />
-          </div>
+          </label>
+          {selectedFile ? (
+            <p className="file-chip">
+              <FileUp size={16} aria-hidden="true" />
+              {selectedFile.name} · {formatFileSize(selectedFile.size)}
+              <button
+                type="button"
+                className="button button-ghost button-sm"
+                onClick={clearFile}
+                aria-label={`Remove ${selectedFile.name}`}
+              >
+                <X size={16} aria-hidden="true" />
+                Remove
+              </button>
+            </p>
+          ) : null}
           {uploadError ? (
             <p id="upload-error" className="field-error" role="alert">
               {uploadError}{" "}
@@ -165,13 +280,15 @@ export default function InvoicesPage() {
               ) : null}
             </p>
           ) : null}
-          <button type="submit" className="button" disabled={uploading}>
-            {uploading ? "Uploading…" : "Upload and extract"}
-          </button>
+          <div style={{ marginTop: 12 }}>
+            <button type="submit" className="button" disabled={uploading}>
+              {uploading ? "Uploading…" : "Upload invoice"}
+            </button>
+          </div>
         </form>
       </section>
 
-      <section className="card" aria-label="Filters">
+      <section className="card" aria-label="Filter invoices">
         <div className="grid-3">
           <div className="field">
             <label htmlFor="filter-status">Status</label>
@@ -199,7 +316,7 @@ export default function InvoicesPage() {
             <input
               id="filter-q"
               type="search"
-              placeholder="Invoice number, vendor…"
+              placeholder="Invoice number…"
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
@@ -223,93 +340,105 @@ export default function InvoicesPage() {
               <option value="created_at">Oldest first</option>
             </select>
           </div>
-          <div className="field">
-            <label htmlFor="filter-from">From date</label>
-            <input
-              id="filter-from"
-              type="date"
-              value={dateFrom}
-              onChange={(e) => {
-                setDateFrom(e.target.value);
-                setCursor(undefined);
-                setCursorStack([]);
-              }}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="filter-to">To date</label>
-            <input
-              id="filter-to"
-              type="date"
-              value={dateTo}
-              onChange={(e) => {
-                setDateTo(e.target.value);
-                setCursor(undefined);
-                setCursorStack([]);
-              }}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="export-csv">Export</label>
-            <button
-              id="export-csv"
-              type="button"
-              className="button button-secondary"
-              disabled={exporting}
-              onClick={handleExportCsv}
-            >
-              {exporting ? "Preparing CSV…" : "Download CSV"}
-            </button>
-            {exportError ? (
-              <p className="field-error" role="alert">
-                {exportError}
-              </p>
-            ) : null}
-          </div>
         </div>
+        <div style={{ marginTop: 12 }}>
+          <button
+            type="button"
+            className="button button-secondary"
+            aria-expanded={showMoreFilters}
+            aria-controls="more-filters"
+            onClick={() => setShowMoreFilters((v) => !v)}
+          >
+            More filters{activeDateFilters ? ` (${activeDateFilters})` : ""}
+          </button>
+        </div>
+        {showMoreFilters ? (
+          <div id="more-filters" className="grid-3" style={{ marginTop: 12 }}>
+            <div className="field">
+              <label htmlFor="filter-from">From date</label>
+              <input
+                id="filter-from"
+                type="date"
+                value={dateFrom}
+                onChange={(e) => {
+                  setDateFrom(e.target.value);
+                  setCursor(undefined);
+                  setCursorStack([]);
+                }}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="filter-to">To date</label>
+              <input
+                id="filter-to"
+                type="date"
+                value={dateTo}
+                onChange={(e) => {
+                  setDateTo(e.target.value);
+                  setCursor(undefined);
+                  setCursorStack([]);
+                }}
+              />
+            </div>
+          </div>
+        ) : null}
       </section>
 
       {isPending ? (
         <LoadingSkeleton />
       ) : isError ? (
         <div className="error-box" role="alert">
-          Invoices could not be loaded. Nothing was posted.
+          Invoices could not be loaded.
           {error instanceof ApiError && error.requestId ? ` Request ${error.requestId}.` : ""}
         </div>
       ) : data.items.length === 0 ? (
         <EmptyState message="No invoices match these filters. Upload an invoice to begin." />
       ) : (
         <section aria-live="polite">
-          <div className="table-wrap"><table>
-            <thead>
-              <tr>
-                <th scope="col">Invoice</th>
-                <th scope="col">Vendor</th>
-                <th scope="col">Date</th>
-                <th scope="col">Total</th>
-                <th scope="col">Status</th>
-                <th scope="col">Match</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.items.map((invoice) => (
-                <tr key={invoice.id}>
-                  <td>
-                    <Link href={`/invoices/${invoice.id}`}>
-                      {invoice.invoice_number ?? invoice.id}
-                    </Link>
-                  </td>
-                  <td>{invoice.vendor?.name ?? "—"}</td>
-                  <td>{invoice.invoice_date ?? "—"}</td>
-                  <td className="amount">{formatMoney(invoice.total, invoice.currency)}</td>
-                  <td>
-                    <StatusBadge status={invoice.status} />
-                  </td>
-                  <td>{invoice.match?.outcome ?? "—"}</td>
+          <p className="muted">Showing {data.items.length} invoice{data.items.length === 1 ? "" : "s"}.</p>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Invoice</th>
+                  <th scope="col">Vendor</th>
+                  <th scope="col">Date</th>
+                  <th scope="col" style={{ textAlign: "right" }}>
+                    Total
+                  </th>
+                  <th scope="col">Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table></div>
+              </thead>
+              <tbody>
+                {data.items.map((invoice) => (
+                  <tr key={invoice.id}>
+                    <td>
+                      <Link href={`/invoices/${invoice.id}`}>
+                        {invoice.invoice_number ?? invoice.id}
+                      </Link>
+                    </td>
+                    <td>
+                      {invoice.vendor?.name ??
+                        (invoice.vendor_id ? (
+                          vendorNameById.get(invoice.vendor_id) ?? (
+                            <span className="muted">Unknown vendor</span>
+                          )
+                        ) : (
+                          <span className="muted">Not identified</span>
+                        ))}
+                    </td>
+                    <td>{invoice.invoice_date ? formatDate(invoice.invoice_date) : "—"}</td>
+                    <td className="amount" style={{ textAlign: "right" }}>
+                      {formatMoney(invoice.total, invoice.currency)}
+                    </td>
+                    <td>
+                      <StatusBadge status={invoice.status} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
             <button
               type="button"

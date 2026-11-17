@@ -3,11 +3,15 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 
-import { ApiError, formatMoney, listExceptions } from "../../../lib/api";
+import { ApiError, listExceptions } from "../../../lib/api";
 import { useAuth } from "../../../lib/auth";
-import { activeMembership, roleLabel } from "../../../lib/membership";
+import { activeMembership, decisionLimitText, roleLabel } from "../../../lib/membership";
+import { reasonLabel } from "../../../lib/reasons";
+import { formatVariance } from "../../../lib/variance";
 import { EmptyState } from "../../../components/EmptyState";
 import { LoadingSkeleton } from "../../../components/LoadingSkeleton";
+import { PageHeader } from "../../../components/PageHeader";
+import { SeverityBadge } from "../../../components/SeverityBadge";
 import { StatusBadge } from "../../../components/StatusBadge";
 
 /** Approvals — my pending decisions (DESIGN.md §6). Open exceptions
@@ -23,7 +27,7 @@ export default function ApprovalsPage() {
   if (isPending) {
     return (
       <div>
-        <h1>Approvals</h1>
+        <PageHeader title="Approvals" />
         <LoadingSkeleton />
       </div>
     );
@@ -31,7 +35,7 @@ export default function ApprovalsPage() {
   if (isError) {
     return (
       <div>
-        <h1>Approvals</h1>
+        <PageHeader title="Approvals" />
         <div className="error-box" role="alert">
           Pending approvals could not be loaded.
           {error instanceof ApiError && error.requestId ? ` Request ${error.requestId}.` : ""}
@@ -42,23 +46,30 @@ export default function ApprovalsPage() {
 
   const items = data.items;
   const membership = activeMembership(user);
+  const role = membership?.role;
   return (
     <div>
-      <h1>Approvals</h1>
-      <p className="muted">
-        {user
-          ? `Signed in as ${user.email}` +
-            (membership
-              ? ` (${roleLabel(membership.role)})` +
-                (membership.approval_limit
-                  ? ` — your approval limit is ${String(membership.approval_limit)}`
-                  : " — no approval limit recorded (admins are unlimited)")
-              : "")
-          : ""}
-        . Approving an exception you uploaded or edited is blocked by segregation of duties.
-      </p>
+      <PageHeader
+        title="Approvals"
+        subtitle={
+          user
+            ? `Signed in as ${user.email}${membership ? ` (${roleLabel(membership.role)})` : ""}. ` +
+              (role === "approver"
+                ? `${decisionLimitText(membership?.approval_limit, role)}. Approving an exception you uploaded or edited is blocked by segregation of duties.`
+                : role === "ap_clerk"
+                  ? "You cannot approve exceptions. This list shows open exceptions awaiting an approver."
+                  : "Open exceptions awaiting an approver.")
+            : "Open exceptions awaiting an approver."
+        }
+      />
       {items.length === 0 ? (
-        <EmptyState message="Nothing is waiting for your decision." />
+        <EmptyState
+          message={
+            role === "ap_clerk"
+              ? "No open exceptions are waiting for an approver."
+              : "Nothing is waiting for your decision."
+          }
+        />
       ) : (
         <div className="table-wrap"><table aria-live="polite">
           <thead>
@@ -66,7 +77,9 @@ export default function ApprovalsPage() {
               <th scope="col">Reason</th>
               <th scope="col">Severity</th>
               <th scope="col">Invoice</th>
-              <th scope="col">Variance</th>
+              <th scope="col" style={{ textAlign: "right" }}>
+                Variance
+              </th>
               <th scope="col">Status</th>
             </tr>
           </thead>
@@ -74,17 +87,23 @@ export default function ApprovalsPage() {
             {items.map((exc) => (
               <tr key={exc.id}>
                 <td>
-                  <Link href={`/exceptions/${exc.id}`}>{exc.reason_code}</Link>
+                  <Link href={`/exceptions/${exc.id}`}>{reasonLabel(exc.reason_code)}</Link>
                 </td>
-                <td>{exc.severity}</td>
+                <td>
+                  <SeverityBadge severity={exc.severity} />
+                </td>
                 <td>
                   {exc.invoice_id ? (
-                    <Link href={`/invoices/${exc.invoice_id}`}>{exc.invoice_id.slice(0, 12)}…</Link>
+                    <Link href={`/invoices/${exc.invoice_id}`}>
+                      {exc.invoice_number ?? `${exc.invoice_id.slice(0, 12)}…`}
+                    </Link>
                   ) : (
                     "—"
                   )}
                 </td>
-                <td className="amount">{formatMoney(exc.variance_amount)}</td>
+                <td className="amount" style={{ textAlign: "right" }}>
+                  {formatVariance(exc.reason_code, exc.variance_amount, exc.invoice_currency)}
+                </td>
                 <td>
                   <StatusBadge status={exc.status} />
                 </td>
