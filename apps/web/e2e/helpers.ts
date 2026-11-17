@@ -99,9 +99,17 @@ export async function openExceptionFromInvoice(page: Page, reason: string) {
     } catch {
       // The click can land after the wait gives up (slow navigation):
       // check the URL first, or the re-check runs on the exception
-      // page, where no such link exists.
+      // page, where no such link exists. The navigation can also land
+      // between that check and the re-check, so if the link check
+      // then fails, look at the URL once more before giving up
+      // (fix-screenshots.spec hit this race on a cold run, 2026-11-17).
       if (/\/exceptions\/[0-9a-f-]+/.test(page.url())) return;
-      await expect(link).toBeVisible();
+      try {
+        await expect(link).toBeVisible();
+      } catch (err) {
+        if (/\/exceptions\/[0-9a-f-]+/.test(page.url())) return;
+        throw err;
+      }
     }
   }
   await expect(page).toHaveURL(/\/exceptions\/[0-9a-f-]+/, { timeout: 10000 });
