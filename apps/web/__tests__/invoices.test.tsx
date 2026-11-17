@@ -72,7 +72,7 @@ describe("Invoices list page", () => {
     });
     const input = screen.getByLabelText(/Invoice file/i) as HTMLInputElement;
     fireEvent.change(input, { target: { files: [big] } });
-    fireEvent.click(screen.getByRole("button", { name: /Upload and extract/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Upload invoice/i }));
 
     await waitFor(() => {
       expect(screen.getByText(/File is too large/i)).toBeDefined();
@@ -137,7 +137,7 @@ describe("Invoices list page", () => {
       expect(screen.getByText(/8 B/)).toBeDefined();
     });
     expect(
-      (screen.getByRole("button", { name: /Upload and extract/i }) as HTMLButtonElement).disabled,
+      (screen.getByRole("button", { name: /Upload invoice/i }) as HTMLButtonElement).disabled,
     ).toBe(false);
   });
 
@@ -156,7 +156,7 @@ describe("Invoices list page", () => {
     const exe = new File(["MZ"], "evil.exe", { type: "application/octet-stream" });
     const input = screen.getByLabelText(/Invoice file/i) as HTMLInputElement;
     fireEvent.change(input, { target: { files: [exe] } });
-    fireEvent.click(screen.getByRole("button", { name: /Upload and extract/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Upload invoice/i }));
 
     await waitFor(() => {
       expect(screen.getByText(/Unsupported file type/i)).toBeDefined();
@@ -196,10 +196,69 @@ describe("Invoices list page", () => {
       expect(screen.getByText(/No invoices match/i)).toBeDefined();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /Upload and extract/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Upload invoice/i }));
 
     await waitFor(() => {
       expect(screen.getByText("Choose a file first.")).toBeDefined();
     });
+  });
+
+  it("says 'Not identified' when no vendor was resolved, not a bare dash", async () => {
+    const fetchMock = installFetchMock();
+    fetchMock.routes.push({
+      match: (url) => url.includes("/invoices"),
+      response: {
+        items: [
+          {
+            id: "inv-4",
+            status: "exception",
+            vendor: null,
+            vendor_id: null,
+            invoice_number: "UNK-1",
+            invoice_date: "2026-11-05",
+            currency: "PKR",
+            total: "5000.0000",
+          },
+        ],
+        next_cursor: null,
+      },
+    });
+    fetchMock.routes.push({
+      match: (url) => url.includes("/vendors"),
+      response: { items: [], next_cursor: null },
+    });
+
+    renderPage(<InvoicesPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText("UNK-1")).toBeDefined();
+      expect(screen.getByText("Not identified")).toBeDefined();
+      // The date column is a formatted date, not a raw ISO string.
+      expect(screen.getByText("Nov 5, 2026")).toBeDefined();
+    });
+  });
+
+  it("hides the date filters under 'More filters' until opened", async () => {
+    const fetchMock = installFetchMock();
+    fetchMock.routes.push({
+      match: (url) => url.includes("/invoices"),
+      response: { items: [], next_cursor: null },
+    });
+
+    renderPage(<InvoicesPage />);
+    await waitFor(() => {
+      expect(screen.getByText(/No invoices match/i)).toBeDefined();
+    });
+
+    expect(screen.queryByLabelText(/From date/i)).toBeNull();
+    expect(screen.queryByLabelText(/To date/i)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /More filters/i }));
+    expect(screen.getByLabelText(/From date/i)).toBeDefined();
+    expect(screen.getByLabelText(/To date/i)).toBeDefined();
+    // Setting a date filter shows the count on the toggle.
+    fireEvent.change(screen.getByLabelText(/From date/i), {
+      target: { value: "2026-11-01" },
+    });
+    expect(screen.getByRole("button", { name: /More filters \(1\)/i })).toBeDefined();
   });
 });

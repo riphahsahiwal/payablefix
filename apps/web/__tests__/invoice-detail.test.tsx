@@ -39,7 +39,7 @@ const INVOICE = {
         reason_code: "PRICE_ABOVE_CONTRACT",
         severity: "high",
         variance_amount: "150000.0000",
-        evidence: { contract_price: "11000.0000" },
+        evidence: { invoice_unit_price: "12500.0000", contract_price: "11000.0000" },
       },
     ],
   },
@@ -72,7 +72,34 @@ describe("Invoice detail page", () => {
       expect(screen.getByText(/65% low/)).toBeDefined();
       expect(screen.getByText("Price above contract")).toBeDefined();
       expect(screen.getByText(/150,000.00/)).toBeDefined();
+      // The comparison column shows the invoice value against the
+      // expected value, not just the variance.
+      expect(screen.getByText(/Unit price PKR 12,500.00 · Contract price PKR 11,000.00/)).toBeDefined();
       expect(screen.getByText(/Total 1,462,500\.00/)).toBeDefined();
+    });
+  });
+
+  it("points to manual entry when no text could be read", async () => {
+    const fetchMock = installFetchMock();
+    fetchMock.routes.push({
+      match: (url) => url.includes("/invoices/inv-1"),
+      response: {
+        ...INVOICE,
+        status: "exception",
+        raw_text: null,
+        lines: [],
+      },
+    });
+    fetchMock.routes.push({
+      match: (url) => url.includes("/exceptions"),
+      response: { items: [], next_cursor: null },
+    });
+
+    renderPage(<InvoiceDetailPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/No text could be read from this file/)).toBeDefined();
+      expect(screen.getByText(/Enter the invoice manually with Correct fields/)).toBeDefined();
     });
   });
 

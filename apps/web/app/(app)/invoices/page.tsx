@@ -16,6 +16,7 @@ import {
   uploadInvoice,
   type InvoiceFilters,
 } from "../../../lib/api";
+import { formatDate } from "../../../lib/dates";
 import { EmptyState } from "../../../components/EmptyState";
 import { LoadingSkeleton } from "../../../components/LoadingSkeleton";
 import { PageHeader } from "../../../components/PageHeader";
@@ -48,6 +49,8 @@ export default function InvoicesPage() {
   const [query, setQuery] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
+  const activeDateFilters = (dateFrom ? 1 : 0) + (dateTo ? 1 : 0);
   const [sort, setSort] = useState("-created_at");
   const [cursor, setCursor] = useState<string | undefined>(undefined);
   const [cursorStack, setCursorStack] = useState<string[]>([]);
@@ -250,7 +253,7 @@ export default function InvoicesPage() {
               accept=".pdf,.png,.jpg,.jpeg,.txt"
               className="sr-only"
               aria-label="Invoice file (PDF, PNG, JPG or TXT, max 10 MB)"
-              aria-describedby="upload-error"
+              aria-describedby={uploadError ? "upload-error" : undefined}
               onChange={(e) => pickFile(e.target.files?.[0])}
             />
           </label>
@@ -279,7 +282,7 @@ export default function InvoicesPage() {
           ) : null}
           <div style={{ marginTop: 12 }}>
             <button type="submit" className="button" disabled={uploading}>
-              {uploading ? "Uploading…" : "Upload and extract"}
+              {uploading ? "Uploading…" : "Upload invoice"}
             </button>
           </div>
         </form>
@@ -337,40 +340,55 @@ export default function InvoicesPage() {
               <option value="created_at">Oldest first</option>
             </select>
           </div>
-          <div className="field">
-            <label htmlFor="filter-from">From date</label>
-            <input
-              id="filter-from"
-              type="date"
-              value={dateFrom}
-              onChange={(e) => {
-                setDateFrom(e.target.value);
-                setCursor(undefined);
-                setCursorStack([]);
-              }}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="filter-to">To date</label>
-            <input
-              id="filter-to"
-              type="date"
-              value={dateTo}
-              onChange={(e) => {
-                setDateTo(e.target.value);
-                setCursor(undefined);
-                setCursorStack([]);
-              }}
-            />
-          </div>
         </div>
+        <div style={{ marginTop: 12 }}>
+          <button
+            type="button"
+            className="button button-secondary"
+            aria-expanded={showMoreFilters}
+            aria-controls="more-filters"
+            onClick={() => setShowMoreFilters((v) => !v)}
+          >
+            More filters{activeDateFilters ? ` (${activeDateFilters})` : ""}
+          </button>
+        </div>
+        {showMoreFilters ? (
+          <div id="more-filters" className="grid-3" style={{ marginTop: 12 }}>
+            <div className="field">
+              <label htmlFor="filter-from">From date</label>
+              <input
+                id="filter-from"
+                type="date"
+                value={dateFrom}
+                onChange={(e) => {
+                  setDateFrom(e.target.value);
+                  setCursor(undefined);
+                  setCursorStack([]);
+                }}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="filter-to">To date</label>
+              <input
+                id="filter-to"
+                type="date"
+                value={dateTo}
+                onChange={(e) => {
+                  setDateTo(e.target.value);
+                  setCursor(undefined);
+                  setCursorStack([]);
+                }}
+              />
+            </div>
+          </div>
+        ) : null}
       </section>
 
       {isPending ? (
         <LoadingSkeleton />
       ) : isError ? (
         <div className="error-box" role="alert">
-          Invoices could not be loaded. Nothing was posted.
+          Invoices could not be loaded.
           {error instanceof ApiError && error.requestId ? ` Request ${error.requestId}.` : ""}
         </div>
       ) : data.items.length === 0 ? (
@@ -401,9 +419,15 @@ export default function InvoicesPage() {
                     </td>
                     <td>
                       {invoice.vendor?.name ??
-                        (invoice.vendor_id ? (vendorNameById.get(invoice.vendor_id) ?? "—") : "—")}
+                        (invoice.vendor_id ? (
+                          vendorNameById.get(invoice.vendor_id) ?? (
+                            <span className="muted">Unknown vendor</span>
+                          )
+                        ) : (
+                          <span className="muted">Not identified</span>
+                        ))}
                     </td>
-                    <td>{invoice.invoice_date ?? "—"}</td>
+                    <td>{invoice.invoice_date ? formatDate(invoice.invoice_date) : "—"}</td>
                     <td className="amount" style={{ textAlign: "right" }}>
                       {formatMoney(invoice.total, invoice.currency)}
                     </td>

@@ -18,8 +18,10 @@ import {
   postInvoiceToErp,
   rematchInvoice,
 } from "../../../../lib/api";
+import { formatDate } from "../../../../lib/dates";
 import type { Invoice } from "../../../../lib/types";
 import { reasonLabel } from "../../../../lib/reasons";
+import { comparisonText, formatVariance } from "../../../../lib/variance";
 import { ConfidenceChip } from "../../../../components/ConfidenceChip";
 import { EmptyState } from "../../../../components/EmptyState";
 import { LoadingSkeleton } from "../../../../components/LoadingSkeleton";
@@ -59,7 +61,7 @@ function FieldRow({
 }) {
   return (
     <tr>
-      <td>{label}</td>
+      <th scope="row">{label}</th>
       <td className="amount">{value}</td>
       <td>
         {/* A confidence chip only when the extractor scored the field:
@@ -193,7 +195,7 @@ export default function InvoiceDetailPage() {
             <StatusBadge status={invoice.status} />
           </>
         }
-        subtitle={`${invoice.vendor?.name ?? "Unknown vendor"} · ${invoice.invoice_date ?? "—"} · ${formatMoney(invoice.total, invoice.currency)}`}
+        subtitle={`${invoice.vendor?.name ?? "Unknown vendor"} · ${invoice.invoice_date ? formatDate(invoice.invoice_date) : "—"} · ${formatMoney(invoice.total, invoice.currency)}`}
         actions={
           <>
             {invoice.storage_path ? (
@@ -242,6 +244,14 @@ export default function InvoiceDetailPage() {
           Extraction failed for this file. Correct the fields below to enter the invoice manually.
         </div>
       ) : null}
+      {!["uploaded", "extracting", "failed"].includes(invoice.status) &&
+      !invoice.raw_text &&
+      (invoice.lines ?? []).length === 0 ? (
+        <div className="banner" role="status">
+          No text could be read from this file. Enter the invoice manually with Correct fields
+          below.
+        </div>
+      ) : null}
       {actionError ? (
         <div className="error-box" role="alert">
           {actionError}
@@ -276,7 +286,7 @@ export default function InvoiceDetailPage() {
           {invoice.duplicate_of ? (
             <p role="alert">
               Duplicate of{" "}
-              <Link href={`/invoices/${invoice.duplicate_of}`}>{invoice.duplicate_of}</Link>.
+              <Link href={`/invoices/${invoice.duplicate_of}`}>the original invoice</Link>.
             </p>
           ) : null}
         </section>
@@ -294,7 +304,7 @@ export default function InvoiceDetailPage() {
             <tbody>
               <FieldRow
                 label="Vendor"
-                value={invoice.vendor?.name ?? "—"}
+                value={invoice.vendor?.name ?? "Not identified"}
                 confidence={conf.vendor_name}
                 bbox={invoice.field_bbox?.vendor_name}
               />
@@ -306,7 +316,7 @@ export default function InvoiceDetailPage() {
               />
               <FieldRow
                 label="Invoice date"
-                value={invoice.invoice_date ?? "—"}
+                value={invoice.invoice_date ? formatDate(invoice.invoice_date) : "—"}
                 confidence={conf.invoice_date}
                 bbox={invoice.field_bbox?.invoice_date}
               />
@@ -424,6 +434,7 @@ export default function InvoiceDetailPage() {
               <tr>
                 <th scope="col">Reason</th>
                 <th scope="col">Severity</th>
+                <th scope="col">Comparison</th>
                 <th scope="col" style={{ textAlign: "right" }}>Variance</th>
               </tr>
             </thead>
@@ -434,8 +445,9 @@ export default function InvoiceDetailPage() {
                   <td>
                     <SeverityBadge severity={finding.severity} />
                   </td>
+                  <td>{comparisonText(finding, invoice.currency) ?? "—"}</td>
                   <td className="amount" style={{ textAlign: "right" }}>
-                    {formatMoney(finding.variance_amount, invoice.currency)}
+                    {formatVariance(finding.reason_code, finding.variance_amount, invoice.currency)}
                   </td>
                 </tr>
               ))}
@@ -472,7 +484,7 @@ export default function InvoiceDetailPage() {
                   <td>
                     <StatusBadge status={exc.status} />
                   </td>
-                  <td className="amount">{formatMoney(exc.variance_amount, invoice.currency)}</td>
+                  <td className="amount">{formatVariance(exc.reason_code, exc.variance_amount, invoice.currency)}</td>
                 </tr>
               ))}
             </tbody>
@@ -604,7 +616,7 @@ function CorrectFieldsForm({
       <div className="field">
         <label htmlFor="cf-vendor">Vendor</label>
         <select id="cf-vendor" value={vendorId} onChange={(e) => setVendorId(e.target.value)}>
-          <option value="">— keep current vendor —</option>
+          <option value="">Keep current vendor</option>
           {vendors.map((v) => (
             <option key={v.id} value={v.id}>
               {v.name}
