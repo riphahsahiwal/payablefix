@@ -7,6 +7,7 @@ import { ApiError, formatMoney, getMetrics, listExceptions } from "../../lib/api
 import { useAuth } from "../../lib/auth";
 import { activeMembership } from "../../lib/membership";
 import { reasonLabel } from "../../lib/reasons";
+import { formatVariance } from "../../lib/variance";
 import { EmptyState } from "../../components/EmptyState";
 import { LoadingSkeleton } from "../../components/LoadingSkeleton";
 import { MetricCard } from "../../components/MetricCard";
@@ -31,8 +32,8 @@ export default function DashboardPage() {
   const role = user ? activeMembership(user)?.role : undefined;
   const subtitle =
     role === "approver"
-      ? "Decisions waiting for you, and what has already been approved."
-      : "Review what is waiting, upload new invoices, and clear exceptions.";
+      ? "Open exceptions, decisions, and what has already been approved."
+      : "Review what is waiting, upload new invoices, and prepare exceptions for approval.";
 
   if (isPending) {
     return (
@@ -48,7 +49,7 @@ export default function DashboardPage() {
       <div>
         <PageHeader title="Dashboard" subtitle={subtitle} />
         <div className="error-box" role="alert">
-          Metrics could not be loaded. Nothing was posted.
+          Metrics could not be loaded.
           {error instanceof ApiError && error.requestId
             ? ` Request ${error.requestId}.`
             : ""}{" "}
@@ -62,9 +63,15 @@ export default function DashboardPage() {
 
   const counts = data.counts_by_status ?? {};
   const reasons = data.open_by_reason ?? {};
+  // The API's exception rate is invoices in "exception" status over
+  // total invoices — NOT open exception rows over invoices. Name both
+  // numbers, or the rate looks wrong (9 open rows / 24 invoices is
+  // 37.5%, while the rate is 8 invoices in exception status / 24).
+  const totalInvoices = data.total_invoices ?? Object.values(counts).reduce((a, b) => a + b, 0);
+  const exceptionInvoices = counts.exception ?? 0;
   const exceptionRate =
     data.exception_rate !== undefined
-      ? `${(data.exception_rate * 100).toFixed(1)}%`
+      ? `${(data.exception_rate * 100).toFixed(1)}% of invoices are in exception status (${exceptionInvoices} of ${totalInvoices})`
       : "—";
   const openCount = data.open_exceptions ?? Object.values(reasons).reduce((a, b) => a + b, 0);
 
@@ -74,7 +81,7 @@ export default function DashboardPage() {
       <div className="grid-3">
         <MetricCard
           label="Total invoices"
-          value={data.total_invoices ?? Object.values(counts).reduce((a, b) => a + b, 0)}
+          value={totalInvoices}
         />
         <MetricCard
           label="Open exceptions"
@@ -82,16 +89,16 @@ export default function DashboardPage() {
           sub={`Exception rate: ${exceptionRate}`}
         />
         <MetricCard
-          label="Flagged savings"
+          label="Flagged overcharge"
           value={formatMoney(data.flagged_savings ?? null, "PKR")}
           sub="Sum of price-above-contract variances on open exceptions."
           tone="accent"
         />
       </div>
 
-      <section className="card" aria-label="Needs your attention">
+      <section className="card" aria-label={role === "approver" ? "Open exceptions" : "Needs your attention"}>
         <h2>
-          {role === "approver" ? "Needs a decision" : "Needs your attention"}
+          {role === "approver" ? "Open exceptions" : "Needs your attention"}
           {openCount > 0 ? ` (${openCount} open)` : ""}
         </h2>
         {role === "approver" ? (
@@ -142,7 +149,7 @@ export default function DashboardPage() {
                       <SeverityBadge severity={exception.severity} />
                     </td>
                     <td className="amount" style={{ textAlign: "right" }}>
-                      {formatMoney(exception.variance_amount, exception.invoice_currency)}
+                      {formatVariance(exception.reason_code, exception.variance_amount, exception.invoice_currency)}
                     </td>
                   </tr>
                 ))}

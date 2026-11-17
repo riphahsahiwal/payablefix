@@ -36,7 +36,7 @@ describe("MetricCard", () => {
   });
 
   it("applies the accent tone to the value", () => {
-    const { container } = render(<MetricCard label="Flagged savings" value="PKR 0.00" tone="accent" />);
+    const { container } = render(<MetricCard label="Flagged overcharge" value="PKR 0.00" tone="accent" />);
     expect(container.querySelector(".metric-accent")).toBeTruthy();
   });
 });

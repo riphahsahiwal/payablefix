@@ -56,6 +56,10 @@ describe("Dashboard page", () => {
       expect(screen.getAllByText("42").length).toBeGreaterThan(0);
       expect(screen.getAllByText("7").length).toBeGreaterThan(0);
       expect(screen.getByText(/16.7%/)).toBeDefined();
+      // The rate names its own numerator and denominator: 7 invoices
+      // in exception status out of 42 — not 7 open exception rows.
+      expect(screen.getByText(/7 of 42/)).toBeDefined();
+      expect(screen.getByText("Flagged overcharge")).toBeDefined();
       // The label appears in both the attention queue and the
       // open-by-reason table.
       expect(screen.getAllByText("Price above contract").length).toBeGreaterThan(0);
@@ -65,7 +69,7 @@ describe("Dashboard page", () => {
     });
   });
 
-  it("tells an approver the queue needs a decision, with PKR variances", async () => {
+  it("tells an approver the open exceptions, with PKR variances", async () => {
     const fetchMock = installFetchMock();
     fetchMock.routes.push({
       match: (url) => url.includes("/metrics/summary"),
@@ -101,9 +105,12 @@ describe("Dashboard page", () => {
     await waitFor(() => {
       // The heading must not present every open exception as the
       // viewer's own decision: segregation of duties blocks some.
-      expect(screen.getByText(/Needs a decision \(1 open\)/)).toBeDefined();
+      expect(screen.getByText(/Open exceptions \(1 open\)/)).toBeDefined();
+      expect(screen.queryByText(/Needs a decision/)).toBeNull();
       expect(screen.queryByText(/Needs your decision/)).toBeNull();
       expect(screen.getByText(/Segregation of duties/)).toBeDefined();
+      // The rate names its numerator and denominator.
+      expect(screen.getByText(/50.0% of invoices are in exception status \(1 of 2\)/)).toBeDefined();
       // The variance appears in the queue row (and the same figure is
       // the flagged-savings metric in this mock, so match either).
       expect(screen.getAllByText(/PKR 10,852.80/).length).toBeGreaterThan(0);
