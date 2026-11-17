@@ -1,7 +1,6 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 
 import {
   ApiError,
@@ -14,38 +13,40 @@ import {
 import { EmptyState } from "../../../components/EmptyState";
 import { LoadingSkeleton } from "../../../components/LoadingSkeleton";
 import { PageHeader } from "../../../components/PageHeader";
+import { Tabs } from "../../../components/Tabs";
 
 type Tab = "vendors" | "pos" | "grns" | "contracts";
+
+const TAB_DEFS: { id: Tab; label: string }[] = [
+  { id: "vendors", label: "Vendors" },
+  { id: "pos", label: "Purchase orders" },
+  { id: "grns", label: "Goods receipts" },
+  { id: "contracts", label: "Contracts" },
+];
 
 /** Master data (DESIGN.md §6): read-only in MVP. Vendors, POs, GRNs,
  *  Contracts — the reference data the match engine checks against. */
 export default function MasterDataPage() {
-  const [tab, setTab] = useState<Tab>("vendors");
-
   return (
     <div>
       <PageHeader
         title="Master data"
         subtitle="Read-only reference data used by the match engine."
       />
-      <div className="tabs" role="tablist" aria-label="Master data">
-        {(
-          [
-            ["vendors", "Vendors"],
-            ["pos", "Purchase orders"],
-            ["grns", "Goods receipts"],
-            ["contracts", "Contracts"],
-          ] as [Tab, string][]
-        ).map(([key, label]) => (
-          <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>
-            {label}
-          </button>
-        ))}
-      </div>
-      {tab === "vendors" ? <VendorsTable /> : null}
-      {tab === "pos" ? <PurchaseOrdersTable /> : null}
-      {tab === "grns" ? <GoodsReceiptsTable /> : null}
-      {tab === "contracts" ? <ContractsTable /> : null}
+      <Tabs tabs={TAB_DEFS} label="Master data">
+        {(activeId) => {
+          switch (activeId as Tab) {
+            case "pos":
+              return <PurchaseOrdersTable />;
+            case "grns":
+              return <GoodsReceiptsTable />;
+            case "contracts":
+              return <ContractsTable />;
+            default:
+              return <VendorsTable />;
+          }
+        }}
+      </Tabs>
     </div>
   );
 }

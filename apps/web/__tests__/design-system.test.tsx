@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { useState } from "react";
 
 import { DecisionConfirm } from "../components/DecisionConfirm";
 import { MetricCard } from "../components/MetricCard";
@@ -100,6 +101,48 @@ describe("DecisionConfirm", () => {
     );
     expect(screen.getByRole("heading", { name: /Confirm rejection/i })).toBeDefined();
     expect(screen.getByRole("button", { name: /Confirm rejection/i })).toBeDefined();
+  });
+
+  it("takes focus when it opens and returns it when it closes", () => {
+    const onCancel = vi.fn();
+    function Wrapper() {
+      const [open, setOpen] = useState(false);
+      return (
+        <div>
+          <button type="button" onClick={() => setOpen(true)}>
+            Review decision
+          </button>
+          {open ? (
+            <DecisionConfirm
+              decision="approve"
+              invoiceText="INV-2026-209"
+              amountText="PKR 638,641.72"
+              limitText="PKR 500,000.00"
+              reason="Credit note agreed with vendor."
+              pending={false}
+              onConfirm={vi.fn()}
+              onCancel={() => {
+                onCancel();
+                setOpen(false);
+              }}
+            />
+          ) : null}
+        </div>
+      );
+    }
+    // Earlier tests in this file render DecisionConfirm directly
+    // without unmounting, so scope every query to this render's
+    // container rather than the shared document.
+    const { container } = render(<Wrapper />);
+    const scope = within(container);
+    const reviewButton = scope.getByRole("button", { name: /Review decision/i });
+    reviewButton.focus();
+    fireEvent.click(reviewButton);
+    const heading = scope.getByRole("heading", { name: /Confirm approval/i });
+    expect(document.activeElement).toBe(heading);
+    fireEvent.click(scope.getByRole("button", { name: /Back/i }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(reviewButton);
   });
 });
 
