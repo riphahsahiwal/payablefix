@@ -3,10 +3,11 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 
-import { ApiError, formatMoney, listExceptions } from "../../../lib/api";
+import { ApiError, listExceptions } from "../../../lib/api";
 import { useAuth } from "../../../lib/auth";
-import { activeMembership, roleLabel } from "../../../lib/membership";
+import { activeMembership, decisionLimitText, roleLabel } from "../../../lib/membership";
 import { reasonLabel } from "../../../lib/reasons";
+import { formatVariance } from "../../../lib/variance";
 import { EmptyState } from "../../../components/EmptyState";
 import { LoadingSkeleton } from "../../../components/LoadingSkeleton";
 import { PageHeader } from "../../../components/PageHeader";
@@ -45,25 +46,30 @@ export default function ApprovalsPage() {
 
   const items = data.items;
   const membership = activeMembership(user);
+  const role = membership?.role;
   return (
     <div>
       <PageHeader
         title="Approvals"
         subtitle={
           user
-            ? `Signed in as ${user.email}` +
-              (membership
-                ? ` (${roleLabel(membership.role)})` +
-                  (membership.approval_limit
-                    ? ` — your approval limit is ${formatMoney(membership.approval_limit, "PKR")}`
-                    : " — no approval limit recorded (admins are unlimited)")
-                : "") +
-              ". Approving an exception you uploaded or edited is blocked by segregation of duties."
+            ? `Signed in as ${user.email}${membership ? ` (${roleLabel(membership.role)})` : ""}. ` +
+              (role === "approver"
+                ? `${decisionLimitText(membership.approval_limit, role)}. Approving an exception you uploaded or edited is blocked by segregation of duties.`
+                : role === "ap_clerk"
+                  ? "You cannot approve exceptions. This list shows open exceptions awaiting an approver."
+                  : "Open exceptions awaiting an approver.")
             : "Open exceptions awaiting an approver."
         }
       />
       {items.length === 0 ? (
-        <EmptyState message="Nothing is waiting for your decision." />
+        <EmptyState
+          message={
+            role === "ap_clerk"
+              ? "No open exceptions are waiting for an approver."
+              : "Nothing is waiting for your decision."
+          }
+        />
       ) : (
         <div className="table-wrap"><table aria-live="polite">
           <thead>
@@ -96,7 +102,7 @@ export default function ApprovalsPage() {
                   )}
                 </td>
                 <td className="amount" style={{ textAlign: "right" }}>
-                  {formatMoney(exc.variance_amount, exc.invoice_currency)}
+                  {formatVariance(exc.reason_code, exc.variance_amount, exc.invoice_currency)}
                 </td>
                 <td>
                   <StatusBadge status={exc.status} />

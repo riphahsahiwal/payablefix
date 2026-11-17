@@ -181,6 +181,23 @@ a {
   outline-offset: 2px;
 }
 
+/* Skip link: hidden until focused, so keyboard users can jump past
+ * the sidebar navigation straight to the page content. */
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -48px;
+  z-index: 100;
+  padding: 8px 12px;
+  border-radius: var(--radius-card);
+  background: var(--primary);
+  color: #fff;
+  text-decoration: none;
+}
+.skip-link:focus {
+  top: 12px;
+}
+
 /* --- Page header -------------------------------------------------- */
 .page-header {
   display: flex;

@@ -48,13 +48,17 @@ export function approvalLimitText(limit: string | number | null | undefined): st
   return limit ? formatMoney(limit, "PKR") : "None";
 }
 
-/** Approval limit as a full clause for a sentence: "Your approval
- *  limit is PKR 500,000.00" or "You have no approval authority".
- *  Used in decision-context lines shown to clerks and blocked
- *  approvers, where "No approval authority" straight after "Your
- *  approval limit" reads as broken grammar. */
-export function decisionLimitText(limit: string | number | null | undefined): string {
-  return limit
-    ? `Your approval limit is ${formatMoney(limit, "PKR")}`
+/** Approval limit as a full clause for a sentence. With a recorded
+ *  limit: "Your approval limit is PKR 500,000.00". Without one, the
+ *  wording depends on the role: an approver with no limit is
+ *  unlimited (the backend only blocks when a limit is set), while
+ *  anyone else has no approval authority. */
+export function decisionLimitText(
+  limit: string | number | null | undefined,
+  role?: string | null,
+): string {
+  if (limit) return `Your approval limit is ${formatMoney(limit, "PKR")}`;
+  return role === "approver"
+    ? "You have no approval limit — you can approve any amount"
     : "You have no approval authority";
 }

@@ -294,7 +294,7 @@ export default function ExceptionsPage() {
                   {selectedExc.variance_amount
                     ? ` · Variance ${formatVariance(selectedExc.reason_code, selectedExc.variance_amount, selectedExc.invoice_currency)}`
                     : ""}
-                  {` · ${decisionLimitText(limit)}.`}
+                  {` · ${decisionLimitText(limit, role)}.`}
                 </p>
                 <p>
                   <Link href={`/exceptions/${selectedExc.id}`}>Full detail</Link>
@@ -315,7 +315,7 @@ export default function ExceptionsPage() {
                   {selectedExc.variance_amount
                     ? ` · Variance ${formatVariance(selectedExc.reason_code, selectedExc.variance_amount, selectedExc.invoice_currency)}`
                     : ""}
-                  {` · ${decisionLimitText(limit)}.`}
+                  {` · ${decisionLimitText(limit, role)}.`}
                 </p>
                 <p>
                   <Link href={`/exceptions/${selectedExc.id}`}>Full detail</Link>
@@ -353,7 +353,7 @@ export default function ExceptionsPage() {
                 {selectedExc.variance_amount
                   ? ` · Variance ${formatVariance(selectedExc.reason_code, selectedExc.variance_amount, selectedExc.invoice_currency)}`
                   : ""}
-                {` · ${decisionLimitText(limit)}.`}
+                {` · ${decisionLimitText(limit, role)}.`}
               </p>
               <h3>
                 {selectedExc.explanation_source === "template"

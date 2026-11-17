@@ -84,6 +84,9 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <div className={`shell${collapsed ? " shell-collapsed" : ""}`}>
+      <a className="skip-link" href="#main-content">
+        Skip to main content
+      </a>
       <aside className="sidebar" aria-label="Main navigation">
         <button
           type="button"
@@ -107,7 +110,7 @@ export function Shell({ children }: { children: ReactNode }) {
             const active =
               href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
             return (
-              <Link key={href} href={href} aria-current={active ? "page" : undefined} title={label}>
+              <Link key={href} href={href} aria-current={active ? "page" : undefined}>
                 <Icon size={20} aria-hidden="true" />
                 <span>{label}</span>
               </Link>
@@ -145,7 +148,9 @@ export function Shell({ children }: { children: ReactNode }) {
           </button>
         </div>
       </aside>
-      <main className="main">{children}</main>
+      <main className="main" id="main-content" tabIndex={-1}>
+        {children}
+      </main>
     </div>
   );
 }

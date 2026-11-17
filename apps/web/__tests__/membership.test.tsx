@@ -104,4 +104,10 @@ describe("decisionLimitText", () => {
   it("states the lack of authority as a full clause, not a dangling noun", () => {
     expect(decisionLimitText(null)).toBe("You have no approval authority");
   });
+
+  it("says an approver with no recorded limit is unlimited, not unauthorised", () => {
+    expect(decisionLimitText(null, "approver")).toBe(
+      "You have no approval limit — you can approve any amount",
+    );
+  });
 });

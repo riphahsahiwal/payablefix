@@ -250,7 +250,7 @@ export default function ExceptionDetailPage() {
                 : "Your account has no role in this tenant, so you cannot decide exceptions."}
             </div>
             <p className="muted">
-              Invoice total {formatMoney(invoice?.total, currency)} · {decisionLimitText(limit)}.
+              Invoice total {formatMoney(invoice?.total, currency)} · {decisionLimitText(limit, role)}.
             </p>
           </>
         ) : sodBlock ? (
@@ -259,7 +259,7 @@ export default function ExceptionDetailPage() {
               {sodMessage(sodBlock)}
             </div>
             <p className="muted">
-              Invoice total {formatMoney(invoice?.total, currency)} · {decisionLimitText(limit)}.
+              Invoice total {formatMoney(invoice?.total, currency)} · {decisionLimitText(limit, role)}.
             </p>
           </>
         ) : confirming ? (
@@ -276,7 +276,7 @@ export default function ExceptionDetailPage() {
         ) : (
           <form onSubmit={handleSubmit}>
             <p className="muted">
-              Invoice total {formatMoney(invoice?.total, currency)} · {decisionLimitText(limit)}.
+              Invoice total {formatMoney(invoice?.total, currency)} · {decisionLimitText(limit, role)}.
             </p>
             <div style={{ display: "flex", gap: 8, marginBottom: 12 }} role="group" aria-label="Decision">
               <button
