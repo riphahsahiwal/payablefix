@@ -1,0 +1,153 @@
+# PayableFix — Release checklist
+
+**Scope:** any release to the restricted, synthetic-data-only demo.
+**Status:** 2026-11-18. A release is a founder-approved event, not a
+routine push. Do not merge or deploy automatically.
+
+## Before you start
+
+- [ ] The change is on a branch with a pull request. No direct pushes
+      to `main`.
+- [ ] The founder has approved *this* release (not just the work in
+      general). The approval names the exact commit to release.
+- [ ] The change is in scope: UI, tests, or docs for the demo. It does
+      not change authentication, database schema, RLS, financial
+      rules, secrets, or the production API unless the founder
+      explicitly approved that change too.
+
+## 1. CI and scans (must all pass)
+
+- [ ] GitHub Actions run on the PR/head commit is green: **API**
+      (ruff, mypy, pytest), **Web** (lint, test, build), **Secret
+      scan**. A red run blocks the release — fix it, do not merge
+      around it.
+- [ ] If the change touches the UI, the full E2E suite passes locally
+      (last full run: 40/40). E2E does not run in CI, so a green CI
+      badge does not prove the journeys work — run it by hand.
+- [ ] If the change renames any UI control, grep `apps/web/e2e/`
+      case-insensitively for the old label first (helpers included) —
+      a stale selector fails the suite with timeouts, not with a
+      useful error.
+- [ ] If the change touches matching, extraction, or prompts, run
+      `make eval`.
+- [ ] Secret scan passes. Demo passwords in tests/seed are synthetic
+      by design and are not scanned; a real secret anywhere else
+      blocks the release.
+
+## 2. Settings that must remain correct
+
+- [ ] **Netlify:** production visibility Public, deploy previews
+      Private. Base directory `apps/web`, build command
+      `pnpm build`, publish directory `.next`, Next.js Runtime plugin
+      pinned (devDependency **and** `apps/web/netlify.toml` —
+      removing either half caused the 2026-11-16 404 incident).
+      Environment variables `NEXT_PUBLIC_SUPABASE_URL`,
+      `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_API_BASE_URL`
+      are set in the dashboard (never in the repo).
+- [ ] **Render:** service `payablefix`, Free, Oregon, autoDeploy
+      off. Environment unchanged unless the release notes say
+      otherwise (founder dashboard action).
+- [ ] **Supabase:** project `ap-invoice-pilot`, `ACTIVE_HEALTHY`,
+      spend cap on. No new project, no plan change.
+
+## 3. Cost review (before publishing)
+
+- [ ] Check the Netlify credit balance (Billing → General). Each
+      production publish costs a **flat 15 credits**.
+- [ ] Balance after this publish must stay above zero for the rest
+      of the period (current: 223.7/300, period ends Dec 14, 2026).
+      If it would not, stop and tell the founder — do not publish.
+- [ ] Confirm this release is worth a publish. Docs-only changes do
+      **not** get a publish: put `[skip netlify]` in the commit
+      message (Netlify-documented; skips that push's build, changes
+      ride on the next unmarked deploy). Never publish solely to
+      ship documentation or tests.
+- [ ] Render and Supabase have no per-deploy charge; the check is
+      Netlify credits only.
+
+## 4. Production API CORS remains restricted
+
+- [ ] `CORS_ORIGINS` on the Render service allows the production
+      origin `https://payablefix.netlify.app` only (plus a private
+      preview origin during review, removed afterwards — never a
+      wildcard, never `*`).
+- [ ] Verify live after the release: a preflight from the production
+      origin returns 200; a preflight from an unrelated origin
+      returns "Disallowed CORS origin". Record the result.
+- [ ] If the release needs a preview origin for testing, that is a
+      separate, time-boxed founder approval, and the origin is
+      removed after review.
+
+## 5. Known-good release identified (rollback target)
+
+Before publishing, write down the rollback target. If the release
+goes wrong, this is what gets redeployed — no searching during an
+incident.
+
+- [ ] **Web rollback target:** Netlify deploy `6afc2e548dc8d7f505a6e0b1`
+      (commit `658e8b7`, published 2026-11-17 15:37 PKT). Update this
+      line after every successful release.
+- [ ] **API rollback target:** Render deploy `dep-dbtscvh42hec73ascn9g`
+      (@ `5a32504`, live since 2026-11-17 03:14 UTC). Update this line
+      after every successful API release.
+- [ ] The rollback is a dashboard redeploy of that deploy — never a
+      new commit, never an environment-variable change unless the bad
+      deploy itself changed one.
+
+## 6. Merge and publish (founder-approved step)
+
+- [ ] Merge with a **merge commit** (not squash) when the branch
+      contains a `[skip netlify]` docs commit — a squash would carry
+      the marker into the merge and skip the release deploy.
+- [ ] Watch the Netlify production deploy to Published. Record the
+      new deploy ID and the publish time.
+- [ ] Confirm the build log shows "Using Next.js Runtime" and the
+      Functions page lists functions. 0 functions means the runtime
+      missed again (the 2026-11-16 incident) — stop and fix it
+      before calling the release done.
+- [ ] Confirm the Render service is Live on the expected commit (if
+      the release touched the API).
+
+## 7. Post-release verification (before reopening the demo)
+
+Run the hosted smoke test (`docs/hosted-smoke-test.md` §B and §C).
+Minimum, all read-only except the dialog check:
+
+- [ ] `GET /health` returns `ok` / `db: up` /
+      `schema_version: v1+v2-applied` / `llm_provider: none` /
+      `erp_adapter: mock`.
+- [ ] Production login page loads (wordmark + tagline), and
+      protected routes redirect to `/login` when signed out.
+- [ ] Approver signs in: role Approver, limit PKR 500,000. Clerk
+      signs in: role AP Clerk, no limit line. (Founder signs in;
+      the agent never holds pilot passwords.)
+- [ ] Dashboard numbers are sane (24 invoices, 9 open exceptions
+      at last check — counts change as pilot users work; a sudden
+      large change needs an explanation, not a shrug).
+- [ ] The approval dialog shows the invoice total and the approval
+      limit; it is closed without submitting. **No real financial
+      action is performed merely to test a UI change** — no decision
+      is approved or rejected, nothing is posted, nothing is
+      uploaded for the sake of a check.
+- [ ] SoD still blocks the approver on his own upload (E2E-1002).
+- [ ] CORS re-verified live (§4 above).
+- [ ] Netlify credits after the publish recorded (balance minus 15).
+
+## 8. If verification fails
+
+- [ ] Do not try to fix it in production. Roll back to the
+      known-good deploy (§5) using `INCIDENT_RUNBOOK.md` §8.
+- [ ] Re-run the smoke test against the rolled-back deploy.
+- [ ] Record the failure in `PLAN.md` with the deploy ID, the
+      commit, and the failing check.
+- [ ] The demo stays closed until the smoke test passes again.
+
+## 9. After the release
+
+- [ ] Update the known-good deploy lines in §5 of this checklist.
+- [ ] Update `PLAN.md` (release, deploy IDs, verification result).
+- [ ] If the release was docs-only and used `[skip netlify]`, confirm
+      no Netlify deploy was triggered for it (deploys page shows
+      nothing new, or a skipped/canceled entry only).
+- [ ] Tell the pilot users what changed, in plain language, only if
+      the change affects what they see or do.

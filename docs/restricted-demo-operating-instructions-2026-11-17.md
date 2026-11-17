@@ -63,10 +63,11 @@ the Supabase dashboard.
 - **Supabase pauses after 7 days without activity.** If the app
   stops answering with a database error after a quiet week, tell
   the founder — the project is resumed from the Supabase dashboard.
-- **Quotas (as last checked on November 17, 2026):** Netlify 239.5 of
-  300 credits left this period; Render 6 of 750 free hours; Supabase
-  within free limits. Current charges are $0; monitor usage and
-  billing.
+- **Quotas (as last checked on November 18, 2026):** Netlify 223.7 of
+  300 credits left this period (Nov 15 – Dec 14, 2026; each production
+  publish costs a flat 15 credits); Render 4.33 of 750 free hours;
+  Supabase within free limits. Current charges are $0; monitor usage
+  and billing.
 
 ## If something goes wrong
 
@@ -80,12 +81,15 @@ the Supabase dashboard.
 
 ## Before any real-data use (standing condition)
 
-The protected-routes and expired-session browser checks were checked
-by the founder but their outcomes were never confirmed. They stay
-recorded as *checked, not passed* and their verification must be
-completed before any real-data use. Real-data use itself needs a
-separate explicit founder approval — this demo approval does not
-cover it.
+Protected routes were verified live as PASSING on 2026-11-17
+(production verification: all protected routes redirect to `/login`
+when signed out). The expired-session browser check is still open: it
+was not performed live (the verification browser cannot delete
+cookies), and the automated regression tests cover it only in local
+stub mode — real hosted Supabase session expiration is NOT
+independently verified. Both the expired-session verification and a
+separate explicit founder approval are required before any real-data
+use; this demo approval does not cover it.
 
 ## Scope lock
 
