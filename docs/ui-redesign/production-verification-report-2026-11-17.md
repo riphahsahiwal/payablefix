@@ -173,3 +173,17 @@ INV-2026-204; the exception stayed Open. Final state: signed out, on the login p
 5. `/approvals` naming vs its queue content (§C.5). Cosmetic; no change proposed.
 6. Protected-routes and expired-session outcomes were previously "checked, not
    passed" — protected routes are now **PASSED**; expired session remains open.
+
+## Post-report note (16:55 PKT)
+
+The verification report and the project records were committed to `main` as
+`52abd48` ("docs: post-merge production verification report + PLAN/MEMORY
+records") and pushed. Netlify started a deploy for that commit
+(`6afc40795ff012c8850dee94`) but it ended **Canceled, build Skipped** — no new
+deploy was published. **Production is still the verified deploy
+`6afc2e548dc8d7f505a6e0b1` (commit `658e8b7`)**, re-confirmed live at 16:55 PKT:
+the site loads, redirects to `/login`, and shows the wordmark and tagline.
+Netlify credits at 16:55 PKT: **223.7 / 300** (Free, $0.00), down from 238.9
+at 15:37 PKT — a 15.2-credit drop with no new published deploy to explain it;
+the cause is not established from the dashboard, and the balance is still
+$0.00 with 223.7 credits left for the period (Nov 15 – Dec 14).
