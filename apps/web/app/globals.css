@@ -523,6 +523,10 @@ a {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16px;
+  /* Cards size to their content: without this the shorter card
+   * (e.g. Evidence next to a tall Summary) stretches and leaves a
+   * large empty area inside its border. */
+  align-items: start;
 }
 
 .grid-3 {
@@ -581,6 +585,12 @@ thead th {
   color: var(--neutral-text); /* #475569 on #eef2f7 = 6.74:1 (WCAG AA); muted was 4.23:1 */
   font-weight: 600;
   background: var(--surface-muted);
+}
+
+/* Row headers in summary tables (exception/invoice detail): bold so
+ * the label column scans as headers, not data. */
+tbody th {
+  font-weight: 600;
 }
 
 tbody tr:hover {

@@ -54,9 +54,16 @@ describe("Exception detail page", () => {
 
     await waitFor(() => {
       expect(screen.getByText(/AI explanations are unavailable/i)).toBeDefined();
+      // The heading names the provenance: the template draft is a
+      // rule-based explanation, not an "Agent explanation".
+      expect(screen.getByRole("heading", { name: "Rule-based explanation" })).toBeDefined();
+      expect(screen.getByText(/no AI model ran/i)).toBeDefined();
       expect(screen.getByText(/Unit price 12,500 exceeds contract price 11,000/)).toBeDefined();
       expect(screen.getByText(/Request credit note for 150,000/)).toBeDefined();
       expect(screen.getAllByText("Alpha Steel Ltd").length).toBeGreaterThan(0);
+      // Variance direction in words, and the created date with a timezone.
+      expect(screen.getByText(/Invoice price is PKR 150,000.00 above the agreed contract price/)).toBeDefined();
+      expect(screen.getByText(/Nov 14, 2026, \d{1,2}:\d{2} [AP]M/)).toBeDefined();
     });
     // Contract evidence lives on the Contract tab, not the default PO tab.
     fireEvent.click(screen.getByRole("tab", { name: "Contract" }));

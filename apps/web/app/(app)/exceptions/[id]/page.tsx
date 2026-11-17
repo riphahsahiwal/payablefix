@@ -14,9 +14,11 @@ import {
   newIdempotencyKey,
 } from "../../../../lib/api";
 import { useAuth } from "../../../../lib/auth";
-import { activeMembership, roleLabel } from "../../../../lib/membership";
+import { formatDateTime } from "../../../../lib/dates";
+import { activeMembership, approvalLimitText, decisionLimitText, roleLabel } from "../../../../lib/membership";
 import { reasonLabel } from "../../../../lib/reasons";
 import { canDecide, sodMessage, useSodBlock } from "../../../../lib/sod";
+import { formatVariance, varianceExplanation } from "../../../../lib/variance";
 import { DecisionConfirm } from "../../../../components/DecisionConfirm";
 import { EvidencePanel } from "../../../../components/EvidencePanel";
 import { LoadingSkeleton } from "../../../../components/LoadingSkeleton";
@@ -125,11 +127,15 @@ export default function ExceptionDetailPage() {
 
   const isTemplate = exception.explanation_source === "template";
   const limit = user ? activeMembership(user)?.approval_limit : undefined;
-  const limitText = limit ? formatMoney(limit, "PKR") : "No approval authority";
   const role = user ? activeMembership(user)?.role : undefined;
   // The invoice currency arrives on the exception itself, so amounts
   // stay PKR-consistent even before the invoice query resolves.
   const currency = exception.invoice_currency ?? invoice?.currency;
+  const explanation = varianceExplanation(
+    exception.reason_code,
+    exception.variance_amount,
+    currency,
+  );
 
   return (
     <div>
@@ -142,7 +148,7 @@ export default function ExceptionDetailPage() {
             {reasonLabel(exception.reason_code)} <StatusBadge status={exception.status} />
           </>
         }
-        subtitle={`${invoice?.invoice_number ?? exception.invoice_number ?? "—"} · ${invoice?.vendor?.name ?? "—"} · Variance ${formatMoney(exception.variance_amount, currency)}`}
+        subtitle={`${invoice?.invoice_number ?? exception.invoice_number ?? "—"} · ${invoice?.vendor?.name ?? "—"} · Variance ${formatVariance(exception.reason_code, exception.variance_amount, currency)}`}
       />
       {isTemplate ? (
         <div className="banner" role="status">
@@ -161,19 +167,26 @@ export default function ExceptionDetailPage() {
           <div className="table-wrap"><table>
             <tbody>
               <tr>
-                <td>Severity</td>
+                <th scope="row">Severity</th>
                 <td>
                   <SeverityBadge severity={exception.severity} />
                 </td>
               </tr>
               <tr>
-                <td>Variance</td>
-                <td className="amount">
-                  {formatMoney(exception.variance_amount, currency)}
+                <th scope="row">Variance</th>
+                <td>
+                  <div className="amount">
+                    {formatVariance(exception.reason_code, exception.variance_amount, currency)}
+                  </div>
+                  {explanation ? (
+                    <div>
+                      <small className="muted">{explanation}</small>
+                    </div>
+                  ) : null}
                 </td>
               </tr>
               <tr>
-                <td>Invoice</td>
+                <th scope="row">Invoice</th>
                 <td>
                   {exception.invoice_id ? (
                     <Link href={`/invoices/${exception.invoice_id}`}>
@@ -185,24 +198,27 @@ export default function ExceptionDetailPage() {
                 </td>
               </tr>
               <tr>
-                <td>Vendor</td>
+                <th scope="row">Vendor</th>
                 <td>{invoice?.vendor?.name ?? "—"}</td>
               </tr>
               <tr>
-                <td>Created</td>
-                <td>
-                  {exception.created_at ? new Date(exception.created_at).toLocaleString() : "—"}
-                </td>
+                <th scope="row">Created</th>
+                <td>{formatDateTime(exception.created_at)}</td>
               </tr>
             </tbody>
           </table></div>
 
-          <h3>Agent explanation</h3>
+          {/* The heading names the provenance: with LLM_PROVIDER=none
+           *  the explanation is the graph's rule-based template draft,
+           *  not an AI narrative — calling it "Agent explanation" next
+           *  to the "AI unavailable" banner contradicts itself. */}
+          <h3>{isTemplate ? "Rule-based explanation" : "AI-generated explanation"}</h3>
           <p>{exception.agent_explanation ?? "No explanation recorded."}</p>
           <p className="muted">
             <small>
-              Source: {exception.explanation_source ?? "unknown"} — the explanation cites only
-              values from the evidence below.
+              {isTemplate
+                ? "Source: rule-based template — no AI model ran. The explanation cites only values from the evidence below."
+                : `Source: ${exception.explanation_source ?? "unknown"} — the explanation cites only values from the evidence below.`}
             </small>
           </p>
           {exception.proposed_action ? (
@@ -234,8 +250,7 @@ export default function ExceptionDetailPage() {
                 : "Your account has no role in this tenant, so you cannot decide exceptions."}
             </div>
             <p className="muted">
-              Invoice total {formatMoney(invoice?.total, currency)} · Your approval
-              limit {limitText}.
+              Invoice total {formatMoney(invoice?.total, currency)} · {decisionLimitText(limit)}.
             </p>
           </>
         ) : sodBlock ? (
@@ -244,8 +259,7 @@ export default function ExceptionDetailPage() {
               {sodMessage(sodBlock)}
             </div>
             <p className="muted">
-              Invoice total {formatMoney(invoice?.total, currency)} · Your approval
-              limit {limitText}.
+              Invoice total {formatMoney(invoice?.total, currency)} · {decisionLimitText(limit)}.
             </p>
           </>
         ) : confirming ? (
@@ -253,7 +267,7 @@ export default function ExceptionDetailPage() {
             decision={decision}
             invoiceText={invoice?.invoice_number ?? exception.invoice_number ?? "—"}
             amountText={formatMoney(invoice?.total, currency)}
-            limitText={limitText}
+            limitText={approvalLimitText(limit)}
             reason={reason}
             pending={decide.isPending}
             onConfirm={confirmDecision}
@@ -262,8 +276,7 @@ export default function ExceptionDetailPage() {
         ) : (
           <form onSubmit={handleSubmit}>
             <p className="muted">
-              Invoice total {formatMoney(invoice?.total, currency)} · Your approval
-              limit {limitText}.
+              Invoice total {formatMoney(invoice?.total, currency)} · {decisionLimitText(limit)}.
             </p>
             <div style={{ display: "flex", gap: 8, marginBottom: 12 }} role="group" aria-label="Decision">
               <button

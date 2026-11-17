@@ -36,6 +36,17 @@ function prettyValue(value: unknown): string {
   return String(value);
 }
 
+/** Duplicate candidates are {id, invoice_number, invoice_date, total}
+ *  rows from the match engine — render them as a readable list, not a
+ *  raw JSON blob. */
+function isCandidateList(value: unknown): value is Array<Record<string, unknown>> {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every((item) => typeof item === "object" && item !== null && "invoice_number" in item)
+  );
+}
+
 /** Keys whose values are amounts to highlight as the mismatch. */
 const MISMATCH_KEYS = new Set([
   "invoice_unit_price",
@@ -64,7 +75,9 @@ export function EvidencePanel({
   const visible = entries.filter(([key]) => tabForKey(key) === tab);
 
   return (
-    <section aria-label="Evidence">
+    // A plain div, not a nested <section>: the parent page already
+    // provides the labelled Evidence section.
+    <div>
       <div className="tabs" role="tablist" aria-label="Evidence source">
         {tabs.map((key) => (
           <button
@@ -92,7 +105,19 @@ export function EvidencePanel({
               <tr key={key} className={MISMATCH_KEYS.has(key) ? "evidence-mismatch" : undefined}>
                 <td>{prettyKey(key)}</td>
                 <td className="amount">
-                  {key.includes("price") || key.includes("amount") || key.includes("total") || key.includes("tax")
+                  {isCandidateList(value) ? (
+                    <ul style={{ margin: 0, paddingLeft: 16 }}>
+                      {value.map((candidate) => (
+                        <li key={String(candidate.id ?? candidate.invoice_number)}>
+                          {String(candidate.invoice_number)}
+                          {candidate.invoice_date ? ` · ${String(candidate.invoice_date)}` : ""}
+                          {candidate.total !== undefined && candidate.total !== null
+                            ? ` · ${formatMoney(candidate.total, currency)}`
+                            : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : key.includes("price") || key.includes("amount") || key.includes("total") || key.includes("tax")
                     ? formatMoney(typeof value === "string" || typeof value === "number" ? value : null, currency)
                     : prettyValue(value)}
                 </td>
@@ -101,6 +126,6 @@ export function EvidencePanel({
           </tbody>
         </table></div>
       )}
-    </section>
+    </div>
   );
 }
