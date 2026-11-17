@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import path from 'node:path';
-import { pageAs, uploadInvoice, type Role } from './helpers';
+import { uploadInvoice, type Role } from './helpers';
 
 // Phase 3 (item 4): 200% zoom at a 1280px window is a 640 CSS px layout
 // viewport, and WCAG 1.4.10 reflow is 320 CSS px — so this spec checks

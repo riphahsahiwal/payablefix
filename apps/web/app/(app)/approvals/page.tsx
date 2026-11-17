@@ -55,7 +55,7 @@ export default function ApprovalsPage() {
           user
             ? `Signed in as ${user.email}${membership ? ` (${roleLabel(membership.role)})` : ""}. ` +
               (role === "approver"
-                ? `${decisionLimitText(membership.approval_limit, role)}. Approving an exception you uploaded or edited is blocked by segregation of duties.`
+                ? `${decisionLimitText(membership?.approval_limit, role)}. Approving an exception you uploaded or edited is blocked by segregation of duties.`
                 : role === "ap_clerk"
                   ? "You cannot approve exceptions. This list shows open exceptions awaiting an approver."
                   : "Open exceptions awaiting an approver.")

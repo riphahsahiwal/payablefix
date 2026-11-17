@@ -2,7 +2,6 @@
 
 import { formatMoney } from "../lib/api";
 import { Tabs } from "./Tabs";
-import { Tabs } from "./Tabs";
 
 /** Evidence panel for one exception (DESIGN.md §5): tabs for the PO,
  *  GRN and Contract evidence. The mismatch row is highlighted and the
@@ -103,7 +102,8 @@ export function EvidencePanel({
                             <li key={String(candidate.id ?? candidate.invoice_number)}>
                               {String(candidate.invoice_number)}
                               {candidate.invoice_date ? ` · ${String(candidate.invoice_date)}` : ""}
-                              {candidate.total !== undefined && candidate.total !== null
+                              {candidate.total !== undefined && candidate.total !== null &&
+                              (typeof candidate.total === "string" || typeof candidate.total === "number")
                                 ? ` · ${formatMoney(candidate.total, currency)}`
                                 : ""}
                             </li>
