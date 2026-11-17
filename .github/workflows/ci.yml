@@ -37,7 +37,10 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install dependencies
-        run: uv sync --frozen
+        run: uv sync --frozen --extra dev
+        # --extra dev: ruff/mypy/pytest live in [project.optional-dependencies]
+        # dev, which plain `uv sync` does not install — without it `uv run
+        # ruff` fails to spawn (CI was red on main for this since 2026-11-16).
       - name: Ruff
         run: uv run ruff check src tests
       - name: Mypy

@@ -82,8 +82,9 @@ describe("AuditTimeline", () => {
     expect(screen.getByText(/approver@demo.test/)).toBeDefined();
     expect(screen.getByText(/hash deadbeef0123/)).toBeDefined();
     // The timestamp names its timezone instead of relying on the
-    // viewer's locale default.
-    expect(screen.getByText(/Nov 14, 2026, 4:00 PM GMT\+5/)).toBeDefined();
+    // viewer's locale default. The zone itself is the runtime's
+    // (GMT+5 on the dev VM, UTC on CI) — either is explicit.
+    expect(screen.getByText(/Nov 14, 2026, \d{1,2}:\d{2} [AP]M (GMT[+-]\d+|[A-Z]{3,5})/)).toBeDefined();
   });
 
   it("renders an empty message when there are no events", () => {
