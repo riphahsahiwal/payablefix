@@ -51,3 +51,69 @@ test('login page has no accessibility violations', async ({ browser }) => {
     await ctx.close();
   }
 });
+
+test('exception detail page has no accessibility violations', async ({ browser }) => {
+  const { ctx, page } = await pageAs(browser, 'approver');
+  try {
+    await page.goto('/exceptions');
+    // The seeded dev DB always has open exceptions; open the first.
+    await page.locator('table tbody tr').first().locator('a').first().click();
+    await expect(page).toHaveURL(/\/exceptions\/[0-9a-f-]{36}/);
+    // The explanation heading only renders once the detail loads.
+    await expect(page.getByText(/Rule-based explanation|AI-generated explanation/)).toBeVisible();
+    await expectNoViolations(page);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('approvals page has no accessibility violations', async ({ browser }) => {
+  const { ctx, page } = await pageAs(browser, 'approver');
+  try {
+    await page.goto('/approvals');
+    await expect(page.getByRole('heading', { name: 'Approvals' })).toBeVisible();
+    await expectNoViolations(page);
+  } finally {
+    await ctx.close();
+  }
+});
+
+// Dark mode: the design tokens switch under
+// @media (prefers-color-scheme: dark), so the same pages get a
+// second axe pass with the dark scheme emulated.
+test('dashboard has no accessibility violations in dark mode', async ({ browser }) => {
+  const { ctx, page } = await pageAs(browser, 'clerk');
+  try {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+    await expectNoViolations(page);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('invoices page has no accessibility violations in dark mode', async ({ browser }) => {
+  const { ctx, page } = await pageAs(browser, 'clerk');
+  try {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.goto('/invoices');
+    await expect(page.getByRole('heading', { name: 'Invoices' })).toBeVisible();
+    await expectNoViolations(page);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('login page has no accessibility violations in dark mode', async ({ browser }) => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  try {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.goto('/login');
+    await expect(page.getByRole('heading', { name: /PayableFix/ })).toBeVisible();
+    await expectNoViolations(page);
+  } finally {
+    await ctx.close();
+  }
+});

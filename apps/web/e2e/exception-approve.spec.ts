@@ -18,8 +18,8 @@ test('upload -> exception -> evidence -> approve -> ERP post', async ({ browser 
     // Evidence + explanation on the exception detail page.
     await openExceptionFromInvoice(page, 'TOTAL_MISMATCH');
     await expect(page.getByText('Total mismatch')).toBeVisible();
-    await expect(page.getByText(/Agent explanation/)).toBeVisible();
-    await expect(page.getByText(/Source: template/)).toBeVisible();
+    await expect(page.getByText(/Rule-based explanation/)).toBeVisible();
+    await expect(page.getByText(/Source: rule-based template — no AI model ran/)).toBeVisible();
     await expect(page.getByText(/Proposed action/)).toBeVisible();
     const exceptionUrl = page.url();
 
