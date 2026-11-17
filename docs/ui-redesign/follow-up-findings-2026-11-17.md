@@ -90,3 +90,22 @@ service, or demo change was made.
   deploy, billing change, new service, or demo-access change.
   Netlify 223.7/300 ($0.00); Render Free and Supabase Free as verified
   in the production verification report.
+
+## Founder decision — 2026-11-18 (report accepted)
+
+- The UI redesign milestone is **complete**. No production deployment
+  now; no paid upgrade or scope expansion without authorization.
+- **`[skip netlify]`** in commit messages is the standing procedure for
+  documentation-only commits (Netlify-documented: skips that push's
+  build; the changes ride on the next unmarked deploy).
+- The **`netlify.toml` ignore rule is NOT implemented** — kept as a
+  future improvement. Any eventual rule must not suppress real
+  application changes.
+- The session-expiry tests stay on branch `chore/session-expiry-test`
+  and go into the next justified release after review — never a deploy
+  solely for test additions.
+- B1 stays in the UI backlog. Hosted Supabase session expiration remains
+  **not independently verified** — the new tests run in local stub mode
+  only.
+- **Priority shift:** collect useful pilot feedback and validate
+  commercial demand before building additional features.
