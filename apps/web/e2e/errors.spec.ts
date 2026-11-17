@@ -29,7 +29,7 @@ test('upload with no file chosen shows a hint', async ({ browser }) => {
   const { ctx, page } = await pageAs(browser, 'clerk');
   try {
     await page.goto('/invoices');
-    await page.getByRole('button', { name: /upload and extract/i }).click();
+    await page.getByRole('button', { name: /upload invoice/i }).click();
     await expect(page.getByText('Choose a file first.')).toBeVisible();
   } finally {
     await ctx.close();

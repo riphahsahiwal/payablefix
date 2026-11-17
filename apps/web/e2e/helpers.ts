@@ -49,7 +49,7 @@ export async function uploadInvoice(page: Page, fixture: string): Promise<string
     'section[aria-label="Upload an invoice"] input[type="file"]',
   );
   await fileInput.setInputFiles(path.resolve(__dirname, 'fixtures', fixture));
-  await page.getByRole('button', { name: /upload and extract/i }).click();
+  await page.getByRole('button', { name: /upload invoice/i }).click();
   // 30s, not the 10s default: the first navigation to /invoices/[id] after
   // a fresh `next dev` start (or after [id]/page.tsx changed) cold-compiles
   // that route, which took ~9s on this VM and tripped the default timeout

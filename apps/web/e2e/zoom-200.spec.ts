@@ -69,7 +69,7 @@ test('200% zoom (640px): dashboard, invoices and exceptions', async ({ browser }
 
     await page.goto('/invoices');
     await expectZoomOk(page, 'invoices @640');
-    await expect(page.getByRole('button', { name: /upload and extract/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /upload invoice/i })).toBeVisible();
 
     await page.goto('/exceptions');
     await expectZoomOk(page, 'exceptions @640');
