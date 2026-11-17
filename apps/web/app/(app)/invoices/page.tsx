@@ -32,9 +32,11 @@ function formatFileSize(bytes: number): string {
 }
 
 /** Invoices list + upload (PRD US-1/US-2, API.md §4).
- *  Upload: multipart, ≤ 10 MB, PDF/PNG/JPG/TXT only, text-layer
- *  PDFs — scanned pages go to manual review. A 409 DUPLICATE_FILE
- *  links to the original invoice instead of silently failing.
+ *  Upload: multipart, ≤ 10 MB, PDF/PNG/JPG/TXT only. Text-layer PDFs
+ *  and TXT files are read automatically; scanned PDFs, PNG, and JPG
+ *  images have no text to read and go to manual entry. A 409
+ *  DUPLICATE_FILE links to the original invoice instead of silently
+ *  failing.
  *  Vendor names come from the master-data vendors list: the list
  *  endpoint returns `vendor_id` but no vendor name, so the page
  *  joins them client-side rather than showing an empty column. */
@@ -237,8 +239,9 @@ export default function InvoicesPage() {
             <UploadCloud size={24} aria-hidden="true" />
             <span className="dropzone-title">Drop a file here, or choose one</span>
             <span className="dropzone-sub">
-              PDF, PNG, JPG or TXT, max 10 MB. Text-layer PDFs only — scanned
-              pages go to manual review.
+              PDF, PNG, JPG or TXT, max 10 MB. Text-layer PDFs and TXT files
+              are read automatically; scanned PDFs, PNG, and JPG images have
+              no text to read, so they are saved for manual entry.
             </span>
             <input
               id="invoice-file"

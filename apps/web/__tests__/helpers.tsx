@@ -66,6 +66,18 @@ export const DEMO_USER: Me = {
   ],
 };
 
+export const APPROVER_USER: Me = {
+  id: "user-approver",
+  email: "approver@demo.test",
+  memberships: [
+    {
+      tenant_id: "11111111-1111-4111-8111-111111111111",
+      role: "approver",
+      approval_limit: "500000.0000",
+    },
+  ],
+};
+
 export interface FetchRoute {
   match: (url: string) => boolean;
   response: unknown;

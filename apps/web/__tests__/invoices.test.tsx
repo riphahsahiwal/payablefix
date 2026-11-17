@@ -163,6 +163,27 @@ describe("Invoices list page", () => {
     });
   });
 
+  it("explains which file types are read automatically and which go to manual entry", async () => {
+    const fetchMock = installFetchMock();
+    fetchMock.routes.push({
+      match: (url) => url.includes("/invoices"),
+      response: { items: [], next_cursor: null },
+    });
+
+    renderPage(<InvoicesPage />);
+    await waitFor(() => {
+      expect(screen.getByText(/No invoices match/i)).toBeDefined();
+    });
+
+    expect(
+      screen.getByText(/Text-layer PDFs and TXT files are read automatically/),
+    ).toBeDefined();
+    expect(
+      screen.getByText(/scanned PDFs, PNG, and JPG images have no text to read/),
+    ).toBeDefined();
+    expect(screen.getByText(/saved for manual entry/)).toBeDefined();
+  });
+
   it("shows a hint when submitting with no file chosen", async () => {
     const fetchMock = installFetchMock();
     fetchMock.routes.push({

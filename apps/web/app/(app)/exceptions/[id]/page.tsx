@@ -14,8 +14,9 @@ import {
   newIdempotencyKey,
 } from "../../../../lib/api";
 import { useAuth } from "../../../../lib/auth";
-import { activeMembership } from "../../../../lib/membership";
+import { activeMembership, roleLabel } from "../../../../lib/membership";
 import { reasonLabel } from "../../../../lib/reasons";
+import { canDecide, sodMessage, useSodBlock } from "../../../../lib/sod";
 import { DecisionConfirm } from "../../../../components/DecisionConfirm";
 import { EvidencePanel } from "../../../../components/EvidencePanel";
 import { LoadingSkeleton } from "../../../../components/LoadingSkeleton";
@@ -50,6 +51,19 @@ export default function ExceptionDetailPage() {
     queryFn: () => getInvoice(exception?.invoice_id ?? ""),
     enabled: !!exception?.invoice_id,
   });
+
+  // Segregation of duties, mirrored from data the page already has:
+  // the exception carries its invoice's uploader, and the audit list
+  // carries the last field editor. The server still enforces it — this
+  // only explains the block before a decision is attempted. Called
+  // unconditionally (above the loading/error returns) so the hook
+  // order stays stable across renders; it no-ops until the exception
+  // loads.
+  const sodBlock = useSodBlock(
+    user?.id,
+    exception?.invoice_id,
+    exception?.uploaded_by ?? invoice?.uploaded_by,
+  );
 
   const decide = useMutation({
     mutationFn: () => decideException(id, decision, reason, newIdempotencyKey()),
@@ -112,6 +126,10 @@ export default function ExceptionDetailPage() {
   const isTemplate = exception.explanation_source === "template";
   const limit = user ? activeMembership(user)?.approval_limit : undefined;
   const limitText = limit ? formatMoney(limit, "PKR") : "No approval authority";
+  const role = user ? activeMembership(user)?.role : undefined;
+  // The invoice currency arrives on the exception itself, so amounts
+  // stay PKR-consistent even before the invoice query resolves.
+  const currency = exception.invoice_currency ?? invoice?.currency;
 
   return (
     <div>
@@ -124,7 +142,7 @@ export default function ExceptionDetailPage() {
             {reasonLabel(exception.reason_code)} <StatusBadge status={exception.status} />
           </>
         }
-        subtitle={`${invoice?.invoice_number ?? exception.invoice_number ?? "—"} · ${invoice?.vendor?.name ?? "—"} · Variance ${formatMoney(exception.variance_amount, invoice?.currency)}`}
+        subtitle={`${invoice?.invoice_number ?? exception.invoice_number ?? "—"} · ${invoice?.vendor?.name ?? "—"} · Variance ${formatMoney(exception.variance_amount, currency)}`}
       />
       {isTemplate ? (
         <div className="banner" role="status">
@@ -151,7 +169,7 @@ export default function ExceptionDetailPage() {
               <tr>
                 <td>Variance</td>
                 <td className="amount">
-                  {formatMoney(exception.variance_amount, invoice?.currency)}
+                  {formatMoney(exception.variance_amount, currency)}
                 </td>
               </tr>
               <tr>
@@ -208,11 +226,33 @@ export default function ExceptionDetailPage() {
             This exception is already <strong>{exception.status}</strong>. Decisions are final;
             a new decision is not possible here.
           </p>
+        ) : !canDecide(role) ? (
+          <>
+            <div className="banner" role="status">
+              {role
+                ? `Your role (${roleLabel(role)}) cannot decide exceptions — an approver must decide this exception.`
+                : "Your account has no role in this tenant, so you cannot decide exceptions."}
+            </div>
+            <p className="muted">
+              Invoice total {formatMoney(invoice?.total, currency)} · Your approval
+              limit {limitText}.
+            </p>
+          </>
+        ) : sodBlock ? (
+          <>
+            <div className="banner" role="status">
+              {sodMessage(sodBlock)}
+            </div>
+            <p className="muted">
+              Invoice total {formatMoney(invoice?.total, currency)} · Your approval
+              limit {limitText}.
+            </p>
+          </>
         ) : confirming ? (
           <DecisionConfirm
             decision={decision}
             invoiceText={invoice?.invoice_number ?? exception.invoice_number ?? "—"}
-            amountText={formatMoney(invoice?.total, invoice?.currency)}
+            amountText={formatMoney(invoice?.total, currency)}
             limitText={limitText}
             reason={reason}
             pending={decide.isPending}
@@ -222,7 +262,7 @@ export default function ExceptionDetailPage() {
         ) : (
           <form onSubmit={handleSubmit}>
             <p className="muted">
-              Invoice total {formatMoney(invoice?.total, invoice?.currency)} · Your approval
+              Invoice total {formatMoney(invoice?.total, currency)} · Your approval
               limit {limitText}.
             </p>
             <div style={{ display: "flex", gap: 8, marginBottom: 12 }} role="group" aria-label="Decision">

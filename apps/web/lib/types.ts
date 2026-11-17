@@ -61,6 +61,9 @@ export interface Invoice {
    *  Null for seeded invoices (no file stored). Drives the
    *  "Download original" action on the detail page. */
   storage_path?: string | null;
+  /** Auth user id of the uploader (the API selects it on invoice
+   *  detail). Drives the segregation-of-duties UI. */
+  uploaded_by?: string | null;
   duplicate_of?: string | null;
   created_at?: string | null;
   updated_at?: string | null;
@@ -73,6 +76,12 @@ export interface ApiException {
   reason_code: string;
   severity: "low" | "medium" | "high";
   variance_amount?: string | null;
+  /** Currency of the invoice this exception belongs to (the API joins
+   *  it in). Drives PKR-consistent variance formatting. */
+  invoice_currency?: string | null;
+  /** Auth user id of the invoice uploader (the API joins it in on
+   *  getException). Drives the segregation-of-duties UI. */
+  uploaded_by?: string | null;
   evidence?: Record<string, unknown>;
   agent_explanation?: string | null;
   explanation_source?: string | null;

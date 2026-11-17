@@ -36,7 +36,7 @@ test('upload with no file chosen shows a hint', async ({ browser }) => {
   }
 });
 
-test('viewer cannot decide an exception (API refuses with 403)', async ({ browser }) => {
+test('viewer cannot decide an exception (UI explains the role block)', async ({ browser }) => {
   const { ctx, page } = await pageAs(browser, 'clerk');
   const viewer = await pageAs(browser, 'viewer');
   try {
@@ -45,17 +45,55 @@ test('viewer cannot decide an exception (API refuses with 403)', async ({ browse
     await openExceptionFromInvoice(page, 'TOTAL_MISMATCH');
     const exceptionUrl = page.url();
 
+    // A viewer cannot decide at all: the decision form is withheld
+    // with an explanation instead of failing after a submit.
     const viewerPage = viewer.page;
     await viewerPage.goto(exceptionUrl);
-    await viewerPage.getByRole('button', { name: 'Approve', exact: true }).click();
-    await viewerPage.getByLabel('Reason (required)').fill('viewer tries to approve');
-    await viewerPage.getByRole('button', { name: /review decision/i }).click();
-    await viewerPage.getByRole('button', { name: /confirm approval/i }).click();
-    await expect(viewerPage.locator('#exc-decision-error')).toBeVisible();
-    await expect(viewerPage.locator('#exc-decision-error')).toContainText(/cannot perform/);
+    await expect(viewerPage.getByText(/Your role \(Viewer\) cannot decide/)).toBeVisible();
+    await expect(viewerPage.getByRole('button', { name: /review decision/i })).toHaveCount(0);
   } finally {
     await ctx.close();
     await viewer.ctx.close();
+  }
+});
+
+test('approver who uploaded the invoice sees the segregation explanation', async ({
+  browser,
+}) => {
+  const { ctx, page } = await pageAs(browser, 'approver');
+  try {
+    await uploadInvoice(page, 'clean-12.pdf');
+    await forceTotalMismatch(page);
+    await openExceptionFromInvoice(page, 'TOTAL_MISMATCH');
+    await expect(page.getByText(/You uploaded this invoice/)).toBeVisible();
+    await expect(page.getByText(/another approver must decide/)).toBeVisible();
+    await expect(page.getByRole('button', { name: /review decision/i })).toHaveCount(0);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('approver who last edited the invoice sees the segregation explanation', async ({
+  browser,
+}) => {
+  const { ctx, page } = await pageAs(browser, 'clerk');
+  const approver = await pageAs(browser, 'approver');
+  try {
+    await uploadInvoice(page, 'clean-13.pdf');
+    // The approver corrects the total, becoming the last field editor.
+    const approverPage = approver.page;
+    const invoiceUrl = page.url();
+    await approverPage.goto(invoiceUrl);
+    await forceTotalMismatch(approverPage);
+    await openExceptionFromInvoice(approverPage, 'TOTAL_MISMATCH');
+    await expect(approverPage.getByText(/You last edited this invoice/)).toBeVisible();
+    await expect(approverPage.getByText(/another approver must decide/)).toBeVisible();
+    await expect(
+      approverPage.getByRole('button', { name: /review decision/i }),
+    ).toHaveCount(0);
+  } finally {
+    await ctx.close();
+    await approver.ctx.close();
   }
 });
 

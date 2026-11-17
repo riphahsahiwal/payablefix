@@ -96,7 +96,7 @@ export default function ApprovalsPage() {
                   )}
                 </td>
                 <td className="amount" style={{ textAlign: "right" }}>
-                  {formatMoney(exc.variance_amount)}
+                  {formatMoney(exc.variance_amount, exc.invoice_currency)}
                 </td>
                 <td>
                   <StatusBadge status={exc.status} />

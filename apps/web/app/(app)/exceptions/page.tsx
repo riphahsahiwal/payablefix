@@ -8,12 +8,14 @@ import {
   ApiError,
   decideException,
   formatMoney,
+  getException,
   listExceptions,
   newIdempotencyKey,
 } from "../../../lib/api";
 import { useAuth } from "../../../lib/auth";
-import { activeMembership } from "../../../lib/membership";
+import { activeMembership, roleLabel } from "../../../lib/membership";
 import { reasonLabel } from "../../../lib/reasons";
+import { canDecide, sodMessage, useSodBlock } from "../../../lib/sod";
 import { DecisionConfirm } from "../../../components/DecisionConfirm";
 import { EmptyState } from "../../../components/EmptyState";
 import { LoadingSkeleton } from "../../../components/LoadingSkeleton";
@@ -59,6 +61,21 @@ export default function ExceptionsPage() {
     );
   });
   const selectedExc = items[Math.max(0, Math.min(selected, items.length - 1))];
+
+  // The queue list does not carry the invoice uploader, so the selected
+  // exception's detail is fetched for the segregation-of-duties check
+  // (same query key as the detail page — the fetch is shared).
+  const { data: selectedDetail } = useQuery({
+    queryKey: ["exception", selectedExc?.id],
+    queryFn: () => getException(selectedExc?.id ?? ""),
+    enabled: !!selectedExc,
+  });
+  const role = user ? activeMembership(user)?.role : undefined;
+  const sodBlock = useSodBlock(
+    user?.id,
+    selectedExc?.invoice_id,
+    selectedDetail?.uploaded_by,
+  );
 
   useEffect(() => {
     setSelected(0);
@@ -246,7 +263,7 @@ export default function ExceptionsPage() {
                     )}
                   </td>
                   <td className="amount" style={{ textAlign: "right" }}>
-                    {formatMoney(exc.variance_amount)}
+                    {formatMoney(exc.variance_amount, exc.invoice_currency)}
                   </td>
                   <td>
                     <StatusBadge status={exc.status} />
@@ -257,11 +274,47 @@ export default function ExceptionsPage() {
           </table></div>
 
           {selectedExc ? (
-            confirming && decision ? (
+            !canDecide(role) ? (
+              <div
+                className="card"
+                aria-label="Decide selected exception"
+                style={{ marginTop: 16 }}
+              >
+                <h2>Decide: {reasonLabel(selectedExc.reason_code)}</h2>
+                <div className="banner" role="status">
+                  {role
+                    ? `Your role (${roleLabel(role)}) cannot decide exceptions — an approver must decide this exception.`
+                    : "Your account has no role in this tenant, so you cannot decide exceptions."}
+                </div>
+                <p className="muted">
+                  Invoice {selectedExc.invoice_number ?? "—"}
+                  {selectedExc.variance_amount
+                    ? ` · Variance ${formatMoney(selectedExc.variance_amount, selectedExc.invoice_currency)}`
+                    : ""}
+                </p>
+              </div>
+            ) : sodBlock ? (
+              <div
+                className="card"
+                aria-label="Decide selected exception"
+                style={{ marginTop: 16 }}
+              >
+                <h2>Decide: {reasonLabel(selectedExc.reason_code)}</h2>
+                <div className="banner" role="status">
+                  {sodMessage(sodBlock)}
+                </div>
+                <p className="muted">
+                  Invoice {selectedExc.invoice_number ?? "—"}
+                  {selectedExc.variance_amount
+                    ? ` · Variance ${formatMoney(selectedExc.variance_amount, selectedExc.invoice_currency)}`
+                    : ""}
+                </p>
+              </div>
+            ) : confirming && decision ? (
               <DecisionConfirm
                 decision={decision}
                 invoiceText={selectedExc.invoice_number ?? "—"}
-                amountText={`Variance ${formatMoney(selectedExc.variance_amount)}`}
+                amountText={`Variance ${formatMoney(selectedExc.variance_amount, selectedExc.invoice_currency)}`}
                 limitText={
                   user && activeMembership(user)?.approval_limit
                     ? formatMoney(activeMembership(user)?.approval_limit, "PKR")
@@ -283,7 +336,7 @@ export default function ExceptionsPage() {
               <p className="muted">
                 Invoice {selectedExc.invoice_number ?? "—"}
                 {selectedExc.variance_amount
-                  ? ` · Variance ${formatMoney(selectedExc.variance_amount)}`
+                  ? ` · Variance ${formatMoney(selectedExc.variance_amount, selectedExc.invoice_currency)}`
                   : ""}
               </p>
               <p>{selectedExc.agent_explanation ?? "No explanation recorded."}</p>

@@ -125,7 +125,7 @@ export default function InvoiceDetailPage() {
         : false,
   });
 
-  const { data: exceptionsData } = useQuery({
+  const { data: exceptionsData, isPending: exceptionsPending } = useQuery({
     queryKey: ["exceptions", "invoice", id],
     queryFn: () => listExceptions({ limit: 100 }),
     enabled: !!invoice,
@@ -446,7 +446,9 @@ export default function InvoiceDetailPage() {
 
       <section className="card" aria-label="Exceptions for this invoice">
         <h2>Exceptions</h2>
-        {exceptions.length === 0 ? (
+        {exceptionsPending ? (
+          <LoadingSkeleton />
+        ) : exceptions.length === 0 ? (
           <EmptyState message="No exceptions on this invoice." />
         ) : (
           <div className="table-wrap"><table>

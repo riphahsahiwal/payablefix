@@ -86,9 +86,14 @@ export async function openExceptionFromInvoice(page: Page, reason: string) {
   // check and the click, swallowing it (audit.spec failed this way
   // once — the click landed, the URL never changed, no error). Each
   // attempt re-resolves the link, so a replaced node is re-found.
+  // The click itself gets a short timeout: on a slow run the link can
+  // stay unstable for 30 s (invoice polling + match re-run after a
+  // correction), and one unbounded click would eat the whole test
+  // budget before the retry loop ever runs (audit.spec, full suite
+  // 2026-11-17). A failed click falls through to the next attempt.
   for (let attempt = 0; attempt < 3; attempt++) {
-    await link.click();
     try {
+      await link.click({ timeout: 5000 });
       await page.waitForURL(/\/exceptions\/[0-9a-f-]+/, { timeout: 5000 });
       return;
     } catch {

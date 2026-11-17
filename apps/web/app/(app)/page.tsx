@@ -91,9 +91,15 @@ export default function DashboardPage() {
 
       <section className="card" aria-label="Needs your attention">
         <h2>
-          {role === "approver" ? "Needs your decision" : "Needs your attention"}
+          {role === "approver" ? "Needs a decision" : "Needs your attention"}
           {openCount > 0 ? ` (${openCount} open)` : ""}
         </h2>
+        {role === "approver" ? (
+          <p className="muted">
+            Segregation of duties: exceptions on invoices you uploaded or last edited
+            need another approver — they are not yours to decide.
+          </p>
+        ) : null}
         {attention.isPending ? (
           <LoadingSkeleton />
         ) : attention.isError ? (
@@ -136,7 +142,7 @@ export default function DashboardPage() {
                       <SeverityBadge severity={exception.severity} />
                     </td>
                     <td className="amount" style={{ textAlign: "right" }}>
-                      {formatMoney(exception.variance_amount ?? null)}
+                      {formatMoney(exception.variance_amount, exception.invoice_currency)}
                     </td>
                   </tr>
                 ))}

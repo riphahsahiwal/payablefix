@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DEMO_USER, installFetchMock, navMocks, renderPage } from "./helpers";
+import { DEMO_USER, APPROVER_USER, installFetchMock, navMocks, renderPage } from "./helpers";
 import DashboardPage from "../app/(app)/page";
 
 describe("Dashboard page", () => {
@@ -62,6 +62,77 @@ describe("Dashboard page", () => {
       expect(screen.getAllByText("Tax mismatch").length).toBeGreaterThan(0);
       expect(screen.getByText(/150,000.00/)).toBeDefined();
       expect(screen.getByText("INV-2026-209")).toBeDefined();
+    });
+  });
+
+  it("tells an approver the queue needs a decision, with PKR variances", async () => {
+    const fetchMock = installFetchMock();
+    fetchMock.routes.push({
+      match: (url) => url.includes("/metrics/summary"),
+      response: {
+        total_invoices: 2,
+        open_exceptions: 1,
+        exception_rate: 0.5,
+        counts_by_status: { exception: 1, matched: 1 },
+        open_by_reason: { PRICE_ABOVE_CONTRACT: 1 },
+        flagged_savings: "10852.8000",
+      },
+    });
+    fetchMock.routes.push({
+      match: (url) => url.includes("/exceptions?"),
+      response: {
+        items: [
+          {
+            id: "exc-1",
+            invoice_number: "INV-2026-209",
+            reason_code: "PRICE_ABOVE_CONTRACT",
+            severity: "high",
+            variance_amount: "10852.8000",
+            invoice_currency: "PKR",
+            status: "open",
+          },
+        ],
+        next_cursor: null,
+      },
+    });
+
+    renderPage(<DashboardPage />, { user: APPROVER_USER });
+
+    await waitFor(() => {
+      // The heading must not present every open exception as the
+      // viewer's own decision: segregation of duties blocks some.
+      expect(screen.getByText(/Needs a decision \(1 open\)/)).toBeDefined();
+      expect(screen.queryByText(/Needs your decision/)).toBeNull();
+      expect(screen.getByText(/Segregation of duties/)).toBeDefined();
+      // The variance appears in the queue row (and the same figure is
+      // the flagged-savings metric in this mock, so match either).
+      expect(screen.getAllByText(/PKR 10,852.80/).length).toBeGreaterThan(0);
+    });
+  });
+
+  it("shows a clerk the attention queue without the decision wording", async () => {
+    const fetchMock = installFetchMock();
+    fetchMock.routes.push({
+      match: (url) => url.includes("/metrics/summary"),
+      response: {
+        total_invoices: 1,
+        open_exceptions: 1,
+        exception_rate: 1,
+        counts_by_status: { exception: 1 },
+        open_by_reason: { TAX_MISMATCH: 1 },
+        flagged_savings: "0",
+      },
+    });
+    fetchMock.routes.push({
+      match: (url) => url.includes("/exceptions?"),
+      response: { items: [], next_cursor: null },
+    });
+
+    renderPage(<DashboardPage />, { user: DEMO_USER });
+
+    await waitFor(() => {
+      expect(screen.getByText(/Needs your attention \(1 open\)/)).toBeDefined();
+      expect(screen.queryByText(/Segregation of duties/)).toBeNull();
     });
   });
 

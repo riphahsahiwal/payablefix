@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { installFetchMock, navMocks, renderPage } from "./helpers";
+import { installFetchMock, APPROVER_USER, navMocks, renderPage } from "./helpers";
 import ExceptionDetailPage from "../app/(app)/exceptions/[id]/page";
 
 const EXCEPTION = {
@@ -86,7 +86,9 @@ describe("Exception detail page", () => {
       status: 403,
     });
 
-    renderPage(<ExceptionDetailPage />);
+    // An approver who neither uploaded nor edited: the form stays
+    // usable and the server's 403 is translated into plain language.
+    renderPage(<ExceptionDetailPage />, { user: APPROVER_USER });
     await waitFor(() => {
       expect(screen.getByText(/Unit price 12,500/)).toBeDefined();
     });
@@ -110,5 +112,80 @@ describe("Exception detail page", () => {
     await waitFor(() => {
       expect(screen.getByText(/you uploaded or edited the invoice/i)).toBeDefined();
     });
+  });
+
+  it("explains upfront when the approver uploaded the invoice", async () => {
+    const fetchMock = installFetchMock();
+    fetchMock.routes.push({
+      match: (url) => url.includes("/exceptions/exc-1"),
+      response: { ...EXCEPTION, uploaded_by: "user-approver" },
+    });
+    fetchMock.routes.push({
+      match: (url) => url.includes("/invoices/inv-1"),
+      response: { ...INVOICE, uploaded_by: "user-approver" },
+    });
+
+    renderPage(<ExceptionDetailPage />, { user: APPROVER_USER });
+
+    await waitFor(() => {
+      expect(screen.getByText(/You uploaded this invoice/)).toBeDefined();
+      expect(screen.getByText(/another approver must decide/)).toBeDefined();
+    });
+    expect(screen.queryByRole("button", { name: /Review decision/i })).toBeNull();
+    expect(fetchMock.calls.filter((c) => c.url.includes("/decision"))).toHaveLength(0);
+  });
+
+  it("explains upfront when the approver last edited the invoice", async () => {
+    const fetchMock = installFetchMock();
+    fetchMock.routes.push({
+      match: (url) => url.includes("/exceptions/exc-1"),
+      response: { ...EXCEPTION, uploaded_by: "user-clerk" },
+    });
+    fetchMock.routes.push({
+      match: (url) => url.includes("/invoices/inv-1"),
+      response: { ...INVOICE, uploaded_by: "user-clerk" },
+    });
+    fetchMock.routes.push({
+      match: (url) => url.includes("/audit"),
+      response: {
+        items: [
+          {
+            id: 9,
+            event_type: "invoice_fields_updated",
+            actor_id: "user-approver",
+            entity_type: "invoice",
+            entity_id: "inv-1",
+          },
+        ],
+        next_cursor: null,
+      },
+    });
+
+    renderPage(<ExceptionDetailPage />, { user: APPROVER_USER });
+
+    await waitFor(() => {
+      expect(screen.getByText(/You last edited this invoice/)).toBeDefined();
+      expect(screen.getByText(/another approver must decide/)).toBeDefined();
+    });
+    expect(screen.queryByRole("button", { name: /Review decision/i })).toBeNull();
+  });
+
+  it("tells a clerk their role cannot decide", async () => {
+    const fetchMock = installFetchMock();
+    fetchMock.routes.push({
+      match: (url) => url.includes("/exceptions/exc-1"),
+      response: EXCEPTION,
+    });
+    fetchMock.routes.push({
+      match: (url) => url.includes("/invoices/inv-1"),
+      response: INVOICE,
+    });
+
+    renderPage(<ExceptionDetailPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Your role \(AP Clerk\) cannot decide/)).toBeDefined();
+    });
+    expect(screen.queryByRole("button", { name: /Review decision/i })).toBeNull();
   });
 });

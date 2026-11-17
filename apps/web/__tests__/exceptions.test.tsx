@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { installFetchMock, navMocks, renderPage } from "./helpers";
+import { installFetchMock, APPROVER_USER, navMocks, renderPage } from "./helpers";
 import ExceptionsPage from "../app/(app)/exceptions/page";
 
 const EXCEPTIONS = {
@@ -12,6 +12,7 @@ const EXCEPTIONS = {
       reason_code: "PRICE_ABOVE_CONTRACT",
       severity: "high",
       variance_amount: "150000.0000",
+      invoice_currency: "PKR",
       agent_explanation: "Unit price 12,500 exceeds contract price 11,000 (+13.6%).",
       status: "open",
     },
@@ -21,6 +22,7 @@ const EXCEPTIONS = {
       reason_code: "TAX_MISMATCH",
       severity: "medium",
       variance_amount: "5000.0000",
+      invoice_currency: "PKR",
       agent_explanation: "Tax total does not match the recomputed tax.",
       status: "open",
     },
@@ -47,7 +49,8 @@ describe("Exceptions queue page", () => {
     await waitFor(() => {
       expect(screen.getAllByText("Price above contract").length).toBeGreaterThan(0);
       expect(screen.getAllByText("Tax mismatch").length).toBeGreaterThan(0);
-      expect(screen.getAllByText(/150,000.00/).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/PKR 150,000.00/).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/PKR 5,000.00/).length).toBeGreaterThan(0);
     });
   });
 
@@ -58,7 +61,7 @@ describe("Exceptions queue page", () => {
       response: EXCEPTIONS,
     });
 
-    renderPage(<ExceptionsPage />);
+    renderPage(<ExceptionsPage />, { user: APPROVER_USER });
     // Wait for the rows to load (variance only renders with data) before
     // pressing J, otherwise the selection clamps against an empty list.
     await waitFor(() => {
@@ -84,6 +87,12 @@ describe("Exceptions queue page", () => {
 
   it("submits a decision with an idempotency key", async () => {
     const fetchMock = installFetchMock();
+    // The selected exception's detail (uploader: the clerk, so the
+    // approver is not blocked) must match before the list route.
+    fetchMock.routes.push({
+      match: (url) => url.includes("/exceptions/exc-1"),
+      response: { ...EXCEPTIONS.items[0], uploaded_by: "user-clerk" },
+    });
     fetchMock.routes.push({
       match: (url) => url.includes("/exceptions") && !url.includes("/decision"),
       response: EXCEPTIONS,
@@ -93,7 +102,7 @@ describe("Exceptions queue page", () => {
       response: { exception_id: "exc-1", status: "approved", audit_event_id: 42 },
     });
 
-    renderPage(<ExceptionsPage />);
+    renderPage(<ExceptionsPage />, { user: APPROVER_USER });
     await waitFor(() => {
       expect(screen.getByText(/Decide: Price above contract/)).toBeDefined();
     });
@@ -117,5 +126,26 @@ describe("Exceptions queue page", () => {
       const headers = call?.init?.headers as Headers | undefined;
       expect(headers?.get("Idempotency-Key")).toBeTruthy();
     });
+  });
+
+  it("explains upfront when the approver uploaded the selected invoice", async () => {
+    const fetchMock = installFetchMock();
+    fetchMock.routes.push({
+      match: (url) => url.includes("/exceptions/exc-1"),
+      response: { ...EXCEPTIONS.items[0], uploaded_by: "user-approver" },
+    });
+    fetchMock.routes.push({
+      match: (url) => url.includes("/exceptions") && !url.includes("/decision"),
+      response: EXCEPTIONS,
+    });
+
+    renderPage(<ExceptionsPage />, { user: APPROVER_USER });
+
+    await waitFor(() => {
+      expect(screen.getByText(/You uploaded this invoice/)).toBeDefined();
+      expect(screen.getByText(/another approver must decide/)).toBeDefined();
+    });
+    expect(screen.queryByRole("button", { name: /Review decision/i })).toBeNull();
+    expect(fetchMock.calls.filter((c) => c.url.includes("/decision"))).toHaveLength(0);
   });
 });

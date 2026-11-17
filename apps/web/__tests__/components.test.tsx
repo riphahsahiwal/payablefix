@@ -179,7 +179,7 @@ describe("Shell role display", () => {
     renderShell(APPROVER);
     expect(screen.getByText("Role: Approver")).toBeDefined();
     expect(screen.getByText(/Approval limit:/)).toBeDefined();
-    expect(screen.getByText("500000.0000")).toBeDefined();
+    expect(screen.getByText("PKR 500,000.00")).toBeDefined();
   });
 
   it("shows no role when the user has no memberships", () => {

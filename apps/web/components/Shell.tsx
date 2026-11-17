@@ -17,6 +17,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { useAuth } from "../lib/auth";
+import { formatMoney } from "../lib/api";
 import { activeMembership, roleLabel } from "../lib/membership";
 import { LoadingSkeleton } from "./LoadingSkeleton";
 
@@ -122,7 +123,10 @@ export function Shell({ children }: { children: ReactNode }) {
             {membership?.approval_limit ? (
               <div>
                 <small className="muted">
-                  Approval limit: <span className="amount">{String(membership.approval_limit)}</span>
+                  Approval limit:{" "}
+                  <span className="amount">
+                    {formatMoney(membership.approval_limit, "PKR")}
+                  </span>
                 </small>
               </div>
             ) : null}

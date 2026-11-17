@@ -23,15 +23,11 @@ test('upload -> exception -> evidence -> approve -> ERP post', async ({ browser 
     await expect(page.getByText(/Proposed action/)).toBeVisible();
     const exceptionUrl = page.url();
 
-    // Clerk (uploader) must not be able to decide: expect a 403 error.
-    // (The page also contains Next.js's route-announcer alert, so scope
-    // to the decision form's own error element.)
-    await page.getByRole('button', { name: 'Approve', exact: true }).click();
-    await page.getByLabel('Reason (required)').fill('self approve attempt');
-    await page.getByRole('button', { name: /review decision/i }).click();
-    await page.getByRole('button', { name: /confirm approval/i }).click();
-    await expect(page.locator('#exc-decision-error')).toBeVisible();
-    await expect(page.locator('#exc-decision-error')).toContainText(/cannot perform/);
+    // Clerk (uploader, and not an approver) must not be able to decide:
+    // the UI explains the role block instead of offering the form.
+    // (The server's 403 for non-approvers is covered by the API suite.)
+    await expect(page.getByText(/Your role \(AP Clerk\) cannot decide/)).toBeVisible();
+    await expect(page.getByRole('button', { name: /review decision/i })).toHaveCount(0);
 
     // Approver: approve.
     const approverPage = approver.page;
