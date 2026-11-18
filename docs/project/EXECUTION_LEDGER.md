@@ -742,6 +742,36 @@ names a commit, a test run, or a preserved log.
   checkout's `node_modules` (local 1.65.1); the same symlink
   trick as the other worktrees.
 
+## Environment incident #4 (2026-11-19 ~03:19 PKT) — runtime restart; RECOVERED 03:31 PKT
+
+- A runtime restart killed the candidate API suite mid-run
+  (log `api-candidate-run1.log` ends at ~23% with no summary;
+  the partial result is invalid and the suite was re-run
+  from scratch) and wiped the apt PostgreSQL binaries for
+  the fourth time. The `postgres` user survived (uid 103 /
+  gid 1000); no system-cluster shadow this time
+  (`/var/lib/postgresql/16/main/PG_VERSION` absent).
+- Recovery script `_bootstrap-logs/tmp/recover-2026-11-19.sh`
+  (log `recover-2026-11-19.log`): waited for the runtime's
+  own apt replay (PID 782) to clear, installed
+  postgresql-16 + client + pgvector, `chmod 711
+  /home/hatch`, `db-start.sh` (exit 0), dropped/recreated
+  `ap_invoice_test` and re-applied migrations (up to date,
+  exit 0). **Correction:** the script's step-6 readiness
+  check silently failed — `scripts/check_test_env.py`
+  exists only on the `fix/config-root-env-path` branch, not
+  on the main checkout's `security/f1-f3-fixes` branch, so
+  both calls printed "can't open file" and the script (no
+  `set -e`) carried on. Readiness was verified separately
+  from the config-root worktree afterwards: both DBs READY
+  as `ap_invoice_app`. **Future recoveries must run the
+  readiness check from a worktree that has the script, or
+  the check must land on main first; a silent skip is not
+  a pass.**
+- The candidate API suite re-run (run 2, log
+  `api-candidate-run2.log`) was launched after the verified
+  recovery.
+
 ## Phase 3 — local smoke re-run (2026-11-19 ~02:40 PKT, IN PROGRESS)
 
 - CI run 4 already green. Local re-run on `fix/ci-coverage`
