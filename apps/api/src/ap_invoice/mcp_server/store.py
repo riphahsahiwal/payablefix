@@ -237,6 +237,11 @@ def _audit_tool_call(
     """
     payload = {"actor": "mcp", "tool": tool, "input": _jsonable(input_ids)}
     with conn.cursor() as cur:
+        # Serialise chain appends per tenant, exactly like
+        # services.audit_log.write_audit: without this lock, two
+        # concurrent tool calls read the same prev_hash and both
+        # insert under it, forking the chain verify_chain checks.
+        cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (str(tenant_id),))
         cur.execute(
             "SELECT hash FROM public.audit_events WHERE tenant_id = %s ORDER BY id DESC LIMIT 1",
             (str(tenant_id),),
