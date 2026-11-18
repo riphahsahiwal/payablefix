@@ -250,8 +250,9 @@ without a paid monitor. Do not tell a pilot user — or a future customer
 ## 3. Scheduled check (enabled 2026-11-18)
 
 A GitHub Actions workflow at `.github/workflows/monitoring.yml`,
-enabled by founder approval on 2026-11-18 (PR #2, merge commit to be
-recorded in `PLAN.md`). The earlier draft lived at
+enabled by founder approval on 2026-11-18 (PR #2, merge commit
+`bba191c`, first manual run `44229618098` PASS; full record in
+`PLAN.md`). The earlier draft lived at
 `docs/operations/proposed-monitoring-workflow.yml`; it was moved,
 not copied, so there is only one copy.
 
@@ -352,9 +353,15 @@ application, the demo, or any billing — it only stops the probes.
 These are dashboard settings, not code. Confirm each is on; the agent
 cannot confirm them from here.
 
-- **GitHub:** email notifications for failed workflow runs on the
-  `payablefix` repo (Settings → Notifications, and personal
-  notification settings for Actions failures).
+- **GitHub (verified 2026-11-18):** email notifications for failed
+  workflow runs are on — Settings → Notifications, System →
+  Actions: "Notify me: on GitHub, Email. (Failed workflows only)",
+  notification email abdullahmughal1749@gmail.com. Scheduled-run
+  failure mail goes to the workflow's creator (riphahsahiwal — the
+  account that merged it), not to every watcher; the repo's watch
+  state ("Participating" only) does not block it. GitHub disables
+  scheduled workflows after 60 days without repository activity;
+  any push re-enables the schedule.
 - **Netlify:** deploy notifications for the `payablefix` site
   (Site settings → Notifications) — success and failure.
 - **Render:** deploy and service notifications for the `payablefix`
