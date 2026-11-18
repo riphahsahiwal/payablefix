@@ -606,6 +606,61 @@ names a commit, a test run, or a preserved log.
   same two already fixed on PR #4 and deliberately not duplicated
   into this branch. Nothing new broke.
 
+## Cluster incident #2 — RESOLVED (2026-11-19 ~01:35 PKT)
+
+- The second VM replacement's apt replay finished on its own
+  (~15 min, no competing apt started). `pg_ctl` back in
+  `/usr/lib/postgresql/16/bin`; the `postgres` OS user survived
+  this time (uid 103 / gid 1000). No system cluster shadowed
+  5432 this time (`/var/lib/postgresql/16/main/PG_VERSION`
+  absent). `chmod 711 /home/hatch` + `bash scripts/db-start.sh`
+  → project cluster (PID 10511) owns 5432, migrations up to
+  date. `scripts/check_test_env.py` READY for both
+  `ap_invoice_test` and `ap_invoice_dev` (as `ap_invoice_app`).
+  Data intact: dev holds 35 invoices / 136 audit events /
+  2 tenants. PactScope (5433) and p0-test-db (55432) untouched.
+
+## Phase 3 — CI run 4 GREEN (2026-11-19 ~01:25 PKT)
+
+- **CI run 44390399428: success, all 5 jobs pass.** The smoke
+  job passes on its own PR for the first time: approve/reject
+  **4 passed (1.5m)**, login (no saved session) **5 passed
+  (37.3s)**. M-3 is satisfied in CI. PR #13 body updated
+  through run 4. Local smoke re-run still owed (the cluster
+  was down at commit time; now recovered — run after the
+  config-root suite finishes, to avoid CPU contention).
+
+## Phase 1b — config-root CI failures + fixes (2026-11-19 ~01:30 PKT)
+
+- CI run 44390552463 (on `e612988`) failed the API job on
+  ruff format/check (5 errors) → fixed in `b8d5314` (5 files
+  only; 22 pre-existing-drift files reverted, not committed).
+- CI run 44391803268 (on `b8d5314`) failed the API job:
+  **3 failed, 257 passed, 3 skipped** — all three failures
+  were tests asserting local-only environment facts, not
+  implementation bugs: `test_test_cluster_is_the_project_cluster`
+  asserted the data directory ends with the project `.pgdata`
+  (CI's is `/var/lib/postgresql/data`); the two storage tests
+  delenv'd `DATABASE_URL`, so the new startup guard fired first
+  in CI (no `.env` there) and masked the asserted error. Fixed
+  in `36dbe0d`: cluster test skipped when `CI` is set (with
+  `bool()` — pytest evals a string skipif condition as code,
+  and `"true"` is not valid Python); both storage tests pass an
+  explicit test database URL so the guard is satisfied. Verified
+  locally: targeted 47 passed; CI simulation (`CI=true`) 3
+  passed / 1 skipped. CI re-run pending on `36dbe0d`.
+- The readiness check is now CI-aware (`5227cf1`): in CI it
+  reduces to the superuser connection + target DB existence,
+  and `--db` defaults from `DATABASE_URL` when set. Documented
+  in `TEST_ENVIRONMENT.md`, including that CI E2E (like local
+  E2E before the `_ROOT` fix) runs as the superuser via the
+  job's `DATABASE_URL` and is a functional check, not an RLS
+  check.
+- Full API suite re-run on `fix/config-root-env-path` @
+  `36dbe0d` launched ~01:38 PKT (detached, log
+  `_bootstrap-logs/tmp/api-config-root-rerun.log`). App-role
+  E2E re-run still owed after it.
+
 ## Not started
 
 - Final founder message. (All phases 0–12 are complete or in the

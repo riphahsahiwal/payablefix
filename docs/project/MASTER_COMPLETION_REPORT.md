@@ -1434,9 +1434,9 @@ the per-phase detail.
 | `docs/ops-review` | `ef5502e` | Monitoring review + 9 doc fixes | not run on a PR yet | **#10 (draft)** |
 | `docs/erp-design` | `00320e3` | Integration design + contract test plan | not run on a PR yet | **#11 (draft)** |
 | `fix/exception-total-flash` | `33cb7c6` | B1 fix + regression test | not run on a PR yet | **#12 (draft)** |
-| `fix/ci-coverage` | `8b9af84` | Coverage baseline doc + pip-audit + E2E smoke jobs + coverage dep + login rate-limit split (run-3 fix) | **run 4 (44390399428) in progress** — runs 1–3 failed on the smoke job, each on a distinct root cause, all fixed | **#13 (draft)** — body updated through run 2; run 3 + fix not yet added |
-| `fix/config-root-env-path` | `e612988` | `_ROOT` fix + startup guard + role tests + readiness check + TEST_ENVIRONMENT.md | run 44390552463 in progress; full local suite + app-role E2E re-run still owed | **#16 (draft)** |
-| `docs/master-completion-report` | `7d40cfa` | This report + `EXECUTION_LEDGER.md` | green (44365247106, 44365280025) | **#14 (draft)** — later commits not yet reflected in the body |
+| `fix/ci-coverage` | `8b9af84` | Coverage baseline doc + pip-audit + E2E smoke jobs + coverage dep + login rate-limit split (run-3 fix) | **run 4 (44390399428) GREEN** — approve/reject 4/4, login 5/5; runs 1–3 failed on the smoke job, each on a distinct root cause, all fixed | **#13 (draft)** — body updated through run 4 |
+| `fix/config-root-env-path` | `36dbe0d` | `_ROOT` fix + startup guard + role tests + readiness check + TEST_ENVIRONMENT.md | CI run 44390552463 failed on ruff → fixed `b8d5314`; run 44391803268 failed the API job 3/257 (CI-only test failures: cluster test asserted the local data dir; two storage tests hit the new startup guard first) → fixed `36dbe0d`, re-run pending; full local suite re-run launched ~01:38 PKT; app-role E2E re-run still owed | **#16 (draft)** |
+| `docs/master-completion-report` | `14f6de5` | This report + `EXECUTION_LEDGER.md` | green (44365247106, 44365280025) | **#14 (draft)** — body updated through the 2026-11-19 ~01:3x status note |
 | `docs/validation-kit` | `2f87084` | Accepted validation kit (pre-existing) | n/a (docs) | none — stays unmerged |
 | `docs/operations-plan` | `8d5b83d` | Operations plan (pre-existing) | n/a (docs) | none |
 | `chore/session-expiry-test` | `7d046d2` | 5 session-expiry regression tests (pre-existing) | local only | none — merge into the next justified release, merge commit not squash |
@@ -1502,7 +1502,7 @@ to test a release.
 4. `security/f2-headers` + `fix/exception-total-flash` —
    independent web changes; can go with or after (3).
 5. `fix/ci-coverage` — CI-only; merge whenever, but its smoke
-   job should be green on its own PR first (run 4 in progress).
+   job should be green on its own PR first (run 4 GREEN, 44390399428).
 6. Docs branches (`docs/overhaul`, `docs/backup-readiness`,
    `docs/ops-review`, `docs/erp-design`,
    `docs/commercial-readiness`, this report) — merge with
@@ -1546,8 +1546,8 @@ trail.
 | 4 | OCR & extraction | 8 | 82 | Recall 1.0 local (§11); hosted disabled; PO recall 0.5; PaddleOCR unmeasured |
 | 5 | ERP & posting | 8 | 75 | Mock contract tested 11/11 (§12); no real provider, no retries/timeouts |
 | 6 | Database, RLS & audit | 10 | 88* | FORCE RLS, chain + lock (§7, §13); bucket `public` unverified |
-| 7 | Testing & verification | 10 | 80* | Coverage 89% / 80.7% (§14); smoke job unvalidated in CI; E2E gaps noted |
-| 8 | CI & DevOps | 5 | 78 | pip-audit + smoke jobs (§15); smoke run 4 in progress; format drift unaddressed |
+| 7 | Testing & verification | 10 | 80* | Coverage 89% / 80.7% (§14); smoke job green in CI (run 4); local smoke re-run owed; E2E gaps noted |
+| 8 | CI & DevOps | 5 | 78 | pip-audit + smoke jobs (§15); smoke job green in CI (run 4); format drift unaddressed |
 | 9 | Backup & recovery | 10 | 25 | Spec + checks + gaps written (§16); nothing implemented; RPO/RTO undecided |
 | 10 | Operations & monitoring | 5 | 70 | Workflow live but scheduler late (§9/§22); Netlify/Render/Supabase alerting unconfirmed |
 | 11 | Documentation & dev readiness | 4 | 85 | Overhaul done (§17); PRD/DESIGN/RULES/PROGRESS still stale |

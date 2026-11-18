@@ -19,7 +19,7 @@ hosted action; none can be cleared by the agent alone.
 |---|---|---|
 | M-1 Reliability branch E2E | Full 39-test E2E run on `fix/matching-reliability` passes | Agent (local) |
 | M-2 `SUPPORTED_CURRENCY` unification | Merge-time cleanup when the reliability branch merges onto PR #4's code | Agent (at merge) |
-| M-3 CI smoke-job validation | Draft PR for `fix/ci-coverage` created; CI runs the smoke job green | CI (founder creates/approves the PR) |
+| M-3 CI smoke-job validation | **Satisfied in CI** — run 4 (44390399428) GREEN: approve/reject 4/4, login 5/5. Local smoke re-run still owed (cluster was down) | CI (done); local re-run agent |
 | M-4 B1 E2E verification | E2E-level check of the total-flash fix | Agent (local) |
 | M-5 Merge approvals | Founder approves each branch merge (PR #4 first, then reliability, F2, B1, CI, docs) | Founder |
 
