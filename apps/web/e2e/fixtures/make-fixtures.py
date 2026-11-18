@@ -32,16 +32,21 @@ def _database_url() -> str:
     """
     env = REPO / ".env"
     admin = database = None
-    for line in env.read_text().splitlines():
-        if line.startswith("ADMIN_DATABASE_URL="):
-            admin = line.split("=", 1)[1].strip()
-        elif line.startswith("DATABASE_URL="):
-            database = line.split("=", 1)[1].strip()
+    # Environment first (CI sets DATABASE_URL on the job; there is no
+    # .env file on the runner), then the root .env file (local dev).
+    admin = os.environ.get("ADMIN_DATABASE_URL")
+    database = os.environ.get("DATABASE_URL")
+    if env.exists():
+        for line in env.read_text().splitlines():
+            if line.startswith("ADMIN_DATABASE_URL="):
+                admin = admin or line.split("=", 1)[1].strip()
+            elif line.startswith("DATABASE_URL="):
+                database = database or line.split("=", 1)[1].strip()
     if admin:
         return admin
     if database:
         return database
-    raise RuntimeError("DATABASE_URL not found in root .env")
+    raise RuntimeError("DATABASE_URL not found in the environment or root .env")
 
 
 def main() -> int:
