@@ -7,6 +7,8 @@ privileges, and the cluster on port 5432 is this project's cluster
 (not a system cluster left behind by a VM replacement).
 """
 
+import os
+
 import psycopg
 import pytest
 from psycopg import errors as pg_errors
@@ -50,6 +52,10 @@ def test_app_role_cannot_create_database():
             cur.execute('CREATE DATABASE "ap_invoice_must_not_exist"')
 
 
+@pytest.mark.skipif(
+    bool(os.environ.get("CI")),
+    reason="CI runs against a Postgres service container, not the project cluster",
+)
 def test_test_cluster_is_the_project_cluster():
     """Port 5432 must be owned by this project's cluster. After a VM
     replacement the system cluster can take the port instead, and

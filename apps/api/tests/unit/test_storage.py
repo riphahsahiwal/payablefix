@@ -202,12 +202,19 @@ def test_delete_missing_object_400_with_404_body_tolerated(monkeypatch):
 def test_local_backend_is_the_default(tmp_path, monkeypatch):
     """Dev/E2E behaviour is unchanged: local disk, no key needed.
     Isolated from the ambient .env (which sets STORAGE_BUCKET and
-    the Supabase keys) so the asserted defaults are the code's own."""
+    the Supabase keys) so the asserted defaults are the code's own.
+    The explicit database_url also satisfies the startup guard,
+    which refuses a silent superuser default when no .env and no
+    DATABASE_URL env var exist (CI has neither)."""
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("APP_ENV", raising=False)
     empty = tmp_path / "empty.env"
     empty.write_text("")
-    settings = Settings(_env_file=empty, app_env="dev")
+    settings = Settings(
+        _env_file=empty,
+        app_env="dev",
+        database_url="postgresql://postgres:postgres@127.0.0.1:5432/ap_invoice_test",
+    )
     assert settings.storage_backend == "local"
     assert settings.storage_bucket == "invoice-originals"
 
@@ -226,6 +233,11 @@ def test_supabase_backend_requires_service_role_key(tmp_path, monkeypatch):
         Settings(
             _env_file=empty,
             app_env="dev",
+            # Explicit, so the startup guard (which refuses a silent
+            # superuser default when no .env and no DATABASE_URL env
+            # var exist — CI has neither) does not fire first and
+            # mask the service-role error this test asserts on.
+            database_url="postgresql://postgres:postgres@127.0.0.1:5432/ap_invoice_test",
             storage_backend="supabase",
             supabase_url="https://test-ref.supabase.co",
         )
