@@ -215,11 +215,11 @@ Purpose: Postgres, Auth, Storage. The API talks to Postgres directly via psycopg
 
 ### 14.3 OCR (RapidOCR / Tesseract / text layer)
 
-Purpose: text from scanned PDFs and images. Env: `OCR_ENGINE` (`rapidocr` default locally, `tesseract`, `paddleocr`, `text_layer`). Code: `extraction/ocr.py`. The PaddleOCR *runtime* (PaddlePaddle) is broken on this VM; the working local engine is RapidOCR (`rapidocr-onnxruntime`, the same PP-OCR models via ONNX Runtime). OCR runs synchronously in the upload request (seconds per page). Failure: extraction fails and the invoice goes to manual entry. Benchmarks: see [TESTING.md](TESTING.md) §7 — overbilling recall 0.5833 on the realistic set vs the ≥ 0.95 gate; OCR is not production-ready.
+Purpose: text from scanned PDFs and images. Env: `OCR_ENGINE` (`rapidocr` default locally, `tesseract`, `paddleocr`, `text_layer`). Code: `extraction/ocr.py`. The PaddleOCR *runtime* (PaddlePaddle) is broken on this VM; the working local engine is RapidOCR (`rapidocr-onnxruntime`, the same PP-OCR models via ONNX Runtime). OCR runs synchronously in the upload request (seconds per page). Failure: extraction fails and the invoice goes to manual entry. Benchmarks: see [TESTING.md](TESTING.md) §7 — overbilling recall 1.0 on the realistic set with RapidOCR (2026-11-18, Phase 4; the reproduced baseline was 0.5833) vs the ≥ 0.95 gate; OCR stays disabled on hosted (RapidOCR runs ~1.3 GB in-process vs the 512 MB Render free tier).
 
 ### 14.4 ERP adapter (mock only)
 
-Interface: `ErpAdapter.post_draft(invoice, idempotency_key)`, `get_po()`, `get_grn()`. The mock stores to `erp_postings` with deterministic `MOCK-<hash>` draft ids and idempotency on `(tenant_id, idempotency_key)`. There is no ERPNext adapter and no v2 work. A real ERP integration needs a customer, a target system, and founder approval — see ADR-004. Failure: retry queue; idempotency prevents duplicates.
+Interface: `ErpAdapter.post_draft(invoice, idempotency_key)` only — there are no `get_po()` / `get_grn()` adapter methods (POs and GRNs are read from the local database by the matching code). The mock stores to `erp_postings` with deterministic `MOCK-<hash>` draft ids and idempotency on `(tenant_id, idempotency_key)`. There is no ERPNext adapter and no v2 work. A real ERP integration needs a customer, a target system, and founder approval — see ADR-004. Failure: there is no retry queue and no circuit breaker in the code; idempotency prevents duplicates on retry. See `docs/erp/INTEGRATION_DESIGN.md`.
 
 ### 14.5 Observability
 
