@@ -380,10 +380,17 @@ names a commit, a test run, or a preserved log.
   `CI_E2E=1`). Full 39-test E2E stays a manual release gate.
   Budget: Nov actual 705 min, $0; smoke job ~6–10 min/run,
   ~90–150 min/mo at ~15 PR runs — inside the 2,000-min allowance.
-  **Validation pending:** the smoke job is only proven when CI
-  runs it on this branch's draft PR; if it fails there, fix on
-  this branch. No coverage gate set (policy decision; numbers
-  above are the baseline).
+  **CI validation, run 1 (44364810495): smoke job FAILED** (pip-audit,
+  API, secrets, web all passed). Two root causes, both fixed in
+  `bd37cb8`: (1) the smoke job's POSTGRES_PASSWORD and DATABASE_URL
+  were the literal string '<redacted>' in the committed file
+  (editing artifact) — the seed died with psycopg.ProgrammingError;
+  (2) the service DB starts EMPTY and nothing migrated it — new
+  `scripts/migrate-ci.py` (same order + tracking as db-migrate.sh)
+  plus a job step, verified locally against a scratch DB (migrate
+  7/7, re-run skips 7/7, seed 22 invoices / 66 audit events).
+  CI re-run 44366144776 queued on the fix. No coverage gate set
+  (policy decision; numbers above are the baseline).
 - Record: `docs/testing/COVERAGE-2026-11-18.md` (on this branch).
 
 ## Phase 5/7 — Reliability (fixes delivered; parent verification COMPLETE)
