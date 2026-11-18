@@ -7,9 +7,8 @@ load identically whether the process starts in the repo root or in
 ``apps/api``.
 """
 
-from pathlib import Path
-
 import os
+from pathlib import Path
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -32,9 +31,7 @@ _DEFAULT_JWT_SECRET = "dev-only-secret-change-me"
 # never silently run on it: the superuser bypasses RLS, which is the
 # exact hole the restricted ap_invoice_app role exists to close.
 # See _refuse_silent_superuser_default below.
-_DEFAULT_DATABASE_URL = (
-    "postgresql://postgres:postgres@127.0.0.1:5432/ap_invoice_dev"
-)
+_DEFAULT_DATABASE_URL = "postgresql://postgres:postgres@127.0.0.1:5432/ap_invoice_dev"
 
 
 class Settings(BaseSettings):
@@ -143,9 +140,7 @@ class Settings(BaseSettings):
             "pilot",
         )
         if self.auth_provider not in ("stub", "supabase"):
-            raise ValueError(
-                "AUTH_PROVIDER must be 'stub' (dev/test only) or 'supabase'."
-            )
+            raise ValueError("AUTH_PROVIDER must be 'stub' (dev/test only) or 'supabase'.")
         if self.auth_provider == "stub" and hosted:
             if self.jwt_secret == _DEFAULT_JWT_SECRET:
                 raise ValueError(
@@ -153,9 +148,7 @@ class Settings(BaseSettings):
                     "random secret before running outside dev."
                 )
             if len(self.jwt_secret.encode("utf-8")) < 32:
-                raise ValueError(
-                    "JWT_SECRET must be at least 32 bytes outside dev."
-                )
+                raise ValueError("JWT_SECRET must be at least 32 bytes outside dev.")
             raise ValueError(
                 "AUTH_PROVIDER must be 'supabase' outside dev: the local "
                 "JWT stub is not accepted in hosted environments."
@@ -166,10 +159,7 @@ class Settings(BaseSettings):
                 "http://127.0.0.1:54321",
                 "http://localhost:54321",
             ):
-                raise ValueError(
-                    "SUPABASE_URL must point at a real Supabase project "
-                    "outside dev."
-                )
+                raise ValueError("SUPABASE_URL must point at a real Supabase project outside dev.")
         return self
 
     @model_validator(mode="after")
@@ -185,8 +175,7 @@ class Settings(BaseSettings):
         if self.storage_backend == "supabase":
             if not self.supabase_service_role_key:
                 raise ValueError(
-                    "SUPABASE_SERVICE_ROLE_KEY is required when "
-                    "STORAGE_BACKEND=supabase."
+                    "SUPABASE_SERVICE_ROLE_KEY is required when STORAGE_BACKEND=supabase."
                 )
             url = self.supabase_url.strip().rstrip("/")
             if not url or url in (

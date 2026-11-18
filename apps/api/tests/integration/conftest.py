@@ -48,10 +48,7 @@ def _resolve_app_role_password() -> str:
 
 
 APP_ROLE_PASSWORD = _resolve_app_role_password()
-APP_TEST_DSN = (
-    "postgresql://ap_invoice_app:"
-    f"{APP_ROLE_PASSWORD}@127.0.0.1:5432/ap_invoice_test"
-)
+APP_TEST_DSN = f"postgresql://ap_invoice_app:{APP_ROLE_PASSWORD}@127.0.0.1:5432/ap_invoice_test"
 
 DEMO_TENANT = UUID("11111111-1111-4111-8111-111111111111")
 OTHER_TENANT = UUID("22222222-2222-4222-8222-222222222222")
@@ -100,9 +97,7 @@ def _assert_test_env_ready() -> None:
 
     problems = check("ap_invoice_test", TEST_DSN)
     if problems:
-        raise RuntimeError(
-            "test environment not ready:\n" + "\n".join(problems)
-        )
+        raise RuntimeError("test environment not ready:\n" + "\n".join(problems))
 
 
 def _apply_migrations() -> None:
@@ -186,12 +181,19 @@ def _setup_app_role() -> None:
     result = subprocess.run(
         [
             psql,
-            "-h", "127.0.0.1",
-            "-U", "postgres",
-            "-d", "ap_invoice_test",
-            "-v", f"app_password={APP_ROLE_PASSWORD}",
-            "-q", "-v", "ON_ERROR_STOP=1",
-            "-f", str(ROOT / "scripts" / "db-create-app-role.sql"),
+            "-h",
+            "127.0.0.1",
+            "-U",
+            "postgres",
+            "-d",
+            "ap_invoice_test",
+            "-v",
+            f"app_password={APP_ROLE_PASSWORD}",
+            "-q",
+            "-v",
+            "ON_ERROR_STOP=1",
+            "-f",
+            str(ROOT / "scripts" / "db-create-app-role.sql"),
         ],
         env=env,
         capture_output=True,
@@ -199,9 +201,7 @@ def _setup_app_role() -> None:
         check=False,
     )
     if result.returncode != 0:
-        raise RuntimeError(
-            "db-create-app-role.sql failed for ap_invoice_test:\n" + result.stderr
-        )
+        raise RuntimeError("db-create-app-role.sql failed for ap_invoice_test:\n" + result.stderr)
 
 
 def _seed_base(conn: psycopg.Connection) -> None:
@@ -256,8 +256,7 @@ def _seed_base(conn: psycopg.Connection) -> None:
             ),
         )
         cur.execute(
-            "INSERT INTO public.memberships (user_id, tenant_id, role)"
-            " VALUES (%s, %s, 'viewer')",
+            "INSERT INTO public.memberships (user_id, tenant_id, role) VALUES (%s, %s, 'viewer')",
             (MCP_SERVICE_USER_ID, DEMO_TENANT),
         )
 

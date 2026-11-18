@@ -157,14 +157,11 @@ def test_download_missing_object_400_with_404_body_is_not_found(monkeypatch):
     generic failure (verified live 2026-11-15)."""
 
     body = (
-        b'{"statusCode":"404","error":"not_found",'
-        b'"message":"Object not found","code":"NoSuchKey"}'
+        b'{"statusCode":"404","error":"not_found","message":"Object not found","code":"NoSuchKey"}'
     )
 
     def _fake(request, timeout=None):
-        raise urllib.error.HTTPError(
-            request.full_url, 400, "Bad Request", None, io.BytesIO(body)
-        )
+        raise urllib.error.HTTPError(request.full_url, 400, "Bad Request", None, io.BytesIO(body))
 
     monkeypatch.setattr(storage, "urlopen", _fake)
     with pytest.raises(StorageError) as exc:
@@ -188,15 +185,12 @@ def test_delete_missing_object_400_with_404_body_tolerated(monkeypatch):
     404 body — tolerated, like a plain 404."""
 
     body = (
-        b'{"statusCode":"404","error":"not_found",'
-        b'"message":"Object not found","code":"NoSuchKey"}'
+        b'{"statusCode":"404","error":"not_found","message":"Object not found","code":"NoSuchKey"}'
     )
 
     def _fake(request, timeout=None):
         assert request.get_method() == "DELETE"
-        raise urllib.error.HTTPError(
-            request.full_url, 400, "Bad Request", None, io.BytesIO(body)
-        )
+        raise urllib.error.HTTPError(request.full_url, 400, "Bad Request", None, io.BytesIO(body))
 
     monkeypatch.setattr(storage, "urlopen", _fake)
     _client().delete("k")  # must not raise

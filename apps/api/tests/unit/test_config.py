@@ -64,8 +64,7 @@ def test_dev_starts_when_env_file_provides_app_role_dsn(tmp_path, monkeypatch):
     monkeypatch.delenv("DATABASE_URL", raising=False)
     env_file = tmp_path / ".env"
     env_file.write_text(
-        "DATABASE_URL=postgresql://ap_invoice_app:pw@127.0.0.1:5432/ap_invoice_dev\n"
-        "APP_ENV=dev\n"
+        "DATABASE_URL=postgresql://ap_invoice_app:pw@127.0.0.1:5432/ap_invoice_dev\nAPP_ENV=dev\n"
     )
     monkeypatch.setattr(config_module, "_ROOT", tmp_path)
     settings = Settings(_env_file=env_file)

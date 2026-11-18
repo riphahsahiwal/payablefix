@@ -18,10 +18,9 @@ def test_connected_role_is_ap_invoice_app():
     """The DSN the application runs on connects as the restricted
     role — this is the setup-time proof the server is not running as
     the superuser (which would bypass RLS silently)."""
-    with psycopg.connect(APP_TEST_DSN, autocommit=True) as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT current_user, session_user")
-            current_user, session_user = cur.fetchone()
+    with psycopg.connect(APP_TEST_DSN, autocommit=True) as conn, conn.cursor() as cur:
+        cur.execute("SELECT current_user, session_user")
+        current_user, session_user = cur.fetchone()
     assert current_user == "ap_invoice_app"
     assert session_user == "ap_invoice_app"
 
@@ -30,13 +29,11 @@ def test_app_role_has_no_admin_privileges():
     """No CREATEDB, no CREATEROLE — the role cannot create databases
     or other roles. (Superuser / BYPASSRLS are covered in
     test_rls_app_role.py.)"""
-    with psycopg.connect(TEST_DSN, autocommit=True) as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT rolcreatedb, rolcreaterole FROM pg_roles "
-                "WHERE rolname = 'ap_invoice_app'"
-            )
-            row = cur.fetchone()
+    with psycopg.connect(TEST_DSN, autocommit=True) as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT rolcreatedb, rolcreaterole FROM pg_roles WHERE rolname = 'ap_invoice_app'"
+        )
+        row = cur.fetchone()
     assert row is not None
     assert row[0] is False  # rolcreatedb
     assert row[1] is False  # rolcreaterole
@@ -45,10 +42,12 @@ def test_app_role_has_no_admin_privileges():
 def test_app_role_cannot_create_database():
     """The negative check: the restricted role cannot create a
     database even if it tries."""
-    with psycopg.connect(APP_TEST_DSN, autocommit=True) as conn:
-        with conn.cursor() as cur:
-            with pytest.raises(pg_errors.InsufficientPrivilege):
-                cur.execute('CREATE DATABASE "ap_invoice_must_not_exist"')
+    # pytest.raises must wrap ONLY the execute, not the connect:
+    # combining the two `with` lines would let a connect-time
+    # InsufficientPrivilege pass the test spuriously.
+    with psycopg.connect(APP_TEST_DSN, autocommit=True) as conn, conn.cursor() as cur:  # noqa: SIM117
+        with pytest.raises(pg_errors.InsufficientPrivilege):
+            cur.execute('CREATE DATABASE "ap_invoice_must_not_exist"')
 
 
 def test_test_cluster_is_the_project_cluster():
@@ -56,8 +55,7 @@ def test_test_cluster_is_the_project_cluster():
     replacement the system cluster can take the port instead, and
     every suite result after that would be meaningless (a fresh
     empty cluster has no project data at all)."""
-    with psycopg.connect(TEST_DSN, autocommit=True) as conn:
-        with conn.cursor() as cur:
-            cur.execute("SHOW data_directory")
-            data_dir = cur.fetchone()[0]
+    with psycopg.connect(TEST_DSN, autocommit=True) as conn, conn.cursor() as cur:
+        cur.execute("SHOW data_directory")
+        data_dir = cur.fetchone()[0]
     assert data_dir.endswith("ap-invoice-exception-agent/.pgdata"), data_dir
