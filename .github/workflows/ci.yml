@@ -125,7 +125,7 @@ jobs:
         image: postgres:16
         env:
           POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: <redacted>
+          POSTGRES_PASSWORD: postgres
           POSTGRES_DB: ap_invoice_test
         ports:
           - 5432:5432
@@ -135,7 +135,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     env:
-      DATABASE_URL: <redacted>
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ap_invoice_test
       # Tell global.setup.ts the service DB is already up (skip db-start.sh).
       CI_E2E: "1"
     steps:
@@ -160,6 +160,12 @@ jobs:
       - name: Install Playwright browsers
         run: pnpm exec playwright install --with-deps chromium
         working-directory: apps/web
+      - name: Migrate service database
+        # The service DB starts empty; global.setup.ts only seeds it.
+        # migrate-ci.py is the CI counterpart of scripts/db-migrate.sh
+        # (which targets the local apt Postgres and needs psql).
+        run: PYTHONPATH=src uv run python ../../scripts/migrate-ci.py
+        working-directory: apps/api
       - name: Run E2E smoke specs
         # The critical financial path only: sign in/out, approve an
         # exception (with the posting step), reject an exception. The
