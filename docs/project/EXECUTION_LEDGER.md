@@ -389,7 +389,15 @@ names a commit, a test run, or a preserved log.
   `scripts/migrate-ci.py` (same order + tracking as db-migrate.sh)
   plus a job step, verified locally against a scratch DB (migrate
   7/7, re-run skips 7/7, seed 22 invoices / 66 audit events).
-  CI re-run 44366144776 queued on the fix. No coverage gate set
+  CI re-run 44366144776 queued on the fix. **Run 2 FAILED again on
+  the smoke job** (all other jobs passed) — but it got past the
+  migration AND the seed, then died in globalSetup:
+  `make-fixtures.py` raised FileNotFoundError for the root .env,
+  which does not exist on the runner. Its docstring promised env
+  vars but the code read only .env. Fixed in `be84382` (environment
+  first, then .env, admin-first precedence preserved; verified
+  locally in a worktree with no .env — renders all 13 fixtures).
+  CI re-run 3 pending on `be84382`. No coverage gate set
   (policy decision; numbers above are the baseline).
 - Record: `docs/testing/COVERAGE-2026-11-18.md` (on this branch).
 
