@@ -661,6 +661,94 @@ names a commit, a test run, or a preserved log.
   `_bootstrap-logs/tmp/api-config-root-rerun.log`). App-role
   E2E re-run still owed after it.
 
+## Cluster incident #3 (2026-11-19 ~02:23 PKT) — RESOLVED same morning
+
+- A third VM replacement killed the project postmaster again
+  (last log 01:45:58 PKT, no shutdown line; uptime 15 min at
+  02:38). The apt binaries survived this time (`pg_ctl`
+  present); the `postgres` user survived (uid 103 / gid
+  1000). `/var/lib/postgresql/16/main/PG_VERSION` exists
+  again, but no system postmaster was running, so 5432 was
+  free. `chmod 711 /home/hatch` + `bash scripts/db-start.sh`
+  → postmaster PID 8771, migrations up to date. Readiness
+  check READY for both DBs as `ap_invoice_app`. The suite
+  result below had already completed before the replacement,
+  so it is unaffected. The replacement killed the first two
+  local smoke attempts mid-setup (db-start.sh failed in the
+  worktree: no `.pgdata` there — the worktree relies on the
+  main checkout's cluster being up).
+- Self-inflicted note: a `pkill -f "next-server|uvicorn"` in
+  the same command that verified readiness killed the agent's
+  own shell (the pattern matched its own command line). Never
+  `pkill -f` with a pattern that appears in the invoking
+  command; kill by port/PID instead.
+
+## Phase 1b — PR #16 verification COMPLETE (2026-11-19 ~01:45 PKT)
+
+- Full API suite re-run on `fix/config-root-env-path` @
+  `36dbe0d`: **261 passed, 2 skipped, 0 failed (394.39s)**,
+  log `_bootstrap-logs/tmp/api-config-root-rerun.log`. Count
+  reconciles exactly (252 base + 5 config + 4 role tests).
+- CI run 44393218661 (on `36dbe0d`): **success, all 3 jobs** —
+  API pytest **259 passed, 4 skipped, 0 failed (39.19s)**,
+  ruff "All checks passed!", web + secret scan success. The
+  two extra skips vs local are the CI-only cluster test and
+  the tesseract test (no binary on the runner); 263 collected
+  in both environments. PR #16 body updated with both results.
+- **Fail-closed demonstrated live:** a detached worktree at
+  `36dbe0d` with no `.env` and no `DATABASE_URL` refuses to
+  start Settings with the superuser-default error; with an
+  explicit app-role URL it starts as `ap_invoice_app`; with
+  an explicitly set superuser URL it starts as `postgres`
+  (deliberate explicit-is-allowed boundary). Worktree removed
+  afterwards.
+- **CI exceptions do not weaken real checks:** only the
+  data-directory assertion and the readiness-check reduction
+  are CI-specific; the RLS tests run unweakened in CI as the
+  app role and passed there.
+- App-role E2E re-run still owed.
+
+## Phase 3 — local smoke re-run (2026-11-19 ~02:40 PKT, IN PROGRESS)
+
+- CI run 4 already green. Local re-run on `fix/ci-coverage`
+  @ `8b9af84`: first invocation (approve/reject) finished
+  **3 passed, 1 failed** — `exception-approve.spec.ts:9`
+  "upload -> exception -> evidence -> approve -> ERP post"
+  (5.7m). The same specs passed 4/4 in CI on the same code.
+  The failure detail was lost from stdout (`tail -3`) and no
+  `test-results/` directory was written; a single-spec re-run
+  with full output capture is owed to diagnose it (contention
+  flake vs real local issue — the candidate mypy run and
+  another chat's pytest were running concurrently). Second
+  invocation (login, chromium-nosetup) still running at last
+  check. Setup note: the retry first failed at
+  `make-fixtures.py` with `ModuleNotFoundError: reportlab` —
+  the worktree's `.venv` lacked it; fixed with the same
+  `uv sync --frozen --extra dev --extra ocr` CI uses.
+
+## Phase 4 — reliability web flakes confirmed on PR #4 (2026-11-19)
+
+- The two exact files that failed on the reliability branch
+  (`exception-detail.test.tsx`, `invoices.test.tsx`) pass on
+  the PR #4 branch @ `76254bf`: **14 passed (2 files)**.
+  PR #4's flake fixes are confirmed; nothing duplicated.
+
+## Integration candidate (LOCAL ONLY, 2026-11-19 ~02:43 PKT)
+
+- Worktree `integration-candidate`, detached at PR #4 head
+  `76254bf`, merged `fix/config-root-env-path` @ `36dbe0d`
+  (commit `2751568`) and `fix/matching-reliability` @
+  `c96ffac` (commit `f8102d1`) — **both merges clean, zero
+  textual conflicts**. The one semantic conflict is resolved
+  in `77c2cd2`: `erp_posting` now imports
+  `SUPPORTED_CURRENCY` from `services.exceptions` (identity
+  verified: `SUPPORTED_CURRENCY is S2` → True); no behaviour
+  change. Candidate lint/type state: ruff "All checks
+  passed!", format clean, mypy "Success: no issues found in
+  42 source files". **Not pushed, not merged, not deployed.**
+  Combined verification (full API suite + web + E2E) still
+  owed, after the smoke run finishes.
+
 ## Not started
 
 - Final founder message. (All phases 0–12 are complete or in the
