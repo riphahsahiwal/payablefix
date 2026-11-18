@@ -458,9 +458,12 @@ names a commit, a test run, or a preserved log.
     retry loop — a failed post stays failed until a human retries
     it). The plan's §5 presumes a retry mechanism that does not
     exist; adding retries is a design decision, not a test.
-- Full-suite re-run with the new file is in flight (session
-  `proc_9ccc4189a5d6`); expected 282 passed. Commit the file once
-  it lands green.
+- Full-suite re-run with the new file: **282 passed, 2 skipped
+  (446.66s); ruff clean; mypy clean.** The file is committed on
+  the branch (`c96ffac`, pushed, verified via `git ls-remote`).
+  The ruff run first flagged 1 import-sorting issue (I001) in the
+  new file; fixed with `ruff check --fix` and the file re-run
+  (11 passed) before committing.
 
 ## Streams in flight (subagents, 2026-11-18 evening)
 

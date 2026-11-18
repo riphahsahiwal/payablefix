@@ -58,7 +58,7 @@ release away from being safe to use for real decisions.
 
 | Area | Before | After |
 |---|---|---|
-| API tests | 252 passed, 2 skipped | 272 passed, 2 skipped on PR #4 head `76254bf`; 271 passed, 2 skipped on the reliability branch (282 with the new ERP contract tests, re-run pending) |
+| API tests | 252 passed, 2 skipped | 272 passed, 2 skipped on PR #4 head `76254bf`; 282 passed, 2 skipped on the reliability branch (incl. the 11 ERP contract tests) |
 | Web tests | 118 passed | 120 passed on PR #4 head; 116 passed on the coverage branch (2 known main flakes) |
 | E2E | 39 passed | 39 passed on PR #4 head |
 | API coverage | never measured | **89%** of statements |
@@ -150,7 +150,7 @@ hosted action is marked as such.
 | 3 | Test stability + coverage + CI | coverage never measured; no pip-audit; no E2E in CI; 2 web flakes | **Complete** (CI validation pending) | API 89%, web 80.7% stmts; `fix/ci-coverage` @ `ae9d27e`; smoke job proven only when CI runs it on the draft PR |
 | 4 | OCR improvement | overbilling recall 0.5833 | **Complete** | Recall 1.0 (RapidOCR and Tesseract); `ocr/eval-improvements` @ `ef86cbf`; hosted OCR stays disabled |
 | 5 | Matching + exception workflows | rematch un-approved decided invoices; CSV export unbounded; no posting re-check | **Complete** | 5 fixes + 15 integration tests pass; `fix/matching-reliability` @ `b2c726f`; full API suite 271/2 green |
-| 6 | ERP readiness | mock adapter only, no contract tests, design claims contradicted the code | **Complete** | Design + 11 contract tests pass (full-suite re-run pending); `docs/erp-design` @ `00320e3` |
+| 6 | ERP readiness | mock adapter only, no contract tests, design claims contradicted the code | **Complete** | Design + 11 contract tests pass (full suite 282/2); `docs/erp-design` @ `00320e3` |
 | 7 | Database, RLS, audit, integrity | MCP audit write lacked the advisory lock; app-role RLS verified in Phase A | **Complete** | Lock added + 12-thread concurrency test passes; no migration introduced |
 | 8 | Backup/restore readiness | no hosted backup; recovery docs contradicted each other | **Complete** (engineering-prepared only) | Spec + 20 verification checks + 16-gap register; `docs/backup-readiness` @ `7ca4e15`; hosted backup NOT IMPLEMENTED, restore NOT VERIFIED |
 | 9 | Operations + monitoring | monitoring firing late; 9 small doc errors; stale release-sequence note | **Complete** | Review + 9 fixes; `docs/ops-review` @ `ef5502e`; 18:17 UTC slot observation still pending |
@@ -942,9 +942,9 @@ verified with the branch):
   it is already covered by
   `test_concurrency.py::test_concurrent_posts_different_keys_both_rejected_after_first`.
 
-The full-suite re-run including these 11 tests was in flight
-at the time of writing (expected 282 passed); the file is
-committed once it lands green.
+Full API suite including these 11 tests: **282 passed, 2 skipped
+(446.66s); ruff clean; mypy clean (42 files).** The file is
+committed on the branch (`c96ffac`).
 
 ## 13. Database and storage
 
@@ -984,7 +984,7 @@ committed once it lands green.
 |---|---|---|---|
 | API (full) | PR #4 head `76254bf` | **272 passed, 2 skipped** (656s) | Skips: paddleocr not installed; live hosted-bucket test |
 | API (full) | `fix/matching-reliability` @ `b2c726f` | **271 passed, 2 skipped** (442.45s) | +15 reliability + 4 timeout tests vs the 252 base |
-| API (full) | reliability + contract tests | **pending** (in flight) | Expected 282 passed |
+| API (full) | reliability + contract tests (`c96ffac`) | **282 passed, 2 skipped** (446.66s) | Ruff clean; mypy clean (42 files) |
 | API coverage | PR #4 head `76254bf` | **89%** statements | 2,965 stmts, 260 missed, 890 branches, 128 partial |
 | API unit (timeout file) | reliability | 4 passed | Red → green verified by the agent |
 | API unit (OCR touched) | `ocr/eval-improvements` | 43 passed, 1 skipped | Re-run by the parent |
