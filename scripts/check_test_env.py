@@ -59,9 +59,7 @@ def _canonical_repo_root() -> Path:
 
 
 EXPECTED_DATA_DIR = _canonical_repo_root() / ".pgdata"
-DEFAULT_SUPERUSER_DSN = (
-    "postgresql://postgres:postgres@127.0.0.1:5432/postgres"
-)
+DEFAULT_SUPERUSER_DSN = "postgresql://postgres:postgres@127.0.0.1:5432/postgres"
 
 
 def _read_env_value(name: str) -> str | None:
@@ -70,7 +68,7 @@ def _read_env_value(name: str) -> str | None:
     for env_file in (REPO_ROOT / ".env", _canonical_repo_root() / ".env"):
         if not env_file.is_file():
             continue
-        match = re.search(rf"^{name}=([^\n\r]*)", env_file.read_text(), re.M)
+        match = re.search(rf"^{name}=([^\n\r]*)", env_file.read_text(), re.MULTILINE)
         if match:
             return match.group(1).strip()
     return None
@@ -92,9 +90,7 @@ def check(db: str, superuser_dsn: str) -> list[str]:
     try:
         with conn.cursor() as cur:
             if os.environ.get("CI"):
-                cur.execute(
-                    "SELECT 1 FROM pg_database WHERE datname = %s", (db,)
-                )
+                cur.execute("SELECT 1 FROM pg_database WHERE datname = %s", (db,))
                 if cur.fetchone() is None:
                     problems.append(f"database {db} does not exist in this cluster")
                 return problems
@@ -107,14 +103,10 @@ def check(db: str, superuser_dsn: str) -> list[str]:
                     "be shadowing this project's cluster; stop it, then run "
                     "bash scripts/db-start.sh"
                 )
-            cur.execute(
-                "SELECT 1 FROM pg_database WHERE datname = %s", (db,)
-            )
+            cur.execute("SELECT 1 FROM pg_database WHERE datname = %s", (db,))
             if cur.fetchone() is None:
                 problems.append(f"database {db} does not exist in this cluster")
-            cur.execute(
-                "SELECT 1 FROM pg_roles WHERE rolname = 'ap_invoice_app'"
-            )
+            cur.execute("SELECT 1 FROM pg_roles WHERE rolname = 'ap_invoice_app'")
             if cur.fetchone() is None:
                 problems.append("role ap_invoice_app does not exist in this cluster")
     finally:
@@ -131,12 +123,11 @@ def check(db: str, superuser_dsn: str) -> list[str]:
         return problems
     app_dsn = re.sub(r"/[^/]+$", f"/{db}", app_dsn)
     try:
-        with psycopg.connect(app_dsn, connect_timeout=5, autocommit=True) as conn:
-            with conn.cursor() as cur:
-                cur.execute("SELECT current_user")
-                user = cur.fetchone()[0]
-                if user != "ap_invoice_app":
-                    problems.append(f"app DSN connected as {user}, not ap_invoice_app")
+        with psycopg.connect(app_dsn, connect_timeout=5, autocommit=True) as conn, conn.cursor() as cur:
+            cur.execute("SELECT current_user")
+            user = cur.fetchone()[0]
+            if user != "ap_invoice_app":
+                problems.append(f"app DSN connected as {user}, not ap_invoice_app")
     except Exception as exc:  # noqa: BLE001 - report, don't crash
         problems.append(f"app-role connection to {db} failed: {exc}")
     return problems
@@ -165,10 +156,7 @@ def main(argv: list[str] | None = None) -> int:
     if os.environ.get("CI"):
         print(f"check_test_env: ready (CI) — database {db} exists")
     else:
-        print(
-            f"check_test_env: ready — {db} on {EXPECTED_DATA_DIR} "
-            "as ap_invoice_app"
-        )
+        print(f"check_test_env: ready — {db} on {EXPECTED_DATA_DIR} as ap_invoice_app")
     return 0
 
 
