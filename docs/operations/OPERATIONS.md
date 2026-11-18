@@ -103,7 +103,7 @@ gaps as of 2026-11-15), `docs/backup-restore.md` (local drill only).
   email (`api/auth.py`).
 - **CI:** GitHub Actions, 3 jobs (API lint/type/test, Web lint/test/
   build, secret scan), runs on push to `main` and on pull requests.
-  Green on the last 3 runs. E2E (40/40) runs locally only, not in CI.
+  Green on the last 3 runs. E2E (39/39) runs locally only, not in CI.
 - **Free-tier safety:** no payment method is on file on Netlify (when
   credits run out, sites pause — they cannot charge). Render has no
   card on file for the free services (over-limit suspends instead of
@@ -161,8 +161,8 @@ gaps as of 2026-11-15), `docs/backup-restore.md` (local drill only).
 4. **Single owner, single point of failure.** Every recovery step
    needs the founder and his dashboard access. There is no second
    operator and no documented credential handover.
-5. **Netlify credit exhaustion pauses the site.** 223.7 of 300 credits
-   remain this period; each production publish costs a flat 15.
+5. **Netlify credit exhaustion pauses the site.** 223.6 of 300 credits
+   remain this period (verified 2026-11-18 12:38 PKT); each production publish costs a flat 15.
    Credits reset Dec 15, 2026. A run of publishes (or a docs push
    that is not skipped) can pause all sites on the account with no
    warning beyond the dashboard.
@@ -171,10 +171,10 @@ gaps as of 2026-11-15), `docs/backup-restore.md` (local drill only).
 
 | Service | Allowance | At the limit | Current use |
 |---|---|---|---|
-| Netlify Free | 300 credits/month; production deploy 15; 1 GB bandwidth 20; 10k requests 2; 1 GB-hour compute 10 | All sites pause until next cycle; no charge possible (no card on file) | 223.7/300 left (period Nov 15 – Dec 14, 2026); 5 production deploys used |
+| Netlify Free | 300 credits/month; production deploy 15; 1 GB bandwidth 20; 10k requests 2; 1 GB-hour compute 10 | All sites pause until next cycle; no charge possible (no card on file) | 223.6/300 left (period Nov 15 – Dec 14, 2026; verified 2026-11-18 12:38 PKT); 5 production deploys used |
 | Render Free | 750 instance-hours/month; 512 MB RAM; 0.1 CPU; 5 GB bandwidth; 500 build minutes | Services suspend for the rest of the month | 4.33/750 hours (Nov 17); service sleeps after ~15 min idle, first request can take minutes to wake |
 | Supabase Free | 500 MB database; 1 GB storage; 5 GB egress; 50k monthly active users; no automatic backups | Project pauses after 7 days without activity; spend cap prevents charges | Within limits; data is kilobytes; spend cap on |
-| GitHub Actions (private repo) | Published free allowance 2,000 minutes/month — confirm in Settings → Billing before enabling scheduled work | Extra minutes are billable (do not enable without checking) | CI only: ~3 runs/week, ~1.5 min per job |
+| GitHub Actions (private repo) | Published free allowance 2,000 minutes/month — confirm in Settings → Billing before enabling scheduled work | Extra minutes are billable (do not enable without checking) | CI ~80–190 min/mo (41 runs in Nov) + monitoring ~240 min/mo; Nov actual 705 min used, $0 billed |
 
 ## Cadence (summary)
 

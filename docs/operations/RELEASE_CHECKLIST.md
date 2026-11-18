@@ -22,7 +22,7 @@ routine push. Do not merge or deploy automatically.
       scan**. A red run blocks the release — fix it, do not merge
       around it.
 - [ ] If the change touches the UI, the full E2E suite passes locally
-      (last full run: 40/40). E2E does not run in CI, so a green CI
+      (last full run: 39/39). E2E does not run in CI, so a green CI
       badge does not prove the journeys work — run it by hand.
 - [ ] If the change renames any UI control, grep `apps/web/e2e/`
       case-insensitively for the old label first (helpers included) —
@@ -55,13 +55,16 @@ routine push. Do not merge or deploy automatically.
 - [ ] Check the Netlify credit balance (Billing → General). Each
       production publish costs a **flat 15 credits**.
 - [ ] Balance after this publish must stay above zero for the rest
-      of the period (current: 223.7/300, period ends Dec 14, 2026).
+      of the period (current: 223.6/300, verified 2026-11-18 12:38 PKT;
+      period ends Dec 14, 2026).
       If it would not, stop and tell the founder — do not publish.
 - [ ] Confirm this release is worth a publish. Docs-only changes do
       **not** get a publish: put `[skip netlify]` in the commit
       message (Netlify-documented; skips that push's build, changes
-      ride on the next unmarked deploy). Never publish solely to
-      ship documentation or tests.
+      ride on the next unmarked deploy). Note: the marker does **not**
+      suppress deploy previews when the push contains application
+      code — PR #4 built previews despite it. It only skips the build
+      for that push. Never publish solely to ship documentation or tests.
 - [ ] Render and Supabase have no per-deploy charge; the check is
       Netlify credits only.
 

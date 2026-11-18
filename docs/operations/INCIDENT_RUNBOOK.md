@@ -344,7 +344,7 @@ users the demo is paused and why.
 
 **Investigate:** when was the last activity? The 7-day inactivity
 clock resets on any database activity; the 6-hourly monitoring
-check (once enabled) keeps it reset. A pause after a quiet week is
+check keeps it reset. A pause after a quiet week is
 expected behaviour, not a bug.
 
 **Resolve (founder action):** resume the project from the Supabase
