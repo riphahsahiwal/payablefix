@@ -344,8 +344,18 @@ names a commit, a test run, or a preserved log.
   Vercel). Verdict: nothing found blocks a release on its own —
   but a release should not be called "monitored" until the
   scheduler's lateness is understood or the remedy is applied.
-- The 18:17 UTC / 23:17 PKT slot observation stays with the
-  parent (tonight).
+- The 18:17 UTC / 23:17 PKT slot observation (parent, tonight):
+  **MISSED — no run had started 22 minutes after the slot**
+  (checked 23:37 and 23:39 PKT via the GitHub API; a late run
+  could still appear, as the 12:17 precedent shows). Third
+  consecutive scheduled slot missed on schedule: 06:17 never
+  fired, 12:17 fired 3h25m late and passed, 18:17 no run.
+  Founder told 23:39 PKT with the two agreed remedies (re-save
+  the workflow file via PR — needs his approval to merge — or
+  toggle off/on in the Actions tab, his step); neither applied.
+  GitHub Actions schedules are best-effort, not guaranteed-time
+  monitoring. Do not poll the API for a late run; revisit only
+  on new evidence of material operational risk.
 
 ## Phase 3 — Coverage + CI (measurement DONE, branch committed; CI validation pending)
 

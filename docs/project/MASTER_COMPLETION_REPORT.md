@@ -153,7 +153,7 @@ hosted action is marked as such.
 | 6 | ERP readiness | mock adapter only, no contract tests, design claims contradicted the code | **Complete** | Design + 11 contract tests pass (full suite 282/2); `docs/erp-design` @ `00320e3` |
 | 7 | Database, RLS, audit, integrity | MCP audit write lacked the advisory lock; app-role RLS verified in Phase A | **Complete** | Lock added + 12-thread concurrency test passes; no migration introduced |
 | 8 | Backup/restore readiness | no hosted backup; recovery docs contradicted each other | **Complete** (engineering-prepared only) | Spec + 20 verification checks + 16-gap register; `docs/backup-readiness` @ `7ca4e15`; hosted backup NOT IMPLEMENTED, restore NOT VERIFIED |
-| 9 | Operations + monitoring | monitoring firing late; 9 small doc errors; stale release-sequence note | **Complete** | Review + 9 fixes; `docs/ops-review` @ `ef5502e`; 18:17 UTC slot observation still pending |
+| 9 | Operations + monitoring | monitoring firing late; 9 small doc errors; stale release-sequence note | **Complete** | Review + 9 fixes; `docs/ops-review` @ `ef5502e`; 18:17 UTC slot MISSED (no run 22 min after the slot; third consecutive miss on schedule — miss, 3h25m late, miss; founder told 23:39 PKT) |
 | 10 | Frontend quality (B1 flash) | exception detail showed "Invoice total —" while the invoice loaded | **Complete** | Fix + regression test; `fix/exception-total-flash` @ `33cb7c6`; E2E-level verification NOT RUN |
 | 11 | Documentation overhaul | README/ARCHITECTURE/API/DATABASE/SETUP/TESTING/PLAN materially stale; ADRs 001–004/006 absent | **Complete** | 13 files rewritten + 4 ADRs; `docs/overhaul` @ `c17cd02`; PRD/DESIGN/RULES/PROGRESS still stale (out of scope) |
 | 12 | Customer validation + commercial readiness | accepted kit in `docs/validation/`; no value prop, buyer hypotheses, ROI template, pilot scope, or procurement answers | **Complete** | 12 docs, 2,090 lines; `docs/commercial-readiness` @ `8f24d02`; zero interviews, no price — nothing fabricated |
@@ -1481,12 +1481,17 @@ to test a release.
 
 **What is NOT ready:** hosted session-expiry verification
 (local stub-mode tests only; the verification browser cannot
-delete cookies); the monitoring scheduler's lateness (the
-18:17 UTC / 23:17 PKT slot on 2026-11-18 was still pending
-observation at the time of writing — on time or late tells
-whether the 3h25m delay is a pattern; if it misses or lands
-hours late again, the remedy is re-saving the workflow file
-via a PR or toggling the workflow off/on in the Actions tab);
+delete cookies); the monitoring scheduler's lateness — now a
+confirmed pattern, not a one-off: the 06:17 UTC slot never
+fired, the 12:17 UTC run landed 3h25m late and passed, and
+the 18:17 UTC / 23:17 PKT slot on 2026-11-18 produced no run
+22 minutes after its slot (checked 23:37 and 23:39 PKT via
+the GitHub API; a late run could still appear, as the 12:17
+precedent shows). The founder was told at 23:39 PKT; the
+remedy is re-saving the workflow file via a PR (needs his
+approval to merge) or toggling the workflow off/on in the
+Actions tab (his step) — neither applied yet. GitHub Actions
+schedules are best-effort, not guaranteed-time monitoring;
 the `chore/session-expiry-test` merge (next justified
 release); any real-data use (backup gate, §16).
 
