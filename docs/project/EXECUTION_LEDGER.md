@@ -407,7 +407,34 @@ names a commit, a test run, or a preserved log.
   vars but the code read only .env. Fixed in `be84382` (environment
   first, then .env, admin-first precedence preserved; verified
   locally in a worktree with no .env — renders all 13 fixtures).
-  CI re-run 3 pending on `be84382`. No coverage gate set
+  CI re-run 3 (44366742778) FAILED again on the smoke job (all
+  other jobs passed) — but the specs now RAN: 8 passed, 1 failed.
+  The failure was `login.spec.ts:19` "approver and viewer can sign
+  in": the API rate-limits logins at 5 per 60s per IP (failed
+  attempts included, checked before authentication), and the run
+  clustered 8 attempts in one window — 3 from the auth-setup
+  project plus 5 UI logins in login.spec itself. The 6th attempt
+  got 429 and the Dashboard heading never appeared (also on the
+  retry). The full suite avoids this only because other specs run
+  first (>60s gap) — it is fragile on a fast machine too. The
+  negative rate-limit test already exists
+  (`test_security.py::test_login_rate_limited_per_account_not_just_per_ip`:
+  5×401 → 429 RATE_LIMITED with the IP bucket cleared, a different
+  account unaffected).
+  Fix in `8b9af84` (pushed, verified via `git ls-remote`):
+  (a) new `chromium-nosetup` project in `playwright.config.ts` —
+  login.spec runs under it with no setup dependency, so its 5 UI
+  logins fit the limit exactly; `chromium` ignores login.spec, so
+  the full suite still runs each spec once (34 + 5 = 39, verified
+  with `playwright test --list` per project); (b) the smoke job
+  now runs two commands (approve/reject under chromium, login
+  under chromium-nosetup); (c) `e2e/helpers.ts login()` keeps a
+  safety net — on the exact 'Rate limit' alert it waits 65s and
+  retries once, any other failure re-throws. No production code
+  touched; the limiter is unchanged. ESLint clean on the changed
+  files. **CI run 4 (44390399428) in progress at ledger time.**
+  Live local smoke verification still owed (local cluster down
+  after a VM replacement at commit time). No coverage gate set
   (policy decision; numbers above are the baseline).
 - Record: `docs/testing/COVERAGE-2026-11-18.md` (on this branch).
 
@@ -497,7 +524,90 @@ names a commit, a test run, or a preserved log.
   driver (RapidOCR) at last check; not yet reported.
 - `docs/commercial-readiness` — Phase 12. COMPLETE (see above).
 
+## Phase 1b — Database role safety: config `_ROOT` off-by-one (P0, founder checkpoint 2026-11-19)
+
+- **Finding (2026-11-19 ~00:50 PKT, verified by direct
+  inspection):** `apps/api/src/ap_invoice/config.py` used
+  `parents[3]` (= `apps/`) instead of `parents[4]` (= repo root),
+  so `Settings` never read the repo-root `.env` and silently ran on
+  the built-in defaults — including the SUPERUSER database DSN.
+  Every local/E2E server therefore connected as the Postgres
+  superuser, bypassing RLS, while the API test suite (which builds
+  its DSNs from `.env` directly) correctly used the app role.
+  Hosted is unaffected (Render env vars take precedence over
+  env_file and defaults). **Consequence for evidence: all prior
+  local E2E passes, including the 39/39 on
+  `fix/matching-reliability`, are functionally valid but NOT
+  evidence for RLS under production-like permissions.** The re-run
+  under the app role is the owed proof.
+- **Fix (branch `fix/config-root-env-path`, commit `e612988`,
+  pushed, draft PR #16):** `parents[3]` → `parents[4]` with a
+  comment pinning the layout; new startup guard refuses to start
+  on the silent superuser default when no `.env` exists and no
+  `DATABASE_URL` env var is set (an explicitly configured
+  superuser DSN, e.g. CI's test DSN, is allowed — it is a
+  deliberate choice, not a silent default). New tests:
+  root-resolution, env-file loading, three guard tests,
+  `test_db_role.py` (connected role is `ap_invoice_app`, no
+  CREATEDB/CREATEROLE, cannot CREATE DATABASE, cluster is the
+  project cluster). `test_rls_app_role.py` already covered the
+  role's RLS behaviour. `test_storage.py`'s `Settings`
+  constructions are now isolated from the ambient `.env` — one
+  test (`test_supabase_backend_requires_service_role_key`) had
+  started failing once the real `.env` was actually read, because
+  it carries a service role key.
+- **Readiness check (same branch):**
+  `scripts/check_test_env.py` — proves port 5432 is this
+  project's cluster (data_directory), the target DB and app role
+  exist, and the role connects as `ap_invoice_app`. Wired into the
+  integration conftest (before any schema drop) and E2E
+  globalSetup (before seeding). Verified live: ready for both DBs;
+  fails clearly on a missing DB. Doc:
+  `docs/testing/TEST_ENVIRONMENT.md`; lessons in `AGENTS.md`
+  (repo) and `~/workspace/AGENTS.md`.
+- **Targeted tests:** `test_config` + `test_storage` +
+  `test_db_role` + `test_rls_app_role` = **31 passed** (the 16
+  errors on the RLS file in that run were the local cluster being
+  down after a VM replacement, not the code).
+- **First full-suite run on the branch (before the guard/role
+  tests): 253 passed / 1 failed / 2 skipped** — the one failure
+  was the storage test above, fixed by the isolation change.
+- **Still owed:** full API suite re-run + full E2E re-run as the
+  app role (local cluster down after a VM replacement at commit
+  time; apt replay in progress). CI run 44390552463 in progress
+  at ledger time.
+
+## Environment incident — second cluster loss (2026-11-19 ~01:15 PKT)
+
+- A VM replacement killed the project `.pgdata` postmaster again
+  (last log lines 01:15:17 PKT) and wiped the apt PostgreSQL
+  binaries; the `postgres` OS user exists but with gid 1000 (not
+  the 105 the data dir carries — owner uid 103 still matches).
+  A stale `postmaster.pid` is present. `apt-get update` (PID 807)
+  was running at last check — the replay is in progress; per the
+  documented lesson, no competing apt was started. A waiter
+  process watches for apt/dpkg to clear. Recovery once clear:
+  `apt-get install -y postgresql-16 postgresql-client-16`,
+  check/recreate the `postgres` user if needed, `chmod 711
+  /home/hatch`, `bash scripts/db-start.sh`, then verify with
+  `scripts/check_test_env.py`. No system cluster data was found
+  this time (`/var/lib/postgresql/16/main/PG_VERSION` absent).
+- Companion state: the app-role password was reset to the `.env`
+  value at ~00:55 PKT (it had been re-pointed at the test
+  fallback by an API suite run in a worktree without `.env` —
+  conftest's documented fallback; cluster-level role). Verified
+  by offline SCRAM comparison, not by guessing connects.
+
+## Reliability web suite re-run (2026-11-19 ~01:00 PKT)
+
+- Branch `fix/matching-reliability`: **116 passed / 2 failed
+  (118)**. Both failures are the known pre-existing main flakes
+  (`exception-detail` waitFor, `invoices` oversize test) — the
+  same two already fixed on PR #4 and deliberately not duplicated
+  into this branch. Nothing new broke.
+
 ## Not started
 
-Phases 2, 3, 5, 6, 7, 8, 9, 10, final report (docs/project/*), draft PRs,
-final founder message.
+- Final founder message. (All phases 0–12 are complete or in the
+  states recorded above; Phase 1b verification and Phase 3 CI run 4
+  are the remaining in-flight items.)

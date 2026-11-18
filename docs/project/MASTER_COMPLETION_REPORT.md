@@ -995,7 +995,10 @@ committed on the branch (`c96ffac`).
 | Web coverage | `fix/ci-coverage` | **80.7% stmts, 72.9% branches, 65.3% functions** | 3,063/3,796 stmts; 40 files |
 | Web (B1 file, parent re-run) | `fix/exception-total-flash` | 6 passed | Re-run by the parent |
 | E2E | PR #4 head `76254bf` | **39 passed** (27.2 min) | Log `docs/security/evidence/e2e-rev3-run1-2026-11-18.log` |
-| E2E | reliability branch | **NOT RUN** | API behavior changed (rematch guard, posting re-check); a run is owed before merge |
+| E2E | reliability branch | **39 passed** (9.1 min) | Run 2, log `_bootstrap-logs/tmp/e2e-reliability-run2.log`; run 1 failed at globalSetup (worktree had no `.env`, fixed by symlink). **See the _ROOT caveat below — this run's server connected as the superuser, so it is functionally passing but NOT RLS evidence.** |
+| Web (full) | `fix/matching-reliability` | **116 passed, 2 failed** | The 2 known pre-existing main flakes |
+| API (full) | `fix/config-root-env-path` (first run) | **253 passed, 1 failed, 2 skipped** (1297.32s) | The 1 failure was `test_storage.py::test_supabase_backend_requires_service_role_key` — it started failing because the server now actually reads the real `.env` (which carries a service role key); fixed by isolating the test's Settings from the ambient `.env` |
+| API (targeted) | `fix/config-root-env-path` | **31 passed** | `test_config` + `test_storage` + `test_db_role` + `test_rls_app_role` (the 16 RLS-file errors in that run were the local cluster being down after a VM replacement, not the code) |
 | E2E (B1 flash) | — | **NOT RUN** | Unit-verified only |
 | Eval (OCR) | `ocr/eval-improvements` | Recall 1.0, FAA 0.0 | §11 |
 | Lint / types | all branches | ruff + mypy clean; eslint clean on changed files | `make lint` runs only `ruff check` + `mypy` — **not** `ruff format --check`; under ruff 0.17.5, 26 files "would be reformatted" (24 pre-existing drift on `main`) |
@@ -1023,6 +1026,28 @@ load → that test's `waitFor` given `{ timeout: 5000 }`. (b)
 jsdom, timed out at 5000ms (2,515ms in isolation; the app check
 is a cheap `file.size > MAX_BYTES`) → 15s test timeout.
 Assertions unchanged; no test weakened or skipped.
+
+**The `_ROOT` finding — what the E2E evidence does and does not
+prove (2026-11-19):** `apps/api/src/ap_invoice/config.py`
+resolved the repository root one directory too few
+(`parents[3]` = `apps/`), so the local server never read the
+repo-root `.env` and silently ran on the built-in defaults —
+including the **superuser** DATABASE_URL. Every local/E2E run
+therefore connected as the Postgres superuser, bypassing RLS,
+while the API test suite (which builds its DSNs from `.env`
+directly) correctly used the app role. Hosted is unaffected
+(Render env vars take precedence). The fix is on branch
+`fix/config-root-env-path` (draft PR #16) with regression tests
+and a startup guard that refuses a silent superuser default.
+**Consequence, stated plainly:** all prior E2E passes —
+including the 39/39 on the reliability branch and the 39/39 on
+PR #4 — are functionally valid but are NOT evidence that RLS
+holds through the live server. The API-level RLS tests (app
+role, cross-tenant reads blocked, no-context sees nothing) are
+unaffected and remain the RLS evidence. The full E2E re-run
+under the app role is owed before any claim that RLS is verified
+end-to-end. The scorecard (§23) areas 6 and 7 carry this caveat
+and are marked under review until that re-run lands.
 
 **What the numbers do not prove:** a coverage percentage is
 not a security claim. The 89% API figure includes error paths
@@ -1389,28 +1414,29 @@ list and SSR auth work are engineering time, not money.
 
 All branches are pushed to `riphahsahiwal/payablefix`. None
 is merged. PRs #3 and #4 stay open and separate, per the
-founder's instruction. No PR was created for the new streams
-in this execution — the founder creates or approves PRs, and
-each new branch below needs a draft PR with the §19 body
-sections (Purpose / Changes / Files / Tests / Results / Risks
-/ Rollback / Required approvals / Remaining limitations).
+founder's instruction. Draft PRs #5–#16 were created for the
+new streams (each with the §19 body sections: Purpose /
+Changes / Files / Tests / Results / Risks / Rollback /
+Required approvals / Remaining limitations). The table below
+is the inventory at 2026-11-19 ~01:3x PKT; the ledger holds
+the per-phase detail.
 
 | Branch | Head | Contents | CI | PR |
 |---|---|---|---|---|
 | `docs/project-assessment` | `1330f56` | Phase A assessment + E2E log | green (44247582824) | **#3 (draft, open)** |
 | `security/f1-f3-fixes` | `76254bf` | F1 guards (20 tests) + F3 sign-out + flake fixes + release sequence | green (44356068923) | **#4 (draft, open)** — release ask must name `76254bf` |
-| `security/f2-headers` | `ea0015b` | Security headers + Secure cookies + 8 tests | not run on a PR yet | none |
-| `fix/matching-reliability` | `b2c726f` | 5 reliability fixes + 15 integration tests + 4 timeout unit tests | not run on a PR yet | none |
-| (same branch) | — | + `test_erp_posting.py` (11 contract tests) | full suite 282 passed / 2 skipped (446.66s) | — |
-| `ocr/eval-improvements` | `ef86cbf` | 3 OCR fixes + eval trio docs | not run on a PR yet | none |
-| `docs/overhaul` | `c17cd02` | 13 rewritten docs + 4 ADRs | not run on a PR yet | none |
-| `docs/commercial-readiness` | `8f24d02` | 12 commercial docs (2,090 lines) | not run on a PR yet | none |
-| `docs/backup-readiness` | `7ca4e15` | Recovery spec + 20 checks + 16 gaps | not run on a PR yet | none |
-| `docs/ops-review` | `ef5502e` | Monitoring review + 9 doc fixes | not run on a PR yet | none |
-| `docs/erp-design` | `00320e3` | Integration design + contract test plan | not run on a PR yet | none |
-| `fix/exception-total-flash` | `33cb7c6` | B1 fix + regression test | not run on a PR yet | none |
-| `fix/ci-coverage` | `ae9d27e` | Coverage baseline doc + pip-audit + E2E smoke jobs + coverage dep | **validation pending** — CI runs it when the draft PR is created | none |
-| `docs/master-completion-report` | uncommitted | This report + `EXECUTION_LEDGER.md` | n/a (docs) | none |
+| `security/f2-headers` | `ea0015b` | Security headers + Secure cookies + 8 tests | not run on a PR yet | **#5 (draft)** |
+| `fix/matching-reliability` | `c96ffac` | 5 reliability fixes + 15 integration tests + 4 timeout unit tests + 11 ERP contract tests | green (44365168054); full suite 282 passed / 2 skipped; E2E 39/39 (superuser caveat, §14) | **#15 (draft)** — body still says E2E NOT RUN; needs updating |
+| `ocr/eval-improvements` | `ef86cbf` | 3 OCR fixes + eval trio docs | not run on a PR yet | **#8 (draft)** |
+| `docs/overhaul` | `c17cd02` | 13 rewritten docs + 4 ADRs | not run on a PR yet | **#6 (draft)** |
+| `docs/commercial-readiness` | `8f24d02` | 12 commercial docs (2,090 lines) | not run on a PR yet | **#7 (draft)** |
+| `docs/backup-readiness` | `7ca4e15` | Recovery spec + 20 checks + 16 gaps | not run on a PR yet | **#9 (draft)** |
+| `docs/ops-review` | `ef5502e` | Monitoring review + 9 doc fixes | not run on a PR yet | **#10 (draft)** |
+| `docs/erp-design` | `00320e3` | Integration design + contract test plan | not run on a PR yet | **#11 (draft)** |
+| `fix/exception-total-flash` | `33cb7c6` | B1 fix + regression test | not run on a PR yet | **#12 (draft)** |
+| `fix/ci-coverage` | `8b9af84` | Coverage baseline doc + pip-audit + E2E smoke jobs + coverage dep + login rate-limit split (run-3 fix) | **run 4 (44390399428) in progress** — runs 1–3 failed on the smoke job, each on a distinct root cause, all fixed | **#13 (draft)** — body updated through run 2; run 3 + fix not yet added |
+| `fix/config-root-env-path` | `e612988` | `_ROOT` fix + startup guard + role tests + readiness check + TEST_ENVIRONMENT.md | run 44390552463 in progress; full local suite + app-role E2E re-run still owed | **#16 (draft)** |
+| `docs/master-completion-report` | `7d40cfa` | This report + `EXECUTION_LEDGER.md` | green (44365247106, 44365280025) | **#14 (draft)** — later commits not yet reflected in the body |
 | `docs/validation-kit` | `2f87084` | Accepted validation kit (pre-existing) | n/a (docs) | none — stays unmerged |
 | `docs/operations-plan` | `8d5b83d` | Operations plan (pre-existing) | n/a (docs) | none |
 | `chore/session-expiry-test` | `7d046d2` | 5 session-expiry regression tests (pre-existing) | local only | none — merge into the next justified release, merge commit not squash |
@@ -1463,15 +1489,21 @@ to test a release.
 1. PR #4 (`76254bf`) — the security patch; Render first, then
    Netlify; verify; lift the hosted hold only after the
    verification passes.
-2. `fix/matching-reliability` (+ the ERP contract tests) —
-   needs its E2E run first (NOT RUN yet); merge after PR #4 so
-   the `SUPPORTED_CURRENCY` unification happens on top of the
-   merged guard code.
-3. `security/f2-headers` + `fix/exception-total-flash` —
-   independent web changes; can go with or after (2).
-4. `fix/ci-coverage` — CI-only; merge whenever, but its smoke
-   job should be green on its own PR first.
-5. Docs branches (`docs/overhaul`, `docs/backup-readiness`,
+2. PR #16 (`e612988`) — the `_ROOT` / database-role fix. It
+   changes what the server connects as, so it belongs early:
+   once merged, every later release's live checks run against
+   the app role. Its full local suite + app-role E2E re-run
+   must land first (still owed at report time).
+3. `fix/matching-reliability` (+ the ERP contract tests) —
+   E2E now done (39/39, with the §14 superuser caveat; the
+   app-role re-run happens on PR #16's branch, not here);
+   merge after PR #4 so the `SUPPORTED_CURRENCY` unification
+   happens on top of the merged guard code.
+4. `security/f2-headers` + `fix/exception-total-flash` —
+   independent web changes; can go with or after (3).
+5. `fix/ci-coverage` — CI-only; merge whenever, but its smoke
+   job should be green on its own PR first (run 4 in progress).
+6. Docs branches (`docs/overhaul`, `docs/backup-readiness`,
    `docs/ops-review`, `docs/erp-design`,
    `docs/commercial-readiness`, this report) — merge with
    `[skip netlify]` in their messages; they change no
@@ -1510,12 +1542,12 @@ trail.
 |---|---|---|---|---|
 | 1 | Financial security | 15 | 88 | F1 guards complete + 20 tests (§4); not deployed; hosted still pre-fix |
 | 2 | Authentication & sessions | 10 | 72 | F3 fixed + F2 headers (§5); no HttpOnly/SSR, no JWT revocation, hosted session expiry unverified |
-| 3 | Matching & exception workflows | 10 | 85 | Lifecycle fixes + 15 tests (§8, §10); E2E on the reliability branch NOT RUN |
+| 3 | Matching & exception workflows | 10 | 85 | Lifecycle fixes + 15 tests (§8, §10); E2E on the reliability branch 39/39 (superuser caveat, §14) |
 | 4 | OCR & extraction | 8 | 82 | Recall 1.0 local (§11); hosted disabled; PO recall 0.5; PaddleOCR unmeasured |
 | 5 | ERP & posting | 8 | 75 | Mock contract tested 11/11 (§12); no real provider, no retries/timeouts |
-| 6 | Database, RLS & audit | 10 | 88 | FORCE RLS, chain + lock (§7, §13); bucket `public` unverified |
-| 7 | Testing & verification | 10 | 80 | Coverage 89% / 80.7% (§14); smoke job unvalidated in CI; E2E gaps noted |
-| 8 | CI & DevOps | 5 | 78 | pip-audit + smoke jobs (§15); smoke unvalidated; format drift unaddressed |
+| 6 | Database, RLS & audit | 10 | 88* | FORCE RLS, chain + lock (§7, §13); bucket `public` unverified |
+| 7 | Testing & verification | 10 | 80* | Coverage 89% / 80.7% (§14); smoke job unvalidated in CI; E2E gaps noted |
+| 8 | CI & DevOps | 5 | 78 | pip-audit + smoke jobs (§15); smoke run 4 in progress; format drift unaddressed |
 | 9 | Backup & recovery | 10 | 25 | Spec + checks + gaps written (§16); nothing implemented; RPO/RTO undecided |
 | 10 | Operations & monitoring | 5 | 70 | Workflow live but scheduler late (§9/§22); Netlify/Render/Supabase alerting unconfirmed |
 | 11 | Documentation & dev readiness | 4 | 85 | Overhaul done (§17); PRD/DESIGN/RULES/PROGRESS still stale |
@@ -1525,6 +1557,17 @@ trail.
 Arithmetic: (88×15 + 72×10 + 85×10 + 82×8 + 75×8 + 88×10 +
 80×10 + 78×5 + 25×10 + 70×5 + 85×4 + 30×5) / 100 = 7,306 /
 100 = 73.06.
+
+**\* Caveat on areas 6 and 7 (2026-11-19):** the `_ROOT`
+finding (§14) means every local E2E pass ran with the server
+connected as the superuser, so the live-server RLS evidence
+those scores assumed does not exist yet. The API-level RLS
+tests — the strongest evidence — are unaffected, and the
+implementation itself is unchanged and correct, so the numbers
+are kept rather than adjusted arbitrarily; but both areas are
+marked **under review** until the full E2E re-run under the
+app role lands (PR #16). If that re-run fails, both scores
+drop; if it passes, the caveat lifts and the scores stand.
 
 **What 73% means and does not mean:** it is the state of the
 software on branches, measured against the evidence above.
