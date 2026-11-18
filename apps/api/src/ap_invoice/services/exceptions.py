@@ -5,6 +5,16 @@ must not be the invoice uploader or the last field editor (segregation
 of duties), and the invoice total must be within their approval limit
 (admin exempt). A decision writes the ``approvals`` row and its audit
 row in the same transaction. There is no auto-approval path anywhere.
+
+Fail-closed financial authorization (F1): a missing invoice total can
+never be approved by anyone; an ordinary approver must hold an
+explicitly configured limit (a NULL limit is not unlimited); a
+non-PKR amount must never be compared numerically to a PKR limit.
+The platform authorizes amounts in PKR only and performs no currency
+conversion, so an approver deciding a foreign-currency invoice fails
+closed. Admin is exempt from the *limit* only — never from the
+missing-total check — and is the escalation path for foreign-currency
+invoices.
 """
 
 from decimal import Decimal
@@ -14,6 +24,10 @@ from uuid import UUID
 import psycopg
 
 from ap_invoice.services import audit_log, repo
+
+# The only currency an approver may decide in. The platform performs
+# no currency conversion; foreign-currency invoices escalate to admin.
+SUPPORTED_CURRENCY = "PKR"
 
 
 class DecisionError(Exception):
@@ -113,6 +127,14 @@ def decide_exception(
 ) -> dict[str, Any]:
     """Record a human decision on an open exception.
 
+    Fail-closed guards (F1), checked after role and segregation of
+    duties, before the limit comparison: a missing invoice total
+    blocks every role; an approver without an explicitly configured
+    limit is blocked; a non-PKR (or missing) currency blocks every
+    approver, while admin remains the escalation path for such
+    invoices. Zero and negative totals are valid amounts (a negative
+    total is a credit note) and pass through to the limit comparison.
+
     Idempotency: replaying the exact same decision by the same decider
     returns the stored approval instead of erroring; a different body
     on an already-decided exception is a 409 CONFLICT.
@@ -120,7 +142,8 @@ def decide_exception(
     with conn.cursor() as cur:
         cur.execute(
             "SELECT e.*, i.invoice_number, i.total AS invoice_total,"
-            " i.uploaded_by FROM public.exceptions e"
+            " i.currency AS invoice_currency, i.uploaded_by"
+            " FROM public.exceptions e"
             " JOIN public.invoices i ON i.id = e.invoice_id"
             " WHERE e.tenant_id = %s AND e.id = %s FOR UPDATE",
             (tenant_id, exception_id),
@@ -168,6 +191,26 @@ def decide_exception(
             "The last field editor cannot decide this exception.",
         )
     total = exc["invoice_total"]
+    currency = exc["invoice_currency"]
+    # Fail-closed financial authorization (F1). Each guard raises
+    # before any approval can be recorded.
+    if total is None:
+        raise DecisionError(
+            "INVOICE_TOTAL_MISSING",
+            "Invoice total is missing; correct the invoice before deciding.",
+        )
+    if role == "approver" and approval_limit is None:
+        raise DecisionError(
+            "APPROVAL_LIMIT_NOT_CONFIGURED",
+            "Approver has no approval limit configured; ask an admin to set one.",
+        )
+    if role != "admin" and (currency is None or currency != SUPPORTED_CURRENCY):
+        raise DecisionError(
+            "CURRENCY_NOT_SUPPORTED",
+            f"Invoice currency {currency or 'missing'} is not supported"
+            f" for approval; only {SUPPORTED_CURRENCY} invoices can be"
+            " decided by an approver.",
+        )
     if (
         role != "admin"
         and approval_limit is not None

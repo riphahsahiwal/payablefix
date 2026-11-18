@@ -12,6 +12,8 @@ import {
 
 import { clearToken, getMe, getToken, login as apiLogin, setToken } from "./api";
 import {
+  SUPABASE_SESSION_COOKIE,
+  cookieStorage,
   getSupabaseClient,
   mirrorSessionToApiToken,
   startTokenSync,
@@ -99,18 +101,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(me);
   }, []);
 
+  // NOTE (F3): signing out revokes the refresh token server-side
+  // (global scope) and deletes the session from this browser, but an
+  // already-issued access JWT stays valid until it expires (Supabase
+  // default 1 hour; 8 hours for stub tokens). The API verifies tokens
+  // statelessly and keeps no revocation list, so a copied token can
+  // still call the API inside that window. That is standard JWT
+  // behaviour, not something this logout can change.
   const logout = useCallback(() => {
-    // Local state is cleared synchronously, so the redirect to /login
-    // can never race with a still-valid cookie. The Supabase sign-out
-    // (server-side refresh-token revocation) is best-effort in the
-    // background; a failed revocation cannot leave the user signed in
-    // locally, because both cookies are already gone.
+    // Clear local credentials and UI state synchronously, so the
+    // redirect to /login can never race with a still-valid token.
     clearToken();
     setUser(undefined);
     const sb = getSupabaseClient();
-    if (sb) {
-      sb.auth.signOut().catch(() => {});
-    }
+    if (!sb) return;
+    void (async () => {
+      const clearSessionCookie = () =>
+        cookieStorage.removeItem(SUPABASE_SESSION_COOKIE);
+      try {
+        const { error } = await sb.auth.signOut();
+        if (!error) return;
+        // With the default (global) scope, supabase-js keeps the
+        // local session when the server call fails. Fall back to the
+        // local scope, which removes the session before its network
+        // call — the library's own guidance for exactly this case.
+        const { error: localError } = await sb.auth.signOut({
+          scope: "local",
+        });
+        if (localError) clearSessionCookie();
+      } catch {
+        // signOut itself threw (e.g. a storage failure): try the
+        // local scope, then remove the stored session directly.
+        try {
+          const { error: localError } = await sb.auth.signOut({
+            scope: "local",
+          });
+          if (localError) clearSessionCookie();
+        } catch {
+          clearSessionCookie();
+        }
+      }
+    })();
   }, []);
 
   const value = useMemo(() => ({ user, login, logout }), [user, login, logout]);
