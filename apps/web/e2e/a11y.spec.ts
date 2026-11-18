@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { pageAs } from './helpers';
+import { openFirstExceptionFromList, pageAs } from './helpers';
 
 // Phase 2 P4 (2026-11-15): the manual review found the app's pages
 // each rendered their own <main> inside the Shell's <main> (duplicate
@@ -57,8 +57,9 @@ test('exception detail page has no accessibility violations', async ({ browser }
   try {
     await page.goto('/exceptions');
     // The seeded dev DB always has open exceptions; open the first.
-    await page.locator('table tbody tr').first().locator('a').first().click();
-    await expect(page).toHaveURL(/\/exceptions\/[0-9a-f-]{36}/);
+    // Retry the click: the list can re-render between the check and
+    // the click, swallowing it with no navigation (see helpers).
+    await openFirstExceptionFromList(page);
     // The explanation heading only renders once the detail loads.
     await expect(page.getByText(/Rule-based explanation|AI-generated explanation/)).toBeVisible();
     await expectNoViolations(page);

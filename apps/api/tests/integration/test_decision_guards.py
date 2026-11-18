@@ -1,11 +1,20 @@
 """Integration tests: fail-closed decision guards (F1).
 
-An ordinary approver must have an explicitly configured limit; a
-missing invoice total must never bypass the check; a non-PKR
-currency must never be compared numerically against a PKR limit.
-Admin is exempt from the *limit* only — never from the missing-total
-check — and is the escalation path for foreign-currency invoices
-(see decide_exception's docstring).
+Founder decisions (2026-11-18 review of PR #4) — these replace the
+two locked-in decisions of the first PR #4 version:
+
+- APPROVE requires a valid positive PKR total. A missing total, a
+  zero or negative total, a missing or unsupported currency, an
+  unconfigured approver limit, or a total above the approver's limit
+  all fail closed for APPROVE — for every role, including admin.
+- Admin is NOT an escalation path for approving foreign-currency
+  invoices: admin may investigate, defer or reject them, but cannot
+  finalize approval. No currency conversion is performed anywhere.
+- REJECT stays usable: it authorizes no payment, so an authorized
+  decider (subject to role + segregation of duties) may still reject
+  an invoice whose approval is blocked. Credit notes, adjustments
+  and zero-value documents need a separately specified workflow,
+  which is not authorized now.
 """
 
 from uuid import uuid4
@@ -28,10 +37,10 @@ from .conftest import (
 )
 
 
-def _decide(client, token, exc_id, key):
+def _decide(client, token, exc_id, key, decision="approve"):
     return client.post(
         f"/api/v1/exceptions/{exc_id}/decision",
-        json={"decision": "approve", "reason": "Guard test."},
+        json={"decision": decision, "reason": "Guard test."},
         headers={**auth_headers(token), "Idempotency-Key": key},
     )
 
@@ -77,8 +86,10 @@ def _login(client, email):
     return resp.json()["access_token"]
 
 
-def test_approver_without_limit_cannot_decide(client, monkeypatch):
-    """F1a: an approver with a NULL limit is not silently unlimited."""
+def test_approver_without_limit_cannot_approve_but_may_reject(client, monkeypatch):
+    """F1a: an approver with a NULL limit is not silently unlimited
+    for approval — but rejection authorizes no payment, so it stays
+    usable for the same approver."""
     # No `tokens` fixture: it performs 5 logins and the login rate
     # limit is 5 per 60s per IP, so a 6th login would 429. Log in
     # only the two users this test needs.
@@ -107,10 +118,14 @@ def test_approver_without_limit_cannot_decide(client, monkeypatch):
     decide = _decide(client, token, exc["id"], "guard-nolimit")
     assert decide.status_code == 403, decide.text
     assert decide.json()["error"]["code"] == "APPROVAL_LIMIT_NOT_CONFIGURED"
+    reject = _decide(client, token, exc["id"], "guard-nolimit-reject", "reject")
+    assert reject.status_code == 200, reject.text
+    assert reject.json()["status"] == "rejected"
 
 
-def test_null_total_blocks_approver(client, tokens):
-    """F1b: a missing invoice total must not bypass the limit check."""
+def test_null_total_blocks_approval_but_not_rejection(client, tokens):
+    """F1b: a missing invoice total must never authorize an approval
+    (any role) — rejection stays usable, it authorizes nothing."""
     ids = make_master_data(price="1000")
     exc_id = _insert_invoice_and_exception(
         ids["vendor_id"], currency="PKR", total=None, number="INV-G1"
@@ -118,21 +133,22 @@ def test_null_total_blocks_approver(client, tokens):
     decide = _decide(client, tokens["approver@demo.test"], exc_id, "guard-null-total")
     assert decide.status_code == 403, decide.text
     assert decide.json()["error"]["code"] == "INVOICE_TOTAL_MISSING"
-
-
-def test_null_total_blocks_admin(client, tokens):
-    """F1b: admin is exempt from the limit, never from a missing total."""
-    ids = make_master_data(price="1000")
-    exc_id = _insert_invoice_and_exception(
-        ids["vendor_id"], currency="PKR", total=None, number="INV-G2"
+    admin = _decide(client, tokens["admin@demo.test"], exc_id, "guard-null-total-adm")
+    assert admin.status_code == 403, admin.text
+    assert admin.json()["error"]["code"] == "INVOICE_TOTAL_MISSING"
+    reject = _decide(
+        client, tokens["approver@demo.test"], exc_id, "guard-null-total-reject", "reject"
     )
-    decide = _decide(client, tokens["admin@demo.test"], exc_id, "guard-null-total-adm")
-    assert decide.status_code == 403, decide.text
-    assert decide.json()["error"]["code"] == "INVOICE_TOTAL_MISSING"
+    assert reject.status_code == 200, reject.text
+    assert reject.json()["status"] == "rejected"
 
 
-def test_foreign_currency_blocks_approver(client, tokens):
-    """F1c: a USD total must not be compared numerically to a PKR limit."""
+def test_foreign_currency_blocks_approval_for_everyone_but_not_rejection(
+    client, tokens
+):
+    """F1c: a USD total must not be compared numerically to a PKR
+    limit, and admin is not an approval escalation path for it —
+    admin may reject (or defer by leaving it open), never approve."""
     ids = make_master_data(price="1000")
     exc_id = _insert_invoice_and_exception(
         ids["vendor_id"], currency="USD", total="400000.00", number="INV-G3"
@@ -140,22 +156,19 @@ def test_foreign_currency_blocks_approver(client, tokens):
     decide = _decide(client, tokens["approver@demo.test"], exc_id, "guard-usd")
     assert decide.status_code == 403, decide.text
     assert decide.json()["error"]["code"] == "CURRENCY_NOT_SUPPORTED"
-
-
-def test_foreign_currency_admin_is_escalation_path(client, tokens):
-    """F1c: admin may decide a foreign-currency invoice (no PKR limit
-    to compare against); the currency is visible in the evidence."""
-    ids = make_master_data(price="1000")
-    exc_id = _insert_invoice_and_exception(
-        ids["vendor_id"], currency="USD", total="400000.00", number="INV-G4"
+    admin = _decide(client, tokens["admin@demo.test"], exc_id, "guard-usd-adm")
+    assert admin.status_code == 403, admin.text
+    assert admin.json()["error"]["code"] == "CURRENCY_NOT_SUPPORTED"
+    reject = _decide(
+        client, tokens["admin@demo.test"], exc_id, "guard-usd-reject", "reject"
     )
-    decide = _decide(client, tokens["admin@demo.test"], exc_id, "guard-usd-adm")
-    assert decide.status_code == 200, decide.text
-    assert decide.json()["status"] == "approved"
+    assert reject.status_code == 200, reject.text
+    assert reject.json()["status"] == "rejected"
 
 
-def test_null_currency_blocks_approver(client, tokens):
-    """A missing currency is treated like an unsupported one."""
+def test_null_currency_blocks_approval_but_not_rejection(client, tokens):
+    """A missing currency is treated like an unsupported one for
+    approval; rejection stays usable."""
     ids = make_master_data(price="1000")
     exc_id = _insert_invoice_and_exception(
         ids["vendor_id"], currency=None, total="1000.00", number="INV-G5"
@@ -163,24 +176,75 @@ def test_null_currency_blocks_approver(client, tokens):
     decide = _decide(client, tokens["approver@demo.test"], exc_id, "guard-null-cur")
     assert decide.status_code == 403, decide.text
     assert decide.json()["error"]["code"] == "CURRENCY_NOT_SUPPORTED"
+    admin = _decide(client, tokens["admin@demo.test"], exc_id, "guard-null-cur-adm")
+    assert admin.status_code == 403, admin.text
+    assert admin.json()["error"]["code"] == "CURRENCY_NOT_SUPPORTED"
+    reject = _decide(
+        client, tokens["approver@demo.test"], exc_id, "guard-null-cur-reject", "reject"
+    )
+    assert reject.status_code == 200, reject.text
+    assert reject.json()["status"] == "rejected"
 
 
-def test_zero_total_pkr_is_approvable(client, tokens):
-    """Zero is a valid amount, not a missing one."""
+def test_zero_total_blocks_approval_but_not_rejection(client, tokens):
+    """Zero is not a valid payable-invoice total: approval fails
+    closed for every role, including admin; rejection stays usable.
+    Zero-value documents need a separately specified workflow."""
     ids = make_master_data(price="1000")
     exc_id = _insert_invoice_and_exception(
         ids["vendor_id"], currency="PKR", total="0.00", number="INV-G6"
     )
     decide = _decide(client, tokens["approver@demo.test"], exc_id, "guard-zero")
-    assert decide.status_code == 200, decide.text
+    assert decide.status_code == 403, decide.text
+    assert decide.json()["error"]["code"] == "INVOICE_TOTAL_INVALID"
+    admin = _decide(client, tokens["admin@demo.test"], exc_id, "guard-zero-adm")
+    assert admin.status_code == 403, admin.text
+    assert admin.json()["error"]["code"] == "INVOICE_TOTAL_INVALID"
+    reject = _decide(
+        client, tokens["approver@demo.test"], exc_id, "guard-zero-reject", "reject"
+    )
+    assert reject.status_code == 200, reject.text
+    assert reject.json()["status"] == "rejected"
 
 
-def test_negative_total_credit_note_is_approvable(client, tokens):
-    """A negative total is a legitimate credit note, not a missing
-    amount, and it is below any spending limit by construction."""
+def test_negative_total_blocks_approval_but_not_rejection(client, tokens):
+    """A negative total is a credit note / adjustment, not an
+    approvable payable invoice: approval fails closed for every
+    role; rejection stays usable."""
     ids = make_master_data(price="1000")
     exc_id = _insert_invoice_and_exception(
         ids["vendor_id"], currency="PKR", total="-5000.00", number="INV-G7"
     )
     decide = _decide(client, tokens["approver@demo.test"], exc_id, "guard-neg")
-    assert decide.status_code == 200, decide.text
+    assert decide.status_code == 403, decide.text
+    assert decide.json()["error"]["code"] == "INVOICE_TOTAL_INVALID"
+    admin = _decide(client, tokens["admin@demo.test"], exc_id, "guard-neg-adm")
+    assert admin.status_code == 403, admin.text
+    assert admin.json()["error"]["code"] == "INVOICE_TOTAL_INVALID"
+    reject = _decide(
+        client, tokens["admin@demo.test"], exc_id, "guard-neg-reject", "reject"
+    )
+    assert reject.status_code == 200, reject.text
+    assert reject.json()["status"] == "rejected"
+
+
+def test_over_limit_reject_stays_usable(client, tokens):
+    """An invoice above the approver's limit cannot be approved by
+    them — but rejecting it authorizes no payment, so the same
+    approver may still reject it instead of leaving it stuck."""
+    ids = make_master_data(price="1000")
+    exc_id = _insert_invoice_and_exception(
+        ids["vendor_id"], currency="PKR", total="1298000.00", number="INV-G8"
+    )
+    decide = _decide(client, tokens["approver@demo.test"], exc_id, "guard-over-limit")
+    assert decide.status_code == 403, decide.text
+    assert decide.json()["error"]["code"] == "APPROVAL_LIMIT_EXCEEDED"
+    reject = _decide(
+        client,
+        tokens["approver@demo.test"],
+        exc_id,
+        "guard-over-limit-reject",
+        "reject",
+    )
+    assert reject.status_code == 200, reject.text
+    assert reject.json()["status"] == "rejected"

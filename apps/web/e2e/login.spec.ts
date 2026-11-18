@@ -30,4 +30,10 @@ test('signed-out user is redirected to login', async ({ page }) => {
 test('sign out returns to the login page', async ({ page }) => {
   await login(page, CLERK);
   await logout(page);
+  // Refresh behaviour (F3): the signed-out session must not come
+  // back on reload, and protected routes must keep redirecting.
+  await page.goto('/invoices');
+  await expect(page).toHaveURL(/\/login/);
+  await page.reload();
+  await expect(page).toHaveURL(/\/login/);
 });

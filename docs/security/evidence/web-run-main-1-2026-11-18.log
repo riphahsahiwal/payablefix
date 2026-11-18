@@ -1,0 +1,1375 @@
+
+> ap-invoice-web@0.1.0 test /home/hatch/workspace/ap-invoice-exception-agent/apps/web
+> vitest run
+
+
+ RUN  v3.2.7 /home/hatch/workspace/ap-invoice-exception-agent/apps/web
+
+ ✓ __tests__/invoice-detail.test.tsx (4 tests) 3464ms
+   ✓ Invoice detail page > renders extracted fields with confidence chips and match findings  1310ms
+   ✓ Invoice detail page > does not flash 'No exceptions' while exception data loads  600ms
+   ✓ Invoice detail page > opens the correction form and saves fields  1302ms
+ ❯ __tests__/exception-detail.test.tsx (5 tests | 1 failed) 3384ms
+   × Exception detail page > shows the template banner, explanation, and contract evidence 1721ms
+     → Unable to find an element with the text: Alpha Steel Ltd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div>[39m
+      [36m<p>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/exceptions"[39m
+        [36m>[39m
+          [0m← Exceptions[0m
+        [36m</a>[39m
+      [36m</p>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"page-header"[39m
+      [36m>[39m
+        [36m<div>[39m
+          [36m<h1>[39m
+            [0mPrice above contract[0m
+            [0m [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"badge badge-warning"[39m
+            [36m>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-clock"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"14"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"14"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<circle[39m
+                  [33mcx[39m=[32m"12"[39m
+                  [33mcy[39m=[32m"12"[39m
+                  [33mr[39m=[32m"10"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M12 6v6l4 2"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+              [0mOpen[0m
+            [36m</span>[39m
+          [36m</h1>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"page-subtitle"[39m
+          [36m>[39m
+            [0m— · — · Variance 150,000.00[0m
+          [36m</p>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"banner"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m>[39m
+        [0mAI explanations are unavailable; rule-based details are shown.[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"grid-2"[39m
+      [36m>[39m
+        [36m<section[39m
+          [33maria-label[39m=[32m"Summary"[39m
+          [33mclass[39m=[32m"card"[39m
+        [36m>[39m
+          [36m<h2>[39m
+            [0mSummary[0m
+          [36m</h2>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"table-wrap"[39m
+          [36m>[39m
+            [36m<table>[39m
+              [36m<tbody>[39m
+                [36m<tr>[39m
+                  [36m<th[39m
+                    [33mscope[39m=[32m"row"[39m
+                  [36m>[39m
+                    [0mSeverity[0m
+                  [36m</th>[39m
+                  [36m<td>[39m
+                    [36m<span[39m
+                      [33mclass[39m=[32m"badge badge-danger"[39m
+                    [36m>[39m
+                      [36m<svg[39m
+                        [33maria-hidden[39m=[32m"true"[39m
+                        [33mclass[39m=[32m"lucide lucide-triangle-exclamation-point lucide-alert-triangle lucide-triangle-alert"[39m
+                        [33mfill[39m=[32m"none"[39m
+                        [33mheight[39m=[32m"14"[39m
+                        [33mstroke[39m=[32m"currentColor"[39m
+                        [33mstroke-linecap[39m=[32m"round"[39m
+                        [33mstroke-linejoin[39m=[32m"round"[39m
+                        [33mstroke-width[39m=[32m"2"[39m
+                        [33mviewBox[39m=[32m"0 0 24 24"[39m
+                        [33mwidth[39m=[32m"14"[39m
+                        [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                      [36m>[39m
+                        [36m<path[39m
+                          [33md[39m=[32m"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"[39m
+                        [36m/>[39m
+                        [36m<path[39m
+                          [33md[39m=[32m"M12 9v4"[39m
+                        [36m/>[39m
+                        [36m<path[39m
+                          [33md[39m=[32m"M12 17h.01"[39m
+                        [36m/>[39m
+                      [36m</svg>[39m
+                      [0mHigh[0m
+                    [36m</span>[39m
+                  [36m</td>[39m
+                [36m</tr>[39m
+                [36m<tr>[39m
+                  [36m<th[39m
+                    [33mscope[39m=[32m"row"[39m
+                  [36m>[39m
+                    [0mVariance[0m
+                  [36m</th>[39m
+                  [36m<td>[39m
+                    [36m<div[39m
+                      [33mclass[39m=[32m"amount"[39m
+                    [36m>[39m
+                      [0m150,000.00[0m
+                    [36m</div>[39m
+                    [36m<div>[39m
+                      [36m<small[39m
+                        [33mclass[39m=[32m"muted"[39m
+                      [36m>[39m
+                        [0mInvoice price is 150,000.00 above the agreed contract price.[0m
+                      [36m</small>[39m
+                    [36m</div>[39m
+                  [36m</td>[39m
+                [36m</tr>[39m
+                [36m<tr>[39m
+                  [36m<th[39m
+                    [33mscope[39m=[32m"row"[39m
+                  [36m>[39m
+                    [0mInvoice[0m
+                  [36m</th>[39m
+                  [36m<td>[39m
+                    [36m<a[39m
+                      [33mhref[39m=[32m"/invoices/inv-1"[39m
+                    [36m>[39m
+                      [0minv-1[0m
+                    [36m</a>[39m
+                  [36m</td>[39m
+                [36m</tr>[39m
+                [36m<tr>[39m
+                  [36m<th[39m
+                    [33mscope[39m=[32m"row"[39m
+                  [36m>[39m
+                    [0mVendor[0m
+                  [36m</th>[39m
+                  [36m<td>[39m
+                    [0m—[0m
+                  [36m</td>[39m
+                [36m</tr>[39m
+                [36m<tr>[39m
+                  [36m<th[39m
+                    [33mscope[39m=[32m"row"[39m
+                  [36m>[39m
+                    [0mCreated[0m
+                  [36m</th>[39m
+                  [36m<td>[39m
+                    [0mNov 14, 2026, 3:00 PM GMT+5[0m
+                  [36m</td>[39m
+                [36m</tr>[39m
+              [36m</tbody>[39m
+            [36m</table>[39m
+          [36m</div>[39m
+          [36m<h3>[39m
+            [0mRule-based explanation[0m
+          [36m</h3>[39m
+          [36m<p>[39m
+            [0mUnit price 12,500 exceeds contract price 11,000 (+13.6%) for RB-12MM.[0m
+          [36m</p>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"muted"[39m
+          [36m>[39m
+            [36m<small>[39m
+              [0mSource: rule-based template — no AI model ran. The explanation cites only values from the evidence below.[0m
+            [36m</small>[39m
+          [36m</p>[39m
+          [36m<h3>[39m
+            [0mProposed action[0m
+          [36m</h3>[39m
+          [36m<p>[39m
+            [0mRequest credit note for 150,000 from vendor.[0m
+          [36m</p>[39m
+        [36m</section>[39m
+        [36m<section[39m
+          [33maria-label[39m=[32m"Evidence"[39m
+          [33mclass[39m=[32m"card"[39m
+        [36m>[39m
+          [36m<h2>[39m
+            [0mEvidence[0m
+          [36m</h2>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33maria-label[39m=[32m"Evidence source"[39m
+              [33mclass[39m=[32m"tabs"[39m
+              [33mrole[39m=[32m"tablist"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-controls[39m=[32m"panel-po"[39m
+                [33maria-selected[39m=[32m"true"[39m
+                [33mid[39m=[32m"tab-po"[39m
+                [33mrole[39m=[32m"tab"[39m
+                [33mtabindex[39m=[32m"0"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mPurchase order[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33maria-controls[39m=[32m"panel-contract"[39m
+                [33maria-selected[39m=[32m"false"[39m
+                [33mid[39m=[32m"tab-contract"[39m
+                [33mrole[39m=[32m"tab"[39m
+                [33mtabindex[39m=[32m"-1"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mContract[0m
+              [36m</button>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33maria-labelledby[39m=[32m"tab-po"[39m
+              [33mid[39m=[32m"panel-po"[39m
+              [33mrole[39m=[32m"tabpanel"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"table-wrap"[39m
+              [36m>[39m
+                [36m<table>[39m
+                  [36m<thead>[39m
+                    [36m<tr>[39m
+                      [36m<th[39m
+                        [33mscope[39m=[32m"col"[39m
+                      [36m>[39m
+                        [0mField[0m
+                      [36m</th>[39m
+                      [36m<th[39m
+                        [33mscope[39m=[32m"col"[39m
+                      [36m>[39m
+                        [0mValue[0m
+                      [36m</th>[39m
+                    [36m</tr>[39m
+                  [36m</thead>[39m
+                  [36m<tbody>[39m
+                    [36m<tr[39m
+                      [33mclass[39m=[32m"evidence-mismatch"[39m
+                    [36m>[39m
+                      [36m<td>[39m
+                        [0mInvoice Unit Price[0m
+                      [36m</td>[39m
+                      [36m<td[39m
+                        [33mclass[39m=[32m"amount"[39m
+                      [36m>[39m
+                        [0m12,500.00[0m
+                      [36m</td>[39m
+                    [36m</tr>[39m
+                    [36m<tr>[39m
+                      [36m<td>[39m
+                        [0mValid From[0m
+                      [36m</td>[39m
+                      [36m<td[39m
+                        [33mclass[39m=[32m"amount"[39m
+                      [36m>[39m
+                        [0m2026-01-01[0m
+                      [36m</td>[39m
+                    [36m</tr>[39m
+                    [36m<tr>[39m
+                      [36m<td>[39m
+                        [0mValid To[0m
+                      [36m</td>[39m
+                      [36m<td[39m
+                        [33mclass[39m=[32m"amount"[39m
+                      [36m>[39m
+                        [0m2026-12-31[0m
+                      [36m</td>[39m
+                    [36m</tr>[39m
+                  [36m</tbody>[39m
+                [36m</table>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</section>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-label[39m=[32m"Decision"[39m
+        [33mclass[39m=[32m"card"[39m
+      [36m>[39m
+        [36m<h2>[39m
+          [0mDecision[0m
+        [36m</h2>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"banner"[39m
+          [33mrole[39m=[32m"status"[39m
+        [36m>[39m
+          [0mYour role (AP Clerk) cannot decide exceptions — an approver must decide this exception.[0m
+        [36m</div>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"muted"[39m
+        [36m>[39m
+          [0mInvoice total [0m
+          [0m—[0m
+          [0m · [0m
+          [0mYou have no approval authority[0m
+          [0m.[0m
+        [36m</p>[39m
+      [36m</section>[39m
+    [36m</div>[39m
+    [36m<div[39m
+      [33maria-live[39m=[32m"polite"[39m
+      [33mclass[39m=[32m"toast-region"[39m
+      [33mrole[39m=[32m"status"[39m
+    [36m/>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div>[39m
+        [36m<p>[39m
+          [36m<a[39m
+            [33mhref[39m=[32m"/exceptions"[39m
+          [36m>[39m
+            [0m← Exceptions[0m
+          [36m</a>[39m
+        [36m</p>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"page-header"[39m
+        [36m>[39m
+          [36m<div>[39m
+            [36m<h1>[39m
+              [0mPrice above contract[0m
+              [0m [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"badge badge-warning"[39m
+              [36m>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-clock"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"14"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"14"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<circle[39m
+                    [33mcx[39m=[32m"12"[39m
+                    [33mcy[39m=[32m"12"[39m
+                    [33mr[39m=[32m"10"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M12 6v6l4 2"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+                [0mOpen[0m
+              [36m</span>[39m
+            [36m</h1>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"page-subtitle"[39m
+            [36m>[39m
+              [0m— · — · Variance 150,000.00[0m
+            [36m</p>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"banner"[39m
+          [33mrole[39m=[32m"status"[39m
+        [36m>[39m
+          [0mAI explanations are unavailable; rule-based details are shown.[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"grid-2"[39m
+        [36m>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Summary"[39m
+            [33mclass[39m=[32m"card"[39m
+          [36m>[39m
+            [36m<h2>[39m
+              [0mSummary[0m
+            [36m</h2>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"table-wrap"[39m
+            [36m>[39m
+              [36m<table>[39m
+                [36m<tbody>[39m
+                  [36m<tr>[39m
+                    [36m<th[39m
+                      [33mscope[39m=[32m"row"[39m
+                    [36m>[39m
+                      [0mSeverity[0m
+                    [36m</th>[39m
+                    [36m<td>[39m
+                      [36m<span[39m
+                        [33mclass[39m=[32m"badge badge-danger"[39m
+                      [36m>[39m
+                        [36m<svg[39m
+                          [33maria-hidden[39m=[32m"true"[39m
+                          [33mclass[39m=[32m"lucide lucide-triangle-exclamation-point lucide-alert-triangle lucide-triangle-alert"[39m
+                          [33mfill[39m=[32m"none"[39m
+                          [33mheight[39m=[32m"14"[39m
+                          [33mstroke[39m=[32m"currentColor"[39m
+                          [33mstroke-linecap[39m=[32m"round"[39m
+                          [33mstroke-linejoin[39m=[32m"round"[39m
+                          [33mstroke-width[39m=[32m"2"[39m
+                          [33mviewBox[39m=[32m"0 0 24 24"[39m
+                          [33mwidth[39m=[32m"14"[39m
+                          [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                        [36m>[39m
+                          [36m<path[39m
+                            [33md[39m=[32m"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"[39m
+                          [36m/>[39m
+                          [36m<path[39m
+                            [33md[39m=[32m"M12 9v4"[39m
+                          [36m/>[39m
+                          [36m<path[39m
+                            [33md[39m=[32m"M12 17h.01"[39m
+                          [36m/>[39m
+                        [36m</svg>[39m
+                        [0mHigh[0m
+                      [36m</span>[39m
+                    [36m</td>[39m
+                  [36m</tr>[39m
+                  [36m<tr>[39m
+                    [36m<th[39m
+                      [33mscope[39m=[32m"row"[39m
+                    [36m>[39m
+                      [0mVariance[0m
+                    [36m</th>[39m
+                    [36m<td>[39m
+                      [36m<div[39m
+                        [33mclass[39m=[32m"amount"[39m
+                      [36m>[39m
+                        [0m150,000.00[0m
+                      [36m</div>[39m
+                      [36m<div>[39m
+                        [36m<small[39m
+                          [33mclass[39m=[32m"muted"[39m
+                        [36m>[39m
+                          [0mInvoice price is 150,000.00 above the agreed contract price.[0m
+                        [36m</small>[39m
+                      [36m</div>[39m
+                    [36m</td>[39m
+                  [36m</tr>[39m
+                  [36m<tr>[39m
+                    [36m<th[39m
+                      [33mscope[39m=[32m"row"[39m
+                    [36m>[39m
+                      [0mInvoice[0m
+                    [36m</th>[39m
+                    [36m<td>[39m
+                      [36m<a[39m
+                        [33mhref[39m=[32m"/invoices/inv-1"[39m
+                      [36m>[39m
+                        [0minv-1[0m
+                      [36m</a>[39m
+                    [36m</td>[39m
+                  [36m</tr>[39m
+                  [36m<tr>[39m
+                    [36m<th[39m
+                      [33mscope[39m=[32m"row"[39m
+                    [36m>[39m
+                      [0mVendor[0m
+                    [36m</th>[39m
+                    [36m<td>[39m
+                      [0m—[0m
+                    [36m</td>[39m
+                  [36m</tr>[39m
+                  [36m<tr>[39m
+                    [36m<th[39m
+                      [33mscope[39m=[32m"row"[39m
+                    [36m>[39m
+                      [0mCreated[0m
+                    [36m</th>[39m
+                    [36m<td>[39m
+                      [0mNov 14, 2026, 3:00 PM GMT+5[0m
+                    [36m</td>[39m
+                  [36m</tr>[39m
+                [36m</tbody>[39m
+              [36m</table>[39m
+            [36m</div>[39m
+            [36m<h3>[39m
+              [0mRule-based explanation[0m
+            [36m</h3>[39m
+            [36m<p>[39m
+              [0mUnit price 12,500 exceeds contract price 11,000 (+13.6%) for RB-12MM.[0m
+            [36m</p>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"muted"[39m
+            [36m>[39m
+              [36m<small>[39m
+                [0mSource: rule-based template — no AI model ran. The explanation cites only values from the evidence below.[0m
+              [36m</small>[39m
+            [36m</p>[39m
+            [36m<h3>[39m
+              [0mProposed action[0m
+            [36m</h3>[39m
+            [36m<p>[39m
+              [0mRequest credit note for 150,000 from vendor.[0m
+            [36m</p>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Evidence"[39m
+            [33mclass[39m=[32m"card"[39m
+          [36m>[39m
+            [36m<h2>[39m
+              [0mEvidence[0m
+            [36m</h2>[39m
+            [36m<div>[39m
+              [36m<div[39m
+                [33maria-label[39m=[32m"Evidence source"[39m
+                [33mclass[39m=[32m"tabs"[39m
+                [33mrole[39m=[32m"tablist"[39m
+              [36m>[39m
+                [36m<button[39m
+                  [33maria-controls[39m=[32m"panel-po"[39m
+                  [33maria-selected[39m=[32m"true"[39m
+                  [33mid[39m=[32m"tab-po"[39m
+                  [33mrole[39m=[32m"tab"[39m
+                  [33mtabindex[39m=[32m"0"[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mPurchase order[0m
+                [36m</button>[39m
+                [36m<button[39m
+                  [33maria-controls[39m=[32m"panel-contract"[39m
+                  [33maria-selected[39m=[32m"false"[39m
+                  [33mid[39m=[32m"tab-contract"[39m
+                  [33mrole[39m=[32m"tab"[39m
+                  [33mtabindex[39m=[32m"-1"[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mContract[0m
+                [36m</button>[39m
+              [36m</div>[39m
+              [36m<div[39m
+                [33maria-labelledby[39m=[32m"tab-po"[39m
+                [33mid[39m=[32m"panel-po"[39m
+                [33mrole[39m=[32m"tabpanel"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"table-wrap"[39m
+                [36m>[39m
+                  [36m<table>[39m
+                    [36m<thead>[39m
+                      [36m<tr>[39m
+                        [36m<th[39m
+                          [33mscope[39m=[32m"col"[39m
+                        [36m>[39m
+                          [0mField[0m
+                        [36m</th>[39m
+                        [36m<th[39m
+                          [33mscope[39m=[32m"col"[39m
+                        [36m>[39m
+                          [0mValue[0m
+                        [36m</th>[39m
+                      [36m</tr>[39m
+                    [36m</thead>[39m
+                    [36m<tbody>[39m
+                      [36m<tr[39m
+                        [33mclass[39m=[32m"evidence-mismatch"[39m
+                      [36m>[39m
+                        [36m<td>[39m
+                          [0mInvoice Unit Price[0m
+                        [36m</td>[39m
+                        [36m<td[39m
+                          [33mclass[39m=[32m"amount"[39m
+                        [36m>[39m
+                          [0m12,500.00[0m
+                        [36m</td>[39m
+                      [36m</tr>[39m
+                      [36m<tr>[39m
+                        [36m<td>[39m
+                          [0mValid From[0m
+                        [36m</td>[39m
+                        [36m<td[39m
+                          [33mclass[39m=[32m"amount"[39m
+                        [36m>[39m
+                          [0m2026-01-01[0m
+                        [36m</td>[39m
+                      [36m</tr>[39m
+                      [36m<tr>[39m
+                        [36m<td>[39m
+                          [0mValid To[0m
+                        [36m</td>[39m
+                        [36m<td[39m
+                          [33mclass[39m=[32m"amount"[39m
+                        [36m>[39m
+                          [0m2026-12-31[0m
+                        [36m</td>[39m
+                      [36m</tr>[39m
+                    [36m</tbody>[39m
+                  [36m</table>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</section>[39m
+        [36m</div>[39m
+        [36m<section[39m
+          [33maria-label[39m=[32m"Decision"[39m
+          [33mclass[39m=[32m"card"[39m
+        [36m>[39m
+          [36m<h2>[39m
+            [0mDecision[0m
+          [36m</h2>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"banner"[39m
+            [33mrole[39m=[32m"status"[39m
+          [36m>[39m
+            [0mYour role (AP Clerk) cannot decide exceptions — an approver must decide this exception.[0m
+          [36m</div>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"muted"[39m
+          [36m>[39m
+            [0mInvoice total [0m
+            [0m—[0m
+            [0m · [0m
+            [0mYou have no approval authority[0m
+            [0m.[0m
+          [36m</p>[39m
+        [36m</section>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mclass[39m=[32m"toast-region"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+   ✓ Exception detail page > blocks submission without a reason and shows segregation errors  1178ms
+   ✓ Exception detail page > explains upfront when the approver uploaded the invoice 183ms
+   ✓ Exception detail page > explains upfront when the approver last edited the invoice 203ms
+   ✓ Exception detail page > tells a clerk their role cannot decide 96ms
+ ❯ __tests__/invoices.test.tsx (9 tests | 1 failed) 8076ms
+   ✓ Invoices list page > renders invoices with status badges and totals  880ms
+   × Invoices list page > rejects an oversize file before uploading 5698ms
+     → Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   ✓ Invoices list page > shows the vendor name from the vendors list when the list row has only vendor_id 195ms
+   ✓ Invoices list page > shows the chosen file name and size before uploading 294ms
+   ✓ Invoices list page > rejects an unsupported file type before uploading 248ms
+   ✓ Invoices list page > explains which file types are read automatically and which go to manual entry 265ms
+   ✓ Invoices list page > shows a hint when submitting with no file chosen 125ms
+   ✓ Invoices list page > says 'Not identified' when no vendor was resolved, not a bare dash 96ms
+   ✓ Invoices list page > hides the date filters under 'More filters' until opened 272ms
+ ✓ __tests__/components.test.tsx (14 tests) 2687ms
+   ✓ EvidencePanel > renders contract evidence on the contract tab  618ms
+   ✓ Shell > renders navigation with the active page marked  440ms
+   ✓ Shell > collapses and expands the sidebar  350ms
+ ✓ __tests__/exceptions.test.tsx (4 tests) 3801ms
+   ✓ Exceptions queue page > renders the queue with reasons and variances  1315ms
+   ✓ Exceptions queue page > moves the selection with J/K and requires a reason to decide  977ms
+   ✓ Exceptions queue page > submits a decision with an idempotency key  1199ms
+   ✓ Exceptions queue page > explains upfront when the approver uploaded the selected invoice  307ms
+ ✓ __tests__/login.test.tsx (3 tests) 1697ms
+   ✓ Login page > signs in and navigates home on success  984ms
+   ✓ Login page > shows and hides the password  302ms
+   ✓ Login page > shows the API error and request id on failure  406ms
+ ✓ __tests__/design-system.test.tsx (13 tests) 1396ms
+   ✓ PageHeader > renders the title, subtitle and actions  490ms
+ ✓ __tests__/dashboard.test.tsx (5 tests) 1058ms
+   ✓ Dashboard page > renders metrics from /metrics/summary  580ms
+ ✓ __tests__/audit.test.tsx (2 tests) 921ms
+   ✓ Audit log page > lists audit events with hashes and verifies the chain  796ms
+ ✓ __tests__/master-data.test.tsx (1 test) 979ms
+   ✓ Master data page > shows vendors by default and switches to purchase orders  977ms
+ ✓ __tests__/settings.test.tsx (2 tests) 1010ms
+   ✓ Settings page > shows the tolerance form to admins and saves changes  991ms
+ ✓ __tests__/auth.test.tsx (8 tests) 760ms
+ ✓ __tests__/approvals.test.tsx (3 tests) 784ms
+   ✓ Approvals page > lists open exceptions and shows the approver limit  601ms
+ ✓ __tests__/variance.test.tsx (14 tests) 95ms
+ ✓ __tests__/supabase.test.tsx (9 tests) 189ms
+ ✓ __tests__/dates.test.tsx (4 tests) 167ms
+ ✓ __tests__/sod.test.tsx (5 tests) 8ms
+ ✓ __tests__/membership.test.tsx (15 tests) 180ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  __tests__/exception-detail.test.tsx > Exception detail page > shows the template banner, explanation, and contract evidence
+TestingLibraryElementError: Unable to find an element with the text: Alpha Steel Ltd. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div>[39m
+      [36m<p>[39m
+        [36m<a[39m
+          [33mhref[39m=[32m"/exceptions"[39m
+        [36m>[39m
+          [0m← Exceptions[0m
+        [36m</a>[39m
+      [36m</p>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"page-header"[39m
+      [36m>[39m
+        [36m<div>[39m
+          [36m<h1>[39m
+            [0mPrice above contract[0m
+            [0m [0m
+            [36m<span[39m
+              [33mclass[39m=[32m"badge badge-warning"[39m
+            [36m>[39m
+              [36m<svg[39m
+                [33maria-hidden[39m=[32m"true"[39m
+                [33mclass[39m=[32m"lucide lucide-clock"[39m
+                [33mfill[39m=[32m"none"[39m
+                [33mheight[39m=[32m"14"[39m
+                [33mstroke[39m=[32m"currentColor"[39m
+                [33mstroke-linecap[39m=[32m"round"[39m
+                [33mstroke-linejoin[39m=[32m"round"[39m
+                [33mstroke-width[39m=[32m"2"[39m
+                [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [33mwidth[39m=[32m"14"[39m
+                [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+              [36m>[39m
+                [36m<circle[39m
+                  [33mcx[39m=[32m"12"[39m
+                  [33mcy[39m=[32m"12"[39m
+                  [33mr[39m=[32m"10"[39m
+                [36m/>[39m
+                [36m<path[39m
+                  [33md[39m=[32m"M12 6v6l4 2"[39m
+                [36m/>[39m
+              [36m</svg>[39m
+              [0mOpen[0m
+            [36m</span>[39m
+          [36m</h1>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"page-subtitle"[39m
+          [36m>[39m
+            [0m— · — · Variance 150,000.00[0m
+          [36m</p>[39m
+        [36m</div>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"banner"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m>[39m
+        [0mAI explanations are unavailable; rule-based details are shown.[0m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"grid-2"[39m
+      [36m>[39m
+        [36m<section[39m
+          [33maria-label[39m=[32m"Summary"[39m
+          [33mclass[39m=[32m"card"[39m
+        [36m>[39m
+          [36m<h2>[39m
+            [0mSummary[0m
+          [36m</h2>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"table-wrap"[39m
+          [36m>[39m
+            [36m<table>[39m
+              [36m<tbody>[39m
+                [36m<tr>[39m
+                  [36m<th[39m
+                    [33mscope[39m=[32m"row"[39m
+                  [36m>[39m
+                    [0mSeverity[0m
+                  [36m</th>[39m
+                  [36m<td>[39m
+                    [36m<span[39m
+                      [33mclass[39m=[32m"badge badge-danger"[39m
+                    [36m>[39m
+                      [36m<svg[39m
+                        [33maria-hidden[39m=[32m"true"[39m
+                        [33mclass[39m=[32m"lucide lucide-triangle-exclamation-point lucide-alert-triangle lucide-triangle-alert"[39m
+                        [33mfill[39m=[32m"none"[39m
+                        [33mheight[39m=[32m"14"[39m
+                        [33mstroke[39m=[32m"currentColor"[39m
+                        [33mstroke-linecap[39m=[32m"round"[39m
+                        [33mstroke-linejoin[39m=[32m"round"[39m
+                        [33mstroke-width[39m=[32m"2"[39m
+                        [33mviewBox[39m=[32m"0 0 24 24"[39m
+                        [33mwidth[39m=[32m"14"[39m
+                        [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                      [36m>[39m
+                        [36m<path[39m
+                          [33md[39m=[32m"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"[39m
+                        [36m/>[39m
+                        [36m<path[39m
+                          [33md[39m=[32m"M12 9v4"[39m
+                        [36m/>[39m
+                        [36m<path[39m
+                          [33md[39m=[32m"M12 17h.01"[39m
+                        [36m/>[39m
+                      [36m</svg>[39m
+                      [0mHigh[0m
+                    [36m</span>[39m
+                  [36m</td>[39m
+                [36m</tr>[39m
+                [36m<tr>[39m
+                  [36m<th[39m
+                    [33mscope[39m=[32m"row"[39m
+                  [36m>[39m
+                    [0mVariance[0m
+                  [36m</th>[39m
+                  [36m<td>[39m
+                    [36m<div[39m
+                      [33mclass[39m=[32m"amount"[39m
+                    [36m>[39m
+                      [0m150,000.00[0m
+                    [36m</div>[39m
+                    [36m<div>[39m
+                      [36m<small[39m
+                        [33mclass[39m=[32m"muted"[39m
+                      [36m>[39m
+                        [0mInvoice price is 150,000.00 above the agreed contract price.[0m
+                      [36m</small>[39m
+                    [36m</div>[39m
+                  [36m</td>[39m
+                [36m</tr>[39m
+                [36m<tr>[39m
+                  [36m<th[39m
+                    [33mscope[39m=[32m"row"[39m
+                  [36m>[39m
+                    [0mInvoice[0m
+                  [36m</th>[39m
+                  [36m<td>[39m
+                    [36m<a[39m
+                      [33mhref[39m=[32m"/invoices/inv-1"[39m
+                    [36m>[39m
+                      [0minv-1[0m
+                    [36m</a>[39m
+                  [36m</td>[39m
+                [36m</tr>[39m
+                [36m<tr>[39m
+                  [36m<th[39m
+                    [33mscope[39m=[32m"row"[39m
+                  [36m>[39m
+                    [0mVendor[0m
+                  [36m</th>[39m
+                  [36m<td>[39m
+                    [0m—[0m
+                  [36m</td>[39m
+                [36m</tr>[39m
+                [36m<tr>[39m
+                  [36m<th[39m
+                    [33mscope[39m=[32m"row"[39m
+                  [36m>[39m
+                    [0mCreated[0m
+                  [36m</th>[39m
+                  [36m<td>[39m
+                    [0mNov 14, 2026, 3:00 PM GMT+5[0m
+                  [36m</td>[39m
+                [36m</tr>[39m
+              [36m</tbody>[39m
+            [36m</table>[39m
+          [36m</div>[39m
+          [36m<h3>[39m
+            [0mRule-based explanation[0m
+          [36m</h3>[39m
+          [36m<p>[39m
+            [0mUnit price 12,500 exceeds contract price 11,000 (+13.6%) for RB-12MM.[0m
+          [36m</p>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"muted"[39m
+          [36m>[39m
+            [36m<small>[39m
+              [0mSource: rule-based template — no AI model ran. The explanation cites only values from the evidence below.[0m
+            [36m</small>[39m
+          [36m</p>[39m
+          [36m<h3>[39m
+            [0mProposed action[0m
+          [36m</h3>[39m
+          [36m<p>[39m
+            [0mRequest credit note for 150,000 from vendor.[0m
+          [36m</p>[39m
+        [36m</section>[39m
+        [36m<section[39m
+          [33maria-label[39m=[32m"Evidence"[39m
+          [33mclass[39m=[32m"card"[39m
+        [36m>[39m
+          [36m<h2>[39m
+            [0mEvidence[0m
+          [36m</h2>[39m
+          [36m<div>[39m
+            [36m<div[39m
+              [33maria-label[39m=[32m"Evidence source"[39m
+              [33mclass[39m=[32m"tabs"[39m
+              [33mrole[39m=[32m"tablist"[39m
+            [36m>[39m
+              [36m<button[39m
+                [33maria-controls[39m=[32m"panel-po"[39m
+                [33maria-selected[39m=[32m"true"[39m
+                [33mid[39m=[32m"tab-po"[39m
+                [33mrole[39m=[32m"tab"[39m
+                [33mtabindex[39m=[32m"0"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mPurchase order[0m
+              [36m</button>[39m
+              [36m<button[39m
+                [33maria-controls[39m=[32m"panel-contract"[39m
+                [33maria-selected[39m=[32m"false"[39m
+                [33mid[39m=[32m"tab-contract"[39m
+                [33mrole[39m=[32m"tab"[39m
+                [33mtabindex[39m=[32m"-1"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [0mContract[0m
+              [36m</button>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33maria-labelledby[39m=[32m"tab-po"[39m
+              [33mid[39m=[32m"panel-po"[39m
+              [33mrole[39m=[32m"tabpanel"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"table-wrap"[39m
+              [36m>[39m
+                [36m<table>[39m
+                  [36m<thead>[39m
+                    [36m<tr>[39m
+                      [36m<th[39m
+                        [33mscope[39m=[32m"col"[39m
+                      [36m>[39m
+                        [0mField[0m
+                      [36m</th>[39m
+                      [36m<th[39m
+                        [33mscope[39m=[32m"col"[39m
+                      [36m>[39m
+                        [0mValue[0m
+                      [36m</th>[39m
+                    [36m</tr>[39m
+                  [36m</thead>[39m
+                  [36m<tbody>[39m
+                    [36m<tr[39m
+                      [33mclass[39m=[32m"evidence-mismatch"[39m
+                    [36m>[39m
+                      [36m<td>[39m
+                        [0mInvoice Unit Price[0m
+                      [36m</td>[39m
+                      [36m<td[39m
+                        [33mclass[39m=[32m"amount"[39m
+                      [36m>[39m
+                        [0m12,500.00[0m
+                      [36m</td>[39m
+                    [36m</tr>[39m
+                    [36m<tr>[39m
+                      [36m<td>[39m
+                        [0mValid From[0m
+                      [36m</td>[39m
+                      [36m<td[39m
+                        [33mclass[39m=[32m"amount"[39m
+                      [36m>[39m
+                        [0m2026-01-01[0m
+                      [36m</td>[39m
+                    [36m</tr>[39m
+                    [36m<tr>[39m
+                      [36m<td>[39m
+                        [0mValid To[0m
+                      [36m</td>[39m
+                      [36m<td[39m
+                        [33mclass[39m=[32m"amount"[39m
+                      [36m>[39m
+                        [0m2026-12-31[0m
+                      [36m</td>[39m
+                    [36m</tr>[39m
+                  [36m</tbody>[39m
+                [36m</table>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</section>[39m
+      [36m</div>[39m
+      [36m<section[39m
+        [33maria-label[39m=[32m"Decision"[39m
+        [33mclass[39m=[32m"card"[39m
+      [36m>[39m
+        [36m<h2>[39m
+          [0mDecision[0m
+        [36m</h2>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"banner"[39m
+          [33mrole[39m=[32m"status"[39m
+        [36m>[39m
+          [0mYour role (AP Clerk) cannot decide exceptions — an approver must decide this exception.[0m
+        [36m</div>[39m
+        [36m<p[39m
+          [33mclass[39m=[32m"muted"[39m
+        [36m>[39m
+          [0mInvoice total [0m
+          [0m—[0m
+          [0m · [0m
+          [0mYou have no approval authority[0m
+          [0m.[0m
+        [36m</p>[39m
+      [36m</section>[39m
+    [36m</div>[39m
+    [36m<div[39m
+      [33maria-live[39m=[32m"polite"[39m
+      [33mclass[39m=[32m"toast-region"[39m
+      [33mrole[39m=[32m"status"[39m
+    [36m/>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<html>[39m
+  [36m<head />[39m
+  [36m<body>[39m
+    [36m<div>[39m
+      [36m<div>[39m
+        [36m<p>[39m
+          [36m<a[39m
+            [33mhref[39m=[32m"/exceptions"[39m
+          [36m>[39m
+            [0m← Exceptions[0m
+          [36m</a>[39m
+        [36m</p>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"page-header"[39m
+        [36m>[39m
+          [36m<div>[39m
+            [36m<h1>[39m
+              [0mPrice above contract[0m
+              [0m [0m
+              [36m<span[39m
+                [33mclass[39m=[32m"badge badge-warning"[39m
+              [36m>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"lucide lucide-clock"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mheight[39m=[32m"14"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mstroke-linecap[39m=[32m"round"[39m
+                  [33mstroke-linejoin[39m=[32m"round"[39m
+                  [33mstroke-width[39m=[32m"2"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                  [33mwidth[39m=[32m"14"[39m
+                  [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                [36m>[39m
+                  [36m<circle[39m
+                    [33mcx[39m=[32m"12"[39m
+                    [33mcy[39m=[32m"12"[39m
+                    [33mr[39m=[32m"10"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M12 6v6l4 2"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+                [0mOpen[0m
+              [36m</span>[39m
+            [36m</h1>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"page-subtitle"[39m
+            [36m>[39m
+              [0m— · — · Variance 150,000.00[0m
+            [36m</p>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"banner"[39m
+          [33mrole[39m=[32m"status"[39m
+        [36m>[39m
+          [0mAI explanations are unavailable; rule-based details are shown.[0m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"grid-2"[39m
+        [36m>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Summary"[39m
+            [33mclass[39m=[32m"card"[39m
+          [36m>[39m
+            [36m<h2>[39m
+              [0mSummary[0m
+            [36m</h2>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"table-wrap"[39m
+            [36m>[39m
+              [36m<table>[39m
+                [36m<tbody>[39m
+                  [36m<tr>[39m
+                    [36m<th[39m
+                      [33mscope[39m=[32m"row"[39m
+                    [36m>[39m
+                      [0mSeverity[0m
+                    [36m</th>[39m
+                    [36m<td>[39m
+                      [36m<span[39m
+                        [33mclass[39m=[32m"badge badge-danger"[39m
+                      [36m>[39m
+                        [36m<svg[39m
+                          [33maria-hidden[39m=[32m"true"[39m
+                          [33mclass[39m=[32m"lucide lucide-triangle-exclamation-point lucide-alert-triangle lucide-triangle-alert"[39m
+                          [33mfill[39m=[32m"none"[39m
+                          [33mheight[39m=[32m"14"[39m
+                          [33mstroke[39m=[32m"currentColor"[39m
+                          [33mstroke-linecap[39m=[32m"round"[39m
+                          [33mstroke-linejoin[39m=[32m"round"[39m
+                          [33mstroke-width[39m=[32m"2"[39m
+                          [33mviewBox[39m=[32m"0 0 24 24"[39m
+                          [33mwidth[39m=[32m"14"[39m
+                          [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+                        [36m>[39m
+                          [36m<path[39m
+                            [33md[39m=[32m"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"[39m
+                          [36m/>[39m
+                          [36m<path[39m
+                            [33md[39m=[32m"M12 9v4"[39m
+                          [36m/>[39m
+                          [36m<path[39m
+                            [33md[39m=[32m"M12 17h.01"[39m
+                          [36m/>[39m
+                        [36m</svg>[39m
+                        [0mHigh[0m
+                      [36m</span>[39m
+                    [36m</td>[39m
+                  [36m</tr>[39m
+                  [36m<tr>[39m
+                    [36m<th[39m
+                      [33mscope[39m=[32m"row"[39m
+                    [36m>[39m
+                      [0mVariance[0m
+                    [36m</th>[39m
+                    [36m<td>[39m
+                      [36m<div[39m
+                        [33mclass[39m=[32m"amount"[39m
+                      [36m>[39m
+                        [0m150,000.00[0m
+                      [36m</div>[39m
+                      [36m<div>[39m
+                        [36m<small[39m
+                          [33mclass[39m=[32m"muted"[39m
+                        [36m>[39m
+                          [0mInvoice price is 150,000.00 above the agreed contract price.[0m
+                        [36m</small>[39m
+                      [36m</div>[39m
+                    [36m</td>[39m
+                  [36m</tr>[39m
+                  [36m<tr>[39m
+                    [36m<th[39m
+                      [33mscope[39m=[32m"row"[39m
+                    [36m>[39m
+                      [0mInvoice[0m
+                    [36m</th>[39m
+                    [36m<td>[39m
+                      [36m<a[39m
+                        [33mhref[39m=[32m"/invoices/inv-1"[39m
+                      [36m>[39m
+                        [0minv-1[0m
+                      [36m</a>[39m
+                    [36m</td>[39m
+                  [36m</tr>[39m
+                  [36m<tr>[39m
+                    [36m<th[39m
+                      [33mscope[39m=[32m"row"[39m
+                    [36m>[39m
+                      [0mVendor[0m
+                    [36m</th>[39m
+                    [36m<td>[39m
+                      [0m—[0m
+                    [36m</td>[39m
+                  [36m</tr>[39m
+                  [36m<tr>[39m
+                    [36m<th[39m
+                      [33mscope[39m=[32m"row"[39m
+                    [36m>[39m
+                      [0mCreated[0m
+                    [36m</th>[39m
+                    [36m<td>[39m
+                      [0mNov 14, 2026, 3:00 PM GMT+5[0m
+                    [36m</td>[39m
+                  [36m</tr>[39m
+                [36m</tbody>[39m
+              [36m</table>[39m
+            [36m</div>[39m
+            [36m<h3>[39m
+              [0mRule-based explanation[0m
+            [36m</h3>[39m
+            [36m<p>[39m
+              [0mUnit price 12,500 exceeds contract price 11,000 (+13.6%) for RB-12MM.[0m
+            [36m</p>[39m
+            [36m<p[39m
+              [33mclass[39m=[32m"muted"[39m
+            [36m>[39m
+              [36m<small>[39m
+                [0mSource: rule-based template — no AI model ran. The explanation cites only values from the evidence below.[0m
+              [36m</small>[39m
+            [36m</p>[39m
+            [36m<h3>[39m
+              [0mProposed action[0m
+            [36m</h3>[39m
+            [36m<p>[39m
+              [0mRequest credit note for 150,000 from vendor.[0m
+            [36m</p>[39m
+          [36m</section>[39m
+          [36m<section[39m
+            [33maria-label[39m=[32m"Evidence"[39m
+            [33mclass[39m=[32m"card"[39m
+          [36m>[39m
+            [36m<h2>[39m
+              [0mEvidence[0m
+            [36m</h2>[39m
+            [36m<div>[39m
+              [36m<div[39m
+                [33maria-label[39m=[32m"Evidence source"[39m
+                [33mclass[39m=[32m"tabs"[39m
+                [33mrole[39m=[32m"tablist"[39m
+              [36m>[39m
+                [36m<button[39m
+                  [33maria-controls[39m=[32m"panel-po"[39m
+                  [33maria-selected[39m=[32m"true"[39m
+                  [33mid[39m=[32m"tab-po"[39m
+                  [33mrole[39m=[32m"tab"[39m
+                  [33mtabindex[39m=[32m"0"[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mPurchase order[0m
+                [36m</button>[39m
+                [36m<button[39m
+                  [33maria-controls[39m=[32m"panel-contract"[39m
+                  [33maria-selected[39m=[32m"false"[39m
+                  [33mid[39m=[32m"tab-contract"[39m
+                  [33mrole[39m=[32m"tab"[39m
+                  [33mtabindex[39m=[32m"-1"[39m
+                  [33mtype[39m=[32m"button"[39m
+                [36m>[39m
+                  [0mContract[0m
+                [36m</button>[39m
+              [36m</div>[39m
+              [36m<div[39m
+                [33maria-labelledby[39m=[32m"tab-po"[39m
+                [33mid[39m=[32m"panel-po"[39m
+                [33mrole[39m=[32m"tabpanel"[39m
+              [36m>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"table-wrap"[39m
+                [36m>[39m
+                  [36m<table>[39m
+                    [36m<thead>[39m
+                      [36m<tr>[39m
+                        [36m<th[39m
+                          [33mscope[39m=[32m"col"[39m
+                        [36m>[39m
+                          [0mField[0m
+                        [36m</th>[39m
+                        [36m<th[39m
+                          [33mscope[39m=[32m"col"[39m
+                        [36m>[39m
+                          [0mValue[0m
+                        [36m</th>[39m
+                      [36m</tr>[39m
+                    [36m</thead>[39m
+                    [36m<tbody>[39m
+                      [36m<tr[39m
+                        [33mclass[39m=[32m"evidence-mismatch"[39m
+                      [36m>[39m
+                        [36m<td>[39m
+                          [0mInvoice Unit Price[0m
+                        [36m</td>[39m
+                        [36m<td[39m
+                          [33mclass[39m=[32m"amount"[39m
+                        [36m>[39m
+                          [0m12,500.00[0m
+                        [36m</td>[39m
+                      [36m</tr>[39m
+                      [36m<tr>[39m
+                        [36m<td>[39m
+                          [0mValid From[0m
+                        [36m</td>[39m
+                        [36m<td[39m
+                          [33mclass[39m=[32m"amount"[39m
+                        [36m>[39m
+                          [0m2026-01-01[0m
+                        [36m</td>[39m
+                      [36m</tr>[39m
+                      [36m<tr>[39m
+                        [36m<td>[39m
+                          [0mValid To[0m
+                        [36m</td>[39m
+                        [36m<td[39m
+                          [33mclass[39m=[32m"amount"[39m
+                        [36m>[39m
+                          [0m2026-12-31[0m
+                        [36m</td>[39m
+                      [36m</tr>[39m
+                    [36m</tbody>[39m
+                  [36m</table>[39m
+                [36m</div>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</section>[39m
+        [36m</div>[39m
+        [36m<section[39m
+          [33maria-label[39m=[32m"Decision"[39m
+          [33mclass[39m=[32m"card"[39m
+        [36m>[39m
+          [36m<h2>[39m
+            [0mDecision[0m
+          [36m</h2>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"banner"[39m
+            [33mrole[39m=[32m"status"[39m
+          [36m>[39m
+            [0mYour role (AP Clerk) cannot decide exceptions — an approver must decide this exception.[0m
+          [36m</div>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"muted"[39m
+          [36m>[39m
+            [0mInvoice total [0m
+            [0m—[0m
+            [0m · [0m
+            [0mYou have no approval authority[0m
+            [0m.[0m
+          [36m</p>[39m
+        [36m</section>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33maria-live[39m=[32m"polite"[39m
+        [33mclass[39m=[32m"toast-region"[39m
+        [33mrole[39m=[32m"status"[39m
+      [36m/>[39m
+    [36m</div>[39m
+  [36m</body>[39m
+[36m</html>[39m
+ ❯ waitForWrapper node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/wait-for.js:163:27
+ ❯ __tests__/exception-detail.test.tsx:55:11
+     53|     renderPage(<ExceptionDetailPage />);
+     54| 
+     55|     await waitFor(() => {
+       |           ^
+     56|       expect(screen.getByText(/AI explanations are unavailable/i)).toB…
+     57|       // The heading names the provenance: the template draft is a
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  __tests__/invoices.test.tsx > Invoices list page > rejects an oversize file before uploading
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ __tests__/invoices.test.tsx:58:3
+     56|   });
+     57| 
+     58|   it("rejects an oversize file before uploading", async () => {
+       |   ^
+     59|     const fetchMock = installFetchMock();
+     60|     fetchMock.routes.push({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  2 failed | 16 passed (18)
+      Tests  2 failed | 118 passed (120)
+   Start at  16:55:23
+   Duration  45.46s (transform 3.82s, setup 0ms, collect 30.08s, tests 30.66s, environment 45.12s, prepare 8.47s)
+
+ ELIFECYCLE  Test failed. See above for more details.

@@ -1,0 +1,46 @@
+
+> ap-invoice-web@0.1.0 test /home/hatch/workspace/ap-invoice-exception-agent/apps/web
+> vitest run
+
+
+ RUN  v3.2.7 /home/hatch/workspace/ap-invoice-exception-agent/apps/web
+
+ ✓ __tests__/exception-detail.test.tsx (5 tests) 1827ms
+   ✓ Exception detail page > shows the template banner, explanation, and contract evidence  832ms
+   ✓ Exception detail page > blocks submission without a reason and shows segregation errors  585ms
+ ✓ __tests__/exceptions.test.tsx (4 tests) 1819ms
+   ✓ Exceptions queue page > renders the queue with reasons and variances  419ms
+   ✓ Exceptions queue page > moves the selection with J/K and requires a reason to decide  590ms
+   ✓ Exceptions queue page > submits a decision with an idempotency key  601ms
+ ✓ __tests__/invoices.test.tsx (9 tests) 3794ms
+   ✓ Invoices list page > renders invoices with status badges and totals  385ms
+   ✓ Invoices list page > rejects an oversize file before uploading  2573ms
+ ✓ __tests__/components.test.tsx (14 tests) 1089ms
+   ✓ EvidencePanel > renders contract evidence on the contract tab  307ms
+ ✓ __tests__/invoice-detail.test.tsx (4 tests) 1485ms
+   ✓ Invoice detail page > renders extracted fields with confidence chips and match findings  407ms
+   ✓ Invoice detail page > opens the correction form and saves fields  671ms
+ ✓ __tests__/design-system.test.tsx (13 tests) 702ms
+ ✓ __tests__/dashboard.test.tsx (5 tests) 610ms
+   ✓ Dashboard page > renders metrics from /metrics/summary  386ms
+ ✓ __tests__/login.test.tsx (3 tests) 692ms
+   ✓ Login page > signs in and navigates home on success  460ms
+ ✓ __tests__/settings.test.tsx (2 tests) 520ms
+   ✓ Settings page > shows the tolerance form to admins and saves changes  508ms
+ ✓ __tests__/audit.test.tsx (2 tests) 488ms
+   ✓ Audit log page > lists audit events with hashes and verifies the chain  369ms
+ ✓ __tests__/auth.test.tsx (8 tests) 698ms
+ ✓ __tests__/master-data.test.tsx (1 test) 472ms
+   ✓ Master data page > shows vendors by default and switches to purchase orders  471ms
+ ✓ __tests__/supabase.test.tsx (9 tests) 124ms
+ ✓ __tests__/variance.test.tsx (14 tests) 85ms
+ ✓ __tests__/approvals.test.tsx (3 tests) 304ms
+ ✓ __tests__/membership.test.tsx (15 tests) 80ms
+ ✓ __tests__/dates.test.tsx (4 tests) 79ms
+ ✓ __tests__/sod.test.tsx (5 tests) 7ms
+
+ Test Files  18 passed (18)
+      Tests  120 passed (120)
+   Start at  17:29:16
+   Duration  21.25s (transform 1.79s, setup 0ms, collect 13.87s, tests 14.88s, environment 20.70s, prepare 3.81s)
+

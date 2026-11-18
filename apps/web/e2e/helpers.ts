@@ -71,6 +71,38 @@ export async function forceTotalMismatch(page: Page, badTotal = '12000.00') {
   await expect(page.getByText('Total mismatch').first()).toBeVisible();
 }
 
+/** Open the first exception from the exceptions list page.
+ *  Retries the click like openExceptionFromInvoice: the list can
+ *  re-render (React Query refetch) between the visibility check and
+ *  the click, swallowing it — the click lands, the URL never
+ *  changes, no error (a11y.spec failed this way repeatedly, and the
+ *  trace showed an 8.9s detail-route request plus a dev-server
+ *  rebuild landing mid-navigation). The axe assertions in the
+ *  calling test are unchanged; only the navigation is retried. */
+export async function openFirstExceptionFromList(page: Page) {
+  const link = page.locator('table tbody tr').first().locator('a').first();
+  await expect(link).toBeVisible();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await link.click({ timeout: 5000 });
+      await page.waitForURL(/\/exceptions\/[0-9a-f-]{36}/, { timeout: 5000 });
+      return;
+    } catch {
+      // The click can land after the wait gives up (slow navigation):
+      // check the URL first, or the re-check runs on the exception
+      // page, where no such link exists.
+      if (/\/exceptions\/[0-9a-f-]{36}/.test(page.url())) return;
+      try {
+        await expect(link).toBeVisible();
+      } catch (err) {
+        if (/\/exceptions\/[0-9a-f-]{36}/.test(page.url())) return;
+        throw err;
+      }
+    }
+  }
+  await expect(page).toHaveURL(/\/exceptions\/[0-9a-f-]{36}/, { timeout: 10000 });
+}
+
 /** Open the given exception from the invoice detail page.
  *  `reason` is the engine reason code (e.g. TOTAL_MISMATCH); the UI
  *  shows the readable label, so the link is found by that label. */
