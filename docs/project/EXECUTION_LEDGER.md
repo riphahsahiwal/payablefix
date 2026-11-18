@@ -772,6 +772,23 @@ names a commit, a test run, or a preserved log.
   `api-candidate-run2.log`) was launched after the verified
   recovery.
 
+## Integration candidate — combined verification (2026-11-19 ~03:44 PKT)
+
+- **API suite GREEN: 311 passed, 2 skipped, 0 failed
+  (671.11s)**, log `api-candidate-run2.log`. The count
+  reconciles exactly: PR #4's 272 + reliability's 15
+  integration + 4 timeout + 11 ERP contract tests + the
+  config branch's 5 settings + 4 role tests. Skips: the
+  usual two (PaddleOCR not installed; live hosted-bucket
+  test). Run 1 (killed by incident #4 at ~23%) is discarded.
+- **Web suite GREEN: 120 passed (120), 50.2s.** The
+  candidate's web code is PR #4's exactly (neither merge
+  touched a web file), so this matches PR #4's 120/120.
+- **Full E2E launched 03:45 PKT** (log
+  `e2e-candidate-run1.log`, `make` PID 18523) — the clean
+  confirmation: it carries both the `_ROOT` fix (server as
+  the app role) and PR #4's a11y retry fix.
+
 ## Phase 3 — local smoke re-run (2026-11-19 ~02:40 PKT, IN PROGRESS)
 
 - CI run 4 already green. Local re-run on `fix/ci-coverage`
