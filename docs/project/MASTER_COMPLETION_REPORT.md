@@ -1401,7 +1401,7 @@ sections (Purpose / Changes / Files / Tests / Results / Risks
 | `security/f1-f3-fixes` | `76254bf` | F1 guards (20 tests) + F3 sign-out + flake fixes + release sequence | green (44356068923) | **#4 (draft, open)** — release ask must name `76254bf` |
 | `security/f2-headers` | `ea0015b` | Security headers + Secure cookies + 8 tests | not run on a PR yet | none |
 | `fix/matching-reliability` | `b2c726f` | 5 reliability fixes + 15 integration tests + 4 timeout unit tests | not run on a PR yet | none |
-| (same branch) | — | + `test_erp_posting.py` (11 contract tests) | full-suite re-run in flight | — |
+| (same branch) | — | + `test_erp_posting.py` (11 contract tests) | full suite 282 passed / 2 skipped (446.66s) | — |
 | `ocr/eval-improvements` | `ef86cbf` | 3 OCR fixes + eval trio docs | not run on a PR yet | none |
 | `docs/overhaul` | `c17cd02` | 13 rewritten docs + 4 ADRs | not run on a PR yet | none |
 | `docs/commercial-readiness` | `8f24d02` | 12 commercial docs (2,090 lines) | not run on a PR yet | none |
