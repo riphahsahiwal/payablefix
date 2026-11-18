@@ -997,6 +997,7 @@ committed on the branch (`c96ffac`).
 | E2E | PR #4 head `76254bf` | **39 passed** (27.2 min) | Log `docs/security/evidence/e2e-rev3-run1-2026-11-18.log` |
 | E2E | reliability branch | **39 passed** (9.1 min) | Run 2, log `_bootstrap-logs/tmp/e2e-reliability-run2.log`; run 1 failed at globalSetup (worktree had no `.env`, fixed by symlink). **See the _ROOT caveat below — this run's server connected as the superuser, so it is functionally passing but NOT RLS evidence.** |
 | E2E | `fix/config-root-env-path` @ `36dbe0d` (as app role, 2026-11-19) | **38 passed, 1 failed** (15.5m) | Log `_bootstrap-logs/tmp/e2e-config-root-run1.log`. The 1 failure is `a11y.spec.ts:55` — the known raw-click race (toHaveURL timeout on the exceptions list); this branch lacks PR #4's retry fix. Role verified three ways: globalSetup readiness check, settings probe (DSN user `ap_invoice_app`), and `pg_stat_activity` showing the server's pool backends as `ap_invoice_app`. **This run is the live-server RLS evidence; the §23 caveat is lifted.** |
+| E2E | `integration-candidate` @ `77c2cd2` (as app role, 2026-11-19) | **39 passed, 0 failed** (10.0m) | Log `_bootstrap-logs/tmp/e2e-candidate-run1.log`. The clean confirmation: PR #4 + PR #16 + reliability combined, server as the app role, a11y:55 passing under PR #4's retry fix. **Combined verification COMPLETE.** |
 | Web (full) | `fix/matching-reliability` | **116 passed, 2 failed** | The 2 known pre-existing main flakes |
 | API (full) | `fix/config-root-env-path` (first run) | **253 passed, 1 failed, 2 skipped** (1297.32s) | The 1 failure was `test_storage.py::test_supabase_backend_requires_service_role_key` — it started failing because the server now actually reads the real `.env` (which carries a service role key); fixed by isolating the test's Settings from the ambient `.env` |
 | API (full) | `fix/config-root-env-path` @ `36dbe0d` (re-run, 2026-11-19 ~01:45 PKT) | **261 passed, 2 skipped, 0 failed** (394.39s) | Reconciles exactly: 252 base + 5 config tests + 4 role tests; skips are paddleocr + live hosted-bucket. Log `_bootstrap-logs/tmp/api-config-root-rerun.log` |
@@ -1441,7 +1442,7 @@ the per-phase detail.
 | `fix/exception-total-flash` | `33cb7c6` | B1 fix + regression test | not run on a PR yet | **#12 (draft)** |
 | `fix/ci-coverage` | `8b9af84` | Coverage baseline doc + pip-audit + E2E smoke jobs + coverage dep + login rate-limit split (run-3 fix) | **run 4 (44390399428) GREEN** — approve/reject 4/4, login 5/5; runs 1–3 failed on the smoke job, each on a distinct root cause, all fixed | **#13 (draft)** — body updated through run 4 |
 | `fix/config-root-env-path` | `36dbe0d` | `_ROOT` fix + startup guard + role tests + readiness check + TEST_ENVIRONMENT.md | **CI run 44393218661 GREEN** (API 259/4, ruff clean, web + secret scan success); local suite **261 passed / 2 skipped / 0 failed** (394.39s); fail-closed demonstrated live; **app-role E2E 38/39 (15.5m) — the 1 failure is the known a11y:55 flake, fixed on PR #4** | **#16 (draft)** — body updated with the suite + CI + E2E results |
-| `integration-candidate` (LOCAL ONLY, not pushed) | `77c2cd2` | PR #4 `76254bf` + PR #16 `36dbe0d` + reliability `c96ffac`; both merges clean, zero textual conflicts; `SUPPORTED_CURRENCY` unified (erp_posting imports it from services.exceptions) | ruff clean, mypy clean (42 files), import identity verified (`SUPPORTED_CURRENCY is S2`); **combined verification: API 311 passed / 2 skipped / 0 failed (671.11s, log `api-candidate-run2.log`); web 120/120 (50.2s); full E2E running** | none — local candidate for combined verification only |
+| `integration-candidate` (LOCAL ONLY, not pushed) | `77c2cd2` | PR #4 `76254bf` + PR #16 `36dbe0d` + reliability `c96ffac`; both merges clean, zero textual conflicts; `SUPPORTED_CURRENCY` unified (erp_posting imports it from services.exceptions) | ruff clean, mypy clean (42 files), import identity verified (`SUPPORTED_CURRENCY is S2`); **combined verification COMPLETE: API 311 passed / 2 skipped / 0 failed (671.11s); web 120/120 (50.2s); E2E 39 passed / 0 failed (10.0m)** | none — local candidate for combined verification only |
 | `docs/master-completion-report` | `14f6de5` | This report + `EXECUTION_LEDGER.md` | green (44365247106, 44365280025) | **#14 (draft)** — body updated through the 2026-11-19 ~01:3x status note |
 | `docs/validation-kit` | `2f87084` | Accepted validation kit (pre-existing) | n/a (docs) | none — stays unmerged |
 | `docs/operations-plan` | `8d5b83d` | Operations plan (pre-existing) | n/a (docs) | none |
@@ -1582,8 +1583,10 @@ it, the settings probe shows the DSN user `ap_invoice_app`,
 and `pg_stat_activity` during the run showed the server's pool
 backends connected as `ap_invoice_app` (role flags
 `rolsuper=f, rolbypassrls=f, rolcanlogin=t, rolcreatedb=f,
-rolcreaterole=f`). The scores stand; the candidate's E2E (which
-includes PR #4's fix) is the clean 39/39 confirmation to come.
+rolcreaterole=f`). The scores stand; the clean confirmation
+has since landed — the integration candidate's E2E finished
+**39 passed, 0 failed (10.0m)** on 2026-11-19, with the
+a11y:55 flake passing under PR #4's retry fix.
 
 **What 73% means and does not mean:** it is the state of the
 software on branches, measured against the evidence above.

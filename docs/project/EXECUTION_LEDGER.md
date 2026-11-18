@@ -788,6 +788,21 @@ names a commit, a test run, or a preserved log.
   `e2e-candidate-run1.log`, `make` PID 18523) — the clean
   confirmation: it carries both the `_ROOT` fix (server as
   the app role) and PR #4's a11y retry fix.
+- **Full E2E GREEN: 39 passed, 0 failed (10.0m)**
+  (2026-11-19 ~03:55 PKT). The a11y:55 flake that failed on
+  the config branch passed here — PR #4's retry fix works,
+  and the server ran as the app role throughout. **Combined
+  verification on the candidate is COMPLETE: API 311/2/0 +
+  web 120/120 + E2E 39/39.** Fixtures reverted afterwards;
+  ports 3000/8000 free. The candidate stays LOCAL ONLY
+  (detached HEAD, never pushed, no PR).
+- **No-deployment check (2026-11-19 ~03:55 PKT):** origin
+  `main` tip still `f2ced52`; all 14 open PRs (#3–#16)
+  still draft; Netlify site 200; Render `/health`
+  `{"status":"ok","db":"up","schema_version":"v1+v2-applied",
+  "llm_provider":"none","erp_adapter":"mock"}` — the live
+  deployment is unchanged. Nothing merged, nothing
+  deployed, $0 spent.
 
 ## Phase 3 — local smoke re-run (2026-11-19 ~02:40 PKT, IN PROGRESS)
 

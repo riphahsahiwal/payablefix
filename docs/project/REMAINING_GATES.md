@@ -17,9 +17,9 @@ hosted action; none can be cleared by the agent alone.
 
 | Gate | What clears it | Who |
 |---|---|---|
-| M-1 Reliability branch E2E | Full 39-test E2E run on `fix/matching-reliability` passes | Agent (local) |
-| M-2 `SUPPORTED_CURRENCY` unification | Merge-time cleanup when the reliability branch merges onto PR #4's code | Agent (at merge) |
-| M-3 CI smoke-job validation | **Satisfied in CI** — run 4 (44390399428) GREEN: approve/reject 4/4, login 5/5. Local smoke re-run still owed (cluster was down) | CI (done); local re-run agent |
+| M-1 Reliability branch E2E | **Satisfied** — 39/39 on `fix/matching-reliability` (superuser caveat); superseded by the clean confirmation: **39/39 on the local integration candidate as the app role** (2026-11-19, log `e2e-candidate-run1.log`) | Agent (local) |
+| M-2 `SUPPORTED_CURRENCY` unification | **Satisfied on the integration candidate** — `erp_posting` imports the constant from `services.exceptions` (`77c2cd2`, identity verified); the same cleanup applies at merge time | Agent (at merge) |
+| M-3 CI smoke-job validation | **Satisfied in CI** — run 4 (44390399428) GREEN: approve/reject 4/4, login 5/5. **Local smoke re-run also DONE** (2026-11-19): approve/reject 4/4 + login 5/5 after one contention-flake re-run | CI (done); local re-run agent |
 | M-4 B1 E2E verification | E2E-level check of the total-flash fix | Agent (local) |
 | M-5 Merge approvals | Founder approves each branch merge (PR #4 first, then reliability, F2, B1, CI, docs) | Founder |
 
