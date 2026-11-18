@@ -71,6 +71,18 @@ It verifies, and fails loudly otherwise:
 The script never prints a password. Exit 0 means ready; exit 1
 means not ready, with the cause on stderr.
 
+In CI (`CI` set in the environment) the check is reduced: the
+service container has no project `.pgdata` and no `.env`, by
+design, so only the superuser connection and the target
+database's existence are verified. The `--db` default comes
+from the `DATABASE_URL` env var when set (CI sets it to the
+service test DB), else `ap_invoice_dev`. This matters because
+the CI E2E job runs against the service test DB, and its server
+also connects as the superuser via the job's `DATABASE_URL` —
+the app role does not exist in the service container. CI E2E
+is therefore a functional check, not an RLS check, exactly like
+local E2E was before the `_ROOT` fix.
+
 ## Where the check runs automatically
 
 - **API integration suite:** `apps/api/tests/conftest.py` calls

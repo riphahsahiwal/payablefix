@@ -21,9 +21,17 @@ The superuser DSN comes from DATABASE_URL in the environment (the
 local default is the test DSN). The app-role password is read from
 the repository-root .env (the same source conftest uses); the
 password is never printed. Exit 0 = ready, exit 1 = not ready.
+
+In CI (``CI`` set in the environment) the check is reduced: the
+service container has no project `.pgdata` and no `.env`, by
+design, so only the superuser connection and the target
+database's existence are verified. The `--db` default comes
+from the DATABASE_URL env var when set (CI sets it to the
+service test DB), else `ap_invoice_dev`.
 """
 
 import argparse
+import os
 import re
 import sys
 from pathlib import Path
@@ -69,7 +77,13 @@ def _read_env_value(name: str) -> str | None:
 
 
 def check(db: str, superuser_dsn: str) -> list[str]:
-    """Return a list of problems (empty = ready). Never raises."""
+    """Return a list of problems (empty = ready). Never raises.
+
+    In CI (``CI`` set in the environment) only the service
+    container is checked: it has no project `.pgdata` and no
+    `.env`, by design — the data_directory and app-role checks are
+    local-only. Locally, all five checks run.
+    """
     problems: list[str] = []
     try:
         conn = psycopg.connect(superuser_dsn, connect_timeout=5, autocommit=True)
@@ -77,6 +91,13 @@ def check(db: str, superuser_dsn: str) -> list[str]:
         return [f"cannot connect as superuser: {exc}"]
     try:
         with conn.cursor() as cur:
+            if os.environ.get("CI"):
+                cur.execute(
+                    "SELECT 1 FROM pg_database WHERE datname = %s", (db,)
+                )
+                if cur.fetchone() is None:
+                    problems.append(f"database {db} does not exist in this cluster")
+                return problems
             cur.execute("SHOW data_directory")
             data_dir = cur.fetchone()[0]
             if Path(data_dir) != EXPECTED_DATA_DIR:
@@ -121,17 +142,33 @@ def check(db: str, superuser_dsn: str) -> list[str]:
     return problems
 
 
+def _default_db() -> str:
+    """The database the environment actually uses: the DATABASE_URL
+    env var's path when set (CI sets it to the service test DB;
+    the E2E server uses it too), else the local dev DB."""
+    url = os.environ.get("DATABASE_URL", "")
+    match = re.search(r"/([^/?#]+)\s*$", url)
+    return match.group(1) if match else "ap_invoice_dev"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--db", default="ap_invoice_test")
+    parser.add_argument("--db", default=None)
     parser.add_argument("--superuser-dsn", default=DEFAULT_SUPERUSER_DSN)
     args = parser.parse_args(argv)
-    problems = check(args.db, args.superuser_dsn)
+    db = args.db or _default_db()
+    problems = check(db, args.superuser_dsn)
     if problems:
         for problem in problems:
             print(f"check_test_env: NOT READY — {problem}", file=sys.stderr)
         return 1
-    print(f"check_test_env: ready — {args.db} on {EXPECTED_DATA_DIR} as ap_invoice_app")
+    if os.environ.get("CI"):
+        print(f"check_test_env: ready (CI) — database {db} exists")
+    else:
+        print(
+            f"check_test_env: ready — {db} on {EXPECTED_DATA_DIR} "
+            "as ap_invoice_app"
+        )
     return 0
 
 
