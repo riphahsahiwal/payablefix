@@ -1,9 +1,9 @@
 # PayableFix — Monitoring
 
 **Scope:** the restricted, synthetic-data-only demo. **Status:** 2026-11-18.
-Most of what follows is a *design* plus manual checks. The only automated
-piece — a 6-hourly GitHub Actions check — is **proposed, not enabled**
-(see §3). Nothing here claims 24/7 coverage.
+Most of what follows is a *design* plus manual checks. The automated
+piece — a 6-hourly GitHub Actions check — is **enabled since
+2026-11-18** (see §3). Nothing here claims 24/7 coverage.
 
 ## 1. What "monitoring" means here
 
@@ -12,10 +12,10 @@ Three layers, in order of strength:
 1. **Platform notifications (built-in, free).** GitHub, Netlify, Render,
    and Supabase can email the founder on failures. This is the first
    layer to switch on — it costs nothing and needs no code.
-2. **Scheduled probing (proposed).** A lightweight GitHub Actions
-   workflow every 6 hours that fetches the site and the API health
-   endpoint and fails loudly when either is down. It is the only new
-   automation in this set, and it is not enabled yet.
+2. **Scheduled probing (enabled 2026-11-18).** A lightweight GitHub
+   Actions workflow every 6 hours that fetches the site and the API
+   health endpoint and fails loudly when either is down. It is the
+   only automation in this set.
 3. **Manual review (weekly).** Dashboard quota checks and the
    read-only verification scripts. Some things cannot be probed from
    outside at all (RLS, Storage privacy, ERP idempotency) and stay
@@ -115,9 +115,14 @@ without a paid monitor. Do not tell a pilot user — or a future customer
 - **What is monitored:** the auth *path* answering, not user
   credentials. The automated check performs one deliberately failing
   login (`POST /api/v1/auth/login` with a nonexistent email and a
-  wrong password) and expects **401**. A 401 proves the auth path,
-  the database lookup, and the rate limiter are all answering. A
-  500, a timeout, or a 200 for a bogus login is an incident.
+  wrong password) and expects **403 FORBIDDEN** with the message
+  "Password login is disabled: sign in through Supabase Auth."
+  The hosted API has password login disabled (sign-in goes through
+  Supabase Auth), so 403 is the correct answer — it proves the auth
+  path is answering *and* that the disabled-password-login
+  configuration is still intact. A 500, a timeout, a 401, or a 200
+  for a bogus login is an incident: the auth path is down, or the
+  configuration drifted (password login re-enabled).
 - **Why this is safe:** the login rate limit is 5 attempts per
   60 seconds per IP and per email. One bogus login every 6 hours is
   far below it, and it uses a nonexistent email, so no real account
@@ -130,7 +135,7 @@ without a paid monitor. Do not tell a pilot user — or a future customer
   smoke test, not a probe. Repeated 401s from a *valid* session
   would appear in Render logs as `ApiError 401` lines — reviewing
   them is a manual weekly step, not an alert.
-- **Frequency:** every automated run (bogus-login 401 probe);
+- **Frequency:** every automated run (bogus-login 403 probe);
   Render log review weekly.
 
 ### 6. Database RLS and tenant-isolation verification
@@ -242,59 +247,92 @@ without a paid monitor. Do not tell a pilot user — or a future customer
   Any other live deploy means something published that was not
   the approved release.
 
-## 3. Proposed scheduled check (not enabled)
+## 3. Scheduled check (enabled 2026-11-18)
 
-A GitHub Actions workflow, drafted in
-`docs/operations/proposed-monitoring-workflow.yml` (proposal only —
-it is **not** in `.github/workflows/`, so it cannot run). To enable
-it, the founder copies it into `.github/workflows/` and approves the
-first run.
+A GitHub Actions workflow at `.github/workflows/monitoring.yml`,
+enabled by founder approval on 2026-11-18 (PR #2, merge commit to be
+recorded in `PLAN.md`). The earlier draft lived at
+`docs/operations/proposed-monitoring-workflow.yml`; it was moved,
+not copied, so there is only one copy.
 
-- **Schedule:** every 6 hours (`0 */6 * * *`), plus manual dispatch.
+- **Schedule:** every 6 hours, off the hour (`17 */6 * * *` UTC —
+  00:17, 06:17, 12:17, 18:17 UTC; 05:17, 11:17, 17:17, 23:17 PKT),
+  plus manual dispatch.
+- **Permissions:** `contents: read` only. The workflow performs no
+  checkout and writes nothing.
+- **Overlap:** `concurrency: group: monitoring-probe,
+  cancel-in-progress: false` — a new scheduled run waits for a
+  running one instead of overlapping it.
 - **What it does (read-only):** fetches the Netlify site and `/login`
   (expects 200 + wordmark/tagline), fetches `/health` with bounded
-  retries for cold starts (3 attempts, 90 s apart), checks the
-  `status`/`db`/`schema_version`/`erp_adapter` fields, performs one
-  bogus-login probe expecting 401, and fails the run (non-zero exit)
-  on any failure. It logs only URLs and status codes — never
-  credentials, tokens, or response bodies.
+  retries for cold starts (3 attempts, 90 s apart, 60 s timeouts),
+  checks the `status`/`db`/`schema_version`/`llm_provider`/
+  `erp_adapter` fields, performs one bogus-login probe expecting
+  **403 FORBIDDEN** ("Password login is disabled" — the hosted API
+  has password login disabled; see §2 item 5), and fails the run
+  (non-zero exit) on any failure. It logs only URLs, status codes,
+  and the health JSON — never credentials, tokens, or response
+  bodies. Overall job timeout: 15 minutes.
 - **Estimated usage:**
   - GitHub Actions: ~2 minutes per run × 4 runs/day × 30 days ≈
-    **240 minutes/month**, against the published free allowance of
-    2,000 minutes/month for private repositories (confirm in
-    Settings → Billing before enabling). CI on `main` adds roughly
-    80 minutes/month. Total stays well under the allowance.
+    **240 minutes/month**. CI on `main` adds roughly 80–190
+    minutes/month (41 runs in November, most failing fast during
+    the CI-red period). Total stays well under the published free
+    allowance of 2,000 minutes/month for private repositories.
+    Remaining free usage was confirmed on the billing page before
+    activation (see `PLAN.md` for the figure).
   - Render: each run wakes the sleeping service; a wake keeps it up
     ~15 minutes, so ~4 wakes/day ≈ **30 instance-hours/month**
     of the 750-hour allowance. Negligible.
   - Supabase: each run issues a handful of reads (`SELECT 1` via
-    `/health`); this also resets the 7-day inactivity clock (§3).
+    `/health`); this also resets the 7-day inactivity clock
+    (§2 item 3).
   - Netlify: 4 small page fetches per run ≈ 480 requests/month
     against a 10k-requests-per-2-credits allowance. Negligible.
   - **Cost: $0.** No new service, no paid monitor, no extra
     subscription.
 - **Alert behaviour:** a failed run sends GitHub's built-in failure
-  notification email to the founder (subject to his notification
-  settings — see §5). There is no paging, no SMS, no on-call
-  rotation. The run's log names the failing check and the observed
-  status, so the founder can open the runbook at the right section.
-  A single failure caused by a Render cold start that clears on
-  retry does not fail the run (bounded retries); three consecutive
-  failures do.
+  notification email to the founder's GitHub notification email
+  (verified before activation — see §5 and `PLAN.md`). There is no
+  paging, no SMS, no on-call rotation. The run's log names the
+  failing check and the observed status, so the founder can open
+  the runbook at the right section. A single failure caused by a
+  Render cold start that clears on retry does not fail the run
+  (bounded retries); three consecutive failures do.
 - **Security implications:** the workflow needs no secret and no
   credential — it only fetches public URLs and performs one bogus
   login with a nonexistent email. It cannot read, modify, or delete
   anything. It does not log in as a pilot user and never touches
   production data. The only information it sends anywhere is the
   request itself.
-- **Rollback plan:** disable it in one step — delete the workflow
-  file from `.github/workflows/` (or disable the workflow in the
-  Actions tab) and merge that change. No dashboard change, no data
-  change, no deploy. The manual checks in §4 continue unchanged.
+- **Rollback plan:** disable it in one step — see §7. No dashboard
+  change, no data change, no deploy. The manual checks in §4
+  continue unchanged.
 - **What it deliberately does not do:** no keep-alive pings beyond
   the checks themselves; no database writes; no logins with real
   credentials; no RLS/Storage/ERP probing (those stay manual, §2
   items 6, 8, 9); no auto-remediation of any kind.
+
+## 7. How to disable monitoring immediately
+
+No code change and no deploy are needed. Any of these stops the
+scheduled runs at once (a run already in progress finishes):
+
+1. **GitHub Actions UI (fastest):** open the repo →
+   **Actions** → **"Monitoring (6-hourly probe)"** in the left
+   sidebar → click **"..."** (top right) → **"Disable workflow"**.
+   Scheduled runs stop immediately; manual runs are also blocked
+   until it is re-enabled from the same menu.
+2. **Delete the workflow file:** remove
+   `.github/workflows/monitoring.yml` from `main` (a PR or a direct
+   commit). The next push stops future scheduled runs.
+3. **If GitHub itself is unreachable:** the checks simply do not
+   run; nothing else depends on them. Fall back to the manual
+   checks in §4 until access is restored.
+
+To re-enable after disabling via the UI, use the same menu
+("Enable workflow"). Disabling monitoring does not change the
+application, the demo, or any billing — it only stops the probes.
 
 ## 4. Manual checks (weekly, ~15 minutes)
 

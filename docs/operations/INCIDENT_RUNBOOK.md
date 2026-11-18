@@ -121,13 +121,16 @@ smoke test before reopening.
 
 **Symptoms:** pilot users cannot sign in with known-good passwords;
 login returns 500s or timeouts; or the opposite — a bogus login
-returns 200 (the auth path is not verifying at all, which is SEV-1).
+returns 200 or 401 (password login is disabled on the hosted API, so
+any success or 401 means the configuration changed, which is SEV-1).
 
 **Identify:**
-- The monitoring probe (one bogus login expecting 401) distinguishes
-  the cases: 401 = auth path answering; 500/timeout = auth or
-  database down; 200 for a bogus login = verification broken (SEV-1,
-  contain immediately).
+- The monitoring probe (one bogus login expecting **403 FORBIDDEN**,
+  "Password login is disabled") distinguishes the cases: 403 =
+  auth path answering with the correct configuration; 500/timeout
+  = auth or database down; 200 or 401 for a bogus login =
+  configuration drift (password login re-enabled or auth path
+  changed) — SEV-1, contain immediately.
 - Check `/health` (`db: up`?) — most auth failures are database
   failures wearing an auth costume.
 - Check the login rate limiter: 5 attempts per 60 s per IP/email.

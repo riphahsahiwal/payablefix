@@ -8,14 +8,14 @@ today, not as it should be for real customers.
 ## In one paragraph
 
 PayableFix runs on three free services: Netlify (web), Render (API), and
-Supabase (database, Auth, private file storage). Nothing watches it
-automatically right now — if it breaks, the first person to notice is a
-pilot user or the founder. This operations set closes that gap as far as
-free tiers allow: a 6-hourly automated check (proposed, not yet enabled),
-a weekly manual review, platform email notifications, and runbooks for
-the failures that matter. It does **not** claim 24/7 monitoring, it does
-not back anything up (backups are deferred by the founder), and it costs
-$0.
+Supabase (database, Auth, private file storage). Until 2026-11-18
+nothing watched it automatically — if it broke, the first person to
+notice was a pilot user or the founder. This operations set closes
+that gap as far as free tiers allow: a 6-hourly automated check
+(enabled 2026-11-18), a weekly manual review, platform email
+notifications, and runbooks for the failures that matter. It does
+**not** claim 24/7 monitoring, it does not back anything up
+(backups are deferred by the founder), and it costs $0.
 
 ## Live system (verified 2026-11-18)
 
@@ -111,16 +111,11 @@ gaps as of 2026-11-15), `docs/backup-restore.md` (local drill only).
 
 ## What is documented but not implemented
 
-- **No external uptime monitoring.** Nothing probes the site or the
-  API on a schedule. The proposed 6-hourly GitHub Actions check
-  (`MONITORING.md` §3, workflow draft in
-  `docs/operations/proposed-monitoring-workflow.yml`) is written but
-  **not enabled** — it needs founder approval and no secret is stored
-  anywhere for it.
 - **No alerting beyond platform email.** GitHub, Netlify, Render, and
   Supabase can each send email notifications; whether the founder's
   notification settings are on for each is **unconfirmed** (founder
-  action, `MONITORING.md` §5).
+  action, `MONITORING.md` §5). GitHub failure emails for the
+  monitoring workflow were verified before activation (see `PLAN.md`).
 - **No log aggregation or retention policy.** Accepted for a synthetic
   pilot; revisit before real data.
 - **No automated rollback.** Rollback is a manual dashboard action
@@ -155,9 +150,10 @@ gaps as of 2026-11-15), `docs/backup-restore.md` (local drill only).
    its data is lost, every pilot decision and upload since seeding is
    gone. Re-seeding restores the seed data, not the pilot's work.
    Accepted by the founder; see `RECOVERY.md`.
-2. **No automated detection.** An outage between manual checks is
-   invisible until a pilot user reports it. The proposed 6-hourly
-   check narrows this to a 6-hour window; it does not close it.
+2. **Detection window is 6 hours, not zero.** An outage between
+   scheduled probes is invisible until the next probe (or a pilot
+   user) reports it. The enabled 6-hourly check narrows the window
+   to 6 hours; it does not close it.
 3. **Supabase 7-day inactivity pause.** A quiet week pauses the
    project; the app then fails with database errors until the founder
    resumes it from the dashboard. Regular pilot use prevents this;
@@ -182,8 +178,9 @@ gaps as of 2026-11-15), `docs/backup-restore.md` (local drill only).
 
 ## Cadence (summary)
 
-- **Automated (proposed, not enabled):** GitHub Actions check every
-  6 hours — site, API health, auth-path probe, CI status.
+- **Automated (enabled 2026-11-18):** GitHub Actions check every
+  6 hours (`17 */6 * * *` UTC) — site, API health, auth-path probe,
+  CI status.
 - **Manual, weekly:** dashboard quota review (Netlify/Render/
   Supabase), audit-chain verification script, deploy list review.
 - **Manual, monthly or after any auth/RLS change:**
