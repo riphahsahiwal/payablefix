@@ -708,6 +708,40 @@ names a commit, a test run, or a preserved log.
   app role and passed there.
 - App-role E2E re-run still owed.
 
+## Phase 1b — app-role E2E COMPLETE (2026-11-19 ~03:09 PKT)
+
+- Full E2E on `fix/config-root-env-path` @ `36dbe0d`:
+  **38 passed, 1 failed (15.5m)**, log
+  `_bootstrap-logs/tmp/e2e-config-root-run1.log`. The single
+  failure is `a11y.spec.ts:55` — the known raw-click race
+  (`toHaveURL(/\/exceptions\/[0-9a-f-]{36}/)` timeout; the
+  line-60 raw click never navigated). This branch does not
+  contain PR #4's `openFirstExceptionFromList` retry fix, so
+  the flake can still fire here; it is a UI flake, not a
+  config or RLS failure. Every approval / SoD / audit /
+  tenant journey passed, including the full upload →
+  exception → evidence → approve → ERP post journey (58.4s).
+- **The server ran as the app role for the whole run,
+  verified three ways:** (1) the readiness check in
+  `global.setup.ts` asserts it before seeding; (2) the
+  settings probe shows the DSN user `ap_invoice_app`;
+  (3) `pg_stat_activity` mid-run showed the server's pool
+  backends connected as `ap_invoice_app` (two backends,
+  idle, last query COMMIT). Role flags recorded beforehand:
+  `rolsuper=f, rolbypassrls=f, rolcanlogin=t, rolcreatedb=f,
+  rolcreaterole=f`.
+- **Consequence:** the §23 caveat on areas 6/7 is LIFTED
+  (report text updated); the scores stand. The candidate's
+  E2E, which includes PR #4's fix, is the clean 39/39
+  confirmation to come. Fixtures reverted afterwards.
+- Setup note: the first `make e2e` attempt in this worktree
+  failed instantly (`pnpm exec playwright test` → "unknown
+  command 'test'") because the worktree had no
+  `apps/web/node_modules` — pnpm fell back to a stale global
+  Playwright 1.63.0. Fixed by symlinking the main
+  checkout's `node_modules` (local 1.65.1); the same symlink
+  trick as the other worktrees.
+
 ## Phase 3 — local smoke re-run (2026-11-19 ~02:40 PKT, IN PROGRESS)
 
 - CI run 4 already green. Local re-run on `fix/ci-coverage`

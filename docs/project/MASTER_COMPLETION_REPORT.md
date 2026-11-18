@@ -996,6 +996,7 @@ committed on the branch (`c96ffac`).
 | Web (B1 file, parent re-run) | `fix/exception-total-flash` | 6 passed | Re-run by the parent |
 | E2E | PR #4 head `76254bf` | **39 passed** (27.2 min) | Log `docs/security/evidence/e2e-rev3-run1-2026-11-18.log` |
 | E2E | reliability branch | **39 passed** (9.1 min) | Run 2, log `_bootstrap-logs/tmp/e2e-reliability-run2.log`; run 1 failed at globalSetup (worktree had no `.env`, fixed by symlink). **See the _ROOT caveat below — this run's server connected as the superuser, so it is functionally passing but NOT RLS evidence.** |
+| E2E | `fix/config-root-env-path` @ `36dbe0d` (as app role, 2026-11-19) | **38 passed, 1 failed** (15.5m) | Log `_bootstrap-logs/tmp/e2e-config-root-run1.log`. The 1 failure is `a11y.spec.ts:55` — the known raw-click race (toHaveURL timeout on the exceptions list); this branch lacks PR #4's retry fix. Role verified three ways: globalSetup readiness check, settings probe (DSN user `ap_invoice_app`), and `pg_stat_activity` showing the server's pool backends as `ap_invoice_app`. **This run is the live-server RLS evidence; the §23 caveat is lifted.** |
 | Web (full) | `fix/matching-reliability` | **116 passed, 2 failed** | The 2 known pre-existing main flakes |
 | API (full) | `fix/config-root-env-path` (first run) | **253 passed, 1 failed, 2 skipped** (1297.32s) | The 1 failure was `test_storage.py::test_supabase_backend_requires_service_role_key` — it started failing because the server now actually reads the real `.env` (which carries a service role key); fixed by isolating the test's Settings from the ambient `.env` |
 | API (full) | `fix/config-root-env-path` @ `36dbe0d` (re-run, 2026-11-19 ~01:45 PKT) | **261 passed, 2 skipped, 0 failed** (394.39s) | Reconciles exactly: 252 base + 5 config tests + 4 role tests; skips are paddleocr + live hosted-bucket. Log `_bootstrap-logs/tmp/api-config-root-rerun.log` |
@@ -1439,7 +1440,7 @@ the per-phase detail.
 | `docs/erp-design` | `00320e3` | Integration design + contract test plan | not run on a PR yet | **#11 (draft)** |
 | `fix/exception-total-flash` | `33cb7c6` | B1 fix + regression test | not run on a PR yet | **#12 (draft)** |
 | `fix/ci-coverage` | `8b9af84` | Coverage baseline doc + pip-audit + E2E smoke jobs + coverage dep + login rate-limit split (run-3 fix) | **run 4 (44390399428) GREEN** — approve/reject 4/4, login 5/5; runs 1–3 failed on the smoke job, each on a distinct root cause, all fixed | **#13 (draft)** — body updated through run 4 |
-| `fix/config-root-env-path` | `36dbe0d` | `_ROOT` fix + startup guard + role tests + readiness check + TEST_ENVIRONMENT.md | **CI run 44393218661 GREEN** (API 259/4, ruff clean, web + secret scan success); local suite **261 passed / 2 skipped / 0 failed** (394.39s); fail-closed demonstrated live; app-role E2E re-run still owed | **#16 (draft)** — body updated with the suite + CI results |
+| `fix/config-root-env-path` | `36dbe0d` | `_ROOT` fix + startup guard + role tests + readiness check + TEST_ENVIRONMENT.md | **CI run 44393218661 GREEN** (API 259/4, ruff clean, web + secret scan success); local suite **261 passed / 2 skipped / 0 failed** (394.39s); fail-closed demonstrated live; **app-role E2E 38/39 (15.5m) — the 1 failure is the known a11y:55 flake, fixed on PR #4** | **#16 (draft)** — body updated with the suite + CI + E2E results |
 | `integration-candidate` (LOCAL ONLY, not pushed) | `77c2cd2` | PR #4 `76254bf` + PR #16 `36dbe0d` + reliability `c96ffac`; both merges clean, zero textual conflicts; `SUPPORTED_CURRENCY` unified (erp_posting imports it from services.exceptions) | ruff clean, mypy clean (42 files), import identity verified (`SUPPORTED_CURRENCY is S2`); full API suite + web + E2E still owed | none — local candidate for combined verification only |
 | `docs/master-completion-report` | `14f6de5` | This report + `EXECUTION_LEDGER.md` | green (44365247106, 44365280025) | **#14 (draft)** — body updated through the 2026-11-19 ~01:3x status note |
 | `docs/validation-kit` | `2f87084` | Accepted validation kit (pre-existing) | n/a (docs) | none — stays unmerged |
@@ -1494,16 +1495,18 @@ to test a release.
 1. PR #4 (`76254bf`) — the security patch; Render first, then
    Netlify; verify; lift the hosted hold only after the
    verification passes.
-2. PR #16 (`e612988`) — the `_ROOT` / database-role fix. It
+2. PR #16 (`36dbe0d`) — the `_ROOT` / database-role fix. It
    changes what the server connects as, so it belongs early:
    once merged, every later release's live checks run against
-   the app role. Its full local suite + app-role E2E re-run
-   must land first (still owed at report time).
+   the app role. Full local suite DONE (261/2/0) + CI GREEN
+   (run 44393218661) + app-role E2E DONE (38/39, the 1 failure
+   the known a11y:55 flake fixed on PR #4).
 3. `fix/matching-reliability` (+ the ERP contract tests) —
-   E2E now done (39/39, with the §14 superuser caveat; the
-   app-role re-run happens on PR #16's branch, not here);
-   merge after PR #4 so the `SUPPORTED_CURRENCY` unification
-   happens on top of the merged guard code.
+   E2E done (39/39 on its own branch, superuser caveat — the
+   app-role evidence now exists on PR #16's branch); merge
+   after PR #4 so the `SUPPORTED_CURRENCY` unification
+   happens on top of the merged guard code (already unified
+   in the local integration candidate).
 4. `security/f2-headers` + `fix/exception-total-flash` —
    independent web changes; can go with or after (3).
 5. `fix/ci-coverage` — CI-only; merge whenever, but its smoke
@@ -1563,16 +1566,24 @@ Arithmetic: (88×15 + 72×10 + 85×10 + 82×8 + 75×8 + 88×10 +
 80×10 + 78×5 + 25×10 + 70×5 + 85×4 + 30×5) / 100 = 7,306 /
 100 = 73.06.
 
-**\* Caveat on areas 6 and 7 (2026-11-19):** the `_ROOT`
-finding (§14) means every local E2E pass ran with the server
-connected as the superuser, so the live-server RLS evidence
-those scores assumed does not exist yet. The API-level RLS
-tests — the strongest evidence — are unaffected, and the
-implementation itself is unchanged and correct, so the numbers
-are kept rather than adjusted arbitrarily; but both areas are
-marked **under review** until the full E2E re-run under the
-app role lands (PR #16). If that re-run fails, both scores
-drop; if it passes, the caveat lifts and the scores stand.
+**\* Caveat on areas 6 and 7 — LIFTED 2026-11-19 ~03:09 PKT:** the
+`_ROOT` finding (§14) meant every local E2E pass ran with the
+server connected as the superuser, so the live-server RLS
+evidence those scores assumed did not exist yet. That evidence
+now exists: the full E2E re-run under the app role on
+`fix/config-root-env-path` @ `36dbe0d` finished **38 passed, 1
+failed (15.5m)** — the single failure is `a11y.spec.ts:55`, the
+known raw-click navigation race on the exceptions list, which
+this branch does not contain the PR #4 retry fix for; it is a
+UI flake, not a config or RLS failure, and every
+approval/SoD/audit/tenant journey passed. The server's role was
+verified three ways: the readiness check in globalSetup asserts
+it, the settings probe shows the DSN user `ap_invoice_app`,
+and `pg_stat_activity` during the run showed the server's pool
+backends connected as `ap_invoice_app` (role flags
+`rolsuper=f, rolbypassrls=f, rolcanlogin=t, rolcreatedb=f,
+rolcreaterole=f`). The scores stand; the candidate's E2E (which
+includes PR #4's fix) is the clean 39/39 confirmation to come.
 
 **What 73% means and does not mean:** it is the state of the
 software on branches, measured against the evidence above.
