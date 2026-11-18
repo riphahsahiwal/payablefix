@@ -8,7 +8,9 @@ row in the same transaction. There is no auto-approval path anywhere.
 
 Fail-closed financial authorization (F1): approval requires a valid
 positive PKR total inside the decider's limit. A missing total, a
-zero or negative total, a missing or unsupported currency, a NULL
+zero or negative total, a non-finite total (NaN or Infinity — the
+numeric column accepts them, and Decimal comparisons on them raise
+instead of returning False), a missing or unsupported currency, a NULL
 approver limit, or a total above the limit all fail closed for
 APPROVE — for every role, including admin. Admin is exempt from the
 *limit* only, never from the total/currency checks, and cannot
@@ -133,14 +135,15 @@ def decide_exception(
 
     Fail-closed guards (F1), checked after role and segregation of
     duties, before the limit comparison — they gate APPROVE only. A
-    missing invoice total, a zero or negative total, a non-PKR (or
-    missing) currency, an approver without an explicitly configured
-    limit, or a total above the approver's limit all block approval
-    for every role, including admin. Admin is exempt from the *limit*
-    only and cannot approve a foreign-currency invoice; admin may
-    reject or defer it. REJECT is unaffected by these guards: it
-    authorizes no payment. Zero and negative totals are credit notes
-    or adjustments and need a separately specified workflow.
+    missing invoice total, a zero, negative or non-finite total, a
+    non-PKR (or missing) currency, an approver without an explicitly
+    configured limit (NULL or non-finite), or a total above the
+    approver's limit all block approval for every role, including
+    admin. Admin is exempt from the *limit* only and cannot approve
+    a foreign-currency invoice; admin may reject or defer it. REJECT
+    is unaffected by these guards: it authorizes no payment. Zero
+    and negative totals are credit notes or adjustments and need a
+    separately specified workflow.
 
     Idempotency: replaying the exact same decision by the same decider
     returns the stored approval instead of erroring; a different body
@@ -213,6 +216,17 @@ def decide_exception(
                 "INVOICE_TOTAL_MISSING",
                 "Invoice total is missing; correct the invoice before approving.",
             )
+        if not total.is_finite():
+            # NaN/Infinity are storable in a numeric column, and a
+            # Decimal comparison on them raises InvalidOperation
+            # (a 500) instead of failing closed — so check finiteness
+            # explicitly, before any comparison. Without this, an
+            # infinite total would even approve for admin (no limit
+            # check applies to that role).
+            raise DecisionError(
+                "INVOICE_TOTAL_INVALID",
+                "Invoice total is not a finite amount; correct the invoice before approving.",
+            )
         if total <= 0:
             raise DecisionError(
                 "INVOICE_TOTAL_INVALID",
@@ -220,7 +234,7 @@ def decide_exception(
                 " zero or negative totals need a separate credit-note"
                 " or adjustment workflow.",
             )
-        if role == "approver" and approval_limit is None:
+        if role == "approver" and (approval_limit is None or not approval_limit.is_finite()):
             raise DecisionError(
                 "APPROVAL_LIMIT_NOT_CONFIGURED",
                 "Approver has no approval limit configured; ask an admin to set one.",
@@ -233,11 +247,7 @@ def decide_exception(
                 " approved. Reject or defer foreign-currency invoices"
                 " instead; no exchange rate is applied.",
             )
-        if (
-            role != "admin"
-            and approval_limit is not None
-            and total > approval_limit
-        ):
+        if role != "admin" and approval_limit is not None and total > approval_limit:
             raise DecisionError(
                 "APPROVAL_LIMIT_EXCEEDED",
                 f"Invoice total {total} exceeds your approval limit {approval_limit}.",
