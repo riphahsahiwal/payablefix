@@ -18,6 +18,7 @@ from threading import Barrier, Thread
 from uuid import UUID
 
 import psycopg
+from psycopg.rows import dict_row
 
 from ap_invoice.db import get_conn, set_rls_context
 from ap_invoice.services import audit_log
@@ -318,7 +319,10 @@ def test_posting_refused_when_poster_edited_fields_last(client, tokens, monkeypa
     changed the amount after approval. The audit event is appended
     through the real writer so the chain stays intact."""
     invoice_id = _approved_invoice(client, tokens, monkeypatch)
-    with psycopg.connect(TEST_DSN, autocommit=True) as conn:
+    # write_audit reads the previous hash as row["hash"], so this
+    # connection needs the dict row factory like every other direct
+    # connection in the suite (db.get_conn, test_rls, test_rls_app_role).
+    with psycopg.connect(TEST_DSN, autocommit=True, row_factory=dict_row) as conn:
         audit_log.write_audit(
             conn,
             DEMO_TENANT,
