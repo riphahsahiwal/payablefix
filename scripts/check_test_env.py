@@ -123,7 +123,10 @@ def check(db: str, superuser_dsn: str) -> list[str]:
         return problems
     app_dsn = re.sub(r"/[^/]+$", f"/{db}", app_dsn)
     try:
-        with psycopg.connect(app_dsn, connect_timeout=5, autocommit=True) as conn, conn.cursor() as cur:
+        with (
+            psycopg.connect(app_dsn, connect_timeout=5, autocommit=True) as conn,
+            conn.cursor() as cur,
+        ):
             cur.execute("SELECT current_user")
             user = cur.fetchone()[0]
             if user != "ap_invoice_app":
