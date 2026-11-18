@@ -211,11 +211,11 @@ without a paid monitor. Do not tell a pilot user — or a future customer
   API-based quota check in the automated workflow — billing APIs
   need tokens the workflow does not have, and a weekly human look
   is proportionate for a demo that changes slowly.
-  - **Netlify:** Billing → General. Current: 223.7/300 credits
-    (period Nov 15 – Dec 14, 2026). Each production publish costs
-    a flat 15 credits. Watch the balance before any release
-    (`RELEASE_CHECKLIST.md`). At 0, all sites pause until the
-    next cycle.
+  - **Netlify:** Billing → General. Current: 223.6/300 credits
+    (period Nov 15 – Dec 14, 2026; verified 2026-11-18 12:38 PKT).
+    Each production publish costs a flat 15 credits. Watch the
+    balance before any release (`RELEASE_CHECKLIST.md`). At 0, all
+    sites pause until the next cycle.
   - **Render:** service usage. Current: 4.33/750 free hours.
     Watch instance-hours (a second always-on service would not
     fit) and 5 GB bandwidth.
@@ -259,6 +259,14 @@ not copied, so there is only one copy.
 - **Schedule:** every 6 hours, off the hour (`17 */6 * * *` UTC —
   00:17, 06:17, 12:17, 18:17 UTC; 05:17, 11:17, 17:17, 23:17 PKT),
   plus manual dispatch.
+- **Known issue (2026-11-18):** the scheduled runs at 06:17 and
+  12:17 UTC did not fire even though the workflow is active and the
+  schedule is present in the file on `main`; a manual dispatch at
+  12:45 UTC (run `44306996622`) passed, so the workflow executes
+  fine and only the scheduled trigger is failing. Watch the 18:17
+  UTC / 23:17 PKT slot; if it misses a third time, the remedy is
+  re-saving the workflow file (a commit to `main`, needs founder
+  approval) or toggling the workflow off/on in the Actions tab.
 - **Permissions:** `contents: read` only. The workflow performs no
   checkout and writes nothing.
 - **Overlap:** `concurrency: group: monitoring-probe,

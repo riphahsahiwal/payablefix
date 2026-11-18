@@ -25,7 +25,7 @@ notifications, and runbooks for the failures that matter. It does
 | API | https://payablefix.onrender.com | Live deploy `dep-dbtscvh42hec73ascn9g` @ `5a32504`; Free, Oregon, autoDeploy off |
 | API health | https://payablefix.onrender.com/health | `{"status":"ok","db":"up","schema_version":"v1+v2-applied","llm_provider":"none","erp_adapter":"mock"}` |
 | Database/Auth/Storage | Supabase project `ap-invoice-pilot` (`aizmwpvdherbyuznpzur`), ap-southeast-1, PostgreSQL 17.11 | `ACTIVE_HEALTHY`; Free, spend cap on |
-| Repo | https://github.com/riphahsahiwal/payablefix (private) | `main` @ `145bfd0`; CI green (last 3 runs) |
+| Repo | https://github.com/riphahsahiwal/payablefix (private) | `main` @ `f2ced52`; CI green (last 3 runs) |
 | Known-good web deploy | Netlify `6afc2e548dc8d7f505a6e0b1` (commit `658e8b7`) | Published 2026-11-17 15:37 PKT; rollback target |
 | Known-good API deploy | Render `dep-dbtscvh42hec73ascn9g` @ `5a32504` | Live since 2026-11-17 03:14 UTC; rollback target |
 
@@ -139,7 +139,6 @@ gaps as of 2026-11-15), `docs/backup-restore.md` (local drill only).
 
 ## What requires founder approval
 
-- Enabling the scheduled monitoring workflow (and any secret it needs).
 - Any production deploy, rollback, or configuration change.
 - Any backup, restore drill, scratch project, or database work on the
   hosted project.
