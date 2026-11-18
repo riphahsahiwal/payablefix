@@ -166,13 +166,22 @@ jobs:
         # (which targets the local apt Postgres and needs psql).
         run: PYTHONPATH=src uv run python ../../scripts/migrate-ci.py
         working-directory: apps/api
-      - name: Run E2E smoke specs
-        # The critical financial path only: sign in/out, approve an
-        # exception (with the posting step), reject an exception. The
-        # full 39-test suite stays a manual release gate (see
+      - name: Run E2E smoke specs (approve/reject)
+        # The critical financial path only: approve an exception (with
+        # the posting step), reject an exception. The full 39-test
+        # suite stays a manual release gate (see
         # docs/operations/RELEASE_CHECKLIST.md §3) — it takes ~27 min
         # locally and would cost ~10x this job's minutes per PR.
-        run: pnpm exec playwright test e2e/login.spec.ts e2e/exception-approve.spec.ts e2e/reject.spec.ts
+        # login.spec.ts runs in the next step under the
+        # chromium-nosetup project (no auth-setup logins): the API
+        # rate-limits logins at 5 per 60s per IP, and the 3 setup
+        # logins + that spec's 5 UI logins in one window tripped it
+        # in CI run 3. Splitting keeps each invocation inside the
+        # limit without touching the production limiter.
+        run: pnpm exec playwright test e2e/exception-approve.spec.ts e2e/reject.spec.ts
+        working-directory: apps/web
+      - name: Run E2E smoke specs (login, no saved session)
+        run: pnpm exec playwright test e2e/login.spec.ts --project=chromium-nosetup
         working-directory: apps/web
       - name: Upload failure artifacts
         if: failure()

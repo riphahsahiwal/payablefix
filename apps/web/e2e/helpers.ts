@@ -27,14 +27,40 @@ export async function pageAs(
   return { ctx, page };
 }
 
-/** UI login (rate-limited): only login.spec.ts uses this. */
+/**
+ * UI login (rate-limited): only login.spec.ts uses this.
+ *
+ * The API rate-limits logins (5 per 60s per IP, failed attempts
+ * included — the check runs before authentication). The E2E setup
+ * project logs in 3 roles right before this spec, so on a fast
+ * runner the 3rd UI login of login.spec.ts is the 6th attempt in
+ * the window and the API answers 429 ("Rate limit exceeded"),
+ * which the login page shows in its alert. When that exact error
+ * appears, wait out one window and retry the sign-in once — the
+ * same thing a real user would do. Any other failure re-throws
+ * immediately, so a genuinely broken login is never masked.
+ */
 export async function login(page: Page, user: { email: string; password: string }) {
   await page.goto('/login');
   await page.getByLabel('Email').fill(user.email);
   // Exact: the show/hide password toggle is also labelled "*password".
   await page.getByLabel('Password', { exact: true }).fill(user.password);
   await page.getByRole('button', { name: /sign in/i }).click();
-  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  try {
+    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  } catch (err) {
+    const alert = page.getByRole('alert');
+    const text = (await alert.textContent().catch(() => null)) ?? '';
+    if (await alert.isVisible().catch(() => false) && text.includes('Rate limit')) {
+      // One 60s window, plus a margin: the oldest hit in the window
+      // can be up to 60s old when the 429 lands.
+      await page.waitForTimeout(65_000);
+      await page.getByRole('button', { name: /sign in/i }).click();
+      await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+      return;
+    }
+    throw err;
+  }
 }
 
 export async function logout(page: Page) {
