@@ -56,6 +56,47 @@ def test_run_eval_extraction_only(tmp_path: Path) -> None:
     assert report["gates"]["duplicate_recall>=0.98"] == "BLOCKED"
 
 
+def test_run_eval_records_ocr_engine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The report must name the OCR engine that actually ran, so a
+    recall figure is never read without knowing whether it came from
+    the text layer, RapidOCR, or Tesseract (Phase 4 residual)."""
+    from ap_invoice.config import settings
+
+    dataset = tmp_path / "frozen"
+    generate_dataset(dataset, total=8, seed=5)
+    monkeypatch.setattr(settings, "ocr_engine", "tesseract")
+    report = run_eval(dataset, extraction_only=True, limit=None)
+    assert report["ocr_engine"] == "tesseract"
+
+    monkeypatch.setattr(settings, "ocr_engine", "RapidOCR")
+    report = run_eval(dataset, extraction_only=True, limit=None)
+    assert report["ocr_engine"] == "rapidocr"
+
+    # "" and "none" both mean text-layer-only extraction
+    # (extraction/pdf.py:135), so the report says so plainly.
+    monkeypatch.setattr(settings, "ocr_engine", "")
+    report = run_eval(dataset, extraction_only=True, limit=None)
+    assert report["ocr_engine"] == "text_layer"
+    monkeypatch.setattr(settings, "ocr_engine", "none")
+    report = run_eval(dataset, extraction_only=True, limit=None)
+    assert report["ocr_engine"] == "text_layer"
+
+
+def test_write_reports_includes_ocr_engine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from eval.runner import write_reports
+
+    from ap_invoice.config import settings
+
+    dataset = tmp_path / "frozen"
+    generate_dataset(dataset, total=8, seed=5)
+    monkeypatch.setattr(settings, "ocr_engine", "tesseract")
+    report = run_eval(dataset, extraction_only=True, limit=None)
+    out_dir = tmp_path / "reports"
+    md_path, json_path = write_reports(report, out_dir)
+    assert "OCR engine: `tesseract`" in md_path.read_text()
+    assert json.loads(json_path.read_text())["ocr_engine"] == "tesseract"
+
+
 def test_run_eval_missing_dataset_raises(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="frozen dataset not found"):
         run_eval(tmp_path / "nope", extraction_only=True, limit=None)

@@ -40,6 +40,7 @@ for _p in (str(API_SRC), str(REPO_ROOT)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+from ap_invoice.config import settings
 from ap_invoice.extraction.errors import ExtractionError
 from ap_invoice.extraction.pdf import extract_invoice_pdf
 from ap_invoice.extraction.schemas import InvoiceExtraction
@@ -60,6 +61,19 @@ FIELD_NAMES = ("vendor", "date", "number", "total", "tax")
 # ---------------------------------------------------------------------------
 # Pure metric helpers (unit-tested)
 # ---------------------------------------------------------------------------
+
+
+def _ocr_engine_label() -> str:
+    """The OCR engine the extraction code actually used for this run.
+
+    Reads ``settings.ocr_engine`` at call time (monkeypatchable in
+    tests). ``""`` and ``"none"`` both mean text-layer-only extraction
+    (``extraction/pdf.py`` treats them the same as ``"text_layer"``),
+    so the report says ``"text_layer"`` instead of recording a blank
+    or a value that performed no OCR.
+    """
+    engine = settings.ocr_engine.strip().lower()
+    return "text_layer" if engine in ("", "none") else engine
 
 
 def prf1(tp: int, fp: int, fn: int) -> tuple[float, float, float]:
@@ -452,6 +466,7 @@ def run_eval(
     report: dict[str, Any] = {
         "dataset_version": labels.get("dataset_version"),
         "dataset_seed": labels.get("seed"),
+        "ocr_engine": _ocr_engine_label(),
         "total_cases": len(cases),
         "extraction_failures": len(extraction_failures),
         "extraction_failure_ids": extraction_failures,
@@ -564,6 +579,7 @@ def write_reports(report: dict[str, Any], out_dir: Path) -> tuple[Path, Path]:
         (
             f"Dataset: `{report['dataset_version']}` (seed {report['dataset_seed']}), "
             f"{report['total_cases']} cases. "
+            f"OCR engine: `{report['ocr_engine']}`. "
             f"Extraction failures: {report['extraction_failures']}. "
             f"Match engine: {report['match_engine']}."
         ),
