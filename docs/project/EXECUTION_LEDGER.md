@@ -1,0 +1,475 @@
+# PayableFix — Master Execution Ledger
+
+Working ledger for the founder-ordered master execution (2026-11-18 ~20:21 PKT).
+Updated as each phase lands. Evidence before claims: every "complete" below
+names a commit, a test run, or a preserved log.
+
+## Phase 0 — Repository baseline (complete, 2026-11-18)
+
+- `main` HEAD: `f2ced52` (docs: record monitoring enablement + verification).
+- Open PRs preserved: #3 Phase A assessment (`docs/project-assessment`, `1330f56`,
+  draft), #4 F1/F3 security fixes (`security/f1-f3-fixes`, `1ef414b`, draft, CI
+  green run 44306344278). Merged: #2 monitoring, #1 UI redesign.
+- Branches on origin: `main`, `security/f1-f3-fixes`,
+  `docs/project-assessment`, `docs/validation-kit`, `docs/operations-plan`,
+  `chore/session-expiry-test`, `feat/professional-ui-redesign`.
+- TODO/FIXME markers in app source: **none** (grep, 2026-11-18).
+- Reported baselines (to re-verify per stream, not assumed): API 252 passed /
+  2 skipped (Phase A); web 118; E2E 39/39; PR #4 revised battery API 258/3/0,
+  web 120/120, E2E 39/39.
+- Routing: Master Skill Router — primary `security-review`; supporting
+  `test-driven-development`, `verification-before-completion`, `code-review`,
+  `documents`. No installed OCR specialist skill (noted limitation).
+- Environment incident during this execution: a VM replacement wiped the
+  PostgreSQL apt binaries again (2026-11-18 evening); local cluster down
+  from ~20:2x PKT. A PactScope recovery `apt-get install` (started 20:25
+  PKT) is restoring the binaries; this execution waits on it rather than
+  running a competing apt. pgserver fallback binaries exist but lack
+  `pgcrypto`, so they cannot run the integration suite.
+- Integration-test constraint (verified): conftest hardcodes the test DB
+  (`ap_invoice_test`, superuser + app-role DSNs). Parallel pytest runs in
+  different worktrees would corrupt each other — test runs are serialized
+  and owned by the parent.
+
+### Baseline matrix (component → status at execution start)
+
+| Component | Existing functionality | Evidence | Missing / known gap | Authorized now? |
+|---|---|---|---|---|
+| F1 approval guards | Fail-closed guards, APPROVE-only, 7 tests | PR #4 `1ef414b`, battery green | Edge cases: NaN/Inf totals, NaN/invalid limits, at-limit, repeat/concurrent, post-correction | Yes — Phase 1 (this ledger) |
+| F3 logout | Local-scope fallback + direct session removal, 2 unit tests | PR #4 `1ef414b` | Hosted failed-network path verified at unit level only (stub E2E) | Yes — reverify only |
+| F2 tokens/CSP | JS-readable cookies, no CSP/headers | Phase A F2 (Medium) | No headers anywhere (`next.config.ts` empty); cookie Secure flag | Yes — Phase 2, separate PR |
+| Web tests | 120/120 after timing fixes | PR #4 battery | — | Reverify |
+| E2E | 39/39 after retry-click fix | PR #4 battery | — | Reverify |
+| Coverage | No coverage measurement | Phase A §4 | No line/branch coverage reporting | Yes — Phase 3 |
+| CI | lint + API + web + secret scan | `.github/workflows/ci.yml` | No E2E in CI; `pip-audit` not in CI | Yes — Phase 3 (affordable subset only) |
+| OCR/extraction | Text-layer + RapidOCR (PaddleOCR broken on VM); overbilling recall ~0.5833 vs ≥0.95 gate | Phase A §4; `make eval` | Below gate; tesseract binary removed by VM replacement | Yes — Phase 4, local only, existing synthetic fixtures |
+| Matching engine | 4-leg deterministic match | `domain/matching/` | Rematch has no terminal-state guard; no posting-time SoD/limit re-check; CSV export unbounded; MCP audit lock missing | Yes — Phases 5/7 |
+| ERP | Mock adapter, idempotent on (tenant, key) | `services/erp_posting.py` | Posting checks status only, not approval validity | Yes — Phases 5/6 (contract tests + design; no real ERP) |
+| DB/RLS/audit | 7 migrations, FORCE RLS, hash chain | Phase A | See matching row | Yes — Phase 7 (verify; fix confirmed defects) |
+| Backup/restore | Local drill evidence (PactScope pattern); hosted deferred | `docs/operations/RECOVERY.md` | Hosted backup NOT IMPLEMENTED; restore NOT VERIFIED | Docs only — Phase 8; NO execution |
+| Monitoring | 6-hourly workflow, manual runs pass | Run 44306996622 (2026-11-18 12:45 UTC) | CORRECTED 2026-11-18 ~21:52 PKT: schedule fires very late, not dead — 06:17 UTC run never appeared, 12:17 UTC run fired 15:42 UTC (3h25m late) and PASSED (run 44338748952, verified via GitHub API) | Yes — Phase 9 (watch 18:17 UTC slot) |
+| Frontend | Calm Finance UI, 10 web routes | PR #1 verification | B1 "Invoice total —" loading flash (root cause known) | Yes — Phase 10, meaningful defects only |
+| Documentation | README/ARCHITECTURE/API.md materially stale | Phase A §4 | Routes, limits, hosting, OCR, ADRs 001–004/006 missing | Yes — Phase 11 |
+| Commercial | Validation kit on `docs/validation-kit` (unmerged); dashboard delivered 2026-11-18 | `docs/validation/`; dashboard file | No interviews, no price, kit unmerged | Yes — Phase 12 (prep only, no outreach) |
+
+## Phase 1 — F1 edge cases (COMPLETE, 2026-11-18 22:12 PKT)
+
+- Branch: `security/f1-f3-fixes` (extends PR #4), commit
+  `76254bf9af6fb858a80cc2777804017177947264`, pushed, verified via
+  `git ls-remote`. PR #4 body updated to the new head.
+- Tests: `test_decision_guards.py` 7 → 20 (+13): NaN total,
+  Infinity total (schema test), NaN limit, negative/zero limit,
+  at-limit, under-limit, admin PKR, clerk cannot decide, USD above
+  limit, post-correction total, repeat conflict/replay, concurrent
+  decisions (exactly one 200).
+- RED run: 3 failed, 17 passed — NaN total, NaN limit (and
+  Infinity at insert) produced a 500 `decimal.InvalidOperation`
+  instead of a fail-closed 403. Fix: `is_finite()` checks before
+  any Decimal comparison (total → INVOICE_TOTAL_INVALID, limit →
+  APPROVAL_LIMIT_NOT_CONFIGURED). GREEN: 20 passed.
+- Infinity finding: an infinite total can never exist in the DB
+  (`numeric(18,4)` rejects it; NaN is accepted) — the test pins
+  the schema guarantee.
+- Full battery on `76254bf`: **API 272 passed / 2 skipped**
+  (paddleocr + live hosted-bucket), **web 120/120**, **E2E 39/39**
+  (27.2 min, log `docs/security/evidence/e2e-rev3-run1-2026-11-18.log`),
+  ruff check + mypy clean, production build passes, secret scan
+  clean (CI patterns). **CI on `76254bf`: GREEN** (run 44356068923
+  — API, Web, Secret scan all pass; Netlify preview ready, NOT
+  published; production unchanged).
+- Lint note: `ruff format --check` fails on 24 other files —
+  pre-existing drift, `make lint` never runs the formatter; do not
+  reformat them in this PR.
+- VM-replacement incident #3 (2026-11-18 ~21:19 PKT): runtime
+  restart interrupted the first full-API run (log empty) and wiped
+  PG binaries + `postgres` user again. New lesson: the runtime's
+  os-intent replay restores package *files* but NOT the `postgres`
+  OS user — recreate it as uid 103 / gid 105 to match `.pgdata`
+  ownership, then `chmod 711 /home/hatch` + `bash
+  scripts/db-start.sh`. `fuser` does not reliably report the
+  dpkg-lock holder — wait on `pgrep -x apt-get/dpkg/apt` instead.
+- **The release ask must now name `76254bf`, not `1ef414b`.**
+  PR #4 stays draft, unmerged; no deploy without the founder's
+  separate release decision.
+
+## Phase 12 — Commercial readiness (complete, 2026-11-18 20:30 PKT)
+
+- Branch: `docs/commercial-readiness`, commit `8f24d02`, pushed, verified via
+  `git ls-remote`. 12 files, 2,090 lines, all under `docs/commercial/`.
+  No existing file touched. No PR created (parent creates draft PRs).
+- Contents: value proposition, 13 labeled buyer hypotheses, demo narrative
+  (synthetic seed numbers only), competitive positioning (no vendor named),
+  prospect qualification checklist, ROI template (illustrative numbers
+  flagged as invented), paid-pilot scope (Required vs Deferrable per the
+  master prompt), procurement/security questionnaire (33 Qs, honest NO /
+  NOT VERIFIED answers), pricing discovery (questions only, no price),
+  onboarding checklist, FEEDBACK_TEMPLATE, VALIDATION_RECONCILIATION
+  (`docs/validation/` wins as the single home).
+- Verified by parent: commit on origin, 12 files / 2,090 lines, no price set
+  (only "contract price" / "no price exists" mentions outside the labeled
+  ROI example), no invented customers/interviews.
+- Still founder/customer-dependent: price setting, pilot agreement terms,
+  backup/restore authorization before real-data pilot, PR #4 release decision,
+  all validation execution (founder leads interviews personally).
+
+## Phase 2 — F2 hardening (complete, 2026-11-18 20:44 PKT)
+
+- Branch: `security/f2-headers`, commit `ea0015b`, pushed, verified via
+  `git ls-remote`. No PR created yet (parent creates draft PRs).
+- Changes (6 files): `next.config.ts` security headers (nosniff, DENY,
+  strict-origin-when-cross-origin, Permissions-Policy, interim CSP with
+  'unsafe-inline' still required by Next.js — object-src/base-uri/
+  frame-ancestors pinned; connect-src allows only self, the API, and
+  Supabase Auth); `Secure` cookie flag on HTTPS only for `ap_token` and
+  the Supabase session cookie, with deletions carrying the same
+  attributes so the browser actually removes a Secure cookie.
+- Tests (TDD red → green): 8 new — Secure present on https, absent on
+  http, headers config. Targeted run 23/23 (incl. existing supabase 9
+  + auth 6). Full web suite 124/126: the 2 failures are the known
+  pre-existing main flakes (exception-detail waitFor, invoices oversize
+  timeout — same signatures as the PR #4 investigation, fixed there,
+  deliberately NOT duplicated into this PR to keep the boundary clean).
+- Lint: eslint clean on changed files. Build: passes (11 routes).
+  Live check: all five headers served on /login (200) from a production
+  build. The full nonce-based CSP remains a follow-up (documented in the
+  config comment); HttpOnly SSR cookies remain a separate architecture
+  change (out of scope for this PR).
+
+## Phase 11 — Documentation overhaul (complete, 2026-11-18 20:52 PKT)
+
+- Branch: `docs/overhaul`, commits `7260da3` + follow-up `b494a40`,
+  pushed, verified via `git ls-remote`. No PR created yet (parent
+  creates draft PRs). 13 files + 3 follow-up files; secret scan clean.
+- Rewrote README / ARCHITECTURE / API.md (all 23 routes from code,
+  rate limits corrected, invented error codes removed) / DATABASE.md
+  (§8 conflation, grant + backup claims) / SETUP.md / TESTING.md /
+  PLAN.md; ADRs 001–004 written in `docs/adr/` (ADR-006 dropped,
+  evidence too thin); MONITORING.md reordered + §3 records the
+  schedule-miss finding; OPERATIONS.md "not yet enabled" line fixed.
+- Follow-up `b494a40` (parent, closing the agent's flagged gaps):
+  ADR index corrected (002 title, 003 "not implemented", 006
+  removed), Netlify credits 223.7 → 223.6/300 (verified 2026-11-18
+  12:38 PKT), OPERATIONS.md main @ `f2ced52`, monitoring enablement
+  removed from the founder-approval list.
+- Known remaining stale material (out of scope, recorded for the
+  report): PRD.md / DESIGN.md / RULES.md / MEMORY.md /
+  docs/PROGRESS.md still carry stale claims; PLAN.md "Next steps"
+  item 1 still references the settled backup decision.
+
+## Phase 4 — OCR evaluation (COMPLETE + VERIFIED, 2026-11-18 21:51 PKT)
+
+- Branch: `ocr/eval-improvements`, commit
+  `ef86cbf5350208b3bd26b21b9c3b4ee8147394f4`, pushed, verified via
+  `git ls-remote`. No PR created yet (parent creates draft PRs).
+  8 files, +1063/−34.
+- **VERDICT: the 0.95 overbilling gate is ACHIEVED — overbilling
+  recall 1.0 (12/12) with RapidOCR, up from the reproduced baseline
+  0.5833 (7/12), false auto-approval still 0.0.** Verified by the
+  parent from the raw eval JSONs (not just the doc):
+  `eval/reports/rw-baseline-rapidocr/2026-11-18.json`
+  overbilling_recall 0.5833, false_auto_approval_rate 0.0;
+  `eval/reports/rw-fix123/2026-11-18.json` overbilling_recall 1.0,
+  false_auto_approval_rate 0.0. No eval fixtures modified
+  (empty diff under `eval/datasets/`). Parent re-ran the touched
+  unit tests: **43 passed, 1 skipped** (paddleocr skip only) —
+  exactly matching the agent's claim.
+- Per-change deltas (all on the frozen RW set, 98 cases): Fix 1
+  orphan tax% row join + 4-part row parsing 0.5833 → 0.75 (9/12),
+  incl. a Fix-1 regression on ocr-errors-053 (CJK-bracket line
+  merged into the next row, fabricating a SKU) found by the eval
+  run and fixed + pinned by a regression test; Fix 2 text-layer
+  fallback chain pdfplumber → PyMuPDF → OCR (rotated text PDFs,
+  extraction failures 6 → 0); Fix 3 OCR 180° retry + header
+  recognition by column labels (upside-down scans; also fixed the
+  SKUI header misread). Combined: recall 1.0, line accuracy 0.9709
+  (200/206), field F1s 1.0, 294.5 s / 1277 MB. 300 DPI experiment
+  tried and REVERTED (worse everywhere, incl. invoice-number
+  misreads). Tesseract 5.3.4 measured as a validated alternative
+  (recall 1.0, lines 206/206, 158.9 s / 686 MB, but vendor F1
+  0.9796 + one spurious TAX_MISMATCH, so reason_checks_pass
+  false) — no multi-engine fallback (zero-lines trigger fires on
+  zero RW cases); default stays RapidOCR. V1 text layer still
+  perfect after all fixes.
+- Eval trio written: `docs/evaluation/METHODOLOGY.md`,
+  `BASELINE.md`, `FINAL.md` (verdict, per-change deltas, failure
+  examples, resource usage, deployment-readiness decision).
+- Residuals (honest): PRICE_ABOVE_PO recall 0.5 (PO misread as
+  P0-…, fail-safe to review); 6/206 lines still wrong (SKU
+  truncation); clean-wrongly-flagged 0.3462 (review burden, not a
+  safety issue). Hosted OCR stays DISABLED (RapidOCR ~1.3 GB
+  in-process vs 512 MB Render free tier); enabling it needs a
+  separate deployment decision. Still open: record the OCR engine
+  in eval reports; score subtotal/currency/PO as fields; duplicate
+  recall unmeasured on RW; PaddleOCR unmeasured on this VM.
+- Environment: a VM replacement mid-session killed the first
+  combined eval at 394 s and wiped tesseract + PG binaries; the
+  eval was re-run cleanly; tesseract was installed by this stream
+  (which is why the parent's full API suite now has 2 skips, not 3).
+
+## Phase 8 — Backup/restore readiness (COMPLETE, 2026-11-18 21:55 PKT)
+
+- Branch: `docs/backup-readiness`, commit
+  `7ca4e15d1a58b71f8fdd17e8ed55eae3f3fddd17`, pushed, verified via
+  `git ls-remote`. No PR created yet (parent creates draft PRs).
+  3 new files, 909 insertions, no existing file touched.
+- `docs/recovery/RECOVERY_SPEC.md` — 9 components a restore must
+  cover together, 12-step recovery order, backup-set definition,
+  restore rules, roles/approvals, 5 contradictions (C-1..C-5).
+  `RESTORE_VERIFICATION.md` — 20 checks (A-1..G-2, verified by
+  the parent from the headings) with exact command/query shape and
+  pass criteria. `GAP_REGISTER.md` — 16 gaps (G-01..G-16, verified
+  present), each labeled BLOCKED / NOT IMPLEMENTED / NOT VERIFIED.
+- RPO/RTO are PROPOSALS, not guarantees: RPO ≤ 24 h (daily 02:00
+  backup), RTO ≤ 4 h wall-clock to a verified restored scratch
+  project. Current state stated plainly: with no backup at all,
+  RPO today is everything since seeding (unbounded) and RTO is
+  undefined.
+- Top gaps: G-01 no hosted backup exists (BLOCKED); G-02 no hosted
+  restore ever executed (BLOCKED); G-03 no free Supabase slot for
+  a scratch target (BLOCKED — org holds CaseThread + pilot);
+  G-04 no Auth export procedure tested (NOT IMPLEMENTED); G-05 no
+  bucket-copy mechanism (NOT IMPLEMENTED).
+- Contradictions found (both sides quoted in the spec): C-1 the
+  "nightly pg_dump" that does not exist (DATABASE.md §10 / SETUP.md
+  vs RECOVERY.md + founder deferral); C-2 "pilot does not open
+  until a backup exists" — but it did open 2026-11-17; C-3 "run
+  the drill before the pilot opens"; C-4 "reset the database
+  password first" — do NOT follow now (would break the live API);
+  C-5 two artifact homes, both gitignored local-only.
+- Boundary kept: NO backup, export, restore, drill, scratch
+  project, or database write was executed. Hosted backup remains
+  NOT IMPLEMENTED; hosted restore remains NOT VERIFIED.
+
+## Phase 10 — Frontend B1 flash fix (COMPLETE + VERIFIED, 2026-11-18 22:08 PKT)
+
+- Branch: `fix/exception-total-flash`, commit `33cb7c6`, pushed,
+  verified via `git ls-remote`. No PR created yet (parent creates
+  draft PRs). 2 files, +53/−4.
+- Fix: `apps/web/app/(app)/exceptions/[id]/page.tsx` line 140 —
+  `const invoiceTotal = exception.invoice_total ?? invoice?.total`
+  (mirrors the existing `invoice_currency` pattern); all four use
+  sites switched (three Decision-section branches + the
+  `DecisionConfirm` amountText). The invoice fetch is still needed
+  for vendor name / invoice number / uploader — only the total
+  stops depending on it. No other page touched, no redesign.
+- TDD red → green: new regression test in
+  `__tests__/exception-detail.test.tsx` ("shows the invoice total
+  from the exception payload, not the invoice fetch (B1)") — the
+  exception carries `invoice_total: "1100000.0000"` while the
+  invoice fetch returns no total; asserts "Invoice total PKR
+  1,100,000.00" renders, no "Invoice total —" appears, and the
+  same amount reaches the decision confirmation dialog.
+- Parent verification: re-ran the exception-detail file in the
+  worktree — **6 passed (6)**. Full web suite on this branch:
+  117 passed, 2 failed (119 total) — the 2 failures are the
+  documented pre-existing main flakes (template-banner waitFor,
+  oversize timeout), proven by the agent with a stash + clean-main
+  re-run showing the same 2 failures; both are already fixed on
+  PR #4 and deliberately not duplicated here. ESLint clean,
+  production build passes. E2E not run in this stream (parent's
+  E2E run covers the live behavior).
+
+## Phase 6 — ERP readiness (design DONE + VERIFIED, 2026-11-18 22:21 PKT; contract tests still pending)
+
+- Branch: `docs/erp-design`, commit
+  `00320e3625a2ab760d1b2225a60f541f591b23c0`, pushed, verified via
+  `git ls-remote`. No PR created yet (parent creates draft PRs).
+  2 new files under `docs/erp/`: INTEGRATION_DESIGN.md (8
+  sections — current mock state, vendor-neutral architecture,
+  interface + idempotency, failure/retry/timeout spec, state
+  transitions + reconciliation, security model, first-provider
+  selection criteria, blocked items) and CONTRACT_TEST_PLAN.md
+  (test names + assertions to write AFTER `fix/matching-reliability`
+  merges, against the merged code — not implemented here).
+- Three design decisions: (1) the approval core never knows which
+  ERP it talks to — the service owns transaction/idempotency/
+  status/audit, the adapter owns only the provider call;
+  (2) provider idempotency support is a disqualifier, not a
+  nice-to-have (delivery is at-least-once); (3) unknown outcome
+  means reconcile before retrying, never blind-retry (a
+  `get_draft_status` check first).
+- Honest gaps recorded in the design doc: ARCHITECTURE.md §14.4
+  claimed `get_po`/`get_grn` adapter methods and retries with
+  exponential backoff + circuit breakers — neither exists in the
+  code (POs/GRNs are read from the local DB; no retry queue or
+  circuit breaker anywhere in `apps/api/src/`); the `erp_adapter`
+  config value is inert (only echoed in /health); no dedicated
+  posting test file exists (tests scattered across
+  test_concurrency/test_invoice_flow/test_security); ADR-004 exists
+  only on `docs/overhaul`, not on main. **Follow-up applied by
+  the parent on `docs/overhaul` (commit `c17cd02`, pushed):**
+  ARCHITECTURE.md §14.4 corrected (post_draft only; no retry
+  queue/circuit breaker; pointer to the design doc) and §14.3
+  OCR recall corrected 0.5833 → 1.0 (Phase 4) with the hosted
+  disabled reason. Branch `docs/overhaul` HEAD is now `c17cd02`.
+- Contract tests remain: implement after the reliability branch
+  is verified (they target the merged posting-time re-check).
+
+## Phase 9 — Operations/monitoring review (COMPLETE + VERIFIED, 2026-11-18 22:18 PKT)
+
+- Branch: `docs/ops-review`, commit
+  `ef5502e3e9ca7536cf5a8ebd0c66e3111c701cee`, pushed, verified via
+  `git ls-remote`. No PR created yet (parent creates draft PRs).
+  5 files, +343/−11. Worktree clean.
+- New `docs/operations/REVIEW-2026-11-18.md` (327 lines): workflow
+  config verified line-by-line against the docs — all match
+  (schedule, contents:read, no checkout/secrets, concurrency,
+  15-min timeout, /health retries, auth probe expecting 403).
+  Schedule finding recorded accurately (late, not dead). Alerting
+  documented and consistent (failure mail to the founder's GitHub
+  notification email; scheduled-run mail to the workflow creator;
+  no paging/SMS/on-call; no 24/7 claim). Release safety: checklist
+  vs release-sequence doc agree on rollback targets (Netlify
+  `6afc2e54` @ `658e8b7`; Render `dep-dbtscvh42hec73ascn9g` @
+  `5a32504`), credit impact (flat 15, 223.6 → ~208.6), smoke tests.
+  Health-check semantics, cold-start retries, free-tier usage all
+  verified ($0).
+- 9 small fixes applied in place (verified by the parent from the
+  diff): E2E 40/40 → 39/39 (OPERATIONS.md, RELEASE_CHECKLIST.md);
+  credits 223.7 → 223.6 in three places; GitHub Actions usage
+  corrected (CI ~80–190 min/mo + monitoring ~240 min/mo; Nov
+  actual 705 min, $0); `[skip netlify]` preview caveat added to
+  RELEASE_CHECKLIST §3; "(once enabled)" removed from the
+  runbook; MONITORING.md §2 clarified (automated /login check
+  greps the tagline only). Fixes already on `docs/overhaul`
+  deliberately NOT duplicated.
+- Gaps found: G-1 RELEASE_CHECKLIST §6 never states the API-first
+  release order (left as a finding — judgement call); G-2 the
+  release-sequence doc's monitoring note is stale (lives on the
+  PR #4 branch; needs the corrected finding on its next revision).
+  Alerting gap: Netlify/Render/Supabase notification settings
+  still unconfirmed founder actions. Open items already flagged
+  in the docs: live Render /health health-check config
+  unconfirmed; render.yaml stale (names ap-invoice-api, says
+  Vercel). Verdict: nothing found blocks a release on its own —
+  but a release should not be called "monitored" until the
+  scheduler's lateness is understood or the remedy is applied.
+- The 18:17 UTC / 23:17 PKT slot observation stays with the
+  parent (tonight).
+
+## Phase 3 — Coverage + CI (measurement DONE, branch committed; CI validation pending)
+
+- Branch: `fix/ci-coverage`, commit
+  `ae9d27e54a99e1236b41ce99dd482111338e00ac`, pushed, verified via
+  `git ls-remote`. No PR created yet (parent creates draft PRs).
+- **API coverage 89%** (2,965 stmts, 260 missed, 890 branches,
+  128 partial), measured on the PR #4 head `76254bf` with
+  coverage.py + pytest-cov (installed in the local `.venv` only,
+  NOT a project dependency): full suite 272 passed / 2 skipped,
+  585.92 s. Per-file: audit_log 100%, repo 99%, invoices 91%,
+  exceptions 90%, main 90%, erp_posting 83%, storage 83%,
+  supabase_auth 75%, integrations/erp 61% (lowest real module),
+  mcp __main__ 0% (entry point, 3 stmts).
+- **Web coverage 80.7% stmts (3,063/3,796), 72.9% branches,
+  65.3% functions** (40 files), measured with
+  @vitest/coverage-v8 3.2.4 (new devDependency on this branch):
+  full suite 116 passed / 2 failed (the known pre-existing main
+  flakes). lib/supabase 92.5%, lib/auth 90.1%, lib/api 77.4%;
+  functions is the weakest dimension; 0% files are e2e helpers,
+  configs and layouts that unit tests never import (the include
+  pattern should be narrowed when a gate is set). Gotcha: the
+  text reporter prints nothing on this setup, and the JSON report
+  is only written if `--coverage.reportOnFailure` is passed when
+  tests fail.
+- **CI additions** (`.github/workflows/ci.yml`, YAML validated):
+  `pip-audit` job (`uv run --with pip-audit pip-audit` — `uvx`
+  would audit an empty ephemeral env and always pass; verified
+  locally: **no known vulnerabilities found**) and `e2e-smoke`
+  job (login + exception-approve + reject specs vs a Postgres
+  service container; `global.setup.ts` skips `db-start.sh` when
+  `CI_E2E=1`). Full 39-test E2E stays a manual release gate.
+  Budget: Nov actual 705 min, $0; smoke job ~6–10 min/run,
+  ~90–150 min/mo at ~15 PR runs — inside the 2,000-min allowance.
+  **Validation pending:** the smoke job is only proven when CI
+  runs it on this branch's draft PR; if it fails there, fix on
+  this branch. No coverage gate set (policy decision; numbers
+  above are the baseline).
+- Record: `docs/testing/COVERAGE-2026-11-18.md` (on this branch).
+
+## Phase 5/7 — Reliability (fixes delivered; parent verification COMPLETE)
+
+- Branch: `fix/matching-reliability`, now HEAD
+  `b2c726ff95e9a1e8074b4c3a3ed7e85b8c1c9e14` (pushed, verified
+  via `git ls-remote`). Commits: `68bf43a` (agent) +
+  `b2c726f` (parent: dict-row fix, see below).
+- Parent re-ran the integration file: **14 passed, 1 failed**
+  (`test_posting_refused_when_poster_edited_fields_last` —
+  `TypeError: tuple indices must be integers or slices, not str`
+  at `audit_log.py:35`). Root cause: the TEST connected with a
+  plain psycopg connection and called `write_audit`, which reads
+  `row["hash"]` and needs the dict row factory — the codebase
+  convention everywhere else (`db.get_conn`, test_rls,
+  test_rls_app_role). Test bug, not an implementation bug. Fix
+  applied by the parent on the branch (commit `b2c726f`): import
+  `dict_row` and pass `row_factory=dict_row` on that one
+  connection, with a comment. Re-run: **15 passed**.
+- Full API suite on the branch: **271 passed, 2 skipped, 0 failed
+  (442.45 s); ruff clean; mypy clean (42 files).** Reconciliation
+  vs the f2ced52 base (252 passed): +15 reliability integration
+  tests + 4 extraction-timeout unit tests = 271. The `.venv`
+  symlink in the reliability worktree points at the main
+  checkout's venv, so tests run with `PYTHONPATH=src` (verified
+  the import resolves to the worktree's code).
+- The five fixes (rematch terminal guard, CSV cap 10,000, posting
+  re-check incl. poster-is-last-editor, MCP audit advisory lock,
+  extraction timeout 120 s / tesseract 300 s/page) are all verified
+  by the suite. Merge-time cleanup noted for the final report:
+  `SUPPORTED_CURRENCY = "PKR"` is duplicated in `erp_posting.py`
+  (the constant exists only on PR #4's branch); unify when the
+  branches merge. The commit message on `68bf43a` says "14 new
+  integration tests" — the actual count is 15.
+
+## Phase 6 — ERP readiness (design DONE; contract tests DONE)
+
+- Design: branch `docs/erp-design`, commit `00320e3` (see earlier
+  entry). Contract tests implemented by the parent on the
+  reliability branch (file
+  `apps/api/tests/integration/test_erp_posting.py`, NOT yet
+  committed at the time of this ledger entry): **11 passed**.
+  - §1 replay: stored draft returned, same draft_id, one row,
+    still posted; replay through a fresh client keeps one draft;
+    missing key → 400 VALIDATION_ERROR, no row.
+  - §2 mismatch: same key, different invoice → 409
+    IDEMPOTENCY_REPLAY_MISMATCH, B stays approved, one row.
+    Key reuse across tenants: both posts succeed (keys are
+    per-tenant); the mock draft_id is sha256(key) only, so the
+    same key yields the same draft_id in both tenants — expected
+    mock behavior, asserted as such, with the two posting rows
+    distinguished by invoice_id.
+  - §3 second post with a new key → 409 CONFLICT (status gate).
+    The different-key concurrency race is NOT duplicated — it is
+    already covered by
+    `test_concurrency.py::test_concurrent_posts_different_keys_both_rejected_after_first`.
+  - §6 cross-tenant post → 404 NOT_FOUND; posting rows invisible
+    to the other tenant's app-role read (RLS).
+  - §7 successful post writes one `invoice_posted` event with
+    `draft_id` + `adapter: "mock"`, chain intact; replay writes
+    no second event; clerk post → 403, no post event, no row.
+  - Two test bugs found and fixed by the parent (test-side, not
+    implementation): (a) creating a second approved invoice by
+    re-running the upload helper collides on the fixed vendor
+    tax_id 'NTN-1000000' (UniqueViolation) — invoice B is now a
+    direct-SQL fixture; (b) the cross-tenant draft_id assertion
+    was wrong for the key-derived mock draft_id — corrected.
+  - NOT implementable against the current code (recorded in the
+    test file header and the final report): failed-post recording
+    (no `invoice_post_failed` event exists), adapter timeouts
+    (the mock makes no network call), retry bounds (there is no
+    retry loop — a failed post stays failed until a human retries
+    it). The plan's §5 presumes a retry mechanism that does not
+    exist; adding retries is a design decision, not a test.
+- Full-suite re-run with the new file is in flight (session
+  `proc_9ccc4189a5d6`); expected 282 passed. Commit the file once
+  it lands green.
+
+## Streams in flight (subagents, 2026-11-18 evening)
+
+- `docs/overhaul` (docs-overhaul worktree) — Phase 11. Not yet reported.
+- `ocr/eval-improvements` (ocr-eval worktree) — Phase 4. Running an eval
+  driver (RapidOCR) at last check; not yet reported.
+- `docs/commercial-readiness` — Phase 12. COMPLETE (see above).
+
+## Not started
+
+Phases 2, 3, 5, 6, 7, 8, 9, 10, final report (docs/project/*), draft PRs,
+final founder message.

@@ -1,0 +1,51 @@
+# PayableFix — Remaining Gates
+
+**Date:** 2026-11-18. Every gate below needs the founder or a
+hosted action; none can be cleared by the agent alone.
+
+## Gates that block real-data use (P0)
+
+| Gate | What clears it | Who | Cost |
+|---|---|---|---|
+| G-1 Security release | Founder approves PR #4 naming `76254bf`; merge (merge commit, no `[skip netlify]`); Render redeploy; Netlify publish; hosted smoke tests pass | Founder | 15 Netlify credits |
+| G-2 INV-2026-207 guard probe | Founder approves the live probe (approval attempt expecting 403, no state change) **or** chooses the read-only alternative | Founder | $0 |
+| G-3 Hosted backup + restore | Founder authorises the first backup and a restore drill; RPO/RTO targets set (proposals: RPO ≤ 24h, RTO ≤ 4h) | Founder | $0–25/mo (may need Supabase Pro for a scratch slot) |
+| G-4 Hosted session expiry | Verified in a real browser before any real-data use | Founder | $0 |
+| G-5 Hosted hold lifted | Only after G-1 and G-2 pass; founder explicitly lifts it | Founder | $0 |
+
+## Gates that block merges (P1)
+
+| Gate | What clears it | Who |
+|---|---|---|
+| M-1 Reliability branch E2E | Full 39-test E2E run on `fix/matching-reliability` passes | Agent (local) |
+| M-2 `SUPPORTED_CURRENCY` unification | Merge-time cleanup when the reliability branch merges onto PR #4's code | Agent (at merge) |
+| M-3 CI smoke-job validation | Draft PR for `fix/ci-coverage` created; CI runs the smoke job green | CI (founder creates/approves the PR) |
+| M-4 B1 E2E verification | E2E-level check of the total-flash fix | Agent (local) |
+| M-5 Merge approvals | Founder approves each branch merge (PR #4 first, then reliability, F2, B1, CI, docs) | Founder |
+
+## Gates that block the first paid pilot (P2/P3)
+
+| Gate | What clears it | Who |
+|---|---|---|
+| C-1 Currency policy | Formal policy: which currencies, who converts, at what rate, who approves | Founder |
+| C-2 Credit-note workflow | Separately specified workflow for zero/negative totals | Founder |
+| C-3 Price | Founder sets a price (discovery framework ready; none exists) | Founder |
+| C-4 Pilot terms | DPA / privacy / retention / deletion terms; pilot agreement | Founder |
+| C-5 Customer evidence | Founder leads discovery interviews; findings recorded in the scorecard | Founder |
+| C-6 First target ERP | Chosen from interview evidence (no vendor assumed) | Founder |
+| C-7 Notification settings | Netlify / Render / Supabase alerts confirmed (only GitHub's are verified) | Founder |
+| C-8 GitHub 2FA | Enabled before 2026-12-08 | Founder |
+| C-9 Monitoring lateness | 18:17 UTC slot observed; remedy applied if the pattern continues | Founder (PR route) or agent (toggle) |
+| C-10 Old Render service | Fate of failed `ap-invoice-api` (`srv-dbt1s58ae00c739dvbdg`) decided | Founder |
+
+## What is NOT a gate
+
+- The `chore/session-expiry-test` merge (next justified
+  release, merge commit not squash) — deferred by decision,
+  not blocking.
+- The `netlify.toml` ignore rule — deferred as a future
+  improvement; must never suppress real app changes.
+- PR #3 (project assessment) — stays open and separate; it is
+  a record, not a release.
+- The `docs/validation-kit` merge — stays unmerged; the kit is
+  used from its branch.
