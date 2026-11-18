@@ -259,14 +259,17 @@ not copied, so there is only one copy.
 - **Schedule:** every 6 hours, off the hour (`17 */6 * * *` UTC —
   00:17, 06:17, 12:17, 18:17 UTC; 05:17, 11:17, 17:17, 23:17 PKT),
   plus manual dispatch.
-- **Known issue (2026-11-18):** the scheduled runs at 06:17 and
-  12:17 UTC did not fire even though the workflow is active and the
-  schedule is present in the file on `main`; a manual dispatch at
-  12:45 UTC (run `44306996622`) passed, so the workflow executes
-  fine and only the scheduled trigger is failing. Watch the 18:17
-  UTC / 23:17 PKT slot; if it misses a third time, the remedy is
-  re-saving the workflow file (a commit to `main`, needs founder
-  approval) or toggling the workflow off/on in the Actions tab.
+- **Known issue (2026-11-18):** the scheduled runs are firing very
+  late, not on time. The 06:17 UTC run never appeared; the 12:17 UTC
+  run fired at 15:42 UTC (20:42 PKT) — 3h25m late — and passed (run
+  `44338748952`, event `schedule`, conclusion `success`, verified
+  via the GitHub API). A manual dispatch at 12:45 UTC (run
+  `44306996622`) also passed, so the workflow itself executes fine;
+  the delay is GitHub's scheduler, not this repo's configuration.
+  Watch the 18:17 UTC / 23:17 PKT slot; if it misses or lands hours
+  late again, the remedy is re-saving the workflow file (a commit to
+  `main`, needs founder approval) or toggling the workflow off/on in
+  the Actions tab.
 - **Permissions:** `contents: read` only. The workflow performs no
   checkout and writes nothing.
 - **Overlap:** `concurrency: group: monitoring-probe,
