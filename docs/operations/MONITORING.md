@@ -1,0 +1,378 @@
+# PayableFix — Monitoring
+
+**Scope:** the restricted, synthetic-data-only demo. **Status:** 2026-11-18.
+Most of what follows is a *design* plus manual checks. The automated
+piece — a 6-hourly GitHub Actions check — is **enabled since
+2026-11-18** (see §3). Nothing here claims 24/7 coverage.
+
+## 1. What "monitoring" means here
+
+Three layers, in order of strength:
+
+1. **Platform notifications (built-in, free).** GitHub, Netlify, Render,
+   and Supabase can email the founder on failures. This is the first
+   layer to switch on — it costs nothing and needs no code.
+2. **Scheduled probing (enabled 2026-11-18).** A lightweight GitHub
+   Actions workflow every 6 hours that fetches the site and the API
+   health endpoint and fails loudly when either is down. It is the
+   only automation in this set.
+3. **Manual review (weekly).** Dashboard quota checks and the
+   read-only verification scripts. Some things cannot be probed from
+   outside at all (RLS, Storage privacy, ERP idempotency) and stay
+   manual by design.
+
+**Honest coverage statement.** Even with all three layers, the demo is
+*not* monitored 24/7. The automated check runs 4 times a day, so an
+outage can sit unnoticed for up to 6 hours; manual checks add a weekly
+safety net, not a real-time one. That is acceptable for a 2-user
+synthetic demo with no SLA, and it is the most the free tier supports
+without a paid monitor. Do not tell a pilot user — or a future customer
+— that the system is monitored around the clock.
+
+## 2. The 11 areas
+
+### 1. Netlify website accessibility and authentication redirects
+
+- **Check:** `GET https://payablefix.netlify.app/` returns 200;
+  `GET /login` returns 200 and contains the PayableFix wordmark and
+  the tagline "AI reads and explains. Deterministic code decides.
+  Humans approve."
+- **Redirects, honestly:** the protected-route redirect (`/invoices`
+  → `/login` when signed out) happens *client-side* in JavaScript,
+  so a plain HTTP check cannot see it — `GET /invoices` without a
+  cookie returns the app shell (HTTP 200). The HTTP check therefore
+  proves the site serves, not that the redirect works. Full redirect
+  verification needs a browser and is part of the hosted smoke test
+  (`docs/hosted-smoke-test.md` §C) and the production verification
+  already done 2026-11-17 (protected routes PASS). Do not claim an
+  HTTP probe verifies the redirect.
+- **Frequency:** every automated run; manual browser check after any
+  web release.
+
+### 2. Render API health (JSON database status and schema version)
+
+- **Check:** `GET https://payablefix.onrender.com/health` returns
+  200 with `{"status":"ok","db":"up","schema_version":"v1+v2-applied",
+  "llm_provider":"none","erp_adapter":"mock"}`.
+- **What each field means:** `status: ok` = service up *and* database
+  reachable; `degraded` = service up but database down;
+  `db: up/down` = the app-role database connection;
+  `schema_version: v1+v2-applied` = both migration sets applied
+  (`v1-not-applied` or `v1-applied` after a deploy means the
+  migrations did not all apply — treat as an incident, not a
+  warning). `llm_provider: none` and `erp_adapter: mock` confirm the
+  demo is in its approved configuration; any other value means the
+  service is running with the wrong environment.
+- **Cold starts:** the free service sleeps after ~15 minutes idle.
+  The first request can take minutes to wake it. Every automated
+  check therefore uses **bounded retries: up to 3 attempts, 90 seconds
+  apart, 60-second timeout each**. A single slow first response is
+  normal; three consecutive failures is an incident. Never treat one
+  slow response as an outage, and never retry without a bound.
+- **Frequency:** every automated run.
+
+### 3. Supabase project health and potential inactivity pauses
+
+- **Check:** project status is `ACTIVE_HEALTHY` (Supabase dashboard
+  or Management API `GET /v1/projects/{ref}`) **and** `/health`
+  reports `db: up`. Either one alone is not enough: the project can
+  be healthy while the database connection fails, and vice versa.
+- **Pause behaviour:** a Free project pauses after 7 days without
+  activity. Symptoms: the API returns database errors while the web
+  site still loads; `/health` reports `db: down` or times out.
+  Recovery is a founder dashboard action (resume the project) —
+  see `INCIDENT_RUNBOOK.md` (Supabase project pause).
+- **Prevention is a side effect of monitoring:** each automated check
+  hits `/health`, which runs `SELECT 1` through the app role — that
+  counts as database activity and keeps the 7-day clock reset, as
+  long as the checks keep running. A paused monitoring workflow
+  (or a long gap between checks) lets the clock run. This is a
+  benefit, not a keep-alive hack: the checks exist to detect
+  failure, and their activity is a by-product. No separate
+  keep-alive traffic is added.
+- **Frequency:** project status weekly (manual); `db: up` every
+  automated run.
+
+### 4. Database connection through the restricted application role
+
+- **Check:** `/health` `db: up` *is* this check — the API connects
+  as the restricted `ap_invoice_app` role (never as a superuser),
+  so a passing health check proves the app role can connect and
+  query. A failing one means the role, the password, the pooler, or
+  the database is broken — the runbook separates those cases.
+- **Deeper check (founder-run, monthly or after any auth/RLS
+  change):** `scripts/validate-hosted-supabase.sh --check-only`
+  reports migration state, FORCE RLS state, app-role grants, and the
+  Auth JWKS endpoint. It is read-only. It needs the hosted
+  connection string, which the founder supplies at run time; it is
+  never stored in the repo. Without `--check-only` the script
+  *applies* missing migrations — never run it without that flag for
+  a check.
+- **Never** run a database modification as a monitoring action.
+
+### 5. Unexpected authentication failures
+
+- **What is monitored:** the auth *path* answering, not user
+  credentials. The automated check performs one deliberately failing
+  login (`POST /api/v1/auth/login` with a nonexistent email and a
+  wrong password) and expects **403 FORBIDDEN** with the message
+  "Password login is disabled: sign in through Supabase Auth."
+  The hosted API has password login disabled (sign-in goes through
+  Supabase Auth), so 403 is the correct answer — it proves the auth
+  path is answering *and* that the disabled-password-login
+  configuration is still intact. A 500, a timeout, a 401, or a 200
+  for a bogus login is an incident: the auth path is down, or the
+  configuration drifted (password login re-enabled).
+- **Why this is safe:** the login rate limit is 5 attempts per
+  60 seconds per IP and per email. One bogus login every 6 hours is
+  far below it, and it uses a nonexistent email, so no real account
+  is touched and no real password is tried. Never probe with a
+  pilot user's real email or password, and never automate a
+  successful login.
+- **What is NOT monitored automatically:** whether the two pilot
+  users can sign in. Only they (or the founder, with their
+  cooperation) can test that, and it is part of the post-release
+  smoke test, not a probe. Repeated 401s from a *valid* session
+  would appear in Render logs as `ApiError 401` lines — reviewing
+  them is a manual weekly step, not an alert.
+- **Frequency:** every automated run (bogus-login 403 probe);
+  Render log review weekly.
+
+### 6. Database RLS and tenant-isolation verification
+
+- **Cannot be probed from outside.** An unauthenticated HTTP check
+  cannot test row-level security — that is the point of it. RLS is
+  verified in three places, none of them a live probe:
+  1. **CI integration tests** (`tests/integration/test_rls.py`,
+     `test_rls_app_role.py`, `test_security.py`) run on every push
+     to `main` and every pull request. A change that breaks
+     isolation fails CI before it can merge.
+  2. **Hosted verification (Phase 4/5):** cross-tenant access was
+     verified live against the hosted project before the demo
+     opened; the record is in `docs/phase4-report-2026-11-15.md`.
+  3. **Periodic founder-run check:**
+     `scripts/validate-hosted-supabase.sh --check-only` reports
+     FORCE RLS state and app-role grants (monthly or after any
+     auth/RLS change).
+- **If isolation is ever suspected broken, it is a SEV-1 incident**
+  (see `INCIDENT_RUNBOOK.md`): pause the API first, investigate
+  second. Do not attempt a live cross-tenant probe with pilot
+  credentials.
+
+### 7. Audit-chain integrity
+
+- **Check:** `scripts/verify-audit-chain.py` — read-only. It fetches
+  the tenant's audit events through the Supabase Management API,
+  recomputes the hash chain with the application's own domain
+  functions, checks event coverage for the seeded data, and confirms
+  the append-only trigger blocks UPDATE (inside a rolled-back
+  transaction; no write lands). Exit 0 only when the chain is
+  intact. Last run 2026-11-18: **PASS, 81 events, chain intact**.
+- **Frequency:** weekly (manual, founder-run — it needs the
+  connected Supabase PAT, which lives in the secure connector, not
+  in the repo). Optionally add it to the scheduled workflow later;
+  that needs the PAT as a GitHub secret, which is a founder
+  decision, not a default.
+- **Failure is SEV-1.** A broken chain means the evidence log can
+  no longer be trusted. See the runbook.
+
+### 8. Private invoice Storage
+
+- **Check (manual):** the bucket `invoice-originals` is private;
+  files are served only through signed URLs to an authenticated,
+  tenant-scoped request. Verification is the hosted smoke test's
+  file round-trip (upload → download → SHA-256 match) and a
+  negative check: requesting an object URL without a token must
+  fail. There is no automated probe — an automated probe would
+  need an object path and a token, which is credential handling
+  for no benefit on a synthetic demo.
+- **Frequency:** after any storage or API change (smoke test);
+  otherwise the configuration does not change on its own.
+- **Exposure is SEV-1.** See the runbook.
+
+### 9. Mock ERP configuration and posting idempotency
+
+- **Check (code + tests, not a live probe):** `erp_adapter: mock`
+  in `/health` confirms the configuration on every run. Idempotency
+  is enforced in code — postings are idempotent on
+  `(tenant_id, idempotency_key)`, a replay returns the original,
+  and re-posting with a different key is blocked (409)
+  (`services/erp_posting.py`, covered by tests).
+- **Never probe this live.** A posting is a financial action; the
+  release checklist explicitly forbids performing one merely to
+  test. The smoke test covers the posting path once per release
+  with synthetic data, and that is the only live exercise it gets.
+- **Frequency:** `/health` field every automated run; idempotency
+  tests in CI on every push.
+
+### 10. Netlify credits, Render free-tier usage, and Supabase quotas
+
+- **Check (manual, weekly):** the three dashboards. There is no
+  API-based quota check in the automated workflow — billing APIs
+  need tokens the workflow does not have, and a weekly human look
+  is proportionate for a demo that changes slowly.
+  - **Netlify:** Billing → General. Current: 223.7/300 credits
+    (period Nov 15 – Dec 14, 2026). Each production publish costs
+    a flat 15 credits. Watch the balance before any release
+    (`RELEASE_CHECKLIST.md`). At 0, all sites pause until the
+    next cycle.
+  - **Render:** service usage. Current: 4.33/750 free hours.
+    Watch instance-hours (a second always-on service would not
+    fit) and 5 GB bandwidth.
+  - **Supabase:** project usage. Database is kilobytes against a
+    500 MB limit; storage 1 GB; egress 5 GB; 50k monthly active
+    users. Watch the 7-day inactivity pause (§3 above), not the
+    size limits.
+- **Unexpected consumption is an incident** (see the runbook):
+  a sudden credit drop means a publish happened that nobody
+  approved, or a deploy loop. The 15.2-credit drop of Nov 17 was
+  investigated and explained (the release publish itself, 15
+  credits, plus ~0.2 fractional use) — see
+  `docs/ui-redesign/follow-up-findings-2026-11-17.md`.
+
+### 11. GitHub CI failures and deployment status
+
+- **Check (built-in):** GitHub notifies on failed workflow runs;
+  Netlify and Render notify on deploy success/failure. These are
+  the first alerts to confirm (see §5). The automated monitoring
+  workflow is itself a GitHub Actions workflow, so its failures
+  surface through the same channel.
+- **Manual check:** `gh run list --branch main --limit 5` shows
+  the last runs; the last 3 runs on `main` are green (2026-11-18).
+  A red run on `main` blocks the next release until it is fixed
+  (`RELEASE_CHECKLIST.md`).
+- **Deploy status:** Netlify deploys page (latest published deploy
+  must be the known-good `6afc2e54`); Render deploys page (latest
+  live deploy must be `dep-dbtscvh42hec73ascn9g` @ `5a32504`).
+  Any other live deploy means something published that was not
+  the approved release.
+
+## 3. Scheduled check (enabled 2026-11-18)
+
+A GitHub Actions workflow at `.github/workflows/monitoring.yml`,
+enabled by founder approval on 2026-11-18 (PR #2, merge commit to be
+recorded in `PLAN.md`). The earlier draft lived at
+`docs/operations/proposed-monitoring-workflow.yml`; it was moved,
+not copied, so there is only one copy.
+
+- **Schedule:** every 6 hours, off the hour (`17 */6 * * *` UTC —
+  00:17, 06:17, 12:17, 18:17 UTC; 05:17, 11:17, 17:17, 23:17 PKT),
+  plus manual dispatch.
+- **Permissions:** `contents: read` only. The workflow performs no
+  checkout and writes nothing.
+- **Overlap:** `concurrency: group: monitoring-probe,
+  cancel-in-progress: false` — a new scheduled run waits for a
+  running one instead of overlapping it.
+- **What it does (read-only):** fetches the Netlify site and `/login`
+  (expects 200 + wordmark/tagline), fetches `/health` with bounded
+  retries for cold starts (3 attempts, 90 s apart, 60 s timeouts),
+  checks the `status`/`db`/`schema_version`/`llm_provider`/
+  `erp_adapter` fields, performs one bogus-login probe expecting
+  **403 FORBIDDEN** ("Password login is disabled" — the hosted API
+  has password login disabled; see §2 item 5), and fails the run
+  (non-zero exit) on any failure. It logs only URLs, status codes,
+  and the health JSON — never credentials, tokens, or response
+  bodies. Overall job timeout: 15 minutes.
+- **Estimated usage:**
+  - GitHub Actions: ~2 minutes per run × 4 runs/day × 30 days ≈
+    **240 minutes/month**. CI on `main` adds roughly 80–190
+    minutes/month (41 runs in November, most failing fast during
+    the CI-red period). Total stays well under the published free
+    allowance of 2,000 minutes/month for private repositories.
+    Remaining free usage was confirmed on the billing page before
+    activation (see `PLAN.md` for the figure).
+  - Render: each run wakes the sleeping service; a wake keeps it up
+    ~15 minutes, so ~4 wakes/day ≈ **30 instance-hours/month**
+    of the 750-hour allowance. Negligible.
+  - Supabase: each run issues a handful of reads (`SELECT 1` via
+    `/health`); this also resets the 7-day inactivity clock
+    (§2 item 3).
+  - Netlify: 4 small page fetches per run ≈ 480 requests/month
+    against a 10k-requests-per-2-credits allowance. Negligible.
+  - **Cost: $0.** No new service, no paid monitor, no extra
+    subscription.
+- **Alert behaviour:** a failed run sends GitHub's built-in failure
+  notification email to the founder's GitHub notification email
+  (verified before activation — see §5 and `PLAN.md`). There is no
+  paging, no SMS, no on-call rotation. The run's log names the
+  failing check and the observed status, so the founder can open
+  the runbook at the right section. A single failure caused by a
+  Render cold start that clears on retry does not fail the run
+  (bounded retries); three consecutive failures do.
+- **Security implications:** the workflow needs no secret and no
+  credential — it only fetches public URLs and performs one bogus
+  login with a nonexistent email. It cannot read, modify, or delete
+  anything. It does not log in as a pilot user and never touches
+  production data. The only information it sends anywhere is the
+  request itself.
+- **Rollback plan:** disable it in one step — see §7. No dashboard
+  change, no data change, no deploy. The manual checks in §4
+  continue unchanged.
+- **What it deliberately does not do:** no keep-alive pings beyond
+  the checks themselves; no database writes; no logins with real
+  credentials; no RLS/Storage/ERP probing (those stay manual, §2
+  items 6, 8, 9); no auto-remediation of any kind.
+
+## 7. How to disable monitoring immediately
+
+No code change and no deploy are needed. Any of these stops the
+scheduled runs at once (a run already in progress finishes):
+
+1. **GitHub Actions UI (fastest):** open the repo →
+   **Actions** → **"Monitoring (6-hourly probe)"** in the left
+   sidebar → click **"..."** (top right) → **"Disable workflow"**.
+   Scheduled runs stop immediately; manual runs are also blocked
+   until it is re-enabled from the same menu.
+2. **Delete the workflow file:** remove
+   `.github/workflows/monitoring.yml` from `main` (a PR or a direct
+   commit). The next push stops future scheduled runs.
+3. **If GitHub itself is unreachable:** the checks simply do not
+   run; nothing else depends on them. Fall back to the manual
+   checks in §4 until access is restored.
+
+To re-enable after disabling via the UI, use the same menu
+("Enable workflow"). Disabling monitoring does not change the
+application, the demo, or any billing — it only stops the probes.
+
+## 4. Manual checks (weekly, ~15 minutes)
+
+1. Open the three dashboards; record Netlify credits, Render hours,
+   Supabase usage in the weekly note (a line in `PLAN.md` is enough).
+2. `curl https://payablefix.onrender.com/health` — confirm `ok` /
+   `up` / `v1+v2-applied` / `mock`.
+3. `curl https://payablefix.netlify.app/login` — confirm 200.
+4. Run `scripts/verify-audit-chain.py` — confirm PASS.
+5. `gh run list --branch main --limit 5` — confirm green.
+6. Skim Render logs for repeated 401/500 lines (unexpected auth
+   failures, §2 item 5).
+7. Confirm the live deploys are still the known-good ones (§2 item 11).
+
+## 5. Built-in notifications to confirm (founder action)
+
+These are dashboard settings, not code. Confirm each is on; the agent
+cannot confirm them from here.
+
+- **GitHub:** email notifications for failed workflow runs on the
+  `payablefix` repo (Settings → Notifications, and personal
+  notification settings for Actions failures).
+- **Netlify:** deploy notifications for the `payablefix` site
+  (Site settings → Notifications) — success and failure.
+- **Render:** deploy and service notifications for the `payablefix`
+  service (Account → Notifications, or the service's notification
+  settings) — failed deploys and service suspension.
+- **Supabase:** project notifications for the `ap-invoice-pilot`
+  project — inactivity-pause warnings and usage alerts. Confirm the
+  notification email is one the founder reads.
+
+If any of these cannot be enabled on the free tier, record that here
+rather than assuming it — the runbook's response times assume the
+founder is told by email when something fails.
+
+## 6. What monitoring does not cover
+
+- Real-user login success (only pilot users can test it).
+- RLS, Storage privacy, and ERP idempotency live (code + tests +
+  periodic manual checks only).
+- Log aggregation, error-rate alerting, or performance trending.
+- Anything between the 6-hourly probes.
+- Recovery itself (see `RECOVERY.md` — capability NOT VERIFIED).
