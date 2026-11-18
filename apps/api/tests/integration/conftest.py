@@ -85,7 +85,28 @@ TABLES = [
 ]
 
 
+def _assert_test_env_ready() -> None:
+    """Fail the whole session before touching anything if port 5432
+    is not this project's cluster or the app role cannot connect.
+    This runs BEFORE _apply_migrations drops any schema: without it
+    a wrong-cluster run would fail with a misleading auth error (or
+    worse, drop a schema in a cluster it should never have touched).
+    See scripts/check_test_env.py and docs/testing/TEST_ENVIRONMENT.md.
+    """
+    import sys
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from check_test_env import check
+
+    problems = check("ap_invoice_test", TEST_DSN)
+    if problems:
+        raise RuntimeError(
+            "test environment not ready:\n" + "\n".join(problems)
+        )
+
+
 def _apply_migrations() -> None:
+    _assert_test_env_ready()
     with psycopg.connect(TEST_DSN, autocommit=True) as conn, conn.cursor() as cur:
         cur.execute("DROP SCHEMA IF EXISTS public CASCADE")
         # The auth stub lives in its own schema; public-only drops

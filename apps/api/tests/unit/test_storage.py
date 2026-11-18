@@ -205,18 +205,32 @@ def test_delete_missing_object_400_with_404_body_tolerated(monkeypatch):
 # --- config --------------------------------------------------------------
 
 
-def test_local_backend_is_the_default():
-    """Dev/E2E behaviour is unchanged: local disk, no key needed."""
-    settings = Settings(app_env="dev")
+def test_local_backend_is_the_default(tmp_path, monkeypatch):
+    """Dev/E2E behaviour is unchanged: local disk, no key needed.
+    Isolated from the ambient .env (which sets STORAGE_BUCKET and
+    the Supabase keys) so the asserted defaults are the code's own."""
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("APP_ENV", raising=False)
+    empty = tmp_path / "empty.env"
+    empty.write_text("")
+    settings = Settings(_env_file=empty, app_env="dev")
     assert settings.storage_backend == "local"
     assert settings.storage_bucket == "invoice-originals"
 
 
-def test_supabase_backend_requires_service_role_key():
+def test_supabase_backend_requires_service_role_key(tmp_path, monkeypatch):
     """STORAGE_BACKEND=supabase without a key fails at startup, before
-    serving a single request."""
+    serving a single request. Isolated from the ambient .env, which
+    carries a real service role key — without isolation the key
+    leaks in and the expected failure never happens."""
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("APP_ENV", raising=False)
+    monkeypatch.delenv("SUPABASE_SERVICE_ROLE_KEY", raising=False)
+    empty = tmp_path / "empty.env"
+    empty.write_text("")
     with pytest.raises(ValidationError, match="SUPABASE_SERVICE_ROLE_KEY"):
         Settings(
+            _env_file=empty,
             app_env="dev",
             storage_backend="supabase",
             supabase_url="https://test-ref.supabase.co",
