@@ -10,8 +10,8 @@
 | pnpm | 9.x | `corepack enable` |
 | Python | 3.12 | via `pyenv`/`uv` |
 | uv (or pip-tools) | latest | lockfile management |
-| Docker Desktop / Engine | latest stable | Supabase local + API container |
-| Supabase CLI | latest stable | local stack + migrations |
+| Docker Desktop / Engine | latest stable | Not required for local dev (the API runs directly with `uv`; the container image is built with `buildah` for Render). The daemon runs on this VM but cannot start containers — the sandbox blocks the `setns(2)` syscall runc needs. |
+| Supabase CLI | latest stable | Optional. Not used for the local database (see §1a); migrations are applied with `scripts/db-migrate.sh`. |
 | Ollama (optional) | latest stable | local fallback LLM |
 | Make | any | task runner |
 No Xcode, Android Studio, JDK or Flutter needed (web only).
@@ -30,14 +30,18 @@ Pinned application dependencies: FastAPI 0.162.7, Uvicorn 0.54.0,
 Pydantic 2.x (see `apps/api/uv.lock`); Next.js 15.5.x, React 19.1.x,
 TypeScript 5.9.3 (see `apps/web/pnpm-lock.yaml`).
 
-**Docker daemon BLOCKED on this machine:** Docker Engine 29.1.3 installs,
-but `dockerd` cannot start — it fails creating the bridge/NAT iptables
-chain with "Permission denied (you must be root)" because this VM has no
-`NET_ADMIN` capability. Until Docker runs (developer laptop or CI),
-`supabase start`, local-DB migrations, integration tests against local
-Postgres, and the local Supabase MCP endpoint are all BLOCKED. The v1
-migration was syntax-validated with `pglast` instead (69 statements) and
-is NOT yet applied to any database.
+**Docker on this machine (corrected 2026-11-15 — the paragraph below
+it in older versions of this file was wrong):** the Docker daemon
+DOES run, but containers cannot start — the sandbox blocks the
+`setns(2)` syscall runc needs (`nsenter -m` fails EPERM even as
+root). That is the blocker, not `NET_ADMIN` and not the daemon
+itself. Local development does not need Docker at all: the database
+is a local PostgreSQL 16 cluster installed via apt
+(`scripts/db-start.sh`), and the v1 migration and all later
+migrations are applied to it — the "not yet applied" note in older
+versions of this file is years out of date in project terms (7
+migrations, applied). Build container images with
+`buildah --isolation=chroot --storage-driver vfs` if you need one.
 
 ## 2. Clone & install
 ```bash
@@ -49,31 +53,38 @@ make setup        # uv sync + pnpm install
 ## 3. Environment variables (names only)
 | Name | Description |
 |---|---|
-| `APP_ENV` | `dev` / `staging` / `prod` |
+| `APP_ENV` | `dev` / `staging` / `prod` / `pilot` (hosted demo) |
+| `AUTH_PROVIDER` | `stub` (local dev/test password login) / `supabase` (hosted). Hosted envs refuse to start on `stub`. |
 | `SUPABASE_URL` | Supabase project URL |
-| `SUPABASE_ANON_KEY` | Public anon key (browser-safe) |
-| `SUPABASE_SERVICE_ROLE_KEY` | **Server only**, bypasses RLS |
-| `DATABASE_URL` | Postgres connection string |
-| `STORAGE_BUCKET` | Originals bucket name |
-| `LLM_PROVIDER` | `gemini_free` / `ollama` / `none` |
-| `LLM_API_KEY` | Hosted provider key (synthetic-data use only) |
-| `LLM_MODEL` | Hosted model id |
-| `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | Local fallback |
-| `LLM_DAILY_CALL_CAP` | Per-tenant call limit |
-| `OCR_ENGINE` | `text_layer` / `paddleocr` |
-| `ERP_ADAPTER` | `mock` (v2: `erpnext`) |
-| `LANGFUSE_*` | Optional tracing keys |
-| `NEXT_PUBLIC_API_BASE_URL` | API base for browser |
+| `SUPABASE_JWT_SECRET` | Legacy HS256 project secret. Current ES256 projects need none (keys come from the JWKS). Leave empty unless the project signs HS256. |
+| `DATABASE_URL` | Postgres connection string for the restricted `ap_invoice_app` role |
+| `ADMIN_DATABASE_URL` | Superuser connection — seed and migration scripts only, never the API |
+| `STORAGE_BUCKET` | Originals bucket name (`invoice-originals`) |
+| `STORAGE_BACKEND` | `disk` (local files under `storage_dir`) / `supabase` (private bucket) |
+| `LLM_PROVIDER` | `none` (default, only working mode — template explanations) |
+| `LLM_DAILY_CALL_CAP` | Per-tenant call limit (no LLM calls are made; the cap is inert) |
+| `OCR_ENGINE` | `rapidocr` (local default) / `tesseract` / `paddleocr` / `text_layer` (hosted) |
+| `ERP_ADAPTER` | `mock` (only value in use) |
+| `NEXT_PUBLIC_API_BASE_URL` | API base for the browser |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase project URL + publishable key for the browser (both set = Supabase auth mode) |
 Never commit `.env`. Rotate any key that was ever committed.
+
+**Keys the code does NOT read** (do not set them expecting an effect):
+`LLM_API_KEY`, `LLM_MODEL`, `OLLAMA_BASE_URL`, `OLLAMA_MODEL`,
+`LANGFUSE_*`, `SUPABASE_ANON_KEY` (server-side), `SUPABASE_SERVICE_ROLE_KEY`.
+The LLM ladder is not wired to any provider (the explainer uses
+templates with `LLM_PROVIDER=none`), and the API verifies Supabase
+Auth tokens itself rather than calling Supabase Auth. The older
+version of this table listed several of these as live configuration;
+they are not.
 
 ## 4. Backend & local services
 ```bash
-supabase start            # local Postgres/Auth/Storage (Docker)
+bash scripts/db-start.sh    # local Postgres 16 cluster (.pgdata/)
 make db-migrate           # apply supabase/migrations
 make seed                 # synthetic data
 make dev                  # api :8000, web :3000
-# optional local LLM
-ollama pull <small-model> # pick a small quantised model; confirm licence
+# no local LLM is wired in; there is nothing to pull for Ollama
 ```
 
 ## 5. Running
@@ -83,39 +94,39 @@ ollama pull <small-model> # pick a small quantised model; confirm licence
 - No simulators/signing/provisioning needed.
 
 ## 6. Hosting setup (demo)
-Vercel: connect repo, set `apps/web` as root, add env vars. API/worker container host: **TBD (ADR-005)**. Supabase: separate staging and prod projects; never reuse dev keys.
+Netlify: connect the repo, set `apps/web` as base directory (see `apps/web/netlify.toml`), add the three `NEXT_PUBLIC_*` variables in Site settings. API: Render service `payablefix` (Docker, Free, Oregon, auto-deploy off) — created manually in the dashboard, not from `render.yaml`; see [ARCHITECTURE.md](ARCHITECTURE.md) §13. Supabase: the pilot project `ap-invoice-pilot`; never reuse dev keys. There is no staging environment. The older version of this section said Vercel; the web runs on Netlify (founder decision 2026-11-16).
 
 ## 7. First-run checklist
 - [ ] `make setup` succeeds
-- [ ] `supabase start` healthy
+- [ ] `bash scripts/db-start.sh` reports the cluster up
 - [ ] `make db-migrate && make seed` complete
 - [ ] `make dev` serves web and API
-- [ ] Log in with seeded demo user
+- [ ] Log in with a seeded test user (see TESTING.md §6)
 - [ ] Upload a seeded sample invoice → reaches `matched` or `exception`
 - [ ] `make test-api` passes
-- [ ] Works with `LLM_PROVIDER=none`
+- [ ] Works with `LLM_PROVIDER=none` (the only mode)
 
 ## 8. Common errors & fixes
 | Symptom | Fix |
 |---|---|
-| `supabase start` fails | Ensure Docker running; free ports 54321-54324 |
+| `supabase start` fails | Not used for local dev. Start the local cluster with `bash scripts/db-start.sh`; if the VM was replaced, reinstall Postgres first (`apt-get install -y postgresql-16 postgresql-client-16 postgresql-16-pgvector`) — see AGENTS.md. |
 | Migration fails | `make db-reset` (dev only), then re-apply |
 | `401` from API | Token expired/cookie blocked; re-login; check `SUPABASE_URL` |
-| PaddleOCR install/size issues | Use `OCR_ENGINE=text_layer` for dev; run OCR in the Docker worker |
-| Ollama very slow | Use smaller model; limit to explanations; or `LLM_PROVIDER=none` |
+| PaddleOCR install/size issues | PaddleOCR's runtime (PaddlePaddle) is broken on this VM; use RapidOCR (`OCR_ENGINE=rapidocr`, the local default) or `text_layer`. Do not debug PaddlePaddle here — it was tried and abandoned (see AGENTS.md). |
+| OCR out of memory on Render | Expected: RapidOCR needs ~650 MB and Render Free has 512 MB. Hosted runs `text_layer` only (ADR-005). |
 | CORS errors | Check API allowed origins and `NEXT_PUBLIC_API_BASE_URL` |
 | RLS returns empty lists | Confirm membership row exists for the user/tenant |
 
 ## 9. Debugging & troubleshooting
-- **Logs:** API `docker compose logs -f api` or terminal; JSON logs, filter by `request_id`. Web: browser console + Next.js terminal. Set `LOG_LEVEL=DEBUG` in dev only.
-- **Debuggers:** VS Code Python debugger (`debugpy`) attached to the API container; browser DevTools + React DevTools for UI.
+- **Logs:** API terminal output (JSON logs, filter by `request_id`). Web: browser console + Next.js terminal. Set `LOG_LEVEL=DEBUG` in dev only. (There is no Docker Compose setup; `docker compose logs` does not apply.)
+- **Debuggers:** VS Code Python debugger (`debugpy`) attached to the API process; browser DevTools + React DevTools for UI.
 - **Network inspection:** browser Network tab; for API↔provider calls use `mitmproxy` or Proxyman/Charles in dev with synthetic data only.
-- **SQL:** `supabase db` / `psql $DATABASE_URL`; use `EXPLAIN ANALYZE` for slow queries; check RLS with `set role` tests.
-- **Build/dependency errors:** `rm -rf node_modules .next && pnpm install`; `uv sync --reinstall`; Docker `docker compose build --no-cache`.
-- **Crash reporting:** Sentry free tier is optional (scrub PII); otherwise rely on structured logs + Langfuse traces for agent runs.
-- **Performance:** Python `py-spy`/`cProfile` for extraction; Lighthouse for web; check LLM latency in `llm_calls`.
+- **SQL:** `psql $DATABASE_URL` (or the admin URL for seed/migration work); use `EXPLAIN ANALYZE` for slow queries; check RLS with `set role` tests.
+- **Build/dependency errors:** `rm -rf node_modules .next && pnpm install`; `uv sync --reinstall`.
+- **Crash reporting:** none configured. Structured logs + the monitoring workflow are the only observability; Langfuse/Sentry are not integrated.
+- **Performance:** Python `py-spy`/`cProfile` for extraction; Lighthouse for web; `llm_calls` is empty (no LLM calls are made).
 - **Reproducing production bugs:** copy the `request_id`, fetch related `audit_events` and `extraction_runs`, replay the stored document hash against the same `engine_version` and `rules_version` locally, add a regression test.
-- **Backups/restore drill:** `pg_dump` nightly; monthly restore to a scratch project and run `make test-api` against it.
+- **Backups/restore drill:** local drill only (`scripts/backup-drill.sh`, passed 2026-11-15 on dev data). There is **no hosted backup** — hosted backup/restore is deferred by founder decision. Do not run a hosted backup, export, or restore without explicit approval.
 
 ## 10. Coding-agent skills and MCP setup
 

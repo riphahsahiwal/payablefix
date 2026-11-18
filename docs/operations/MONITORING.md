@@ -314,27 +314,6 @@ not copied, so there is only one copy.
   credentials; no RLS/Storage/ERP probing (those stay manual, §2
   items 6, 8, 9); no auto-remediation of any kind.
 
-## 7. How to disable monitoring immediately
-
-No code change and no deploy are needed. Any of these stops the
-scheduled runs at once (a run already in progress finishes):
-
-1. **GitHub Actions UI (fastest):** open the repo →
-   **Actions** → **"Monitoring (6-hourly probe)"** in the left
-   sidebar → click **"..."** (top right) → **"Disable workflow"**.
-   Scheduled runs stop immediately; manual runs are also blocked
-   until it is re-enabled from the same menu.
-2. **Delete the workflow file:** remove
-   `.github/workflows/monitoring.yml` from `main` (a PR or a direct
-   commit). The next push stops future scheduled runs.
-3. **If GitHub itself is unreachable:** the checks simply do not
-   run; nothing else depends on them. Fall back to the manual
-   checks in §4 until access is restored.
-
-To re-enable after disabling via the UI, use the same menu
-("Enable workflow"). Disabling monitoring does not change the
-application, the demo, or any billing — it only stops the probes.
-
 ## 4. Manual checks (weekly, ~15 minutes)
 
 1. Open the three dashboards; record Netlify credits, Render hours,
@@ -383,3 +362,24 @@ founder is told by email when something fails.
 - Log aggregation, error-rate alerting, or performance trending.
 - Anything between the 6-hourly probes.
 - Recovery itself (see `RECOVERY.md` — capability NOT VERIFIED).
+## 7. How to disable monitoring immediately
+
+No code change and no deploy are needed. Any of these stops the
+scheduled runs at once (a run already in progress finishes):
+
+1. **GitHub Actions UI (fastest):** open the repo →
+   **Actions** → **"Monitoring (6-hourly probe)"** in the left
+   sidebar → click **"..."** (top right) → **"Disable workflow"**.
+   Scheduled runs stop immediately; manual runs are also blocked
+   until it is re-enabled from the same menu.
+2. **Delete the workflow file:** remove
+   `.github/workflows/monitoring.yml` from `main` (a PR or a direct
+   commit). The next push stops future scheduled runs.
+3. **If GitHub itself is unreachable:** the checks simply do not
+   run; nothing else depends on them. Fall back to the manual
+   checks in §4 until access is restored.
+
+To re-enable after disabling via the UI, use the same menu
+("Enable workflow"). Disabling monitoring does not change the
+application, the demo, or any billing — it only stops the probes.
+

@@ -1,8 +1,8 @@
-# PLAN: AP Invoice Exception Agent
+# PLAN: PayableFix — AP Invoice Exception Agent
 
-**Current phase:** Phase 0 · Discovery & shared core
-**Phase goal:** validated problem + working skeleton (ingest → audit → eval harness) before any agent work.
-**Timeline:** 2026-11-16 → 2027-02-07 (12 weeks, solo). Dates are targets, adjust honestly.
+**Current phase:** Restricted demo live (opened 2026-11-17) + security remediation (Phase A assessment, draft PR #3; F1/F3 fixes, draft PR #4).
+**Phase goal:** keep the 2-user synthetic demo safe and running, land the security fixes with founder approval, and validate commercial demand before building more.
+**Timeline:** the 2026-11-16 → 2027-02-07 milestone plan below was overtaken by events — the product was built and the demo opened in November, while the M0 interviews never happened. The milestone table is kept as history; the "Re-baseline" note under it states what is actually true now. Dates are targets, adjust honestly.
 
 ## Milestones
 | ID | Target | Milestone | Exit criteria |
@@ -13,6 +13,8 @@
 | M3 | 2027-01-10 | AI added carefully | LLM extraction + explanations, fallback ladder, MCP server, agent checkpoint |
 | M4 | 2027-01-24 | Evaluate & harden | Frozen test report, security tests, accessibility pass, backup drill |
 | M5 | 2027-02-07 | Pilot & publish | Deployed demo, video, README metrics, 1-3 design-partner trials, go/no-go |
+
+**Re-baseline (2026-11-18):** M1, M2, and M4's work is done — the deterministic core, the working product, the frozen eval reports, the security tests, the accessibility pass, and the local backup drill all shipped in November, and the demo opened 2026-11-17 (see "Recently completed"). M3 did **not** happen as written: no LLM extraction or explanations were ever wired in — explanations are template-only (`LLM_PROVIDER=none`) and the "fallback ladder" is a design intent, not a component (ADR-003). The MCP server and the explainer checkpoint *were* built. M0's interviews never happened (0 interviews; the validation kit exists on branch `docs/validation-kit`, unmerged) and M5's design-partner trials have not started. The remaining plan is therefore: land the PR #4 security fixes, then founder-led customer discovery (M0/M5), not the original M1–M4 sequence.
 
 ## Task checklist
 **Phase 0**
@@ -59,35 +61,31 @@
 ## Feature implementation status
 | Feature | Status | Owner | Linked tasks |
 |---|---|---|---|
-| F1 Upload/dedupe | in progress | Backend agent | Phase 1 |
-| F2 Extraction | in progress | Document AI agent | Phase 3 |
-| F3 Match engine | in progress | Backend agent | Phase 1 |
-| F4 Exception queue | in progress | Frontend agent | Phase 2 |
-| F5 Approvals/RBAC | in progress | Backend agent | Phase 2 |
-| F6 Audit chain | in progress | Backend agent | Phase 1 |
-| F7 Agent explanations | in progress | AI/MCP agent | Phase 3 |
-| F8 MCP server | in progress | AI/MCP agent | Phase 3 |
-| F9 Mock ERP | in progress | Backend agent | Phase 2 |
-| F10 Eval harness | in progress | Document AI agent | Phase 1 |
-| F11 Dashboard | in progress | Frontend agent | Phase 2 |
+| F1 Upload/dedupe | done 2026-11-14 | Backend agent | Phase 1 |
+| F2 Extraction | done, quality-gated | Document AI agent | Phase 3 |
+| F3 Match engine | done 2026-11-14 | Backend agent | Phase 1 |
+| F4 Exception queue | done 2026-11-17 | Frontend agent | Phase 2 |
+| F5 Approvals/RBAC | done 2026-11-14, with a known defect | Backend agent | Phase 2 |
+| F6 Audit chain | done 2026-11-14 | Backend agent | Phase 1 |
+| F7 Agent explanations | done 2026-11-14 (template-only) | AI/MCP agent | Phase 3 |
+| F8 MCP server | done | AI/MCP agent | Phase 3 |
+| F9 Mock ERP | done 2026-11-14 | Backend agent | Phase 2 |
+| F10 Eval harness | done 2026-11-15 | Document AI agent | Phase 1 |
+| F11 Dashboard | done 2026-11-17 | Frontend agent | Phase 2 |
+
+The previous version of this table listed every feature as "in progress", contradicting the checklist above it (which marks F1, F3, F5, F6, F9 done 2026-11-14, F10 done 2026-11-15, and F4/F11 verified live with the 2026-11-17 redesign). The table now matches the checklist. Qualifications: F2's extraction works but scanned-document quality is below the production gate (overbilling recall 0.5833 vs ≥ 0.95); F5's approval limit check fails open on NULL limits, NULL totals, and non-PKR currency on `main` (F1 — fix on draft PR #4); F7's explanations are templates, not LLM output.
 
 ## Currently active task
-**Restricted internal demo OPEN 2026-11-17 ~00:42 PKT (founder-approved GO).** Two pilot users only, synthetic data only, mock ERP only; RLS / SoD / audit / PKR 500,000 limit in force; public production login, private deploy previews; free hosting only. **NOT approval for customers, real invoices, real ERP, or charges. Do not expand scope without his explicit authorization.** Protected-routes + expired-session web outcomes remain *checked, not passed* — verify before any real-data use. Backup/restore DEFERRED BY FOUNDER — no recovery readiness claimed. Live: web https://payablefix.netlify.app, API https://payablefix.onrender.com (both verified up at approval time). Operating instructions: `docs/restricted-demo-operating-instructions-2026-11-17.md`.
-pilot emails + PAT revocation.
-RTO/RPO + backup decision and the screen-reader walkthrough
-still open. OCR stays text-layer only, ERP stays mock, all
-tests/gates/ audit integrity/human approval preserved. The
-pilot opens only after the hosted login, the six-point auth
-checklist, isolation, upload, exception workflow, approval
-controls, audit verification, and backup procedure all pass —
-and only on the founder's explicit approval of the final
-smoke-test results. Interviews for Phase 0 remain the open
-M0 item, after the pilot.
+**Restricted internal demo OPEN 2026-11-17 ~00:42 PKT (founder-approved GO).** Two pilot users only, synthetic data only, mock ERP only; RLS / SoD / audit / PKR 500,000 limit in force; public production login, private deploy previews; free hosting only. **NOT approval for customers, real invoices, real ERP, or charges. Do not expand scope without his explicit authorization.** Protected routes **PASS** (verified live 2026-11-17, both roles); the expired-session outcome remains **NOT independently verified live** (stub-mode tests only) — verify before any real-data use. Backup/restore DEFERRED BY FOUNDER — no recovery readiness claimed. Live: web https://payablefix.netlify.app, API https://payablefix.onrender.com. Operating instructions: `docs/restricted-demo-operating-instructions-2026-11-17.md`.
+
+**Correction (2026-11-18):** the previous version of this paragraph said protected-routes + expired-session outcomes remain "*checked, not passed*", while this file's own 2026-11-17 entry (below) records protected routes as PASS. The protected-routes half was wrong and is fixed above; only the expired-session half is still unverified. The trailing fragment in the old paragraph ("The pilot opens only after the hosted login, the six-point auth checklist…") described pre-open conditions — the pilot already opened, so that text is removed, not carried forward.
+
+Open items: RTO/RPO + backup decision (founder-deferred), the real screen-reader walkthrough (founder-side), Phase 0 interviews (M0 — the founder leads them), the F1/F3 security fixes (draft PR #4, awaiting founder release approval), and the hosted financial-action hold until those fixes deploy. OCR stays text-layer only, ERP stays mock, all tests/gates/audit integrity/human approval preserved.
 
 ## Blockers & dependencies
 - Access to 1-3 real design partners/accountant (not yet confirmed).
-- ADR-005 hosting decision before M2 deployment.
-- Free-tier LLM choice and current quota check before M3.
+- ADR-005 hosting decision before M2 deployment. — **RESOLVED 2026-11-15:** decided — public demo runs text-layer only on Render Free; OCR worker deferred to a founder decision (see `docs/adr/0005-worker-hosting.md`). It was still listed here as an open blocker; it is not.
+- Free-tier LLM choice and current quota check before M3. — **Superseded:** no LLM is wired in; explanations are template-only (ADR-003). There is no LLM choice to make until the founder approves wiring one in.
 - RESOLVED 2026-11-14: database environment — local PostgreSQL 16.15 (apt) replaces the Docker-blocked local Supabase stack; no paid service used.
 - RESOLVED 2026-11-15 (Phase 2 P1/P2): RLS now enforced by the app role + FORCE RLS (not the superuser); hosted auth is Supabase Auth (live project `ap-invoice-pilot` exists; API-level verification passed — password grant 200, ES256 JWT, `/auth/me` 200 with membership; web login verification deferred to post-deploy by founder decision, Option 2).
 - RESOLVED 2026-11-15 (Phase 2 P3): Docker image build-verified via buildah; plain `docker build`/`run` cannot execute on this VM (sandbox blocks setns(2)) — Render builds/runs containers normally, so this does not block deployment.
@@ -101,11 +99,13 @@ M0 item, after the pilot.
    walkthrough before opening. Later rounds only: OCR host, real
    documents for the OCR eval set, Phase 0 interviews after the
    pilot.
-2. On approval: run the 9 pilot steps in docs/pilot-prep.md in order
+2. ~~On approval: run the 9 pilot steps in docs/pilot-prep.md in order
    (hosted Supabase without the auth-stub migration → app role +
    FORCE RLS → Supabase Auth → Render blueprint with APP_ENV fixed
-   → Vercel web → seed → pilot accounts → smoke test → manual
-   backup dump + drill). Validate the pilot env first with
+   → Netlify web → seed → pilot accounts → smoke test → manual
+   backup dump + drill).~~ **Done — the pilot opened 2026-11-17.**
+   The steps are historical; the "Vercel web" in the original text
+   was also wrong (the web runs on Netlify). Validate the pilot env first with
    `scripts/validate-pilot-env.sh`.
 3. Write the interview script; contact 10 AP/finance people (M0).
 4. Real-document OCR eval (`eval/run_real_docs.py`) on

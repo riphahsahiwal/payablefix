@@ -51,8 +51,11 @@ posting more than once, and never upload real data.
 ## Documents in this set
 
 - **`MONITORING.md`** — what is checked, how often, by what, and what it
-  costs. Includes the proposed 6-hourly GitHub Actions check (not yet
-  enabled) and the honest limits of the coverage.
+  costs. Includes the 6-hourly GitHub Actions check, **enabled
+  2026-11-18** (founder approval, PR #2, merge commit `bba191c`;
+  first manual run PASS). The previous version of this line said
+  "not yet enabled"; that was true when this set was drafted and is
+  no longer true.
 - **`INCIDENT_RUNBOOK.md`** — severity levels and step-by-step response
   for each failure type. Security, tenant-isolation, and audit-integrity
   failures are critical.

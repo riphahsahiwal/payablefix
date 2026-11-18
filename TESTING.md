@@ -9,7 +9,7 @@
 6. **Non-functional:** accessibility (axe), basic load, security checks.
 
 ## 2. Tools
-`pytest`, `pytest-asyncio`, `hypothesis` (property tests for money/match), `Vitest` + Testing Library, `Playwright` + `@axe-core/playwright`, `ruff`/`mypy`/`eslint`, `pip-audit`/`pnpm audit`, custom `eval/` scripts.
+`pytest`, `pytest-asyncio`, `Vitest` + Testing Library, `Playwright` + `@axe-core/playwright`, `ruff`/`mypy`/`eslint`, `pip-audit` (dev dependency — installed but never invoked in CI), custom `eval/` scripts. (`hypothesis` was listed in older versions of this file; no test imports it.)
 
 ## 3. How to run
 | Type | Command |
@@ -33,13 +33,12 @@ Python test names: `test_<unit>_<scenario>_<expected>`.
 Mock only external I/O (LLM, ERP, OCR provider). Database tests use the local Supabase Postgres with transaction-rollback fixtures. Fixtures from the seed generator (deterministic seed). LLM tests use recorded responses plus a "LLM down" fixture to test fallback.
 
 ## 6. Test data & accounts
-Synthetic only. Seeded users: `clerk@demo.test`, `approver@demo.test`, `admin@demo.test`, `viewer@demo.test` (credentials in local `.env.test`, never committed). Second tenant seeded to prove isolation.
+Synthetic only. Seeded test users (created by the integration-test fixtures, `apps/api/tests/integration/conftest.py`): `clerk@demo.test`, `approver@demo.test`, `admin@demo.test`, `viewer@demo.test`, plus `other@demo.test` on a second tenant to prove isolation. (The older version of this section said credentials live in a local `.env.test`; no such file exists — the fixtures create the users directly in the test database.) The seed script (`scripts/seed.py`) loads the demo tenant's business data, not these accounts.
 
 ## 7. Evaluation benchmark
 - **Generator** creates invoices (PDF + clean/noisy/rotated variants) from POs/GRNs/contracts with **injected faults**: duplicates, price above contract, qty above GRN, tax mismatch, total mismatch, unknown vendor, missing PO.
 - **Splits:** `dev` (tune), `frozen_test` (never tuned on; versioned by hash).
-- **Metrics:** field precision/recall/F1; line-item accuracy; per-reason-code precision/recall; **false auto-approval rate (must be 0)**; duplicate recall; overbilling recall; exceptions per 100; median/p95 latency; LLM cost per invoice; fallback-tier distribution.
-- **Baselines:** (a) manual rules + regex extraction, (b) LLM-assisted. Report ablations: with/without OCR, with/without LLM.
+- **Metrics:** field precision/recall/F1; line-item accuracy; per-reason-code precision/recall; **false auto-approval rate (must be 0)**; duplicate recall; overbilling recall; exceptions per 100; median/p95 latency; fallback-tier distribution. (There is no "LLM cost per invoice" metric — no LLM calls are made. There is no LLM-assisted baseline either: the only baseline is manual rules + regex extraction. The older version listed both; neither exists.)
 - **Report must include:** dataset version, metric definitions, confidence intervals (bootstrap), failure gallery, known limitations.
 - **Real-world set** (`frozen_test_rw-v1`, seed 43, 98 cases, `make eval-rw`): layout-compact, scan (200 DPI), scan-poor (100 DPI), rotated 180°, missing fields, OCR errors, credit notes, expired contracts, currency mismatch, rounding, zero-qty, partial GRN, near-duplicates. Hard gate is false auto-approval 0; OCR field accuracy is measured, not gated at text-layer levels. Reason checks: exact for text-layer variants, OCR-tolerant for scan variants (a faulty case must flag the fault, uncertainty, or a lookup failure the misread caused — never a clear; a clean case must clear or go to review with a fail-safe reason only). Reports in `eval/reports/rw/`.
 
@@ -53,15 +52,21 @@ RLS cross-tenant read/write denied; viewer cannot post; uploader cannot approve 
 
 Status 2026-11-15 — all implemented: RLS 5/5 (`tests/integration/test_rls.py`); SoD, approval limit, idempotent replay, tamper detection (`tests/integration/test_invoice_flow.py`); prompt injection (unit `test_match_prompt_injection_in_description_is_ignored` + integration `tests/integration/test_security.py`: injection in line description and in vendor name, magic-byte mismatch for .pdf/.png, viewer cannot upload, viewer/clerk cannot post to ERP, unauthenticated file download 401). Cross-tenant file download 404 is covered in `test_download_invoice_file`.
 
-## 9. Coverage targets
+## 9. Coverage targets — targets, not measured gates
 Domain 100% branch · services/API ≥ 80% · overall ≥ 75% · E2E covers 5 core journeys (upload→clear, upload→exception→approve, duplicate, reject, audit verify).
-Status 2026-11-15: E2E is 18 tests over 8 journeys (login, upload-clear, duplicate, exception-approve, reject, audit, errors, a11y) — all green 2026-11-14.
+
+**These targets are prose, not enforcement.** No coverage is measured anywhere: no coverage flags, no coverage service, no coverage gate in CI (Phase A §4). Do not cite the percentages as achieved. E2E currently covers far more than the 5 core journeys: 39 tests (login, upload-clear, duplicate, exception-approve, reject, audit, errors, accessibility, screen-reader, 200% zoom, 320px reflow) — last verified 39/39 on rerun, 2026-11-18 (Phase A). The older version of this section said "18 tests over 8 journeys, all green 2026-11-14"; that count is four days out of date.
 
 ## 10. Browser / device matrix
 Chrome, Edge, Firefox, Safari (latest 2) at 1280×800; mobile viewport 390×844 (Chrome DevTools + one real phone); dark and light modes.
 
 ## 11. CI pipeline (GitHub Actions)
-1. Install (cached) → 2. lint + types → 3. unit → 4. start Supabase local → integration → 5. component → 6. Playwright (headless) + axe → 7. eval smoke (small subset; fail if false auto-approval > 0) → 8. `pip-audit`/`pnpm audit` + secret scan → 9. build → 10. deploy preview.
+`.github/workflows/ci.yml`, three jobs, on push to `main` and on pull requests:
+1. **API** — `uv sync --frozen --extra dev --extra ocr`, then ruff, mypy, pytest.
+2. **Web** — `pnpm install --frozen-lockfile`, then lint, Vitest, production build (the build is also the TypeScript check; there is no standalone `tsc` step).
+3. **Secret scan** — five-pattern grep for private keys and token formats.
+
+**What CI does not do** (the older version of this section claimed all of these): it does not start a Supabase local stack, does not run Playwright E2E, does not run the eval harness (the false-auto-approval = 0 gate is not enforced on any merge), and does not run `pip-audit` or `npm audit`. E2E (39 tests) and the eval harness run locally only. `make ci` runs lint + API tests + web tests — the implemented gates, nothing more.
 
 ## 12. Manual QA checklist before each release
 - [ ] Upload clean, noisy, rotated, multi-page samples
