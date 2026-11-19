@@ -850,3 +850,64 @@ names a commit, a test run, or a preserved log.
 - Final founder message. (All phases 0–12 are complete or in the
   states recorded above; Phase 1b verification and Phase 3 CI run 4
   are the remaining in-flight items.)
+
+## Release preparation (2026-11-19, founder decision: master execution ACCEPTED, controlled release preparation authorized)
+
+- **Release candidate preserved:** branch `release/rc-1` @
+  `77c2cd2ddf19fe347ab5f4db03a2890a107613a2`, pushed and verified
+  via `git ls-remote` (exact match with the detached HEAD).
+  No PR created for it — so no Netlify deploy preview can exist
+  (previews are PR-triggered; production builds only on `main`).
+  The push triggered no CI run and no GitHub deployment (only one
+  deployment has ever existed for this repo — Render, 2026-11-15).
+  `main` still `f2ced52`.
+- **Candidate verified against the latest PR heads:** all 14 heads
+  match the recorded values (#4 `76254bf`, #16 `36dbe0d`, #15
+  `c96ffac`, #8 `cfa51e2`, #13 `8b9af84`, #14 `a9bcd9f`, others
+  unchanged). Merge probes from a scratch worktree off `rc-1`
+  (discarded afterwards): OCR branch CONFLICTS in `ocr.py`
+  (2 hunks — timeout constant vs `_ORPHAN_TAX`, timeout wrapper vs
+  `rotate_180` argument; mechanical keep-both, no semantic
+  conflict); B1 branch merges CLEAN (the expected
+  `exception-detail.test.tsx` conflict did not materialize);
+  CI-coverage CONFLICTS in `e2e/global.setup.ts` (1 hunk —
+  `db-start.sh` guard vs readiness check; keep both, the check is
+  CI-aware); `helpers.ts` clean. F2 has no file overlap with the
+  candidate and composes with F3. All docs branches: no overlap.
+- **PR #4 re-review on the candidate:** guard code re-read
+  (order + codes as specified); guard tests 20/20; F3 auth tests
+  8/8. Logout chain confirmed in code (sync clear → global →
+  local → cookie removal; JWT-valid-until-expiry boundary noted).
+- **INV-2026-207 (founder declined the live probe):** safe local
+  reproduction with the exact hosted figures (USD 342,694.42 vs
+  PKR 500,000 limit) — 403 `CURRENCY_NOT_SUPPORTED` for approver
+  AND admin, admin reject 200; scratch test deleted after the run
+  (1 passed). Read-only hosted inspection (SELECT-only): still
+  open/undecided; denominators identical to 2026-11-18
+  (24/9/15/6/2/81); 6 approvals + 6 `exception_decided` events;
+  approver limit 500,000.0000. Nothing on hosted changed.
+- **PR #16 re-verification:** guard condition re-read (3-part
+  AND); Render service carries 11 env vars INCLUDING
+  `DATABASE_URL` (keys verified via the Render API; values never
+  read or printed) — the guard cannot fire on hosted, and no
+  hosted env change is required. Hosted `/health` live and
+  unchanged (ok/db up/schema v1+v2-applied/llm none/erp mock).
+- **Environment incident #5 (2026-11-19 ~13:58 PKT):** local DB
+  cluster down at the start of this pass (5th VM replacement;
+  binaries and the `postgres` user survived this time, gid 105).
+  Recovered with `chmod 711 /home/hatch` + `db-start.sh`
+  (postmaster PID 13080, project `.pgdata` owns 5432, migrations
+  current); readiness check READY for both DBs as
+  `ap_invoice_app`. All evidence in this pass was collected
+  after the recovery.
+- **Scorecard reconciled:** `COMPLETION_SCORECARD.md` gained a
+  "Readiness is not permission" section (6-rung permission
+  ladder, none met) and the 62% figure is now labeled software
+  completeness only; stale rows corrected (reliability E2E now
+  run, smoke validated in CI run 4 + locally, candidate
+  311/2/0 + 120/120 + 39/39). Report §27 updated to match.
+- **Deliverable:** `docs/project/RELEASE_APPROVAL_PACKAGE.md`
+  (this branch) — HEAD SHAs, PR order, compatibility, CI
+  evidence, deploy sequence, smoke tests, rollback, credits,
+  recovery gate, founder decisions. STOP before any merge,
+  deploy, hosted write, payment, or customer access change.

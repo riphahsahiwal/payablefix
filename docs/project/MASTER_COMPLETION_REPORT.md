@@ -1793,8 +1793,11 @@ arithmetic, shown so they can be checked):**
   ERP 75, DB/RLS/audit 88, testing 80, CI 78) = 648 / 8 =
   81.0%. The core — upload, match, decide, post, audit — is
   implemented and tested on branches; what is missing is
-  deployment, the reliability branch's E2E run, and the
-  auth gaps (password reset, JWT revocation).
+  deployment and the auth gaps (password reset, JWT
+  revocation). The reliability branch's E2E run (39/39) and
+  the integration candidate's combined verification
+  (API 311/2/0, web 120/120, E2E 39/39 as the app role) are
+  now done — see `RELEASE_APPROVAL_PACKAGE.md`.
 - **Full proposed product complete: 73%.** The weighted
   overall of all 12 areas (§23). The product as proposed
   includes backup/DR, real ERP, and commercial readiness —
@@ -1808,7 +1811,13 @@ arithmetic, shown so they can be checked):**
   customer readiness for real financial data is effectively
   0 regardless of the average. Read the 62% as "the
   surrounding controls are mostly in place" and the gate as
-  "the one missing control blocks everything".
+  "the one missing control blocks everything". **Readiness is
+  not permission:** the 62% measures software completeness
+  only. It grants no operational permission to handle real
+  invoices — that needs the separate permission ladder in
+  `COMPLETION_SCORECARD.md` ("Readiness is not permission")
+  and `RELEASE_APPROVAL_PACKAGE.md`, none of whose rungs are
+  met yet.
 - **Path to first paying customer: 55%.** Mean of the full
   product (73), commercial readiness (30), and
   real-customer readiness (62) = 165 / 3 = 55.0%. The
