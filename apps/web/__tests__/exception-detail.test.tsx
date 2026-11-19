@@ -52,6 +52,9 @@ describe("Exception detail page", () => {
 
     renderPage(<ExceptionDetailPage />);
 
+    // 5s, not the 1s default: the invoice fetch resolves after the
+    // exception fetch, and under a full parallel run both hops can
+    // take longer than 1s — the assertions below are unchanged.
     await waitFor(() => {
       expect(screen.getByText(/AI explanations are unavailable/i)).toBeDefined();
       // The heading names the provenance: the template draft is a
@@ -64,7 +67,7 @@ describe("Exception detail page", () => {
       // Variance direction in words, and the created date with a timezone.
       expect(screen.getByText(/Invoice price is PKR 150,000.00 above the agreed contract price/)).toBeDefined();
       expect(screen.getByText(/Nov 14, 2026, \d{1,2}:\d{2} [AP]M/)).toBeDefined();
-    });
+    }, { timeout: 5000 });
     // Contract evidence lives on the Contract tab, not the default PO tab.
     fireEvent.click(screen.getByRole("tab", { name: "Contract" }));
     expect(screen.getAllByText("Contract Price").length).toBe(1);

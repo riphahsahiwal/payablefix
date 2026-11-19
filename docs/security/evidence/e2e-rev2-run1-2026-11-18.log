@@ -1,0 +1,97 @@
+cd apps/web && pnpm exec playwright test
+[WebServer] INFO:     Will watch for changes in these directories: ['/home/hatch/workspace/ap-invoice-exception-agent/apps/api']
+[WebServer] INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+[WebServer] INFO:     Started reloader process [23970] using StatReload
+[WebServer] INFO:     Started server process [23980]
+[WebServer] INFO:     Waiting for application startup.
+[WebServer] INFO:     Application startup complete.
+NOTICE:  relation "schema_migrations" already exists, skipping
+ap_invoice_dev: 20261114130000_auth_stub.sql already applied
+ap_invoice_dev: 20261114120000_v1_core_schema.sql already applied
+ap_invoice_dev: 20261114130001_tenant_settings.sql already applied
+ap_invoice_dev: 20261114130002_fix_memberships_rls.sql already applied
+ap_invoice_dev: 20261114130003_explanation_source.sql already applied
+ap_invoice_dev: 20261115130000_force_rls_app_role.sql already applied
+ap_invoice_dev: 20261115130001_fix_auth_uid_empty_claims.sql already applied
+NOTICE:  relation "schema_migrations" already exists, skipping
+ap_invoice_test: 20261114130000_auth_stub.sql already applied
+ap_invoice_test: 20261114120000_v1_core_schema.sql already applied
+ap_invoice_test: 20261114130001_tenant_settings.sql already applied
+ap_invoice_test: 20261114130002_fix_memberships_rls.sql already applied
+ap_invoice_test: 20261114130003_explanation_source.sql already applied
+ap_invoice_test: 20261115130000_force_rls_app_role.sql already applied
+ap_invoice_test: 20261115130001_fix_auth_uid_empty_claims.sql already applied
+Migrations up to date.
+make[1]: Entering directory '/home/hatch/workspace/ap-invoice-exception-agent'
+cd apps/api && PYTHONPATH=src uv run python ../../scripts/seed.py
+Seeded: 21 vendors, 60 POs, 80 GRNs, 15 contracts, 22 invoices {'posted': 1, 'matched': 11, 'rejected': 1, 'exception': 9}, 14 exceptions.
+Invoice ids: 22 scenarios seeded.
+make[1]: Leaving directory '/home/hatch/workspace/ap-invoice-exception-agent'
+clean-1.pdf: E2E-1001 RB-100 x10 @ 1000.0000
+clean-2.pdf: E2E-1002 RB-100 x10 @ 1000.0000
+clean-3.pdf: E2E-1003 RB-100 x10 @ 1000.0000
+clean-4.pdf: E2E-1004 RB-100 x10 @ 1000.0000
+clean-5.pdf: E2E-1005 RB-100 x10 @ 1000.0000
+clean-6.pdf: E2E-1006 RB-100 x10 @ 1000.0000
+clean-7.pdf: E2E-1007 RB-100 x10 @ 1000.0000
+clean-8.pdf: E2E-1008 RB-100 x10 @ 1000.0000
+clean-9.pdf: E2E-1009 RB-100 x10 @ 1000.0000
+clean-10.pdf: E2E-1010 RB-100 x10 @ 1000.0000
+clean-11.pdf: E2E-1011 RB-100 x10 @ 1000.0000
+clean-12.pdf: E2E-1012 RB-100 x10 @ 1000.0000
+clean-13.pdf: E2E-1013 RB-100 x10 @ 1000.0000
+not-an-invoice.exe written
+[WebServer]  ⚠ Cross origin request detected from 127.0.0.1 to /_next/* resource. In a future major version of Next.js, you will need to explicitly configure "allowedDevOrigins" in next.config to allow this.
+[WebServer] Read more: https://nextjs.org/docs/app/api-reference/config/next-config-js/allowedDevOrigins
+
+Running 39 tests using 1 worker
+
+[WebServer] /home/hatch/workspace/ap-invoice-exception-agent/apps/api/.venv/lib/python3.12/site-packages/jwt/api_jwt.py:149: InsecureKeyLengthWarning: The HMAC key is 25 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+[WebServer]   return self._jws.encode(
+  ✓   1 [setup] › e2e/auth.setup.ts:21:1 › authenticate roles (715ms)
+[WebServer] /home/hatch/workspace/ap-invoice-exception-agent/apps/api/.venv/lib/python3.12/site-packages/jwt/api_jwt.py:370: InsecureKeyLengthWarning: The HMAC key is 25 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+[WebServer]   decoded = self.decode_complete(
+  ✓   2 [chromium] › e2e/a11y.spec.ts:15:1 › dashboard has no accessibility violations (13.7s)
+  ✓   3 [chromium] › e2e/a11y.spec.ts:24:1 › invoices page has no accessibility violations (22.3s)
+  ✓   4 [chromium] › e2e/a11y.spec.ts:34:1 › exceptions page has no accessibility violations (21.3s)
+  ✓   5 [chromium] › e2e/a11y.spec.ts:44:1 › login page has no accessibility violations (8.1s)
+  ✓   6 [chromium] › e2e/a11y.spec.ts:55:1 › exception detail page has no accessibility violations (39.1s)
+  ✓   7 [chromium] › e2e/a11y.spec.ts:71:1 › approvals page has no accessibility violations (22.7s)
+  ✓   8 [chromium] › e2e/a11y.spec.ts:85:1 › dashboard has no accessibility violations in dark mode (23.8s)
+  ✓   9 [chromium] › e2e/a11y.spec.ts:97:1 › invoices page has no accessibility violations in dark mode (18.1s)
+  ✓  10 [chromium] › e2e/a11y.spec.ts:109:1 › login page has no accessibility violations in dark mode (8.9s)
+[WebServer] /home/hatch/workspace/ap-invoice-exception-agent/apps/api/.venv/lib/python3.12/site-packages/jwt/api_jwt.py:370: InsecureKeyLengthWarning: The HMAC key is 25 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+[WebServer]   decoded = self.decode_complete(
+  ✓  11 [chromium] › e2e/audit.spec.ts:9:1 › audit log lists events and the hash chain verifies intact (1.2m)
+  ✓  12 [chromium] › e2e/duplicate.spec.ts:5:1 › uploading the same file twice is a duplicate (21.9s)
+  ✓  13 [chromium] › e2e/errors.spec.ts:10:1 › unsupported file type is refused before upload (15.3s)
+  ✓  14 [chromium] › e2e/errors.spec.ts:28:1 › upload with no file chosen shows a hint (18.1s)
+  ✓  15 [chromium] › e2e/errors.spec.ts:39:1 › viewer cannot decide an exception (UI explains the role block) (40.2s)
+  ✓  16 [chromium] › e2e/errors.spec.ts:60:1 › approver who uploaded the invoice sees the segregation explanation (22.7s)
+  ✓  17 [chromium] › e2e/errors.spec.ts:76:1 › approver who last edited the invoice sees the segregation explanation (39.5s)
+  ✓  18 [chromium] › e2e/errors.spec.ts:100:1 › viewer can read but the approvals queue shows no decision controls (16.2s)
+  ✓  19 [chromium] › e2e/exception-approve.spec.ts:9:1 › upload -> exception -> evidence -> approve -> ERP post (45.1s)
+[WebServer] /home/hatch/workspace/ap-invoice-exception-agent/apps/api/.venv/lib/python3.12/site-packages/jwt/api_jwt.py:149: InsecureKeyLengthWarning: The HMAC key is 25 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+[WebServer]   return self._jws.encode(
+  ✓  20 [chromium] › e2e/login.spec.ts:4:1 › clerk can sign in and reaches the dashboard (10.1s)
+  ✓  21 [chromium] › e2e/login.spec.ts:9:1 › wrong password shows an error and stays on login (4.7s)
+  ✓  22 [chromium] › e2e/login.spec.ts:19:1 › approver and viewer can sign in (15.7s)
+  ✓  23 [chromium] › e2e/login.spec.ts:25:1 › signed-out user is redirected to login (8.4s)
+  ✓  24 [chromium] › e2e/login.spec.ts:30:1 › sign out returns to the login page (22.9s)
+  ✓  25 [chromium] › e2e/reject.spec.ts:9:1 › approver can reject an exception with a reason (45.4s)
+  ✓  26 [chromium] › e2e/reject.spec.ts:33:1 › decision without a reason is refused (46.2s)
+  ✓  27 [chromium] › e2e/screen-reader.spec.ts:131:1 › dashboard accessibility tree is screen-reader readable (9.4s)
+  ✓  28 [chromium] › e2e/screen-reader.spec.ts:140:1 › invoices page accessibility tree is screen-reader readable (21.9s)
+  ✓  29 [chromium] › e2e/screen-reader.spec.ts:150:1 › exceptions page accessibility tree is screen-reader readable (20.8s)
+  ✓  30 [chromium] › e2e/screen-reader.spec.ts:160:1 › login page accessibility tree is screen-reader readable (5.4s)
+  ✓  31 [chromium] › e2e/screen-reader.spec.ts:171:1 › invoice detail accessibility tree is screen-reader readable (23.3s)
+  ✓  32 [chromium] › e2e/screen-reader.spec.ts:184:1 › exception detail accessibility tree is screen-reader readable (30.3s)
+  ✓  33 [chromium] › e2e/screen-reader.spec.ts:196:1 › dashboard Tab order announces every stop, nav first (14.7s)
+  ✓  34 [chromium] › e2e/screen-reader.spec.ts:219:1 › login Tab order is email, password, show password, sign in (9.4s)
+  ✓  35 [chromium] › e2e/upload-clear.spec.ts:4:1 › upload a clean invoice -> matched, no findings (28.0s)
+  ✓  36 [chromium] › e2e/zoom-200.spec.ts:64:1 › 200% zoom (640px): dashboard, invoices and exceptions (35.5s)
+  ✓  37 [chromium] › e2e/zoom-200.spec.ts:81:1 › 200% zoom (640px): invoice detail (24.9s)
+  ✓  38 [chromium] › e2e/zoom-200.spec.ts:92:1 › 200% zoom (640px): login page (6.4s)
+  ✓  39 [chromium] › e2e/zoom-200.spec.ts:104:1 › reflow (320px): dashboard, invoices, exceptions and invoice detail (35.4s)
+
+  39 passed (15.8m)

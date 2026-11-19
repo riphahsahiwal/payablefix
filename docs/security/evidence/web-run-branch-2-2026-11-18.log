@@ -1,0 +1,53 @@
+
+> ap-invoice-web@0.1.0 test /home/hatch/workspace/ap-invoice-exception-agent/apps/web
+> vitest run
+
+
+ RUN  v3.2.7 /home/hatch/workspace/ap-invoice-exception-agent/apps/web
+
+ ✓ __tests__/invoice-detail.test.tsx (4 tests) 2722ms
+   ✓ Invoice detail page > renders extracted fields with confidence chips and match findings  897ms
+   ✓ Invoice detail page > does not flash 'No exceptions' while exception data loads  391ms
+   ✓ Invoice detail page > opens the correction form and saves fields  1238ms
+ ✓ __tests__/exceptions.test.tsx (4 tests) 3196ms
+   ✓ Exceptions queue page > renders the queue with reasons and variances  765ms
+   ✓ Exceptions queue page > moves the selection with J/K and requires a reason to decide  1210ms
+   ✓ Exceptions queue page > submits a decision with an idempotency key  891ms
+   ✓ Exceptions queue page > explains upfront when the approver uploaded the selected invoice  327ms
+ ✓ __tests__/invoices.test.tsx (9 tests) 6994ms
+   ✓ Invoices list page > renders invoices with status badges and totals  707ms
+   ✓ Invoices list page > rejects an oversize file before uploading  4797ms
+   ✓ Invoices list page > rejects an unsupported file type before uploading  303ms
+   ✓ Invoices list page > hides the date filters under 'More filters' until opened  301ms
+ ✓ __tests__/login.test.tsx (3 tests) 1189ms
+   ✓ Login page > signs in and navigates home on success  793ms
+ ✓ __tests__/components.test.tsx (14 tests) 1906ms
+   ✓ EvidencePanel > renders contract evidence on the contract tab  413ms
+ ✓ __tests__/exception-detail.test.tsx (5 tests) 2913ms
+   ✓ Exception detail page > shows the template banner, explanation, and contract evidence  1577ms
+   ✓ Exception detail page > blocks submission without a reason and shows segregation errors  823ms
+ ✓ __tests__/design-system.test.tsx (13 tests) 1603ms
+   ✓ PageHeader > renders the title, subtitle and actions  586ms
+   ✓ DecisionConfirm > restates the decision, amount, limit and reason before confirming  384ms
+ ✓ __tests__/dashboard.test.tsx (5 tests) 1585ms
+   ✓ Dashboard page > renders metrics from /metrics/summary  882ms
+ ✓ __tests__/settings.test.tsx (2 tests) 1104ms
+   ✓ Settings page > shows the tolerance form to admins and saves changes  1091ms
+ ✓ __tests__/master-data.test.tsx (1 test) 910ms
+   ✓ Master data page > shows vendors by default and switches to purchase orders  906ms
+ ✓ __tests__/audit.test.tsx (2 tests) 1082ms
+   ✓ Audit log page > lists audit events with hashes and verifies the chain  894ms
+ ✓ __tests__/approvals.test.tsx (3 tests) 502ms
+   ✓ Approvals page > lists open exceptions and shows the approver limit  392ms
+ ✓ __tests__/auth.test.tsx (8 tests) 1004ms
+ ✓ __tests__/supabase.test.tsx (9 tests) 211ms
+ ✓ __tests__/membership.test.tsx (15 tests) 114ms
+ ✓ __tests__/dates.test.tsx (4 tests) 95ms
+ ✓ __tests__/variance.test.tsx (14 tests) 184ms
+ ✓ __tests__/sod.test.tsx (5 tests) 7ms
+
+ Test Files  18 passed (18)
+      Tests  120 passed (120)
+   Start at  16:57:05
+   Duration  41.20s (transform 3.71s, setup 0ms, collect 25.67s, tests 27.32s, environment 41.17s, prepare 7.90s)
+
