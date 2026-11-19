@@ -27,6 +27,7 @@ from ap_invoice.services import invoices as invoice_service
 from ap_invoice.services.invoices import (
     CorrectionError,
     DuplicateFileError,
+    RematchError,
     StorageUploadError,
     UploadError,
 )
@@ -259,10 +260,17 @@ def patch_fields(
 def rematch(
     invoice_id: UUID, ctx: Annotated[RequestContext, Depends(CLERK_ROLES)]
 ) -> dict[str, object]:
-    """Re-run the match on the stored fields."""
-    with get_conn() as conn:
-        set_rls_context(conn, ctx.user.id)
-        detail = invoice_service.rematch_invoice(conn, ctx.tenant_id, ctx.user.id, invoice_id)
+    """Re-run the match on the stored fields.
+
+    Terminal invoices (approved, rejected, posted) are refused with
+    409 INVOICE_TERMINAL.
+    """
+    try:
+        with get_conn() as conn:
+            set_rls_context(conn, ctx.user.id)
+            detail = invoice_service.rematch_invoice(conn, ctx.tenant_id, ctx.user.id, invoice_id)
+    except RematchError as exc:
+        raise ApiError(exc.code, exc.message, exc.status) from exc
     if detail is None:
         raise ApiError("NOT_FOUND", "Invoice not found.", 404)
     return detail
