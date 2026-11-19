@@ -1832,8 +1832,25 @@ arithmetic, shown so they can be checked):**
 **Final word.** This execution did what it was asked to do:
 it fixed the safety holes in code, measured what had never
 been measured, and wrote down — plainly, with evidence — what
-is still missing and who has to decide it. Nothing was merged,
-nothing was deployed, nothing was charged, and nothing was
-claimed that the evidence does not support. The next move is
-the founder's: approve the release, and the demo becomes safe
-to use for real.
+is still missing and who has to decide it. At the time of
+writing, nothing was merged, nothing was deployed, nothing
+was charged, and nothing was claimed that the evidence does
+not support.
+
+**Update 2026-11-19 — the release happened.** The founder
+approved the PR #4 security-only release naming `76254bf`,
+and it was executed the same day: merged as `e79a952`
+(parents `f2ced52` + `76254bf`); Render deploy
+`dep-dbvgqaks728c73e54bb0` live, Netlify deploy `6aff0d15`
+published; read-only smoke passed (approver login, limit
+PKR 500,000.00, 24 invoices / 9 open exceptions,
+INV-2026-207 still open/undecided, no financial action);
+exactly 15 Netlify credits (208.3/300 remaining); $0 spent.
+The hosted financial-action hold **stays in force** — the
+demo is safer, not yet cleared for real invoices. Full
+record: `RELEASE_APPROVAL_PACKAGE.md` §13 and
+`EXECUTION_LEDGER.md`. The next release candidate
+(PR #16 + reliability) is built and verified on `release/rc-2`
+@ `cb32584` (API 311/2/0, web 120/120, E2E 39/39 as the app role,
+lint/types/build/secret-scan clean; package
+`RELEASE_APPROVAL_PACKAGE_RC2.md`), awaiting a separate approval.

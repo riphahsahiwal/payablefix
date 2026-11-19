@@ -985,3 +985,57 @@ names a commit, a test run, or a preserved log.
   integration candidate from new `main` (`e79a952`) +
   PR #16 (`36dbe0d`) + reliability (`c96ffac`), verified,
   awaiting a separate release approval. **STOPPED here.**
+
+## Release candidate rc-2 — VERIFIED, AWAITING DEPLOYMENT APPROVAL (founder authorization 2026-11-20 03:32 PKT)
+
+- **Heads verified before integration:** PR #16 still
+  `36dbe0dbd763b9e315cab5882b4f0bf328993049` (OPEN), PR #15
+  still `c96ffac928e346157d305a81ecc1787f895a69c8` (OPEN),
+  production `main` still `e79a952`. No branch moved; no
+  substitution.
+- **Environment incident #6 (2026-11-20 ~03:33 PKT):** local
+  DB cluster down again at the start of this pass (VM
+  replacement overnight; binaries survived, `postgres` user
+  uid 103/gid 105, no shadow cluster). Recovered with
+  `chmod 711 /home/hatch` + `db-start.sh` (migrations
+  current, 5432 accepting); readiness check READY for both
+  DBs as `ap_invoice_app`.
+- **Candidate built:** new isolated worktree
+  `release-rc-2`, branch `release/rc-2`, from production
+  main `e79a952`. PR #16 merged clean (`12c9f32`, 9 files,
+  +564/-44); PR #15 merged clean (`09c519b`, 8 files,
+  +1033/-16). No conflicts in either merge.
+- **Reconciliation (semantic, not textual):** the same
+  dual `SUPPORTED_CURRENCY` definition from rc-1 was
+  present — `exceptions.py` (PR #4, deployed) and
+  `erp_posting.py` (reliability) each defined `"PKR"` with
+  a "stay in sync" comment. Unified as candidate commit
+  `cb32584`: `erp_posting` imports the single definition
+  from `services.exceptions` (identity verified
+  `is` → True). No behaviour change. The rematch guard
+  lives in `invoices.py` (rematch path) and does not touch
+  PR #4's decide guards. `_ROOT` resolves to the worktree
+  root (verified in Python).
+- **Verification COMPLETE (2026-11-20, local, rc-2 worktree):**
+  API **311 passed / 2 skipped / 0 failed** (411.24s, log
+  `api-rc2-run1.log`); web **120/120** (18 files, 28.38s); E2E **39/39**
+  (10.0m, log `e2e-rc2-run1.log`) as `ap_invoice_app` — the run's readiness
+  check logged `ready … as ap_invoice_app` before the first spec; ruff
+  check pass; mypy pass (42 files); ESLint pass; `tsc --noEmit` pass;
+  production build pass; secret scan (exact CI grep) no matches. `ruff
+  format --check` shows 23 files on rc-2 vs 25 on main — pre-existing
+  drift, not a CI gate, not introduced by rc-2, no reformat applied.
+  rc-2 itself has no CI run (branch-only push, no PR, by design);
+  constituent PRs green: #16 run 44393218661, #15 run 44365168054.
+- **Candidate pushed:** `release/rc-2` @
+  `cb32584984133772b79375991dde94270c5dfb0f` (ls-remote verified, no PR).
+  E2E fixtures reverted after the run. Package:
+  `RELEASE_APPROVAL_PACKAGE_RC2.md` — backend-only release, no migrations,
+  no env/config changes, no shipped web code; rollback Render
+  `dep-dbvgqaks728c73e54bb0` / Netlify `6aff0d15` @ `e79a952`; expected
+  cost 15 Netlify credits, $0; hold still in force. **STOPPED for the
+  founder's separate deployment approval naming `cb32584`.**
+- **Master report updated:** `MASTER_COMPLETION_REPORT.md`
+  final word now records the actual PR #4 production
+  outcome (merged `e79a952`, Render live, Netlify
+  published, 15 credits, hold still in force).
