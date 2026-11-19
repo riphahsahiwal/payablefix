@@ -911,3 +911,77 @@ names a commit, a test run, or a preserved log.
   evidence, deploy sequence, smoke tests, rollback, credits,
   recovery gate, founder decisions. STOP before any merge,
   deploy, hosted write, payment, or customer access change.
+
+## PR #4 security-only release — EXECUTED 2026-11-19 (founder conditional approval, naming `76254bf`)
+
+- **Preflights (all 7 passed before the merge):**
+  1. HEAD exactly `76254bf9af6fb858a80cc2777804017177947264`
+     (PR + `git ls-remote` agree; mergeable, mergeState CLEAN).
+  2. CI green on that HEAD (API/Web/Secret scan, run
+     44356068923). Netlify deploy-preview check showed
+     "Deploy Preview canceled" — noted, not blocking (the
+     production deploy on merge is independent).
+  3. Backend-first deployable: Render `autoDeploy: no`
+     (manual), Netlify auto-publish locked before merging.
+  4. Netlify auto-publish LOCKED via the dashboard
+     ("Lock to stop auto publishing"; "Auto Publishing
+     Locked" badge confirmed).
+  5. Credits fit: 223.3/300 remaining, Free plan $0.00,
+     publish costs 15.
+  6. Rollback targets available and confirmed: Render live
+     `dep-dbtscvh42hec73ascn9g` @ `5a32504`; Netlify
+     published `6afc2e54` @ `658e8b7`.
+  7. Diff (31 files): no migrations, no env/seed/config/
+     secret changes — code + tests + docs/security only.
+- **Merge:** first attempt refused ("Pull Request is still
+  a draft"); PR marked ready-for-review (status flip, no
+  content change), then merged with a merge commit:
+  `e79a9527d303bd0536bc23a1dce50cf28d07a3be` (parents
+  `f2ced52` + `76254bf`), 2026-11-19T14:52:03Z. Message
+  carries no `[skip netlify]`. PR #4 MERGED.
+- **Backend (first):** Render manual redeploy
+  `dep-dbvgqaks728c73e54bb0` @ `e79a952`, live
+  2026-11-19T14:53:32Z (51.9s); `/health` green
+  (`ok`/`db up`/`v1+v2-applied`/`none`/`mock`). Deploy log
+  clean ("Application startup complete", "Your service is
+  live"); two benign 404 warnings for requests to `/`
+  (no root route — pre-existing).
+- **Frontend (second):** Netlify deploy `6aff0d15`
+  @ `e79a952` built in 57s, published via the dashboard
+  2026-11-19 ~19:54 PKT; `/login` 200. Auto-publishing
+  **stays locked**.
+- **Smoke (read-only, approver saved login):** sign-in ok,
+  Role Approver, limit PKR 500,000.00; 24 invoices,
+  9 open exceptions; INV-2026-207 USD 342,694.42,
+  CURRENCY_MISMATCH, still Open; approval dialog on
+  INV-2026-204 (PKR 11,800.00) closed with Back without
+  submitting; exceptions list still 9 Open; audit log has
+  no new `exception_decided` for the checked exception.
+  No approval, no rejection, no ERP posting, no live
+  guard probe.
+- **DB-level confirmation (SELECT-only):** 24 invoices,
+  15 exceptions (9 open), 6 approvals, 2 memberships,
+  81 audit events, INV-2026-207 open — identical to the
+  pre-release inspection. Zero state change.
+- **Credits:** exactly 15.0 (76.7 → 91.7 consumed,
+  223.3 → 208.3 remaining of 300; production deploys
+  5 → 6). No payment method on file; no other charges.
+  **$0 spent.**
+- **Hold: still in force — NOT lifted.**
+- **Not verified in this release:** clerk-side login +
+  SoD UI on the clerk's own upload (needs the founder to
+  type the clerk password himself); hosted session expiry
+  (still unverified); no error-rate instrumentation exists
+  (verification rests on deploy status, `/health`, smoke
+  checks and the 6-hourly probe).
+- **Founder decisions recorded 2026-11-19:** RPO 24h,
+  RTO 48h (provisional planning targets, not guarantees)
+  — package §11, gates G-3, scorecard area 9 updated.
+  Monitoring schedule unchanged. $0 budget, two-user
+  synthetic-only, hosted OCR disabled, no ERP provider
+  chosen — all preserved. `release/rc-1` @ `77c2cd2`
+  stays preserved.
+- **Recommended next release candidate:** PR #16 — fresh
+  integration candidate from new `main` (`e79a952`) +
+  PR #16 (`36dbe0d`) + reliability (`c96ffac`), verified,
+  awaiting a separate release approval. **STOPPED here.**

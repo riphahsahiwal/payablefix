@@ -7,11 +7,11 @@ hosted action; none can be cleared by the agent alone.
 
 | Gate | What clears it | Who | Cost |
 |---|---|---|---|
-| G-1 Security release | Founder approves PR #4 naming `76254bf`; merge (merge commit, no `[skip netlify]`); Render redeploy; Netlify publish; hosted smoke tests pass | Founder | 15 Netlify credits |
-| G-2 INV-2026-207 guard probe | Founder approves the live probe (approval attempt expecting 403, no state change) **or** chooses the read-only alternative | Founder | $0 |
-| G-3 Hosted backup + restore | Founder authorises the first backup and a restore drill; RPO/RTO targets set (proposals: RPO ≤ 24h, RTO ≤ 4h) | Founder | $0–25/mo (may need Supabase Pro for a scratch slot) |
+| G-1 Security release | **DONE 2026-11-19:** PR #4 approved naming `76254bf`, merged (merge commit `e79a952`), Render redeploy `dep-dbvgqaks728c73e54bb0` live, Netlify deploy `6aff0d15` published, hosted smoke tests passed (approver login, limit PKR 500,000.00, 24/9 counts, INV-2026-207 still open, dialog closed without submitting, no financial action) | Founder | 15 Netlify credits (spent; 208.3/300 remaining) |
+| G-2 INV-2026-207 guard probe | **RESOLVED 2026-11-19 by founder decision: live probe DECLINED.** Evidence instead: safe local reproduction with the exact hosted figures (403 for approver + admin) + read-only hosted inspection (still open/undecided, denominators unchanged). Do not re-ask. | Founder | $0 |
+| G-3 Hosted backup + restore | Founder authorises the first backup and a restore drill; RPO/RTO targets set 2026-11-19 (provisional: RPO 24h, RTO 48h) | Founder | $0–25/mo (may need Supabase Pro for a scratch slot) |
 | G-4 Hosted session expiry | Verified in a real browser before any real-data use | Founder | $0 |
-| G-5 Hosted hold lifted | Only after G-1 and G-2 pass; founder explicitly lifts it | Founder | $0 |
+| G-5 Hosted hold lifted | Only after G-1 passes and the founder explicitly lifts it. G-1 passed 2026-11-19; **the hold is still in force — NOT lifted.** | Founder | $0 |
 
 ## Gates that block merges (P1)
 

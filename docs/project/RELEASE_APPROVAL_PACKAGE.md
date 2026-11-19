@@ -296,9 +296,9 @@ these must be true — this is the complete authorized gate,
 not a partial list:
 
 1. Founder authorizes the **first hosted backup** (and sets
-   RPO/RTO targets; proposals, not guarantees: RPO ≤ 24h,
-   RTO ≤ 4h from founder decision to a restored scratch
-   project passing every check).
+   RPO/RTO targets — **set by the founder 2026-11-19
+   (provisional planning targets, not operational
+   guarantees): RPO 24 hours, RTO 48 hours.**
 2. A **scratch Supabase target** exists — currently BLOCKED:
    the org holds CaseThread + the pilot against the 2-project
    free allowance; no free slot.
@@ -333,14 +333,66 @@ DATA GATE: BLOCKED.** Full detail:
 3. **INV-2026-207 stays open and undecided** — already
    decided; restated here so the release does not
    accidentally resolve it. The live probe is declined.
-4. **First hosted backup + RPO/RTO targets** — before any
-   real-data conversation (§11).
+4. **First hosted backup + RPO/RTO targets** — targets are
+   now set (RPO 24h, RTO 48h, provisional, 2026-11-19);
+   the first hosted backup itself still needs separate
+   authorization before any real-data conversation (§11).
 5. **Monitoring remedy** — re-save the workflow via a small
    PR, or toggle off/on in the Actions tab. Not blocking
    the release; decide whenever ready.
 6. **GitHub 2FA before 2026-12-08** — founder-side.
 7. **Old failed Render service** (`ap-invoice-api`) — its
    fate is still yours to decide; untouched by this release.
+
+## 13. Release outcome (executed 2026-11-19)
+
+PR #4 was released under the founder's conditional
+security-only approval (2026-11-19, naming `76254bf`).
+All 7 preflight conditions passed before the merge; the
+deployment ran backend-first (Render, then Netlify with
+auto-publishing locked throughout).
+
+- **Merged:** `e79a9527d303bd0536bc23a1dce50cf28d07a3be`
+  (parents `f2ced52` + `76254bf`), 2026-11-19T14:52:03Z.
+  PR #4 MERGED. (GitHub refused the first merge attempt
+  because the PR was still a draft; it was marked
+  ready-for-review — a status flip, no content change —
+  and then merged.)
+- **Backend:** Render deploy `dep-dbvgqaks728c73e54bb0`
+  @ `e79a952`, live 2026-11-19T14:53:32Z (51.9s build);
+  `/health` green (`ok`/`db up`/`v1+v2-applied`/`none`/
+  `mock`). Deploy log clean; two benign 404 warnings for
+  requests to `/` (the API has no root route — pre-existing).
+- **Frontend:** Netlify deploy `6aff0d15`
+  (`6aff0d1555d969c8b6281fa1`) @ `e79a952`, published
+  2026-11-19 ~19:54 PKT; `/login` 200. Auto-publishing
+  **stays locked** for the next release.
+- **Smoke (read-only, approver login):** limit
+  PKR 500,000.00; 24 invoices / 9 open exceptions;
+  INV-2026-207 still open/undecided; approval dialog on
+  INV-2026-204 closed with Back without submitting; no
+  financial action anywhere. DB counts verified identical
+  before/after (24/15/9/6/2/81).
+- **Credits:** exactly 15 (76.7 → 91.7 consumed,
+  223.3 → 208.3 remaining of 300). No payment method on
+  file; no other charges. **$0 spent.**
+- **Hold:** still in force — NOT lifted.
+- **Not verified in this release:** clerk-side login and
+  the SoD UI check on the clerk's own upload (needs the
+  founder to type the clerk password himself); hosted
+  session expiry (still unverified); no error-rate
+  instrumentation exists for this app (verification rests
+  on deploy status, `/health`, smoke checks and the
+  6-hourly monitoring probe).
+- **Rollback targets (unchanged, still available):**
+  Render `dep-dbtscvh42hec73ascn9g` @ `5a32504`;
+  Netlify `6afc2e54` @ `658e8b7`. No rollback was needed.
+- **Recommended next release candidate:** PR #16
+  (restricted-role configuration) — build a fresh
+  integration candidate from the new `main` (`e79a952`)
+  + PR #16 (`36dbe0d`) + reliability (`c96ffac`),
+  verify, and wait for a separate release approval.
+  Nothing further is merged without it.
 
 ---
 

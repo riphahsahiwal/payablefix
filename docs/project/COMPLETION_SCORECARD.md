@@ -51,7 +51,7 @@ software exists", never "may it touch real invoices".
 | 6 | Database, RLS & audit | 10 | 88 | FORCE RLS, chain + lock; bucket `public` unverified |
 | 7 | Testing & verification | 10 | 80 | Coverage 89% / 80.7%; smoke job validated in CI (run 4) and locally; combined candidate verification 311/2/0 + 120/120 + 39/39 |
 | 8 | CI & DevOps | 5 | 78 | pip-audit + smoke jobs (smoke green in CI run 4); format drift unaddressed |
-| 9 | Backup & recovery | 10 | 25 | Spec + checks + gaps written; nothing implemented; RPO/RTO undecided |
+| 9 | Backup & recovery | 10 | 25 | Spec + checks + gaps written; nothing implemented; RPO 24h / RTO 48h set (provisional, 2026-11-19) |
 | 10 | Operations & monitoring | 5 | 70 | Workflow live but scheduler late; Netlify/Render/Supabase alerting unconfirmed |
 | 11 | Documentation & dev readiness | 4 | 85 | Overhaul done; PRD/DESIGN/RULES/PROGRESS still stale |
 | 12 | Customer validation & commercial | 5 | 30 | Kit complete; zero interviews; no price; no pilot |
