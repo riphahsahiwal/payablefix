@@ -23,11 +23,12 @@ import psycopg
 
 from ap_invoice.integrations import erp
 from ap_invoice.services import audit_log, repo
+from ap_invoice.services.exceptions import SUPPORTED_CURRENCY
 
 # The platform authorizes amounts in PKR only; no currency conversion
-# is performed anywhere. Must stay in sync with
-# services.exceptions.SUPPORTED_CURRENCY.
-SUPPORTED_CURRENCY = "PKR"
+# is performed anywhere. The single definition lives in
+# services.exceptions; this import keeps the two in sync by
+# construction (identity, not convention).
 
 
 class PostingError(Exception):
