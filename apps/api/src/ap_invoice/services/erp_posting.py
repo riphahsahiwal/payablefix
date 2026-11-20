@@ -3,8 +3,19 @@
 Only invoices in status ``approved`` can be posted. The mock adapter
 is idempotent on ``(tenant_id, idempotency_key)`` — a replay returns
 the stored draft, never a second posting.
+
+Approval is a point-in-time decision, so posting re-verifies it
+against the *current* invoice state and the decider's *current*
+limit before any draft is created: a total corrected upward past the
+limit, a currency changed to a non-PKR one, or a lowered limit after
+approval must all refuse the posting. The checks mirror the F1
+guards in ``services.exceptions.decide_exception`` (same codes, same
+fail-closed semantics); the poster is also subject to segregation of
+duties. A replay of an already-posted draft returns the stored draft
+without re-verification — no new financial action is taken.
 """
 
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -12,6 +23,11 @@ import psycopg
 
 from ap_invoice.integrations import erp
 from ap_invoice.services import audit_log, repo
+
+# The platform authorizes amounts in PKR only; no currency conversion
+# is performed anywhere. Must stay in sync with
+# services.exceptions.SUPPORTED_CURRENCY.
+SUPPORTED_CURRENCY = "PKR"
 
 
 class PostingError(Exception):
@@ -22,6 +38,112 @@ class PostingError(Exception):
         self.code = code
         self.message = message
         self.status = status
+
+
+def _verify_approval_still_valid(
+    conn: psycopg.Connection[Any],
+    tenant_id: UUID,
+    user_id: UUID,
+    invoice: dict[str, Any],
+) -> None:
+    """Re-verify the stored approval against the current state.
+
+    Raises PostingError (403) on the first failing check:
+
+    - segregation of duties: the poster must not be the uploader or
+      the last field editor (either could have shaped the amount
+      after approval);
+    - the invoice must have an approval record at all (an 'approved'
+      status with no approval row is not trustworthy);
+    - the decider must still hold a membership in this tenant;
+    - the F1 guards, applied to the *current* total/currency and the
+      decider's *current* limit: missing total, zero/negative/
+      non-finite total, missing or unsupported currency, missing
+      approver limit, total above the limit. Admin is exempt from
+      the *limit* only, never from the total/currency checks.
+    """
+    if invoice.get("uploaded_by") == user_id:
+        raise PostingError(
+            "SEGREGATION_OF_DUTIES",
+            "The uploader cannot post their own invoice.",
+            status=403,
+        )
+    last_editor = repo.last_field_editor(conn, tenant_id, invoice["id"])
+    if last_editor is not None and last_editor == user_id:
+        raise PostingError(
+            "SEGREGATION_OF_DUTIES",
+            "The last field editor cannot post this invoice.",
+            status=403,
+        )
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT a.decided_by FROM public.approvals a"
+            " JOIN public.exceptions e ON e.id = a.exception_id"
+            " WHERE a.tenant_id = %s AND e.invoice_id = %s"
+            " AND a.decision = 'approve'"
+            " ORDER BY a.decided_at DESC LIMIT 1",
+            (tenant_id, invoice["id"]),
+        )
+        row = cur.fetchone()
+    if row is None:
+        raise PostingError(
+            "APPROVAL_NOT_FOUND",
+            "No approval record exists for this invoice; it cannot be posted.",
+            status=403,
+        )
+    memberships = repo.get_memberships(conn, row["decided_by"])
+    membership = next((m for m in memberships if m["tenant_id"] == tenant_id), None)
+    if membership is None:
+        raise PostingError(
+            "FORBIDDEN",
+            "The original decider no longer has a membership in this tenant.",
+            status=403,
+        )
+    role = membership["role"]
+    raw_limit = membership.get("approval_limit")
+    approval_limit = Decimal(str(raw_limit)) if raw_limit is not None else None
+    total = invoice.get("total")
+    currency = invoice.get("currency")
+    if total is None:
+        raise PostingError(
+            "INVOICE_TOTAL_MISSING",
+            "Invoice total is missing; correct the invoice before posting.",
+            status=403,
+        )
+    if not total.is_finite():
+        raise PostingError(
+            "INVOICE_TOTAL_INVALID",
+            "Invoice total is not a finite amount; correct the invoice before posting.",
+            status=403,
+        )
+    if total <= 0:
+        raise PostingError(
+            "INVOICE_TOTAL_INVALID",
+            "Invoice total must be a positive amount to post;"
+            " zero or negative totals need a separate credit-note"
+            " or adjustment workflow.",
+            status=403,
+        )
+    if role == "approver" and (approval_limit is None or not approval_limit.is_finite()):
+        raise PostingError(
+            "APPROVAL_LIMIT_NOT_CONFIGURED",
+            "Approver has no approval limit configured; ask an admin to set one.",
+            status=403,
+        )
+    if currency is None or currency != SUPPORTED_CURRENCY:
+        raise PostingError(
+            "CURRENCY_NOT_SUPPORTED",
+            f"Invoice currency {currency or 'missing'} is not supported"
+            f" for posting; only {SUPPORTED_CURRENCY} invoices can be"
+            " posted. No exchange rate is applied.",
+            status=403,
+        )
+    if role != "admin" and approval_limit is not None and total > approval_limit:
+        raise PostingError(
+            "APPROVAL_LIMIT_EXCEEDED",
+            f"Invoice total {total} exceeds the decider's approval limit {approval_limit}.",
+            status=403,
+        )
 
 
 def post_invoice(
@@ -84,6 +206,7 @@ def post_invoice(
             f"Only approved invoices can be posted (current: {invoice['status']}).",
             status=409,
         )
+    _verify_approval_still_valid(conn, tenant_id, user_id, invoice)
     result = erp.post_draft(
         conn,
         tenant_id,
