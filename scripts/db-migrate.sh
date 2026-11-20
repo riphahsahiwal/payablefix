@@ -6,6 +6,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PGPASSWORD="${PGPASSWORD:-postgres}"
+# Databases to migrate. CI overrides this to just the service
+# database (AP_INVOICE_DBS=ap_invoice_test) for the docker-smoke
+# gate; local runs migrate both dev and test as before.
+DBS="${AP_INVOICE_DBS:-ap_invoice_dev ap_invoice_test}"
 MIGRATIONS=(
   20261114130000_auth_stub.sql
   20261114120000_v1_core_schema.sql
@@ -15,7 +19,7 @@ MIGRATIONS=(
   20261115130000_force_rls_app_role.sql
   20261115130001_fix_auth_uid_empty_claims.sql
 )
-for db in ap_invoice_dev ap_invoice_test; do
+for db in $DBS; do
   psql -h 127.0.0.1 -U postgres -d "$db" -q -v ON_ERROR_STOP=1 \
     -c "CREATE TABLE IF NOT EXISTS public.schema_migrations (filename TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now());"
   for m in "${MIGRATIONS[@]}"; do

@@ -45,12 +45,15 @@ RUN uv sync --frozen --no-dev
 
 COPY apps/api/src ./src
 ENV PYTHONPATH=/app/src
-# Storage must live under /app: config.py derives its default storage
-# dir from _ROOT (the source file's parents[3]), which is the repo root
-# on the host but "/" inside this image — so the unset default would
-# be /storage/invoice-originals, which appuser cannot create (verified
-# 2026-11-15: uploads 500ed with PermissionError on /storage). Point
-# it at the directory this Dockerfile creates and owns below.
+# Storage must live under /app: config.py resolves its project root
+# with _find_project_root() — the repository root in the repo layout,
+# /app (the directory holding the src tree) in this image — and the
+# default storage dir is <root>/storage/invoice-originals. The
+# STORAGE_DIR below pins the same path explicitly, so the default and
+# the configured value agree. (2026-11-20: the old fixed parents[4]
+# raised IndexError here because this image's path has only four
+# ancestors — the RC-2 deploy failed on it. The finder handles both
+# layouts; see apps/api/src/ap_invoice/config.py.)
 ENV STORAGE_DIR=/app/storage/invoice-originals
 
 # Non-root runtime user; storage dir is created at runtime.

@@ -1,0 +1,143 @@
+# Docker smoke: build the production image and prove it starts.
+#
+# This gate exists because RC-2 (2026-11-20) passed every repo-layout
+# check — API 311/2/0, web 120/120, E2E 39/39, post-merge CI green —
+# and still failed the Render deploy: config.py used a fixed
+# parents[4] that does not exist in the Docker image's flat layout
+# (/app/src/...), so uvicorn crashed at import with IndexError and
+# the service could not start. Nothing in CI ran the app in the
+# Docker layout. This workflow runs the actual production Dockerfile
+# and the actual container, so a layout bug fails here — before any
+# release — instead of on Render.
+#
+# No production secrets, no hosted writes, no paid services, no
+# deployment: the database is the CI Postgres service, the role
+# password is a synthetic CI-only value, and the image is tagged
+# locally and never pushed.
+name: Docker smoke
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/api/**"
+      - ".github/workflows/docker-smoke.yml"
+  pull_request:
+    paths:
+      - "apps/api/**"
+      - ".github/workflows/docker-smoke.yml"
+
+jobs:
+  docker-smoke:
+    name: Docker build and start
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ap_invoice_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      # Synthetic CI-only app-role password (never a real credential).
+      APP_ROLE_PASSWORD: docker-smoke-ci-only-password
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the production image
+        run: docker build -f apps/api/Dockerfile -t ap-invoice-api:ci .
+
+      - name: Missing DATABASE_URL must fail closed
+        # With no DATABASE_URL and no .env, the startup guard must
+        # refuse the built-in superuser default. The check asserts
+        # the guard's message, not just a non-zero exit: the old
+        # parents[4] code also exited non-zero (IndexError), so an
+        # exit-code-only check would have passed a broken image.
+        run: |
+          set +e
+          docker run --rm ap-invoice-api:ci > /tmp/docker-fail-closed.log 2>&1
+          code=$?
+          set -e
+          cat /tmp/docker-fail-closed.log
+          if [ "$code" -eq 0 ]; then
+            echo "FAIL: container started without DATABASE_URL (expected the superuser guard to refuse)"
+            exit 1
+          fi
+          grep -q "superuser" /tmp/docker-fail-closed.log || {
+            echo "FAIL: container exited ($code) but not with the superuser guard message"
+            exit 1
+          }
+
+      - name: Apply migrations to the CI database
+        env:
+          PGPASSWORD: postgres
+        run: AP_INVOICE_DBS=ap_invoice_test bash scripts/db-migrate.sh
+
+      - name: Create the restricted app role
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d ap_invoice_test \
+            -v app_password="$APP_ROLE_PASSWORD" \
+            -q -v ON_ERROR_STOP=1 \
+            -f scripts/db-create-app-role.sql
+
+      - name: Start the container as the app role
+        run: |
+          docker run -d --name ap-invoice-api-ci \
+            --add-host=host.docker.internal:host-gateway \
+            -p 8000:8000 \
+            -e APP_ENV=dev \
+            -e DATABASE_URL="postgresql://ap_invoice_app:${APP_ROLE_PASSWORD}@host.docker.internal:5432/ap_invoice_test" \
+            ap-invoice-api:ci
+          # The container must still be running after startup; a
+          # layout bug (RC-2) exits here, before any health check.
+          sleep 5
+          docker inspect -f '{{.State.Status}}' ap-invoice-api-ci | grep -q '^running$'
+
+      - name: Health endpoint must report db up
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/health; then
+              echo
+              break
+            fi
+            sleep 2
+          done
+          body=$(curl -fsS http://127.0.0.1:8000/health)
+          echo "$body" | grep -q '"status":"ok"'
+          echo "$body" | grep -q '"db":"up"'
+          echo "$body" | grep -q 'v1+v2-applied'
+
+      - name: Container must connect as the restricted role
+        # The DATABASE_URL the container runs on must resolve to the
+        # non-superuser role: a superuser connection bypasses RLS.
+        run: |
+          docker exec ap-invoice-api-ci /app/.venv/bin/python -c "
+          import os
+          import psycopg
+          with psycopg.connect(os.environ['DATABASE_URL']) as conn:
+              row = conn.execute(
+                  \"SELECT current_user, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user\"
+              ).fetchone()
+          user, superuser, bypass = row
+          assert user == 'ap_invoice_app', user
+          assert superuser is False, row
+          assert bypass is False, row
+          print('app role confirmed:', row)
+          "
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker logs ap-invoice-api-ci || true
+
+      - name: Stop the container
+        if: always()
+        run: docker rm -f ap-invoice-api-ci || true
