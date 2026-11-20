@@ -7,16 +7,31 @@ load identically whether the process starts in the repo root or in
 ``apps/api``.
 """
 
+import os
 from pathlib import Path
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-_ROOT = Path(__file__).resolve().parents[3]
+# This file lives at apps/api/src/ap_invoice/config.py, so the repo
+# root is FOUR parents up (ap_invoice -> src -> api -> apps -> root).
+# parents[3] resolved to apps/ instead, which has no .env — every
+# local server then silently ran on the built-in defaults, including
+# the superuser DATABASE_URL, and never read the repo-root .env.
+# That meant the dev/E2E server connected as the Postgres superuser
+# (bypassing RLS) instead of the ap_invoice_app role.
+_ROOT = Path(__file__).resolve().parents[4]
 
 # The dev JWT secret is public knowledge (it ships in this repo's
 # history and docs). Any non-dev environment must supply its own.
 _DEFAULT_JWT_SECRET = "dev-only-secret-change-me"
+
+# The built-in DATABASE_URL default is the Postgres SUPERUSER DSN.
+# It exists only so a bare Settings() works in a REPL. A server must
+# never silently run on it: the superuser bypasses RLS, which is the
+# exact hole the restricted ap_invoice_app role exists to close.
+# See _refuse_silent_superuser_default below.
+_DEFAULT_DATABASE_URL = "postgresql://postgres:postgres@127.0.0.1:5432/ap_invoice_dev"
 
 
 class Settings(BaseSettings):
@@ -41,7 +56,7 @@ class Settings(BaseSettings):
     # projects sign ES256 and need no secret (keys come from the JWKS).
     # Empty means HS256 is not configured — HS256 tokens fail closed.
     supabase_jwt_secret: str = ""
-    database_url: str = "postgresql://postgres:postgres@127.0.0.1:5432/ap_invoice_dev"
+    database_url: str = _DEFAULT_DATABASE_URL
     storage_bucket: str = "invoice-originals"
     # Invoice-original storage backend: "local" (dev/E2E default — the
     # file lands under storage_dir) or "supabase" (the same bytes are
@@ -76,6 +91,38 @@ class Settings(BaseSettings):
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
     @model_validator(mode="after")
+    def _refuse_silent_superuser_default(self) -> "Settings":
+        """Missing configuration must never silently select a superuser
+        connection.
+
+        The built-in DATABASE_URL default is the Postgres superuser
+        DSN, and the superuser bypasses RLS — so a server that starts
+        on it runs with no tenant isolation at all, while looking
+        healthy. That is exactly what happened before the _ROOT fix:
+        no .env was ever read, so every local/E2E server ran as the
+        superuser. Refuse to start when the default is in effect AND
+        neither a repository-root .env nor a DATABASE_URL environment
+        variable supplied a value. An explicitly configured superuser
+        DSN (in .env or the environment — e.g. CI's test DSN, which
+        the test harness needs for migrations) is allowed: it is a
+        deliberate choice, not a silent default.
+        """
+        if (
+            self.database_url == _DEFAULT_DATABASE_URL
+            and "DATABASE_URL" not in os.environ
+            and not (_ROOT / ".env").is_file()
+        ):
+            raise ValueError(
+                "DATABASE_URL is the built-in superuser default and no "
+                "repository-root .env file or DATABASE_URL environment "
+                "variable was found. Create the .env (copy .env.example) "
+                "with the restricted ap_invoice_app DATABASE_URL, or set "
+                "DATABASE_URL in the environment. The server will not "
+                "silently connect as the Postgres superuser."
+            )
+        return self
+
+    @model_validator(mode="after")
     def _require_production_jwt_secret(self) -> "Settings":
         """Fail closed at startup, before serving a single request.
 
@@ -93,9 +140,7 @@ class Settings(BaseSettings):
             "pilot",
         )
         if self.auth_provider not in ("stub", "supabase"):
-            raise ValueError(
-                "AUTH_PROVIDER must be 'stub' (dev/test only) or 'supabase'."
-            )
+            raise ValueError("AUTH_PROVIDER must be 'stub' (dev/test only) or 'supabase'.")
         if self.auth_provider == "stub" and hosted:
             if self.jwt_secret == _DEFAULT_JWT_SECRET:
                 raise ValueError(
@@ -103,9 +148,7 @@ class Settings(BaseSettings):
                     "random secret before running outside dev."
                 )
             if len(self.jwt_secret.encode("utf-8")) < 32:
-                raise ValueError(
-                    "JWT_SECRET must be at least 32 bytes outside dev."
-                )
+                raise ValueError("JWT_SECRET must be at least 32 bytes outside dev.")
             raise ValueError(
                 "AUTH_PROVIDER must be 'supabase' outside dev: the local "
                 "JWT stub is not accepted in hosted environments."
@@ -116,10 +159,7 @@ class Settings(BaseSettings):
                 "http://127.0.0.1:54321",
                 "http://localhost:54321",
             ):
-                raise ValueError(
-                    "SUPABASE_URL must point at a real Supabase project "
-                    "outside dev."
-                )
+                raise ValueError("SUPABASE_URL must point at a real Supabase project outside dev.")
         return self
 
     @model_validator(mode="after")
@@ -135,8 +175,7 @@ class Settings(BaseSettings):
         if self.storage_backend == "supabase":
             if not self.supabase_service_role_key:
                 raise ValueError(
-                    "SUPABASE_SERVICE_ROLE_KEY is required when "
-                    "STORAGE_BACKEND=supabase."
+                    "SUPABASE_SERVICE_ROLE_KEY is required when STORAGE_BACKEND=supabase."
                 )
             url = self.supabase_url.strip().rstrip("/")
             if not url or url in (

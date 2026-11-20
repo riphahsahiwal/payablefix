@@ -48,10 +48,7 @@ def _resolve_app_role_password() -> str:
 
 
 APP_ROLE_PASSWORD = _resolve_app_role_password()
-APP_TEST_DSN = (
-    "postgresql://ap_invoice_app:"
-    f"{APP_ROLE_PASSWORD}@127.0.0.1:5432/ap_invoice_test"
-)
+APP_TEST_DSN = f"postgresql://ap_invoice_app:{APP_ROLE_PASSWORD}@127.0.0.1:5432/ap_invoice_test"
 
 DEMO_TENANT = UUID("11111111-1111-4111-8111-111111111111")
 OTHER_TENANT = UUID("22222222-2222-4222-8222-222222222222")
@@ -85,7 +82,26 @@ TABLES = [
 ]
 
 
+def _assert_test_env_ready() -> None:
+    """Fail the whole session before touching anything if port 5432
+    is not this project's cluster or the app role cannot connect.
+    This runs BEFORE _apply_migrations drops any schema: without it
+    a wrong-cluster run would fail with a misleading auth error (or
+    worse, drop a schema in a cluster it should never have touched).
+    See scripts/check_test_env.py and docs/testing/TEST_ENVIRONMENT.md.
+    """
+    import sys
+
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from check_test_env import check
+
+    problems = check("ap_invoice_test", TEST_DSN)
+    if problems:
+        raise RuntimeError("test environment not ready:\n" + "\n".join(problems))
+
+
 def _apply_migrations() -> None:
+    _assert_test_env_ready()
     with psycopg.connect(TEST_DSN, autocommit=True) as conn, conn.cursor() as cur:
         cur.execute("DROP SCHEMA IF EXISTS public CASCADE")
         # The auth stub lives in its own schema; public-only drops
@@ -165,12 +181,19 @@ def _setup_app_role() -> None:
     result = subprocess.run(
         [
             psql,
-            "-h", "127.0.0.1",
-            "-U", "postgres",
-            "-d", "ap_invoice_test",
-            "-v", f"app_password={APP_ROLE_PASSWORD}",
-            "-q", "-v", "ON_ERROR_STOP=1",
-            "-f", str(ROOT / "scripts" / "db-create-app-role.sql"),
+            "-h",
+            "127.0.0.1",
+            "-U",
+            "postgres",
+            "-d",
+            "ap_invoice_test",
+            "-v",
+            f"app_password={APP_ROLE_PASSWORD}",
+            "-q",
+            "-v",
+            "ON_ERROR_STOP=1",
+            "-f",
+            str(ROOT / "scripts" / "db-create-app-role.sql"),
         ],
         env=env,
         capture_output=True,
@@ -178,9 +201,7 @@ def _setup_app_role() -> None:
         check=False,
     )
     if result.returncode != 0:
-        raise RuntimeError(
-            "db-create-app-role.sql failed for ap_invoice_test:\n" + result.stderr
-        )
+        raise RuntimeError("db-create-app-role.sql failed for ap_invoice_test:\n" + result.stderr)
 
 
 def _seed_base(conn: psycopg.Connection) -> None:
@@ -235,8 +256,7 @@ def _seed_base(conn: psycopg.Connection) -> None:
             ),
         )
         cur.execute(
-            "INSERT INTO public.memberships (user_id, tenant_id, role)"
-            " VALUES (%s, %s, 'viewer')",
+            "INSERT INTO public.memberships (user_id, tenant_id, role) VALUES (%s, %s, 'viewer')",
             (MCP_SERVICE_USER_ID, DEMO_TENANT),
         )
 
