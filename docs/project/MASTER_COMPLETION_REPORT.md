@@ -1861,3 +1861,28 @@ image layout (`/app/src/...`, `IndexError: 4`). Production is safe on
 the previous deploy `e79a952`; a fix round plus a fresh release
 approval are owed. Full record: `RELEASE_APPROVAL_PACKAGE_RC2.md`
 §13 and `EXECUTION_LEDGER.md`.
+
+**Update 2026-11-21 — the RC-2 Docker fix is verified and packaged.**
+The founder authorized a fix round on 2026-11-20 14:07 PKT (no revert of
+main, no merge or deploy until a separate approval). The `_ROOT` lookup
+is now deterministic in both layouts (`_find_project_root()`: repo
+marker, else the Docker app home `/app`), the fail-closed superuser
+guard unchanged. Corrective PR #17, head `deadc91` (5 files, +260/−16),
+draft, MERGEABLE/CLEAN. Full verification on that head: API 315 passed /
+2 skipped / 0 failed; web 120/120; E2E 39/39 as `ap_invoice_app`; ruff
++ mypy (`src`) + ESLint + tsc + production build + secret scan clean;
+the production Docker image built and started locally twice (import OK
+with `_ROOT=/app`, fail-closed without `DATABASE_URL`, live `/health`
+with db up, container role `('ap_invoice_app', False, False)`). GitHub
+CI is green on the PR head: run 44813285399 (Secret scan, Web, API) and
+run 44813285251 — the new mandatory `docker-smoke` gate, which builds
+the real image, proves the fail-closed case, starts the container as
+the restricted role, and checks `/health` and the role in CI. Three VM
+replacements hit the round (binaries, buildah, and built images wiped);
+each was recovered the same way and the evidence re-verified — recorded
+as environmental instability, not application defects, per the
+founder's ruling. Main is still `ad3a7d0`, production still runs
+`e79a952`, Netlify publishing still locked (`6aff0d15` @ `e79a952`,
+208.1/300 credits, $0). The Recovery Approval Package
+(`RELEASE_APPROVAL_PACKAGE_RC2_RECOVERY.md`) is ready for the founder's
+review; the merge and deployment still need his separate approval.

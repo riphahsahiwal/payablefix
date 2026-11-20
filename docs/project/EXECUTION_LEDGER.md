@@ -1068,3 +1068,45 @@ names a commit, a test run, or a preserved log.
   (`e79a952`) are diverged — revert-or-hold is the founder's decision;
   add a Docker image build/start gate before future backend releases.
   Hold still in force; INV-2026-207 untouched.
+
+- **RC-2 RECOVERY 2026-11-20–21 (fix round, founder-authorized 2026-11-20
+  14:07 PKT; Phases A–F complete, STOPPED for separate merge/deployment
+  approval):**
+  Root cause: `config.py:23` `_ROOT = parents[4]` — correct in the repo
+  layout, `IndexError: 4` in the Docker image (`/app/src/...`).
+  Fix on branch `fix/docker-root-path`: `_find_project_root()` (repo
+  marker → Docker app home → last-resort parent; never raises, never
+  returns an unrelated parent), guard unchanged, explicit DATABASE_URL
+  still works; 4 new regression tests (repo, Docker, arbitrary
+  installed layout, stray-parent-.env). New CI gate
+  `.github/workflows/docker-smoke.yml` (build real image, fail-closed
+  check with guard-message assertion, start as app role, /health +
+  role check); `db-migrate.sh` takes `AP_INVOICE_DBS`.
+  **Verification on PR #17 head `deadc91`:** API **315 passed / 2
+  skipped / 0 failed** (run 2; run 1 had 1 failure — a test defect:
+  the suite's TMPDIR sits inside the repo, so the test's throwaway
+  tree fell under the real repo root; test fixed to use system /tmp,
+  now 19/19 config tests); web **120/120**; E2E **39/39 as
+  `ap_invoice_app`** (9.7m, readiness `ready — ap_invoice_dev … as
+  ap_invoice_app`, fixtures reverted); ruff + mypy (`src`, 42 files) +
+  ESLint + tsc + production build + secret scan clean. Production
+  image built locally twice (ids `68f7543817c2`, `3a4a63e95bf2`):
+  import OK `_ROOT=/app`, fail-closed without DATABASE_URL, live
+  uvicorn `/health` ok/db up/v1+v2-applied, role
+  `('ap_invoice_app', False, False)`. **GitHub CI GREEN on `deadc91`:**
+  run 44813285399 (Secret scan, Web, API) + run 44813285251 (Docker
+  build and start — fail-closed, /health, role check all in the CI
+  log). Draft PR #17 OPEN, MERGEABLE/CLEAN. **Environment:** VM
+  replacements #7, #8, #9 wiped Postgres binaries / buildah / images
+  / `/app` (recovered: apt reinstall, `chmod 711`, `db-start.sh`;
+  run 1 of the API suite was killed mid-run and discarded, outcome
+  unknown, not counted); `mypy .` 577 errors are pre-existing
+  out-of-CI-scope (CI checks `src` only). **Production unchanged:**
+  main `ad3a7d0`, Render live `dep-dbvgqaks728c73e54bb0` @ `e79a952`
+  (/health ok), auto-deploy OFF, Netlify locked (`6aff0d15` @
+  `e79a952`, 208.1/300 credits, $0, verified fresh 2026-11-21 01:42
+  PKT). Package: `RELEASE_APPROVAL_PACKAGE_RC2_RECOVERY.md` (11
+  items). **OPEN:** founder's separate merge/deployment approval for
+  PR #17; branch protection unavailable (free private repo — founder
+  decision) so the Docker gate is mandatory by procedure, not
+  enforced by GitHub. Hold still in force; INV-2026-207 untouched.
