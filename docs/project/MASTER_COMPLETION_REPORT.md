@@ -1850,7 +1850,14 @@ The hosted financial-action hold **stays in force** — the
 demo is safer, not yet cleared for real invoices. Full
 record: `RELEASE_APPROVAL_PACKAGE.md` §13 and
 `EXECUTION_LEDGER.md`. The next release candidate
-(PR #16 + reliability) is built and verified on `release/rc-2`
+(PR #16 + reliability) was built and verified on `release/rc-2`
 @ `cb32584` (API 311/2/0, web 120/120, E2E 39/39 as the app role,
 lint/types/build/secret-scan clean; package
-`RELEASE_APPROVAL_PACKAGE_RC2.md`), awaiting a separate approval.
+`RELEASE_APPROVAL_PACKAGE_RC2.md`), approved under Option 1
+(post-merge CI), merged to main `ad3a7d0` with tree exactly equal to
+rc-2 and post-merge CI green — **but the Render deploy FAILED**:
+PR #16's `_ROOT` fix (`parents[4]`) crashes at import in the Docker
+image layout (`/app/src/...`, `IndexError: 4`). Production is safe on
+the previous deploy `e79a952`; a fix round plus a fresh release
+approval are owed. Full record: `RELEASE_APPROVAL_PACKAGE_RC2.md`
+§13 and `EXECUTION_LEDGER.md`.

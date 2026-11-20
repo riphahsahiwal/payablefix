@@ -986,7 +986,7 @@ names a commit, a test run, or a preserved log.
   PR #16 (`36dbe0d`) + reliability (`c96ffac`), verified,
   awaiting a separate release approval. **STOPPED here.**
 
-## Release candidate rc-2 — VERIFIED, AWAITING DEPLOYMENT APPROVAL (founder authorization 2026-11-20 03:32 PKT)
+## Release candidate rc-2 — RELEASE ATTEMPTED 2026-11-20 — DEPLOY FAILED (Docker `_ROOT` bug); PRODUCTION SAFE ON `e79a952` (founder authorization 2026-11-20 03:32 PKT; Option 1 approved 13:48 PKT)
 
 - **Heads verified before integration:** PR #16 still
   `36dbe0dbd763b9e315cab5882b4f0bf328993049` (OPEN), PR #15
@@ -1039,3 +1039,32 @@ names a commit, a test run, or a preserved log.
   final word now records the actual PR #4 production
   outcome (merged `e79a952`, Render live, Netlify
   published, 15 credits, hold still in force).
+- **RELEASE OUTCOME 2026-11-20 (Option 1 — post-merge CI, approved 13:48 PKT):**
+  Pre-merge gates re-verified (heads unchanged, both PRs MERGEABLE/CLEAN,
+  Netlify lock re-confirmed 13:49–13:50 PKT). PR #16 merged as `2e9786b`
+  (parents `e79a952` + `36dbe0d`); PR #15 merged as `90953e4` (parents
+  `2e9786b` + `c96ffac`); candidate reconciliation `cb32584` cherry-picked
+  onto main as `ad3a7d0`. Final main tree `c272daa4` EXACTLY equals the
+  tested rc-2 tree. GitHub CI on final main GREEN (run 44705846655: API,
+  Web, Secret scan all success). **Render deploy `dep-dc00l7mi0phs73bc7ed0`
+  @ `ad3a7d0` FAILED** (`update_failed`, 41s): the Docker build succeeded,
+  but uvicorn crashed at startup with `IndexError: 4` at
+  `config.py:23` (`_ROOT = Path(__file__).resolve().parents[4]`).
+  Root cause PROVEN (local Docker-layout reproduction + production deploy
+  log, identical traceback): PR #16's `_ROOT` fix is correct in the repo
+  layout (`apps/api/src/...`) but the Docker image flattens it to
+  `/app/src/...`, where `parents` has only indices 0–3. CI and local runs
+  never execute the app in the Docker layout, so nothing caught it.
+  **Production SAFE:** previous deploy `dep-dbvgqaks728c73e54bb0` @
+  `e79a952` still live, `/health` ok (db up, v1+v2-applied); no outage, no
+  data change, no rollback redeploy needed. Netlify untouched (lock still
+  on, published `6aff0d15` @ `e79a952`, no publish, no 15-credit spend;
+  balance verified post-merge 13:57 PKT: 208.1/300 remaining, 91.9 used,
+  production deploys still 90 credits / 6 deploys — the merges' automatic
+  builds cost only 0.1 compute credit).
+  No retry (would fail identically), no main revert, no unapproved fix.
+  **OPEN:** fix `_ROOT` for both layouts (new PR + Docker-layout
+  verification + fresh release approval); main (`ad3a7d0`) and production
+  (`e79a952`) are diverged — revert-or-hold is the founder's decision;
+  add a Docker image build/start gate before future backend releases.
+  Hold still in force; INV-2026-207 untouched.

@@ -160,3 +160,31 @@ behaviour change, and passes the full combined verification locally
 constituent PRs' CI green. The only open verification note is the
 pre-existing `ruff format` drift ( §4), which is not a CI gate and is not
 introduced by this candidate.
+
+## 13. Release outcome — DEPLOY FAILED 2026-11-20 (Option 1)
+
+- **Merges (authorized, executed 2026-11-20 ~13:51–13:53 PKT):** PR #16 →
+  `2e9786b`; PR #15 → `90953e4`; reconciliation `cb32584` cherry-picked →
+  final main `ad3a7d0da5c6b477cae655136d592fdc7b62cc80`.
+- **Tree equivalence:** final main tree `c272daa4` EXACTLY equals the tested
+  rc-2 tree — condition met.
+- **Post-merge CI:** run 44705846655 on `ad3a7d0` — SUCCESS (API, Web,
+  Secret scan all green) — condition met.
+- **Render deploy:** `dep-dc00l7mi0phs73bc7ed0` @ `ad3a7d0` — **FAILED**
+  (`update_failed`, 41s). Docker build succeeded; uvicorn crashed at
+  startup with `IndexError: 4` at `config.py:23`
+  (`_ROOT = Path(__file__).resolve().parents[4]`). Root cause: PR #16's
+  `_ROOT` fix is correct in the repo layout but the Docker image flattens
+  the path to `/app/src/...`, where `parents[4]` does not exist. Proven by
+  local Docker-layout reproduction and the production deploy log
+  (identical traceback). CI never runs the app in the Docker layout.
+- **Production state:** SAFE — previous deploy `dep-dbvgqaks728c73e54bb0` @
+  `e79a952` still live, `/health` ok; no outage, no data change, no
+  rollback redeploy needed. Netlify untouched (locked, `6aff0d15` @
+  `e79a952`, no publish).
+- **Not done:** no deploy retry, no main revert, no unapproved fix.
+- **Open decisions (founder):** fix `_ROOT` for both layouts (new PR +
+  Docker-layout verification + fresh release approval); revert-or-hold for
+  main (`ad3a7d0`) vs production (`e79a952`); add a Docker image build/start
+  gate before future backend releases. Hold still in force;
+  INV-2026-207 untouched.
