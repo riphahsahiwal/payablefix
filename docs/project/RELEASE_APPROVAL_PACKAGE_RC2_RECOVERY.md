@@ -335,3 +335,73 @@ If the deployment fails or the smoke checks fail:
 (merge commit, no other PRs) followed by the Render-only deployment in
 §8, subject to post-merge CI (both workflows) passing on the merged
 `main` commit and the tree-hash check in §8 step 3. No Netlify publish.
+
+---
+
+## §12 — RELEASE OUTCOME (executed 2026-11-21, founder approval 11:21 PKT)
+
+**Result: RELEASED. All gates passed; no rollback needed.**
+
+- **Phase 1 (pre-merge, all passed):** PR #17 head exactly
+  `deadc91`, main exactly `ad3a7d0`; both CI workflows green on the PR
+  head (CI 44813285399, Docker smoke 44813285251); diff exactly the 5
+  documented files (+260/−16); Render auto-deploy off; Netlify
+  auto-publishing LOCKED (published deploy `6aff0d15` @ `e79a952`,
+  208.1/300 credits, Free $0.00, no payment method — verified by
+  dashboard read 2026-11-21 11:23 PKT); rollback deploy
+  `dep-dbvgqaks728c73e54bb0` @ `e79a952` live.
+- **Phase 2 (merge):** PR #17 marked ready-for-review (status flip
+  only) and merged with merge commit
+  **`804e36f96316fa5feac7b17df2f681983f78b730`** (parents `ad3a7d0` +
+  `deadc91`), 2026-11-21 11:23:45 PKT. Merged main tree
+  `077bf13a23446675c82a3bd90562a99692550d38` **== `deadc91` tree —
+  EXACT MATCH.** No other PR merged.
+- **Phase 3 (post-merge CI, both green on final main `804e36f`):**
+  CI run **44875341925** success (Secret scan, API, Web); Docker
+  smoke run **44875341913** success (job "Docker build and start";
+  log inspected: fail-closed step ran, `/health`
+  `{"status":"ok",…,"db":"up","schema_version":"v1+v2-applied"}`,
+  `app role confirmed: ('ap_invoice_app', False, False)`).
+- **Phase 4 (Render-only deploy):** deploy
+  **`dep-dc0jj5m1egvs7385fp1g`** @ `804e36f`, triggered by API
+  11:26:30 PKT, **live 11:27:36 PKT** (47.3s). Deploy log (dashboard
+  read 11:28–11:30 PKT): "Application startup complete",
+  "Uvicorn running on http://0.0.0.0:8000", "Your service is live";
+  **no IndexError, no traceback, no startup failure**; only two
+  benign 404s for requests to `/` (pre-existing, no root route).
+  `/health` (curl): `{"status":"ok","service":"ap-invoice-api",
+  "llm_provider":"none","erp_adapter":"mock","db":"up",
+  "schema_version":"v1+v2-applied"}`. **No Netlify publish; no
+  Supabase/secret/env/schema change.**
+- **Read-only smoke (approver session, 11:28–11:30 PKT):** signed in
+  as approver `abdullahshafique2019@gmail.com`, Role Approver, limit
+  PKR 500,000.00. Dashboard: 24 invoices, 9 open exceptions.
+  INV-2026-207 confirmed Open, USD 342,694.42, CURRENCY_MISMATCH.
+  Approval dialog opened on INV-2026-204 (PKR 11,800.00) for viewing
+  only — nothing typed, nothing submitted — and closed; counts
+  unchanged afterwards (24 invoices, 9 open exceptions).
+- **DB-level confirmation (SELECT-only, Supabase API):** 24 invoices,
+  15 exceptions (9 open), 6 approvals, 2 memberships, 81 audit
+  events — identical to the pre-release denominators. INV-2026-207
+  invoice status `exception`, its exception `open`. **Zero state
+  change.**
+- **Costs:** $0. Netlify 208.1/300 credits (verified 11:23 PKT, before
+  the merge; no publish performed in this release, so no credit
+  spend). No payment method on file.
+- **Rollback availability (unused):** Render redeploy of `e79a952`
+  (target deploy `dep-dbvgqaks728c73e54bb0`); Netlify republish of
+  `6aff0d15` only if ever published in error. No DB rollback needed —
+  no migration shipped.
+- **Production now runs `804e36f`** (PR #4 + RC-2 content + the
+  Docker `_ROOT` fix + the `docker-smoke` gate). The failed
+  `dep-dc00l7mi0phs73bc7ed0` deploy is superseded. **Financial-action
+  hold remains ACTIVE. No further release is authorized without a
+  separate founder approval.**
+- **Remaining risks / open items (unchanged):** branch protection
+  still unavailable (free private repo — founder declined a GitHub
+  upgrade; the Docker gate stays mandatory by release procedure);
+  hosted session expiry still unverified; first hosted backup still
+  unauthorized (targets RPO 24h / RTO 48h); old Render service
+  `ap-invoice-api` fate still open; clerk-side login + SoD
+  verification still founder-performed; monitoring schedule still
+  best-effort.

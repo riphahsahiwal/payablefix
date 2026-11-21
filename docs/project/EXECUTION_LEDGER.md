@@ -1110,3 +1110,27 @@ names a commit, a test run, or a preserved log.
   PR #17; branch protection unavailable (free private repo — founder
   decision) so the Docker gate is mandatory by procedure, not
   enforced by GitHub. Hold still in force; INV-2026-207 untouched.
+
+## 2026-11-21 — RC-2 RECOVERY RELEASED (PR #17 merged + deployed, founder approval 11:21 PKT)
+**Outcome: RELEASED, all gates passed, no rollback.** Pre-merge: PR #17
+head exactly `deadc91`, main exactly `ad3a7d0`; CI green on the PR head
+(44813285399 + Docker smoke 44813285251); diff exactly 5 files
+(+260/−16); Render auto-deploy off; Netlify locked (`6aff0d15` @
+`e79a952`, 208.1/300 credits, $0, dashboard-verified 11:23 PKT);
+rollback `dep-dbvgqaks728c73e54bb0` @ `e79a952` live. **Merge commit
+`804e36f96316fa5feac7b17df2f681983f78b730`** (parents `ad3a7d0` +
+`deadc91`, 11:23:45 PKT); merged tree `077bf13a…` == `deadc91` tree
+EXACT. **Post-merge CI on `804e36f`: CI 44875341925 success +
+Docker smoke 44875341913 success** (log: fail-closed ran, /health ok/
+db up/v1+v2-applied, role `('ap_invoice_app', False, False)`).
+**Render deploy `dep-dc0jj5m1egvs7385fp1g` @ `804e36f` LIVE 11:27:36
+PKT** (47.3s); log "Application startup complete" / "Your service is
+live", no IndexError/traceback; /health ok/db up. **Read-only smoke:**
+approver PKR 500,000.00; 24 invoices, 9 open exceptions; INV-2026-207
+Open USD 342,694.42 CURRENCY_MISMATCH; approval dialog on INV-2026-204
+viewed only, nothing submitted, counts unchanged. **DB SELECT-only:**
+24/15 (9 open)/6/2/81 — identical to pre-release; INV-2026-207
+`exception`/`open`. **$0 spent; no Netlify publish; no Supabase/env/
+schema change. Production now runs `804e36f`.** Hold still ACTIVE.
+No further release authorized without a separate founder approval.
+Outcome recorded in `RELEASE_APPROVAL_PACKAGE_RC2_RECOVERY.md` §12.

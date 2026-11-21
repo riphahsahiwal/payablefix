@@ -1886,3 +1886,17 @@ founder's ruling. Main is still `ad3a7d0`, production still runs
 208.1/300 credits, $0). The Recovery Approval Package
 (`RELEASE_APPROVAL_PACKAGE_RC2_RECOVERY.md`) is ready for the founder's
 review; the merge and deployment still need his separate approval.
+
+**2026-11-21 — RC-2 RECOVERY RELEASED.** The founder approved the
+controlled merge + backend-only deployment of PR #17 at 11:21 PKT and
+it is now live. PR #17 (`deadc91`) merged as `804e36f` (tree identical
+to the `deadc91` tree); post-merge CI green on both workflows (CI
+44875341925, Docker smoke 44875341913); Render deploy
+`dep-dc0jj5m1egvs7385fp1g` @ `804e36f` live with a clean startup log and
+`/health` ok; read-only smoke and SELECT-only DB checks confirm zero
+state change (24 invoices, 15 exceptions / 9 open, 6 approvals, 2
+memberships, 81 audit events; INV-2026-207 still open and undecided).
+Production now runs `804e36f`. $0 spent; Netlify still locked on
+`6aff0d15` @ `e79a952`, no publish. The financial-action hold remains
+ACTIVE. Full outcome in `RELEASE_APPROVAL_PACKAGE_RC2_RECOVERY.md`
+§12; no further release is authorized without a separate approval.
