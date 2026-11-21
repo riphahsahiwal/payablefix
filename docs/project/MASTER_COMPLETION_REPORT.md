@@ -1923,3 +1923,21 @@ needed; a Netlify publish is required for the shipped web code (15 credits,
 (`RELEASE_APPROVAL_PACKAGE_RC3.md`) waits on the founder's separate
 merge/deployment approval naming `90ea8ac`. The financial-action hold
 remains ACTIVE; INV-2026-207 stays open and undecided.
+
+**2026-11-22 — RC-3 RELEASED.** The founder conditionally approved RC-3 at
+`90ea8ac` (00:09 PKT), choosing to merge the combined PR #18 once rather
+than the three constituent PRs plus cherry-picks. PR #18 merged as
+`23d622d` (tree identical to the candidate tree `78316c03…`); post-merge
+CI green on the exact head (run 44939877740, all 5 jobs; docker-smoke
+did not run by trigger design — a web-only merge, image unchanged).
+Netlify deploy `6b01eda00da4112d6b93b5c8` (main @ `23d622d`) published
+~00:19 PKT; the 15-credit deduction had not yet posted at 00:27 PKT
+(expected 192.9/300 once it does). Read-only smoke and SELECT-only DB
+checks confirm zero state change (24 invoices, 15 exceptions / 9 open,
+6 approvals, 2 memberships, 81 audit events; INV-2026-207 still open
+and undecided); the live CSP carries no `unsafe-eval`, the B1 total
+renders on the exception detail, and sign-out plus protected redirects
+work. $0 spent. The financial-action hold remains ACTIVE. Full outcome
+in `RELEASE_APPROVAL_PACKAGE_RC3.md` §10. PRs #5, #12 and #13 are
+closed as superseded by #18. No further release is authorized without
+a separate approval.

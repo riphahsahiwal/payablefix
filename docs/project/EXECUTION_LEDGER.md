@@ -1166,3 +1166,34 @@ not an application defect. Package:
 `RELEASE_APPROVAL_PACKAGE_RC3.md`. **OPEN:** founder's separate
 merge/deployment approval naming `90ea8ac`. Hold still in force;
 INV-2026-207 untouched.
+
+## 2026-11-22 — RC-3 RELEASED (PR #18 merged + Netlify published, founder approval 00:09 PKT)
+**Outcome: RELEASED, all gates passed, no rollback.** Founder approved
+RC-3 at `90ea8ac` with the merge method changed to merging combined
+PR #18 once (not #5/#12/#13 + cherry-picks). Pre-merge: head/main
+exact, CI 44930425865 all 5 jobs success, E2E reconciled (6/39 →
+38/39 → login 5/5 → retry-proof 5/5, no unresolved failure),
+production CSP proven without `unsafe-eval` (code + production-mode
+server), Secure-cookie code verified, `apps/api` tree identical
+(no Render redeploy), Netlify locked (207.9/300, $0). **Merge commit
+`23d622d`** (parents `804e36f` + `90ea8ac`, 00:14:37 PKT); merged
+tree `78316c03…` == candidate tree EXACT. **Post-merge CI on
+`23d622d`: run 44939877740 SUCCESS, all 5 jobs**; `docker-smoke`
+did not run by trigger design (web-only merge, `paths: apps/api/**`;
+image unchanged, proven by run 44875341913 at `804e36f`).
+**Netlify deploy `6b01eda00da4112d6b93b5c8`** (main @ `23d622d`)
+published ~00:19 PKT; "Published main @23d622d". **Credits: the
+15-credit deduction had NOT posted by 00:27 PKT** (still 207.9/300;
+expected 192.9 once it posts). **$0 charged.** **Read-only smoke:**
+approver PKR 500,000.00; 24 invoices, 9 open exceptions;
+INV-2026-207 Open; B1 total renders (PKR 11,800.00, matches invoice);
+sign-out + protected redirect work; live CSP has no `unsafe-eval`;
+Render `/health` ok. **DB SELECT-only before/after identical**
+(24/15 (9 open)/6/2/81; INV-2026-207 open). **Zero state change.**
+Limitations: credit deduction pending; console + Secure flag not
+directly inspectable in the controlled browser (DevTools unavailable;
+no visible page errors; sign-out cleared the session). Hold still
+ACTIVE. Outcome recorded in `RELEASE_APPROVAL_PACKAGE_RC3.md` §10.
+PRs #5/#12/#13 closed as superseded by #18 (contents shipped via
+#18; not merged separately). Production now runs main `23d622d`
+(frontend) + backend `804e36f`.

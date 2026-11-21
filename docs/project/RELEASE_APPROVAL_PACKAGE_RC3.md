@@ -212,3 +212,99 @@ Approve (or amend) for the **exact candidate `90ea8ac`** (tree
 
 **Nothing is merged, deployed, or published until you approve it naming
 this candidate.**
+
+## 10. Release outcome — RELEASED 2026-11-22 (founder approval 00:09 PKT)
+
+**Founder approval (2026-11-22 00:09 PKT):** conditional approval of RC-3 at
+`90ea8ac`, with the merge method changed from the package §7 option 1
+(merge #5/#12/#13 + cherry-picks) to **merging the verified combined
+PR #18 once**. All 19 numbered requirements executed; no requirement
+failed, no STOP triggered.
+
+**Pre-merge (all passed):**
+1. PR #18 head exactly `90ea8ac`, main exactly `804e36f` (verified live).
+2. CI run 44930425865 on the exact candidate: all 5 jobs success.
+3. E2E reconciled: run 1 (pre-fix) 6/39 — CSP defect; run 2 (post-CSP-fix)
+   38/39 — the 1 failure was the login-helper defect; login re-run 5/5;
+   forced-rate-limit proof 5/5 with the retry demonstrably firing
+   (test 3 took 1.5m); CI E2E smoke 9/9 on the exact head. Every failure
+   traced to a defect fixed on the candidate and re-verified. No
+   unresolved substantive failure.
+4. Production CSP excludes `unsafe-eval`: code gates it to development
+   only (`next.config.ts`), and a production-mode server built from the
+   candidate served `script-src 'self' 'unsafe-inline'` with no
+   `unsafe-eval`. `connect-src` covers the Render API
+   (`https://payablefix.onrender.com`) and Supabase Auth
+   (`https://*.supabase.co`) — production auth and API requests
+   compatible. Live production check after publish confirms the same
+   header (see below).
+5. Secure cookies: `cookieSecureSuffix()` returns `"; Secure"` only on
+   `https:`; set and delete paths carry identical attributes (sign-out
+   clears the Secure cookie); Supabase session cookies use the same
+   suffix. Live Secure-flag inspection was NOT possible in the
+   controlled browser (DevTools unavailable) — see Limitations.
+6. Backend unchanged: `apps/api` tree `df6ae44d…` identical on `804e36f`
+   and `90ea8ac`. No Render redeploy (live deploy unchanged:
+   `dep-dc0jj5m1egvs7385fp1g` @ `804e36f`).
+7. Netlify locked (verified 00:12 PKT: "Auto Publishing Locked",
+   published `6aff0d15` @ `e79a952`, 207.9/300 credits, Free $0.00,
+   no payment method).
+
+**Merge:** PR #18 marked ready-for-review, merged with a merge commit
+**`23d622dcf420fc082e3dcc7e449a59366febf4d6`** (parents `804e36f` +
+`90ea8ac`, merged 2026-11-21T19:14:37Z / 00:14:37 PKT). **Merged main
+tree `78316c03435ee1f3596e6d9688a68fbd1fe0e468` == candidate tree —
+EXACT MATCH.**
+
+**Post-merge CI on `23d622d`: CI run 44939877740 completed SUCCESS,
+all 5 jobs success** (Secret scan, API, Web, E2E smoke, pip-audit).
+`docker-smoke` did not run: its push trigger is `branches: [main]`
+with `paths: apps/api/**` — this merge touches no `apps/api/**`
+files, so no run was created. The image is unchanged (same
+`apps/api` tree as production, proven by docker-smoke run
+44875341913 at `804e36f`). No Render redeploy performed.
+
+**Netlify publish:** production deploy **`6b01eda00da4112d6b93b5c8`**
+(main @ `23d622d`, built 00:14 PKT, 58s) published via the dashboard
+~00:19 PKT; Deploys list shows "Published main @23d622d",
+"Published & locked deploy". Deploy Preview #18 and docs deploys
+untouched. **Credits: the 15-credit deduction had NOT posted on the
+billing page by 00:27 PKT** (207.9/300 still shown; dashboard notes
+consumption may take a few minutes to reflect). Expected once it
+posts: 7 production deploys / 105 credits, 107.1 consumed,
+192.9/300 remaining. **$0 charged** (Free plan, no payment method).
+
+**Production verification (read-only, approver session, 00:27–00:29 PKT):**
+- Live `/login` headers: all five security headers present; CSP
+  `script-src 'self' 'unsafe-inline'` — **no `unsafe-eval`**;
+  `connect-src` includes the Render API and Supabase.
+- Sign-in works (approver, PKR 500,000.00, "Restricted demo");
+  dashboard: 24 invoices, 9 open exceptions (Exception 8, Matched 12,
+  Posted 3, Rejected 1).
+- INV-2026-207 still listed Open, Currency mismatch.
+- B1: exception detail Decision section shows "Invoice total
+  PKR 11,800.00 · Your approval limit is PKR 500,000.00" — matches
+  the invoice total (INV-2026-204). No Approve/Reject clicked,
+  nothing typed.
+- Sign-out works; signed-out `/invoices` redirects to `/login`.
+- Render `/health` ok / db up / v1+v2-applied.
+- **DB SELECT-only (before and after): 24 invoices, 15 exceptions
+  (9 open), 6 approvals, 2 memberships, 81 audit events;
+  INV-2026-207 `exception`/`open` — identical. Zero state change.**
+- No approval, rejection, upload, or ERP posting submitted.
+
+**Limitations (honest):** (a) The 15-credit deduction had not yet
+appeared on the billing page at 00:27 PKT — expected 192.9/300
+once it posts; re-check on the next billing view. (b) Browser
+console errors and the Secure cookie flag could not be directly
+inspected — the controlled browser cannot open DevTools; no visible
+page errors on any page visited, sign-out demonstrably cleared the
+session (protected redirect after sign-out), and the Secure-suffix
+code path is verified on both set and delete. (c) `docker-smoke`
+did not run on this merge by trigger design (web-only change);
+image identity is the evidence instead.
+
+**Rollback:** Netlify republish `6aff0d15` @ `e79a952`; Render
+unchanged (`dep-dc0jj5m1egvs7385fp1g` @ `804e36f`). Hold still
+ACTIVE; INV-2026-207 untouched. **Production now runs main
+`23d622d` (frontend) + backend `804e36f`.**
