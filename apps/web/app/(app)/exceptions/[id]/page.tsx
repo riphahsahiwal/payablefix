@@ -238,7 +238,7 @@ export default function ExceptionDetailPage() {
 
         <section className="card" aria-label="Evidence">
           <h2>Evidence</h2>
-          <EvidencePanel evidence={exception.evidence ?? {}} currency={invoice?.currency} />
+          <EvidencePanel evidence={exception.evidence ?? {}} currency={currency} />
         </section>
       </div>
 
