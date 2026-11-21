@@ -35,7 +35,7 @@
 
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
 
-import { clearToken, setToken } from "./api";
+import { clearToken, cookieSecureSuffix, setToken } from "./api";
 
 /** Cookie holding the supabase-js session JSON (access + refresh tokens). */
 export const SUPABASE_SESSION_COOKIE = "sb-ap-invoice-auth-token";
@@ -60,12 +60,15 @@ export const cookieStorage = {
   setItem(key: string, value: string): void {
     if (typeof document === "undefined") return;
     // Session-lifetime cookie (no Max-Age): closing the browser signs
-    // out, matching the existing `ap_token` session cookie.
-    document.cookie = `${key}=${encodeURIComponent(value)}; path=/; SameSite=Lax`;
+    // out, matching the existing `ap_token` session cookie. Secure on
+    // HTTPS only (see `cookieSecureSuffix` in ./api).
+    document.cookie = `${key}=${encodeURIComponent(value)}; path=/; SameSite=Lax${cookieSecureSuffix()}`;
   },
   removeItem(key: string): void {
     if (typeof document === "undefined") return;
-    document.cookie = `${key}=; path=/; SameSite=Lax; Max-Age=0`;
+    // Same attributes as setItem, including Secure on HTTPS, or the
+    // browser keeps the Secure cookie.
+    document.cookie = `${key}=; path=/; SameSite=Lax; Max-Age=0${cookieSecureSuffix()}`;
   },
 };
 
