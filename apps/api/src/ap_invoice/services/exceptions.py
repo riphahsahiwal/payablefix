@@ -152,7 +152,8 @@ def decide_exception(
     with conn.cursor() as cur:
         cur.execute(
             "SELECT e.*, i.invoice_number, i.total AS invoice_total,"
-            " i.currency AS invoice_currency, i.uploaded_by"
+            " i.currency AS invoice_currency, i.status AS invoice_status,"
+            " i.uploaded_by"
             " FROM public.exceptions e"
             " JOIN public.invoices i ON i.id = e.invoice_id"
             " WHERE e.tenant_id = %s AND e.id = %s FOR UPDATE",
@@ -282,7 +283,12 @@ def decide_exception(
         },
     )
     # Approving every open exception flips the invoice to 'approved';
-    # rejecting any exception flips it to 'rejected'.
+    # rejecting any exception flips it to 'rejected'. A rejection is
+    # FINAL for the invoice (P0): once any exception on it is
+    # rejected, approving the remaining open exceptions records those
+    # decisions but must not resurrect the invoice to 'approved' —
+    # otherwise one approval silently overrides a human's refusal.
+    # A posted invoice likewise never flips back to 'approved'.
     with conn.cursor() as cur:
         cur.execute(
             "SELECT count(*) AS n FROM public.exceptions"
@@ -294,7 +300,14 @@ def decide_exception(
         if decision == "reject":
             new_invoice_status = "rejected"
         elif open_count == 0:
-            new_invoice_status = "approved"
+            cur.execute(
+                "SELECT count(*) AS n FROM public.exceptions"
+                " WHERE tenant_id = %s AND invoice_id = %s AND status = 'rejected'",
+                (tenant_id, exc["invoice_id"]),
+            )
+            rejected_count = int((cur.fetchone() or {"n": 0})["n"])
+            if rejected_count == 0 and exc.get("invoice_status") != "posted":
+                new_invoice_status = "approved"
         if new_invoice_status is not None:
             cur.execute(
                 "UPDATE public.invoices SET status = %s, updated_at = now()"

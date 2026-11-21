@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import nextConfig from "../next.config";
 
@@ -26,5 +26,38 @@ describe("security headers (next.config)", () => {
       "https://payablefix.onrender.com",
     );
     expect(map["Content-Security-Policy"]).toContain("https://*.supabase.co");
+  });
+
+  it("production script-src has no unsafe-eval (P0: RC-3 verification gap)", async () => {
+    // Vitest runs with NODE_ENV=test, so next.config takes the
+    // production branch here (only NODE_ENV=development gets the
+    // eval exception). This pins the production policy: no eval.
+    const routes = await nextConfig.headers!();
+    const map = Object.fromEntries(
+      routes[0].headers.map((h) => [h.key, h.value]),
+    );
+    const csp = map["Content-Security-Policy"];
+    expect(csp).not.toContain("'unsafe-eval'");
+    // Residual, documented in next.config.ts: Next.js needs
+    // 'unsafe-inline' for its own inline scripts/styles without a
+    // nonce setup, so this policy pins origins but does not stop
+    // XSS by itself. The nonce assessment is in AUDIT_27PCT.md §4.
+    expect(csp).toContain("script-src 'self' 'unsafe-inline'");
+  });
+
+  it("development script-src keeps the unsafe-eval exception (next dev sourcemaps)", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    try {
+      vi.resetModules();
+      const devConfig = (await import("../next.config")).default;
+      const routes = await devConfig.headers!();
+      const map = Object.fromEntries(
+        routes[0].headers.map((h) => [h.key, h.value]),
+      );
+      expect(map["Content-Security-Policy"]).toContain("'unsafe-eval'");
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
   });
 });

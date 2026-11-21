@@ -305,7 +305,11 @@ def delete_open_exceptions_and_matches(
 ) -> None:
     """Remove open exceptions + match results for re-matching an invoice.
 
-    Decided exceptions are history and are kept.
+    Decided exceptions are history and are kept — and so are the
+    match results they still reference (``exceptions.match_result_id``
+    is a foreign key). Deleting every match result used to 500 a
+    correction of an approved invoice (or any invoice with a decided
+    exception) with a foreign-key violation (P0 verification).
     """
     with conn.cursor() as cur:
         cur.execute(
@@ -314,8 +318,12 @@ def delete_open_exceptions_and_matches(
             (tenant_id, invoice_id),
         )
         cur.execute(
-            "DELETE FROM public.match_results WHERE tenant_id = %s AND invoice_id = %s",
-            (tenant_id, invoice_id),
+            "DELETE FROM public.match_results m"
+            " WHERE m.tenant_id = %s AND m.invoice_id = %s"
+            " AND NOT EXISTS (SELECT 1 FROM public.exceptions e"
+            " WHERE e.tenant_id = %s AND e.invoice_id = %s"
+            " AND e.match_result_id = m.id)",
+            (tenant_id, invoice_id, tenant_id, invoice_id),
         )
 
 
