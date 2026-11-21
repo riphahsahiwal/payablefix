@@ -96,3 +96,99 @@ jobs:
             --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.venv \
             --exclude-dir=.next --exclude=pnpm-lock.yaml --exclude=uv.lock \
             . || { echo 'Secret scan found a match (see above)'; exit 1; }
+
+  pip-audit:
+    name: Dependency audit (pip-audit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: uv sync --frozen --extra dev --extra ocr
+      - name: Audit installed dependencies for known vulnerabilities
+        # Runs pip-audit inside the project environment (uvx would audit
+        # an empty ephemeral env instead). Nothing is added to the lockfile.
+        # A finding fails the job — triage it (upgrade the dependency, or
+        # record an accepted exception in docs) rather than ignoring it.
+        run: uv run --with pip-audit pip-audit
+
+  e2e-smoke:
+    name: E2E smoke (login, approve, reject)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ap_invoice_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ap_invoice_test
+      # Tell global.setup.ts the service DB is already up (skip db-start.sh).
+      CI_E2E: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+      - name: Install API dependencies
+        run: uv sync --frozen --extra dev --extra ocr
+        working-directory: apps/api
+      - name: Install web dependencies
+        run: pnpm install --frozen-lockfile
+        working-directory: apps/web
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium
+        working-directory: apps/web
+      - name: Migrate service database
+        # The service DB starts empty; global.setup.ts only seeds it.
+        # migrate-ci.py is the CI counterpart of scripts/db-migrate.sh
+        # (which targets the local apt Postgres and needs psql).
+        run: PYTHONPATH=src uv run python ../../scripts/migrate-ci.py
+        working-directory: apps/api
+      - name: Run E2E smoke specs (approve/reject)
+        # The critical financial path only: approve an exception (with
+        # the posting step), reject an exception. The full 39-test
+        # suite stays a manual release gate (see
+        # docs/operations/RELEASE_CHECKLIST.md §3) — it takes ~27 min
+        # locally and would cost ~10x this job's minutes per PR.
+        # login.spec.ts runs in the next step under the
+        # chromium-nosetup project (no auth-setup logins): the API
+        # rate-limits logins at 5 per 60s per IP, and the 3 setup
+        # logins + that spec's 5 UI logins in one window tripped it
+        # in CI run 3. Splitting keeps each invocation inside the
+        # limit without touching the production limiter.
+        run: pnpm exec playwright test e2e/exception-approve.spec.ts e2e/reject.spec.ts
+        working-directory: apps/web
+      - name: Run E2E smoke specs (login, no saved session)
+        run: pnpm exec playwright test e2e/login.spec.ts --project=chromium-nosetup
+        working-directory: apps/web
+      - name: Upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-smoke-report
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/
+          retention-days: 7

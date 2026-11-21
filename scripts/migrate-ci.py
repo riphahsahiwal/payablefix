@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""Apply pending migrations to the database in DATABASE_URL.
+
+This is the CI counterpart of scripts/db-migrate.sh: db-migrate.sh
+targets the local apt Postgres (hardcoded 127.0.0.1, databases
+ap_invoice_dev + ap_invoice_test, needs psql), which does not exist
+on a CI runner. The E2E smoke job runs against a Postgres service
+container whose database starts EMPTY, so global.setup.ts's
+``make seed`` would fail on missing tables without this step.
+
+Same order and tracking as db-migrate.sh (auth stub BEFORE v1 —
+v1 references auth.users; alphabetical order would put v1 first).
+Re-runs are safe: applied files are recorded in
+public.schema_migrations and skipped.
+
+Run: DATABASE_URL=... uv run python scripts/migrate-ci.py
+(needs psycopg, which the API venv provides).
+"""
+
+import os
+import sys
+from pathlib import Path
+
+import psycopg
+
+MIGRATIONS = (
+    "20261114130000_auth_stub.sql",
+    "20261114120000_v1_core_schema.sql",
+    "20261114130001_tenant_settings.sql",
+    "20261114130002_fix_memberships_rls.sql",
+    "20261114130003_explanation_source.sql",
+    "20261115130000_force_rls_app_role.sql",
+    "20261115130001_fix_auth_uid_empty_claims.sql",
+)
+
+
+def main() -> int:
+    dsn = os.environ.get("DATABASE_URL")
+    if not dsn:
+        print("migrate-ci: DATABASE_URL is not set", file=sys.stderr)
+        return 2
+    root = Path(__file__).resolve().parents[1]
+    with psycopg.connect(dsn, autocommit=True) as conn, conn.cursor() as cur:
+        cur.execute('CREATE EXTENSION IF NOT EXISTS "pgcrypto"')
+        cur.execute(
+            "CREATE TABLE IF NOT EXISTS public.schema_migrations"
+            " (filename TEXT PRIMARY KEY,"
+            "  applied_at TIMESTAMPTZ NOT NULL DEFAULT now())"
+        )
+        for name in MIGRATIONS:
+            cur.execute(
+                "SELECT 1 FROM public.schema_migrations WHERE filename = %s",
+                (name,),
+            )
+            if cur.fetchone():
+                print(f"already applied: {name}")
+                continue
+            print(f"applying: {name}")
+            cur.execute((root / "supabase" / "migrations" / name).read_text())
+            cur.execute(
+                "INSERT INTO public.schema_migrations (filename) VALUES (%s)",
+                (name,),
+            )
+    print("migrate-ci: migrations up to date.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
