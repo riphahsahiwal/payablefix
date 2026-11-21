@@ -105,7 +105,16 @@ def decode_token(token: str) -> dict[str, Any]:
             detail={"code": "UNAUTHENTICATED", "message": "Invalid or expired token."},
         )
     try:
-        payload: dict[str, Any] = jwt.decode(token, settings.jwt_secret, algorithms=[ALGORITHM])
+        payload: dict[str, Any] = jwt.decode(
+            token,
+            settings.jwt_secret,
+            algorithms=[ALGORITHM],
+            # Require the claims create_token always sets: without
+            # this, PyJWT accepts a token with no exp at all, and a
+            # token minted without an expiry would stay valid forever
+            # (P0). The Supabase path already requires exp/sub/aud/iss.
+            options={"require": ["exp", "sub"]},
+        )
     except jwt.PyJWTError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

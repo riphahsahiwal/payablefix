@@ -7,8 +7,9 @@ the stored draft, never a second posting.
 Approval is a point-in-time decision, so posting re-verifies it
 against the *current* invoice state and the decider's *current*
 limit before any draft is created: a total corrected upward past the
-limit, a currency changed to a non-PKR one, or a lowered limit after
-approval must all refuse the posting. The checks mirror the F1
+limit, a currency changed to a non-PKR one, a lowered limit after
+approval, or a rejected exception anywhere on the invoice must all
+refuse the posting. The checks mirror the F1
 guards in ``services.exceptions.decide_exception`` (same codes, same
 fail-closed semantics); the poster is also subject to segregation of
 duties. A replay of an already-posted draft returns the stored draft
@@ -56,6 +57,11 @@ def _verify_approval_still_valid(
       after approval);
     - the invoice must have an approval record at all (an 'approved'
       status with no approval row is not trustworthy);
+    - no exception on the invoice may have been rejected (a
+      rejection is final for the invoice — P0: the posting check
+      must not trust the invoice status plus the latest approval
+      alone, or a rejected invoice could be posted from an
+      inconsistent state);
     - the decider must still hold a membership in this tenant;
     - the F1 guards, applied to the *current* total/currency and the
       decider's *current* limit: missing total, zero/negative/
@@ -90,6 +96,19 @@ def _verify_approval_still_valid(
         raise PostingError(
             "APPROVAL_NOT_FOUND",
             "No approval record exists for this invoice; it cannot be posted.",
+            status=403,
+        )
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT count(*) AS n FROM public.exceptions"
+            " WHERE tenant_id = %s AND invoice_id = %s AND status = 'rejected'",
+            (tenant_id, invoice["id"]),
+        )
+        rejected_count = int((cur.fetchone() or {"n": 0})["n"])
+    if rejected_count:
+        raise PostingError(
+            "EXCEPTION_REJECTED",
+            "An exception on this invoice was rejected; a rejected invoice cannot be posted.",
             status=403,
         )
     memberships = repo.get_memberships(conn, row["decided_by"])
