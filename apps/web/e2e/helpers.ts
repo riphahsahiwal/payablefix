@@ -49,9 +49,16 @@ export async function login(page: Page, user: { email: string; password: string 
   try {
     await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
   } catch (err) {
-    const alert = page.getByRole('alert');
-    const text = (await alert.textContent().catch(() => null)) ?? '';
-    if (await alert.isVisible().catch(() => false) && text.includes('Rate limit')) {
+    // The page carries two alert nodes (the form error + an empty
+    // aria-live region), so a bare getByRole('alert') is ambiguous:
+    // textContent() throws a strict-mode violation, the catch above
+    // swallows it as '', and the retry never fires even though the
+    // rate-limit alert is visible. Filter to the alert that actually
+    // carries the rate-limit text, so the check is unambiguous.
+    const rateLimitAlert = page
+      .getByRole('alert')
+      .filter({ hasText: 'Rate limit' });
+    if (await rateLimitAlert.isVisible().catch(() => false)) {
       // One 60s window, plus a margin: the oldest hit in the window
       // can be up to 60s old when the 429 lands.
       await page.waitForTimeout(65_000);
