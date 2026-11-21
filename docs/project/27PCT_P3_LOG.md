@@ -6,7 +6,7 @@
 **Date:** 2026-11-22. **Type:** documentation only — no code changes, no
 tests, no merges, no deploys, no customer contact, no spend ($0).
 
-## What was produced (38 new documents)
+## What was produced (39 new documents)
 
 ### Operations — `docs/operations/` (10 new files; existing 2026-11-18 set untouched)
 
@@ -185,10 +185,12 @@ tests, no merges, no deploys, no customer contact, no spend ($0).
 
 ## Files changed
 
-- **Added:** 38 new files (10 ops, 18 compliance, 9 commercial, 1 demo,
+- **Added:** 39 new files (10 ops, 18 compliance, 9 commercial, 1 demo,
   1 log). **Modified:** none. **Deleted:** none. No app code, tests,
   workflows, or existing docs touched. No `docs/recovery`, `docs/security`,
   `docs/ocr`, or top-level README/ARCHITECTURE/API/DATABASE touched.
-- Commit: [to be filled in on commit — see git log]. Branch:
+- First commit: `851ff47` ("docs: P3 commercial + ops + compliance kit for
+  Final 27% (38 new docs) [skip netlify]" — the message's "38" is a count
+  error; the commit contains 39 files). Branch:
   `work/27pct-p3-commercial`. Push: branch only, never main, never
-  force-push, no PR.
+  force-push, no PR. This log fix is a second commit on the same branch.
