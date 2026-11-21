@@ -292,6 +292,16 @@ def post_invoice(
                 conn, ctx.tenant_id, ctx.user.id, invoice_id, idempotency_key
             )
     except erp_posting.PostingError as exc:
+        if exc.adapter_error is not None:
+            # The posting transaction has rolled back (its invoice
+            # row lock is released); the failure still gets its
+            # failed row + audit event on its own connection. Same
+            # pattern as record_storage_upload_failure in the upload
+            # route — recording inside the service would deadlock
+            # on the row lock (see services/erp_posting.py).
+            erp_posting.record_posting_failure(
+                ctx.tenant_id, ctx.user.id, invoice_id, idempotency_key, exc.adapter_error
+            )
         raise ApiError(exc.code, exc.message, exc.status) from exc
     logger.info(
         "invoice posted",
