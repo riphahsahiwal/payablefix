@@ -1194,6 +1194,6 @@ Limitations: credit deduction pending; console + Secure flag not
 directly inspectable in the controlled browser (DevTools unavailable;
 no visible page errors; sign-out cleared the session). Hold still
 ACTIVE. Outcome recorded in `RELEASE_APPROVAL_PACKAGE_RC3.md` §10.
-PRs #5/#12/#13 closed as superseded by #18 (contents shipped via
-#18; not merged separately). Production now runs main `23d622d`
+PRs #5/#12/#13 show as MERGED in GitHub (their commits reached main
+through #18; not merged separately — no duplicate changes). Production now runs main `23d622d`
 (frontend) + backend `804e36f`.

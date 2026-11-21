@@ -1938,6 +1938,6 @@ checks confirm zero state change (24 invoices, 15 exceptions / 9 open,
 and undecided); the live CSP carries no `unsafe-eval`, the B1 total
 renders on the exception detail, and sign-out plus protected redirects
 work. $0 spent. The financial-action hold remains ACTIVE. Full outcome
-in `RELEASE_APPROVAL_PACKAGE_RC3.md` §10. PRs #5, #12 and #13 are
-closed as superseded by #18. No further release is authorized without
+in `RELEASE_APPROVAL_PACKAGE_RC3.md` §10. PRs #5, #12 and #13 show as MERGED in GitHub — their commits reached
+main through #18, not by separate merges. No further release is authorized without
 a separate approval.
