@@ -589,9 +589,7 @@ def process_upload(
         try:
             client.upload(key, content, media_type_for(ext))
         except StorageError as exc:
-            raise StorageUploadError(
-                tenant_id, user_id, invoice_id, file_sha, exc.message
-            ) from exc
+            raise StorageUploadError(tenant_id, user_id, invoice_id, file_sha, exc.message) from exc
         stored_path = supabase_storage_path(tenant_id, invoice_id, file_sha, ext)
 
     with conn.cursor() as cur:
@@ -798,9 +796,7 @@ def get_invoice_detail(
     # extraction run's raw_output — expose it on the detail so the UI
     # and PATCH callers can read the corrected reference back.
     detail["po_number"] = (
-        (extraction_run["raw_output"] or {}).get("po_number")
-        if extraction_run
-        else None
+        (extraction_run["raw_output"] or {}).get("po_number") if extraction_run else None
     )
     detail["vendor"] = _serialise_line(vendor) if vendor else None
     detail["match"] = (
@@ -890,13 +886,18 @@ def patch_invoice_fields(
     ``invoice_fields_updated`` event carrying the old → new value of
     each changed field (and of each changed line field), so a reviewer
     can see exactly what a clerk changed and re-run the match on the
-    corrected values. Posted and rejected invoices are terminal and
-    cannot be corrected.
+    corrected values. Posted, rejected, and approved invoices are
+    terminal and cannot be corrected: an approved invoice's approval
+    is a point-in-time decision, and re-matching would silently
+    overwrite the approved status while the approval rows stayed
+    (same rule as rematch). The invoice row is locked for the
+    transaction, so two concurrent corrections serialize instead of
+    interleaving their line DELETE + INSERT.
     """
-    invoice = repo.get_invoice_with_lines(conn, tenant_id, invoice_id)
+    invoice = repo.get_invoice_with_lines(conn, tenant_id, invoice_id, for_update=True)
     if invoice is None:
         return None
-    if invoice.get("status") in ("posted", "rejected"):
+    if invoice.get("status") in ("posted", "rejected", "approved"):
         raise CorrectionError(
             "INVOICE_TERMINAL",
             f"Invoice in status '{invoice.get('status')}' cannot be corrected.",
@@ -947,17 +948,13 @@ def patch_invoice_fields(
         for line_no, raw in new_lines.items():
             old = old_lines.get(line_no)
             if old is None:
-                changes.append(
-                    {"field": f"lines[{line_no}]", "old": None, "new": "line added"}
-                )
+                changes.append({"field": f"lines[{line_no}]", "old": None, "new": "line added"})
                 continue
             for name in ("sku", "description", "qty", "unit_price", "amount", "tax_rate"):
                 _record(f"lines[{line_no}].{name}", old.get(name), raw.get(name))
         for line_no in old_lines:
             if line_no not in new_lines:
-                changes.append(
-                    {"field": f"lines[{line_no}]", "old": "line removed", "new": None}
-                )
+                changes.append({"field": f"lines[{line_no}]", "old": "line removed", "new": None})
     sets: list[str] = []
     params: list[Any] = []
     for column in (
@@ -1074,9 +1071,10 @@ def rematch_invoice(
     silently undone by re-matching. Re-matching an approved invoice
     used to delete its (decided) exceptions' cover and overwrite the
     status with the match outcome, un-approving it with no audit
-    trail of the reversal.
+    trail of the reversal. The invoice row is locked for the
+    transaction, so two concurrent rematches serialize.
     """
-    invoice = repo.get_invoice_with_lines(conn, tenant_id, invoice_id)
+    invoice = repo.get_invoice_with_lines(conn, tenant_id, invoice_id, for_update=True)
     if invoice is None:
         return None
     if invoice.get("status") in ("approved", "rejected", "posted"):

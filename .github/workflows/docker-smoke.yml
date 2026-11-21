@@ -14,6 +14,16 @@
 # deployment: the database is the CI Postgres service, the role
 # password is a synthetic CI-only value, and the image is tagged
 # locally and never pushed.
+# The paths filter is the trigger coverage for backend startup: a
+# change outside these paths cannot break the container start, but
+# every file the image build or the startup steps read is listed —
+# a migration (applied by db-migrate.sh), the migrate/role scripts
+# themselves, and the dependency files the Dockerfile installs from
+# (a broken uv.lock breaks the image build with no code change).
+# Still NOT covered by any gate: render.yaml (the Render blueprint —
+# Dockerfile path, health check, env vars — is applied in the
+# dashboard, never read here) and branch pushes (push trigger is
+# main only; a branch push runs no workflow at all).
 name: Docker smoke
 
 on:
@@ -21,10 +31,20 @@ on:
     branches: [main]
     paths:
       - "apps/api/**"
+      - "supabase/migrations/**"
+      - "scripts/db-migrate.sh"
+      - "scripts/db-create-app-role.sql"
+      - "apps/api/pyproject.toml"
+      - "apps/api/uv.lock"
       - ".github/workflows/docker-smoke.yml"
   pull_request:
     paths:
       - "apps/api/**"
+      - "supabase/migrations/**"
+      - "scripts/db-migrate.sh"
+      - "scripts/db-create-app-role.sql"
+      - "apps/api/pyproject.toml"
+      - "apps/api/uv.lock"
       - ".github/workflows/docker-smoke.yml"
 
 jobs:
