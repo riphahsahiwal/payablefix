@@ -131,6 +131,13 @@ export default function ExceptionDetailPage() {
   // The invoice currency arrives on the exception itself, so amounts
   // stay PKR-consistent even before the invoice query resolves.
   const currency = exception.invoice_currency ?? invoice?.currency;
+  // Same for the total (B1): the exception carries invoice_total, so
+  // the decision section shows the real total as soon as the exception
+  // loads instead of flashing "Invoice total —" while the invoice
+  // query resolves. The invoice fetch is still needed for the vendor
+  // name, invoice number and uploader — only the total stops depending
+  // on it.
+  const invoiceTotal = exception.invoice_total ?? invoice?.total;
   const explanation = varianceExplanation(
     exception.reason_code,
     exception.variance_amount,
@@ -250,7 +257,7 @@ export default function ExceptionDetailPage() {
                 : "Your account has no role in this tenant, so you cannot decide exceptions."}
             </div>
             <p className="muted">
-              Invoice total {formatMoney(invoice?.total, currency)} · {decisionLimitText(limit, role)}.
+              Invoice total {formatMoney(invoiceTotal, currency)} · {decisionLimitText(limit, role)}.
             </p>
           </>
         ) : sodBlock ? (
@@ -259,14 +266,14 @@ export default function ExceptionDetailPage() {
               {sodMessage(sodBlock)}
             </div>
             <p className="muted">
-              Invoice total {formatMoney(invoice?.total, currency)} · {decisionLimitText(limit, role)}.
+              Invoice total {formatMoney(invoiceTotal, currency)} · {decisionLimitText(limit, role)}.
             </p>
           </>
         ) : confirming ? (
           <DecisionConfirm
             decision={decision}
             invoiceText={invoice?.invoice_number ?? exception.invoice_number ?? "—"}
-            amountText={formatMoney(invoice?.total, currency)}
+            amountText={formatMoney(invoiceTotal, currency)}
             limitText={approvalLimitText(limit)}
             reason={reason}
             pending={decide.isPending}
@@ -276,7 +283,7 @@ export default function ExceptionDetailPage() {
         ) : (
           <form onSubmit={handleSubmit}>
             <p className="muted">
-              Invoice total {formatMoney(invoice?.total, currency)} · {decisionLimitText(limit, role)}.
+              Invoice total {formatMoney(invoiceTotal, currency)} · {decisionLimitText(limit, role)}.
             </p>
             <div style={{ display: "flex", gap: 8, marginBottom: 12 }} role="group" aria-label="Decision">
               <button
