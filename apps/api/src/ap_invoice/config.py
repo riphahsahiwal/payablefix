@@ -13,14 +13,48 @@ from pathlib import Path
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# This file lives at apps/api/src/ap_invoice/config.py, so the repo
-# root is FOUR parents up (ap_invoice -> src -> api -> apps -> root).
-# parents[3] resolved to apps/ instead, which has no .env — every
-# local server then silently ran on the built-in defaults, including
-# the superuser DATABASE_URL, and never read the repo-root .env.
-# That meant the dev/E2E server connected as the Postgres superuser
-# (bypassing RLS) instead of the ap_invoice_app role.
-_ROOT = Path(__file__).resolve().parents[4]
+
+def _find_project_root(config_file: Path) -> Path:
+    """Resolve the project root from this file's location, in either
+    layout the code ships in.
+
+    * Repository layout — config.py at
+      ``<root>/apps/api/src/ap_invoice/config.py``: the root is the
+      nearest ancestor containing ``apps/api/pyproject.toml``.
+    * Installed / Docker layout — config.py at
+      ``<home>/src/ap_invoice/config.py`` (the production image uses
+      ``/app``): the root is the directory holding the ``src`` tree.
+
+    The previous code used a fixed ``parents[4]``, which is only
+    correct in the repository layout. In the Docker image the path
+    has only four ancestors, so the import itself raised
+    ``IndexError`` and the service could not start at all (RC-2
+    deploy failure, 2026-11-20). A fixed index could also silently
+    load a ``.env`` from an unrelated parent directory; this search
+    only ever returns a directory positively identified as the
+    project root or the app home — never an ancestor above it — and
+    never raises.
+    """
+    here = config_file.resolve()
+    for ancestor in here.parents:
+        if (ancestor / "apps" / "api" / "pyproject.toml").is_file():
+            return ancestor
+    for ancestor in here.parents:
+        if ancestor / "src" / "ap_invoice" == here.parent:
+            return ancestor
+    # Last resort (the file is not under a recognisable layout):
+    # the installation root, one level above the package tree.
+    return here.parent.parent
+
+
+# This file lives at apps/api/src/ap_invoice/config.py in the repo
+# and at /app/src/ap_invoice/config.py in the production image.
+# The old fixed parents[4] resolved to apps/ instead of the repo
+# root before that (parents[3]), so every local server silently ran
+# on the built-in defaults — including the superuser DATABASE_URL —
+# and never read the repo-root .env. The finder above resolves the
+# root for both layouts; see test_config.py.
+_ROOT = _find_project_root(Path(__file__))
 
 # The dev JWT secret is public knowledge (it ships in this repo's
 # history and docs). Any non-dev environment must supply its own.

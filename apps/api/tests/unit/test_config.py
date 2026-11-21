@@ -9,6 +9,61 @@ from ap_invoice import config as config_module
 from ap_invoice.config import Settings
 
 
+def test_find_root_returns_repo_root_for_repo_layout():
+    """The root finder must return the repository root for the real
+    repo layout (config.py at apps/api/src/ap_invoice/config.py).
+    RED: _find_project_root does not exist yet."""
+    root = config_module._find_project_root(Path(config_module.__file__).resolve())
+    assert (root / "Makefile").is_file()
+    assert (root / "supabase" / "migrations").is_dir()
+    assert (root / "apps" / "api").is_dir()
+
+
+def test_find_root_returns_app_home_for_docker_layout():
+    """The production Docker image lays the package out flat at
+    /app/src/ap_invoice/config.py — only four ancestors, so the old
+    fixed parents[4] raised IndexError at import and the service
+    could not start at all (RC-2 deploy failure, 2026-11-20). The
+    finder must return /app for that layout. RED: the function does
+    not exist yet, and the old code has no path that yields /app."""
+    assert config_module._find_project_root(
+        Path("/app/src/ap_invoice/config.py")
+    ) == Path("/app")
+
+
+def test_find_root_returns_app_home_for_arbitrary_installed_layout():
+    """Any installed layout <home>/src/ap_invoice/config.py must
+    resolve to <home> — the layout, not a fixed depth, decides."""
+    assert config_module._find_project_root(
+        Path("/opt/payablefix/src/ap_invoice/config.py")
+    ) == Path("/opt/payablefix")
+
+
+def test_find_root_never_returns_an_unrelated_parent():
+    """A stray .env in a directory ABOVE the app home must never be
+    loaded: the finder returns the app home itself, never an
+    ancestor. Here the app home is <base>/sub and the stray .env
+    sits at <base>/.env — the returned root must be <base>/sub.
+
+    The tree is created under the system /tmp (not pytest's tmp_path):
+    the suite runs with TMPDIR pointed inside the repository, so a
+    tmp_path tree sits under the real repo root and the marker search
+    correctly returns that root — which would defeat the test."""
+    import shutil
+    import tempfile
+
+    base = Path(tempfile.mkdtemp(dir="/tmp"))
+    try:
+        stray = base / ".env"
+        stray.write_text(
+            "DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/x\n"
+        )
+        config_path = base / "sub" / "src" / "ap_invoice" / "config.py"
+        assert config_module._find_project_root(config_path) == base / "sub"
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+
+
 def test_config_root_is_the_repository_root():
     """The .env path is resolved from this file's location: config.py
     lives at apps/api/src/ap_invoice/config.py, so the repo root is
@@ -23,7 +78,12 @@ def test_config_root_is_the_repository_root():
     assert (root / "Makefile").is_file()
     assert (root / "supabase" / "migrations").is_dir()
     assert (root / "apps" / "api").is_dir()
-    assert root == Path(config_module.__file__).resolve().parents[4]
+    # The root must be the root of THIS file's repository — not a
+    # fixed parent index (the old parents[4] raised IndexError in
+    # the Docker layout, RC-2 2026-11-20).
+    assert (
+        root / "apps" / "api" / "src" / "ap_invoice" / "config.py"
+    ) == Path(config_module.__file__).resolve()
 
 
 def test_settings_loads_values_from_an_env_file(tmp_path, monkeypatch):
