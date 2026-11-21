@@ -1,0 +1,181 @@
+cd apps/web && pnpm exec playwright test
+[WebServer] INFO:     Will watch for changes in these directories: ['/home/hatch/workspace/ap-invoice-exception-agent/apps/api']
+[WebServer] INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+[WebServer] INFO:     Started reloader process [15213] using StatReload
+[WebServer] INFO:     Started server process [15215]
+[WebServer] INFO:     Waiting for application startup.
+[WebServer] INFO:     Application startup complete.
+NOTICE:  relation "schema_migrations" already exists, skipping
+ap_invoice_dev: 20261114130000_auth_stub.sql already applied
+ap_invoice_dev: 20261114120000_v1_core_schema.sql already applied
+ap_invoice_dev: 20261114130001_tenant_settings.sql already applied
+ap_invoice_dev: 20261114130002_fix_memberships_rls.sql already applied
+ap_invoice_dev: 20261114130003_explanation_source.sql already applied
+ap_invoice_dev: 20261115130000_force_rls_app_role.sql already applied
+ap_invoice_dev: 20261115130001_fix_auth_uid_empty_claims.sql already applied
+NOTICE:  relation "schema_migrations" already exists, skipping
+ap_invoice_test: 20261114130000_auth_stub.sql already applied
+ap_invoice_test: 20261114120000_v1_core_schema.sql already applied
+ap_invoice_test: 20261114130001_tenant_settings.sql already applied
+ap_invoice_test: 20261114130002_fix_memberships_rls.sql already applied
+ap_invoice_test: 20261114130003_explanation_source.sql already applied
+ap_invoice_test: 20261115130000_force_rls_app_role.sql already applied
+ap_invoice_test: 20261115130001_fix_auth_uid_empty_claims.sql already applied
+Migrations up to date.
+make[1]: Entering directory '/home/hatch/workspace/ap-invoice-exception-agent'
+cd apps/api && PYTHONPATH=src uv run python ../../scripts/seed.py
+Seeded: 21 vendors, 60 POs, 80 GRNs, 15 contracts, 22 invoices {'posted': 1, 'matched': 11, 'rejected': 1, 'exception': 9}, 14 exceptions.
+Invoice ids: 22 scenarios seeded.
+make[1]: Leaving directory '/home/hatch/workspace/ap-invoice-exception-agent'
+clean-1.pdf: E2E-1001 RB-100 x10 @ 1000.0000
+clean-2.pdf: E2E-1002 RB-100 x10 @ 1000.0000
+clean-3.pdf: E2E-1003 RB-100 x10 @ 1000.0000
+clean-4.pdf: E2E-1004 RB-100 x10 @ 1000.0000
+clean-5.pdf: E2E-1005 RB-100 x10 @ 1000.0000
+clean-6.pdf: E2E-1006 RB-100 x10 @ 1000.0000
+clean-7.pdf: E2E-1007 RB-100 x10 @ 1000.0000
+clean-8.pdf: E2E-1008 RB-100 x10 @ 1000.0000
+clean-9.pdf: E2E-1009 RB-100 x10 @ 1000.0000
+clean-10.pdf: E2E-1010 RB-100 x10 @ 1000.0000
+clean-11.pdf: E2E-1011 RB-100 x10 @ 1000.0000
+clean-12.pdf: E2E-1012 RB-100 x10 @ 1000.0000
+clean-13.pdf: E2E-1013 RB-100 x10 @ 1000.0000
+not-an-invoice.exe written
+
+Running 39 tests using 1 worker
+
+[WebServer] /home/hatch/workspace/ap-invoice-exception-agent/apps/api/.venv/lib/python3.12/site-packages/jwt/api_jwt.py:149: InsecureKeyLengthWarning: The HMAC key is 25 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+[WebServer]   return self._jws.encode(
+  ✓   1 [setup] › e2e/auth.setup.ts:21:1 › authenticate roles (2.4s)
+[WebServer] /home/hatch/workspace/ap-invoice-exception-agent/apps/api/.venv/lib/python3.12/site-packages/jwt/api_jwt.py:370: InsecureKeyLengthWarning: The HMAC key is 25 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+[WebServer]   decoded = self.decode_complete(
+  ✓   2 [chromium] › e2e/a11y.spec.ts:15:1 › dashboard has no accessibility violations (16.9s)
+  ✓   3 [chromium] › e2e/a11y.spec.ts:24:1 › invoices page has no accessibility violations (33.5s)
+  ✓   4 [chromium] › e2e/a11y.spec.ts:34:1 › exceptions page has no accessibility violations (53.0s)
+  ✓   5 [chromium] › e2e/a11y.spec.ts:44:1 › login page has no accessibility violations (18.1s)
+  ✘   6 [chromium] › e2e/a11y.spec.ts:55:1 › exception detail page has no accessibility violations (39.7s)
+  ✓   7 [chromium] › e2e/a11y.spec.ts:70:1 › approvals page has no accessibility violations (35.9s)
+  ✓   8 [chromium] › e2e/a11y.spec.ts:84:1 › dashboard has no accessibility violations in dark mode (25.9s)
+  ✓   9 [chromium] › e2e/a11y.spec.ts:96:1 › invoices page has no accessibility violations in dark mode (36.6s)
+  ✓  10 [chromium] › e2e/a11y.spec.ts:108:1 › login page has no accessibility violations in dark mode (11.5s)
+  ✘  11 [chromium] › e2e/audit.spec.ts:9:1 › audit log lists events and the hash chain verifies intact (1.3m)
+  ✓  12 [chromium] › e2e/duplicate.spec.ts:5:1 › uploading the same file twice is a duplicate (1.1m)
+  ✓  13 [chromium] › e2e/errors.spec.ts:10:1 › unsupported file type is refused before upload (32.3s)
+  ✓  14 [chromium] › e2e/errors.spec.ts:28:1 › upload with no file chosen shows a hint (31.8s)
+[WebServer] /home/hatch/workspace/ap-invoice-exception-agent/apps/api/.venv/lib/python3.12/site-packages/jwt/api_jwt.py:370: InsecureKeyLengthWarning: The HMAC key is 25 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+[WebServer]   decoded = self.decode_complete(
+  ✓  15 [chromium] › e2e/errors.spec.ts:39:1 › viewer cannot decide an exception (UI explains the role block) (1.4m)
+  ✓  16 [chromium] › e2e/errors.spec.ts:60:1 › approver who uploaded the invoice sees the segregation explanation (29.7s)
+  ✓  17 [chromium] › e2e/errors.spec.ts:76:1 › approver who last edited the invoice sees the segregation explanation (49.0s)
+  ✓  18 [chromium] › e2e/errors.spec.ts:100:1 › viewer can read but the approvals queue shows no decision controls (19.8s)
+  ✓  19 [chromium] › e2e/exception-approve.spec.ts:9:1 › upload -> exception -> evidence -> approve -> ERP post (1.0m)
+[WebServer] /home/hatch/workspace/ap-invoice-exception-agent/apps/api/.venv/lib/python3.12/site-packages/jwt/api_jwt.py:149: InsecureKeyLengthWarning: The HMAC key is 25 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+[WebServer]   return self._jws.encode(
+  ✓  20 [chromium] › e2e/login.spec.ts:4:1 › clerk can sign in and reaches the dashboard (10.4s)
+  ✓  21 [chromium] › e2e/login.spec.ts:9:1 › wrong password shows an error and stays on login (6.2s)
+  ✓  22 [chromium] › e2e/login.spec.ts:19:1 › approver and viewer can sign in (22.2s)
+  ✓  23 [chromium] › e2e/login.spec.ts:25:1 › signed-out user is redirected to login (9.2s)
+  ✓  24 [chromium] › e2e/login.spec.ts:30:1 › sign out returns to the login page (10.1s)
+  ✓  25 [chromium] › e2e/reject.spec.ts:9:1 › approver can reject an exception with a reason (57.5s)
+  ✓  26 [chromium] › e2e/reject.spec.ts:33:1 › decision without a reason is refused (48.6s)
+  ✓  27 [chromium] › e2e/screen-reader.spec.ts:131:1 › dashboard accessibility tree is screen-reader readable (9.4s)
+  ✓  28 [chromium] › e2e/screen-reader.spec.ts:140:1 › invoices page accessibility tree is screen-reader readable (17.0s)
+  ✓  29 [chromium] › e2e/screen-reader.spec.ts:150:1 › exceptions page accessibility tree is screen-reader readable (19.9s)
+  ✓  30 [chromium] › e2e/screen-reader.spec.ts:160:1 › login page accessibility tree is screen-reader readable (4.8s)
+  ✓  31 [chromium] › e2e/screen-reader.spec.ts:171:1 › invoice detail accessibility tree is screen-reader readable (21.6s)
+  ✓  32 [chromium] › e2e/screen-reader.spec.ts:184:1 › exception detail accessibility tree is screen-reader readable (27.1s)
+  ✓  33 [chromium] › e2e/screen-reader.spec.ts:196:1 › dashboard Tab order announces every stop, nav first (10.4s)
+  ✓  34 [chromium] › e2e/screen-reader.spec.ts:219:1 › login Tab order is email, password, show password, sign in (5.1s)
+  ✓  35 [chromium] › e2e/upload-clear.spec.ts:4:1 › upload a clean invoice -> matched, no findings (21.8s)
+  ✓  36 [chromium] › e2e/zoom-200.spec.ts:64:1 › 200% zoom (640px): dashboard, invoices and exceptions (26.0s)
+  ✓  37 [chromium] › e2e/zoom-200.spec.ts:81:1 › 200% zoom (640px): invoice detail (21.5s)
+  ✓  38 [chromium] › e2e/zoom-200.spec.ts:92:1 › 200% zoom (640px): login page (5.4s)
+  ✓  39 [chromium] › e2e/zoom-200.spec.ts:104:1 › reflow (320px): dashboard, invoices, exceptions and invoice detail (34.3s)
+
+
+  1) [chromium] › e2e/a11y.spec.ts:55:1 › exception detail page has no accessibility violations ────
+
+    Error: expect(page).toHaveURL(expected) failed
+
+    Expected pattern: /\/exceptions\/[0-9a-f-]{36}/
+    Received string:  "http://localhost:3000/exceptions"
+    Timeout: 10000ms
+
+    Call log:
+      - Expect "toHaveURL" with timeout 10000ms
+        18 × locator resolved to <html lang="en">…</html>
+           - unexpected value "http://localhost:3000/exceptions"
+
+
+      59 |     // The seeded dev DB always has open exceptions; open the first.
+      60 |     await page.locator('table tbody tr').first().locator('a').first().click();
+    > 61 |     await expect(page).toHaveURL(/\/exceptions\/[0-9a-f-]{36}/);
+         |                        ^
+      62 |     // The explanation heading only renders once the detail loads.
+      63 |     await expect(page.getByText(/Rule-based explanation|AI-generated explanation/)).toBeVisible();
+      64 |     await expectNoViolations(page);
+        at /home/hatch/workspace/ap-invoice-exception-agent/apps/web/e2e/a11y.spec.ts:61:24
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/a11y-exception-detail-page-has-no-accessibility-violations-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/a11y-exception-detail-page-has-no-accessibility-violations-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/a11y-exception-detail-page-has-no-accessibility-violations-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/a11y-exception-detail-page-has-no-accessibility-violations-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › e2e/audit.spec.ts:9:1 › audit log lists events and the hash chain verifies intact 
+
+    Error: expect(page).toHaveURL(expected) failed
+
+    Expected pattern: /\/invoices\/[0-9a-f-]+/
+    Received string:  "http://localhost:3000/invoices"
+    Timeout: 30000ms
+
+    Call log:
+      - Expect "toHaveURL" with timeout 30000ms
+        44 × locator resolved to <html lang="en">…</html>
+           - unexpected value "http://localhost:3000/invoices"
+
+
+       at helpers.ts:59
+
+      57 |   // upload still surfaces inline (uploadError) and never navigates, so
+      58 |   // the longer window does not mask an app failure.
+    > 59 |   await expect(page).toHaveURL(/\/invoices\/[0-9a-f-]+/, { timeout: 30000 });
+         |                      ^
+      60 |   return page.url().split('/invoices/')[1];
+      61 | }
+      62 |
+        at uploadInvoice (/home/hatch/workspace/ap-invoice-exception-agent/apps/web/e2e/helpers.ts:59:22)
+        at /home/hatch/workspace/ap-invoice-exception-agent/apps/web/e2e/audit.spec.ts:14:5
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/audit-audit-log-lists-even-e1be9--hash-chain-verifies-intact-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/audit-audit-log-lists-even-e1be9--hash-chain-verifies-intact-chromium/test-failed-2.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/audit-audit-log-lists-even-e1be9--hash-chain-verifies-intact-chromium/error-context.md
+
+    attachment #4: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/audit-audit-log-lists-even-e1be9--hash-chain-verifies-intact-chromium/trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results/audit-audit-log-lists-even-e1be9--hash-chain-verifies-intact-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    [chromium] › e2e/a11y.spec.ts:55:1 › exception detail page has no accessibility violations ─────
+    [chromium] › e2e/audit.spec.ts:9:1 › audit log lists events and the hash chain verifies intact ─
+  37 passed (20.2m)
+make: *** [Makefile:61: e2e] Error 1

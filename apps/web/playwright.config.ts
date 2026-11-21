@@ -34,6 +34,22 @@ export default defineConfig({
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
       dependencies: ['setup'],
+      // login.spec.ts logs in through the UI itself and runs under
+      // chromium-nosetup instead; keeping it out of this project
+      // avoids running it twice.
+      testIgnore: /login\.spec\.ts/,
+    },
+    {
+      // login.spec.ts needs no saved session: it signs in through
+      // the UI. Running it WITHOUT the setup project keeps the 3
+      // setup logins out of its 60s window. The API rate-limits
+      // logins at 5 per 60s per IP (failed attempts included), so
+      // setup (3) + this spec's own 5 UI logins tripped the limit
+      // in CI run 3; the spec's own 5 fit exactly. The retry in
+      // e2e/helpers.ts login() stays as a safety net for variance.
+      name: 'chromium-nosetup',
+      testMatch: /login\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
     },
   ],
 });

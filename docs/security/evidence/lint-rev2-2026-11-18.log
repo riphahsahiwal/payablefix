@@ -1,0 +1,8 @@
+cd apps/api && uv run ruff check src tests && uv run mypy src
+All checks passed!
+Success: no issues found in 42 source files
+cd apps/web && pnpm lint
+
+> ap-invoice-web@0.1.0 lint /home/hatch/workspace/ap-invoice-exception-agent/apps/web
+> eslint .
+

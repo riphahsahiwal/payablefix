@@ -52,6 +52,9 @@ describe("Exception detail page", () => {
 
     renderPage(<ExceptionDetailPage />);
 
+    // 5s, not the 1s default: the invoice fetch resolves after the
+    // exception fetch, and under a full parallel run both hops can
+    // take longer than 1s — the assertions below are unchanged.
     await waitFor(() => {
       expect(screen.getByText(/AI explanations are unavailable/i)).toBeDefined();
       // The heading names the provenance: the template draft is a
@@ -64,7 +67,7 @@ describe("Exception detail page", () => {
       // Variance direction in words, and the created date with a timezone.
       expect(screen.getByText(/Invoice price is PKR 150,000.00 above the agreed contract price/)).toBeDefined();
       expect(screen.getByText(/Nov 14, 2026, \d{1,2}:\d{2} [AP]M/)).toBeDefined();
-    });
+    }, { timeout: 5000 });
     // Contract evidence lives on the Contract tab, not the default PO tab.
     fireEvent.click(screen.getByRole("tab", { name: "Contract" }));
     expect(screen.getAllByText("Contract Price").length).toBe(1);
@@ -194,5 +197,47 @@ describe("Exception detail page", () => {
       expect(screen.getByText(/Your role \(AP Clerk\) cannot decide/)).toBeDefined();
     });
     expect(screen.queryByRole("button", { name: /Review decision/i })).toBeNull();
+  });
+
+  it("shows the invoice total from the exception payload, not the invoice fetch (B1)", async () => {
+    // B1: the "Invoice total" line flashed "Invoice total —" while the
+    // invoice query resolved, because it read invoice.total. The
+    // exception payload already carries invoice_total (the API joins
+    // it in), so the total must render as soon as the exception loads
+    // — even when the invoice fetch returns no total at all.
+    const fetchMock = installFetchMock();
+    fetchMock.routes.push({
+      match: (url) => url.includes("/exceptions/exc-1") && !url.includes("/decision"),
+      response: { ...EXCEPTION, invoice_currency: "PKR", invoice_total: "1100000.0000" },
+    });
+    // Deliberately no route for /invoices/inv-1: the mock answers with
+    // an empty page, so the invoice carries no total.
+
+    renderPage(<ExceptionDetailPage />, { user: APPROVER_USER });
+
+    // The 5000ms timeout matches the sibling test: under parallel load
+    // the exception fetch can take longer than the 1000ms default.
+    await waitFor(
+      () => {
+        expect(screen.getByText(/Invoice total PKR 1,100,000.00/)).toBeDefined();
+      },
+      { timeout: 5000 },
+    );
+    expect(screen.queryByText(/Invoice total —/)).toBeNull();
+
+    // The same total reaches the decision confirmation, which reads
+    // the same value.
+    fireEvent.change(screen.getByLabelText(/Reason \(required\)/i), {
+      target: { value: "Vendor agreed a credit note." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Review decision/i }));
+    await waitFor(
+      () => {
+        expect(screen.getByRole("heading", { name: /Confirm approval/i })).toBeDefined();
+        expect(screen.getByText("PKR 1,100,000.00")).toBeDefined();
+      },
+      { timeout: 5000 },
+    );
+    expect(fetchMock.calls.filter((c) => c.url.includes("/invoices/inv-1")).length).toBeGreaterThan(0);
   });
 });

@@ -55,6 +55,10 @@ describe("Invoices list page", () => {
     });
   });
 
+  // 15s, not the 5s default: building an 11 MB File in jsdom under a
+  // full parallel run can take most of the default budget before the
+  // assertions even run. The assertions are unchanged; the file must
+  // stay above the 10 MB limit to trigger the error.
   it("rejects an oversize file before uploading", async () => {
     const fetchMock = installFetchMock();
     fetchMock.routes.push({
@@ -81,7 +85,7 @@ describe("Invoices list page", () => {
       expect.stringContaining("/invoices"),
       expect.objectContaining({ method: "POST" }),
     );
-  });
+  }, 15000);
 
   it("shows the vendor name from the vendors list when the list row has only vendor_id", async () => {
     const fetchMock = installFetchMock();
