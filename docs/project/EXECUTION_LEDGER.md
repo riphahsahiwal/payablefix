@@ -1134,3 +1134,35 @@ viewed only, nothing submitted, counts unchanged. **DB SELECT-only:**
 schema change. Production now runs `804e36f`.** Hold still ACTIVE.
 No further release authorized without a separate founder approval.
 Outcome recorded in `RELEASE_APPROVAL_PACKAGE_RC2_RECOVERY.md` §12.
+
+## 2026-11-21 — RC-3 PREPARATION COMPLETE, awaiting founder approval (candidate `90ea8ac`)
+**Outcome: READY FOR FOUNDER REVIEW — no merge, no deploy, no publish.**
+Founder authorization 2026-11-21 20:45 PKT (RC-2 accepted; RC-3 preparation).
+Candidate `release/rc-3` @ `90ea8ac` (tree `78316c03…`), from production main
+`804e36f`: PR #5 `ea0015b` (F2 headers + Secure cookie) + PR #12 `33cb7c6`
+(B1 total) + PR #13 `8b9af84` (coverage + pip-audit + E2E smoke CI), draft
+PR #18. One merge conflict (`e2e/global.setup.ts`) resolved with both
+local-only steps inside the `CI_E2E !== '1'` guard. **Two genuine defects
+found + fixed on the candidate:** (1) F2 CSP without `'unsafe-eval'` broke
+`next dev` hydration — CI e2e-smoke failed (run 44921514500), local E2E
+6/39; fixed with a dev-only `'unsafe-eval'` exception (`c8f0544`),
+production policy unchanged; (2) E2E login helper's rate-limit retry never
+fired (ambiguous `alert` locator, strict-mode violation swallowed) —
+fixed with a filtered locator (`90ea8ac`), retry proven to fire (test took
+1.5m). Also a test-mock fix (`9002340`: `cookieSecureSuffix` missing from
+the `lib/api` mock). **Verification:** API 315/2/0; web 129/129; E2E 38/39
+full run 2 + login 5/5 + retry-proof 5/5 (effectively 39/39 — **closes
+gate M-4**); ruff, mypy, ESLint, tsc, production build, secret scan clean;
+**CI on exact head `90ea8ac` ALL 5 jobs success** (run 44930425865,
+incl. E2E smoke 9/9). `apps/api` tree identical to production
+(`df6ae44d…`) — no backend redeploy needed; Netlify publish REQUIRED
+(15 credits, 208/300 → 193, verified 20:53 PKT, lock holds).
+**Docker note:** `docker-smoke` does not trigger on web-only changes
+(path filter); image identical to the one proven at `804e36f`.
+**Environment incident #10:** VM replacement ~21:32 PKT (binaries + user
++ /tmp wiped); recovered with two new gotchas (`postgres` uid 999 from
+apt → recreate uid 103; `/var/run/postgresql` re-chown) — environmental,
+not an application defect. Package:
+`RELEASE_APPROVAL_PACKAGE_RC3.md`. **OPEN:** founder's separate
+merge/deployment approval naming `90ea8ac`. Hold still in force;
+INV-2026-207 untouched.

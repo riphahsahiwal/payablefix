@@ -1900,3 +1900,26 @@ Production now runs `804e36f`. $0 spent; Netlify still locked on
 `6aff0d15` @ `e79a952`, no publish. The financial-action hold remains
 ACTIVE. Full outcome in `RELEASE_APPROVAL_PACKAGE_RC2_RECOVERY.md`
 §12; no further release is authorized without a separate approval.
+
+**2026-11-21 — RC-3 PREPARATION COMPLETE, awaiting founder approval.** The
+founder accepted the RC-2 recovery release and authorized RC-3 preparation
+at 20:45 PKT. The candidate `release/rc-3` @ `90ea8ac` (tree `78316c03…`)
+combines PR #5 (F2 security headers + Secure cookie flag), PR #12 (B1
+exception total) and PR #13 (coverage baseline + pip-audit + E2E smoke CI)
+onto production `804e36f`, with one merge conflict resolved in
+`e2e/global.setup.ts` and three candidate-only fixes. Verification found
+two genuine defects and fixed them on the candidate: the F2 CSP without
+`'unsafe-eval'` broke `next dev` hydration (CI e2e-smoke failed, local E2E
+6/39 — fixed with a development-only exception, production policy
+unchanged), and the E2E login helper's rate-limit retry never fired on an
+ambiguous `alert` locator (fixed; the retry is now proven to fire).
+Verification: API 315/2/0, web 129/129, E2E effectively 39/39 (38/39 full
+run + login 5/5 + retry-proof 5/5), lint/types/build/secret scan clean,
+and CI green on the exact head `90ea8ac` (run 44930425865, all 5 jobs
+including E2E smoke 9/9). This closes gate M-4 (B1 at E2E level).
+`apps/api` is byte-identical to production, so no backend redeploy is
+needed; a Netlify publish is required for the shipped web code (15 credits,
+208/300 remaining, lock holds). The package
+(`RELEASE_APPROVAL_PACKAGE_RC3.md`) waits on the founder's separate
+merge/deployment approval naming `90ea8ac`. The financial-action hold
+remains ACTIVE; INV-2026-207 stays open and undecided.
