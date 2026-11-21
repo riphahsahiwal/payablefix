@@ -10,9 +10,9 @@
 | pnpm | 9.x | `corepack enable` |
 | Python | 3.12 | via `pyenv`/`uv` |
 | uv (or pip-tools) | latest | lockfile management |
-| Docker Desktop / Engine | latest stable | Supabase local + API container |
-| Supabase CLI | latest stable | local stack + migrations |
-| Ollama (optional) | latest stable | local fallback LLM |
+| Docker Desktop / Engine | latest stable | Not required for local dev (the API runs directly with `uv`; the container image is built with `buildah` for Render). The daemon runs on this VM but cannot start containers — the sandbox blocks the `setns(2)` syscall runc needs (see §1a). |
+| Supabase CLI | latest stable | Optional. Not used for the local database (see §1a); migrations are applied with `scripts/db-migrate.sh`. |
+| Ollama (optional) | — | **Not used.** No LLM is wired into the product (see ARCHITECTURE.md §7); there is nothing to pull and no local model to run. Do not install Ollama for this project. |
 | Make | any | task runner |
 No Xcode, Android Studio, JDK or Flutter needed (web only).
 
@@ -23,25 +23,30 @@ verification log. Summary: Git 2.43.0, **Node.js v24.22.1** (newer than the
 22 LTS baseline; the 22 baseline was not downgraded to — Node 24 runs the
 scaffold cleanly), **pnpm 9.15.9** (installed standalone; this Node build
 ships no `corepack` binary, so Corepack is not used), Python 3.12.3,
-uv 0.13.0, Supabase CLI 3.1.0, Make 4.3, Docker CLI 29.1.3 with the
-**daemon BLOCKED** (see below), Ollama not installed (optional).
+uv 0.13.0, Supabase CLI 3.1.0, Make 4.3, Docker CLI 29.1.3 (the daemon
+runs but cannot start containers — see below), Ollama not installed
+(not used; see §1).
 
 Pinned application dependencies: FastAPI 0.162.7, Uvicorn 0.54.0,
-Pydantic 2.x (see `apps/api/uv.lock`); Next.js 15.5.x, React 19.1.x,
+Pydantic 2.14.3 (see `apps/api/uv.lock`); Next.js 15.5.29, React 19.3.1,
 TypeScript 5.9.3 (see `apps/web/pnpm-lock.yaml`).
 
-**Docker daemon BLOCKED on this machine:** Docker Engine 29.1.3 installs,
-but `dockerd` cannot start — it fails creating the bridge/NAT iptables
-chain with "Permission denied (you must be root)" because this VM has no
-`NET_ADMIN` capability. Until Docker runs (developer laptop or CI),
-`supabase start`, local-DB migrations, integration tests against local
-Postgres, and the local Supabase MCP endpoint are all BLOCKED. The v1
-migration was syntax-validated with `pglast` instead (69 statements) and
-is NOT yet applied to any database.
+**Docker on this machine (corrected 2026-11-15 — the paragraph below
+it in older versions of this file was wrong):** the Docker daemon
+DOES run, but containers cannot start — the sandbox blocks the
+`setns(2)` syscall runc needs (`nsenter -m` fails EPERM even as
+root). That is the blocker, not `NET_ADMIN` and not the daemon
+itself. Local development does not need Docker at all: the database
+is a local PostgreSQL 16 cluster installed via apt
+(`scripts/db-start.sh`), and the v1 migration and all later
+migrations are applied to it — the "not yet applied" note in older
+versions of this file is years out of date in project terms (7
+migrations, applied). Build container images with
+`buildah --isolation=chroot --storage-driver vfs` if you need one.
 
 ## 2. Clone & install
 ```bash
-git clone <repo-url> ap-invoice-agent && cd ap-invoice-agent
+git clone https://github.com/riphahsahiwal/payablefix.git ap-invoice-agent && cd ap-invoice-agent
 cp .env.example .env
 make setup        # uv sync + pnpm install
 ```
@@ -49,32 +54,52 @@ make setup        # uv sync + pnpm install
 ## 3. Environment variables (names only)
 | Name | Description |
 |---|---|
-| `APP_ENV` | `dev` / `staging` / `prod` |
+| `APP_ENV` | `dev` / `staging` / `prod` / `pilot` (hosted demo) |
+| `AUTH_PROVIDER` | `stub` (local dev/test password login) / `supabase` (hosted). Hosted envs refuse to start on `stub`. |
 | `SUPABASE_URL` | Supabase project URL |
-| `SUPABASE_ANON_KEY` | Public anon key (browser-safe) |
-| `SUPABASE_SERVICE_ROLE_KEY` | **Server only**, bypasses RLS |
-| `DATABASE_URL` | Postgres connection string |
-| `STORAGE_BUCKET` | Originals bucket name |
-| `LLM_PROVIDER` | `gemini_free` / `ollama` / `none` |
-| `LLM_API_KEY` | Hosted provider key (synthetic-data use only) |
-| `LLM_MODEL` | Hosted model id |
-| `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | Local fallback |
-| `LLM_DAILY_CALL_CAP` | Per-tenant call limit |
-| `OCR_ENGINE` | `text_layer` / `paddleocr` |
-| `ERP_ADAPTER` | `mock` (v2: `erpnext`) |
-| `LANGFUSE_*` | Optional tracing keys |
-| `NEXT_PUBLIC_API_BASE_URL` | API base for browser |
+| `SUPABASE_JWT_SECRET` | Legacy HS256 project secret. Current ES256 projects need none (keys come from the JWKS). Leave empty unless the project signs HS256. |
+| `DATABASE_URL` | Postgres connection string for the restricted `ap_invoice_app` role |
+| `ADMIN_DATABASE_URL` | Superuser connection — seed and migration scripts only, never the API |
+| `STORAGE_BUCKET` | Originals bucket name (`invoice-originals`) |
+| `STORAGE_BACKEND` | `disk` (local files under `storage_dir`) / `supabase` (private bucket) |
+| `LLM_PROVIDER` | `none` (default, only working mode — template explanations) |
+| `LLM_DAILY_CALL_CAP` | Per-tenant call limit (no LLM calls are made; the cap is inert) |
+| `OCR_ENGINE` | `rapidocr` (local default) / `tesseract` / `paddleocr` / `text_layer` (hosted) |
+| `ERP_ADAPTER` | `mock` (only value in use) |
+| `NEXT_PUBLIC_API_BASE_URL` | API base for the browser |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase project URL + publishable key for the browser (both set = Supabase auth mode) |
 Never commit `.env`. Rotate any key that was ever committed.
+
+**Keys the code does NOT read** (do not set them expecting an effect):
+`LLM_API_KEY`, `LLM_MODEL`, `OLLAMA_BASE_URL`, `OLLAMA_MODEL`,
+`LANGFUSE_*`, `SUPABASE_ANON_KEY` (server-side), `SUPABASE_SERVICE_ROLE_KEY`.
+The LLM ladder is not wired to any provider (the explainer uses
+templates with `LLM_PROVIDER=none`), and the API verifies Supabase
+Auth tokens itself rather than calling Supabase Auth. The older
+version of this table listed several of these as live configuration;
+they are not.
 
 ## 4. Backend & local services
 ```bash
-supabase start            # local Postgres/Auth/Storage (Docker)
+bash scripts/db-start.sh    # local Postgres 16 cluster (.pgdata/)
 make db-migrate           # apply supabase/migrations
 make seed                 # synthetic data
 make dev                  # api :8000, web :3000
-# optional local LLM
-ollama pull <small-model> # pick a small quantised model; confirm licence
+# no local LLM is wired in; there is nothing to pull for Ollama
 ```
+
+### 4a. Who connects as the superuser — and who must not
+
+The local PostgreSQL cluster has two roles, and the boundary between them is the point of the whole setup:
+
+- **Superuser (`postgres`) — provisioning scripts only.** `scripts/db-start.sh` (creates the dev/test databases), `scripts/db-migrate.sh` (applies migrations, including objects in the `auth` schema), `make db-reset` (drops/recreates databases, re-creates the app role), and `make seed` (via `ADMIN_DATABASE_URL`) all connect as the superuser. They have to: creating databases, writing to `auth.users`, and truncating tables are things the app role cannot do. These scripts run on the **local cluster only** — never against the hosted project.
+- **App role (`ap_invoice_app`) — everything else.** The API server (`DATABASE_URL`) and the API test suite connect only as this restricted role (no superuser, no `BYPASSRLS`), so the RLS policies actually apply to the application's own queries. The server refuses to start on the superuser default when no `.env` exists and no `DATABASE_URL` is set (startup guard in `config.py`; see `docs/testing/TEST_ENVIRONMENT.md` and AGENTS.md for the `_ROOT` incident that motivated it).
+- **Before running any API test**, run `python3 scripts/check_test_env.py --db ap_invoice_test` (exit 0 = the project cluster owns port 5432 and the app role can connect). The integration-test conftest runs this check at session start and fails the whole run before any test executes if the environment is wrong. In a worktree, symlink the main checkout's `.env` first (`ln -sfn ~/workspace/ap-invoice-exception-agent/.env .env`) — the conftest falls back to a test-only constant password when `.env` is absent, and the app role is cluster-level, so a run without `.env` silently re-points the role's password and breaks the dev API in every other checkout.
+- **Known gap (2026-11-22): the local superuser password is a literal inside the tracked scripts** (`scripts/db-start.sh`, `scripts/db-migrate.sh` — same value in both). It is local-dev-only and the cluster is not reachable outside this machine, but a credential in the repo is a credential in the repo: the CI secret scan does not look for it (its patterns cover private keys and cloud/API key formats only). Moving it to `.env` is a founder decision; until then, do not copy these scripts' password into any other file, and never use it against the hosted project.
+
+### 4b. First-time cluster creation — GAP, read before a fresh setup
+
+`scripts/db-start.sh` starts an existing cluster at `.pgdata/`; if none exists it fails with "No `.pgdata` cluster found; run `scripts/db-init.sh` first." **That script does not exist** — it was never committed, and no document in the repo records the original `initdb` invocation. A new developer on a fresh machine therefore cannot complete setup from these docs alone: install PostgreSQL 16, create the cluster, set the superuser password, create the app role (`scripts/db-create-app-role.sql`, app password from `.env` `DATABASE_URL`), then run `make db-migrate && make seed`. The exact commands are **unverified** and must be validated on a scratch cluster before they are written here as procedure (founder decision owed — see `docs/project/27PCT_DOCS_LOG.md`). If the VM was replaced and the Postgres binaries are gone but `.pgdata` survived, follow the recovery in AGENTS.md (`apt-get install postgresql-16`, then prefer converging `.pgdata` ownership to the current `postgres` uid with `sudo chown -R postgres:postgres .pgdata` over recreating the user — other projects' clusters now pin uid 999, so recreating the user breaks them; `chown` `/var/run/postgresql`, `bash scripts/db-start.sh`) — that path is verified.
 
 ## 5. Running
 - **Browsers:** open http://localhost:3000. Test in Chrome + one other engine.
@@ -83,39 +108,41 @@ ollama pull <small-model> # pick a small quantised model; confirm licence
 - No simulators/signing/provisioning needed.
 
 ## 6. Hosting setup (demo)
-Vercel: connect repo, set `apps/web` as root, add env vars. API/worker container host: **TBD (ADR-005)**. Supabase: separate staging and prod projects; never reuse dev keys.
+Netlify: connect the repo, set `apps/web` as base directory (see `apps/web/netlify.toml`), add the three `NEXT_PUBLIC_*` variables in Site settings. API: Render service `payablefix` (Docker, Free, Oregon, auto-deploy off) — created manually in the dashboard, not from `render.yaml`; see [ARCHITECTURE.md](ARCHITECTURE.md) §13. Supabase: the pilot project `ap-invoice-pilot`; never reuse dev keys. There is no staging environment. The older version of this section said Vercel; the web runs on Netlify (founder decision 2026-11-16).
+
+**Live deployments (RC-3, 2026-11-22):** frontend Netlify deploy `6b01eda00da4112d6b93b5c8` (`main` @ `23d622d`, "Published main @23d622d"); backend Render deploy `dep-dc0jj5m1egvs7385fp1g` @ `804e36f` (the API code is unchanged since the RC-2 recovery release — `apps/api` is identical to production, so no backend redeploy was needed for RC-3). A Netlify production publish costs a flat 15 credits; the RC-3 publish posted as expected (192.8/300 credits remaining, verified 2026-11-22 00:42 PKT). **Do not deploy, merge, or publish without a separate founder approval naming the exact commit** — see `docs/operations/RELEASE_CHECKLIST.md`.
 
 ## 7. First-run checklist
 - [ ] `make setup` succeeds
-- [ ] `supabase start` healthy
+- [ ] `bash scripts/db-start.sh` reports the cluster up
 - [ ] `make db-migrate && make seed` complete
 - [ ] `make dev` serves web and API
-- [ ] Log in with seeded demo user
+- [ ] Log in with a seeded test user (see TESTING.md §6)
 - [ ] Upload a seeded sample invoice → reaches `matched` or `exception`
 - [ ] `make test-api` passes
-- [ ] Works with `LLM_PROVIDER=none`
+- [ ] Works with `LLM_PROVIDER=none` (the only mode)
 
 ## 8. Common errors & fixes
 | Symptom | Fix |
 |---|---|
-| `supabase start` fails | Ensure Docker running; free ports 54321-54324 |
+| `supabase start` fails | Not used for local dev. Start the local cluster with `bash scripts/db-start.sh`; if the VM was replaced, reinstall Postgres first (`apt-get install -y postgresql-16 postgresql-client-16 postgresql-16-pgvector`) — see AGENTS.md. |
 | Migration fails | `make db-reset` (dev only), then re-apply |
-| `401` from API | Token expired/cookie blocked; re-login; check `SUPABASE_URL` |
-| PaddleOCR install/size issues | Use `OCR_ENGINE=text_layer` for dev; run OCR in the Docker worker |
-| Ollama very slow | Use smaller model; limit to explanations; or `LLM_PROVIDER=none` |
+| `401` from API | Token expired or the cookie was cleared; re-login. Locally the API runs in stub mode (`AUTH_PROVIDER=stub`), so `SUPABASE_URL` is irrelevant to a local 401 — check the token, not the Supabase URL. |
+| PaddleOCR install/size issues | PaddleOCR's runtime (PaddlePaddle) is broken on this VM; use RapidOCR (`OCR_ENGINE=rapidocr`, the local default) or `text_layer`. Do not debug PaddlePaddle here — it was tried and abandoned (see AGENTS.md). |
+| OCR out of memory on Render | Expected: RapidOCR needs ~650 MB and Render Free has 512 MB. Hosted runs `text_layer` only (ADR-005). |
 | CORS errors | Check API allowed origins and `NEXT_PUBLIC_API_BASE_URL` |
 | RLS returns empty lists | Confirm membership row exists for the user/tenant |
 
 ## 9. Debugging & troubleshooting
-- **Logs:** API `docker compose logs -f api` or terminal; JSON logs, filter by `request_id`. Web: browser console + Next.js terminal. Set `LOG_LEVEL=DEBUG` in dev only.
-- **Debuggers:** VS Code Python debugger (`debugpy`) attached to the API container; browser DevTools + React DevTools for UI.
+- **Logs:** API terminal output (JSON logs, filter by `request_id`). Web: browser console + Next.js terminal. Set `LOG_LEVEL=DEBUG` in dev only. (There is no Docker Compose setup; `docker compose logs` does not apply.)
+- **Debuggers:** VS Code Python debugger (`debugpy`) attached to the API process; browser DevTools + React DevTools for UI.
 - **Network inspection:** browser Network tab; for API↔provider calls use `mitmproxy` or Proxyman/Charles in dev with synthetic data only.
-- **SQL:** `supabase db` / `psql $DATABASE_URL`; use `EXPLAIN ANALYZE` for slow queries; check RLS with `set role` tests.
-- **Build/dependency errors:** `rm -rf node_modules .next && pnpm install`; `uv sync --reinstall`; Docker `docker compose build --no-cache`.
-- **Crash reporting:** Sentry free tier is optional (scrub PII); otherwise rely on structured logs + Langfuse traces for agent runs.
-- **Performance:** Python `py-spy`/`cProfile` for extraction; Lighthouse for web; check LLM latency in `llm_calls`.
+- **SQL:** `psql $DATABASE_URL` (or the admin URL for seed/migration work); use `EXPLAIN ANALYZE` for slow queries; check RLS with `set role` tests.
+- **Build/dependency errors:** `rm -rf node_modules .next && pnpm install`; `uv sync --reinstall`.
+- **Crash reporting:** none configured. Structured logs + the monitoring workflow are the only observability; Langfuse/Sentry are not integrated.
+- **Performance:** Python `py-spy`/`cProfile` for extraction; Lighthouse for web; `llm_calls` is empty (no LLM calls are made).
 - **Reproducing production bugs:** copy the `request_id`, fetch related `audit_events` and `extraction_runs`, replay the stored document hash against the same `engine_version` and `rules_version` locally, add a regression test.
-- **Backups/restore drill:** `pg_dump` nightly; monthly restore to a scratch project and run `make test-api` against it.
+- **Backups/restore drill:** local drill only (`scripts/backup-drill.sh`, passed 2026-11-15 on dev data). There is **no hosted backup** — hosted backup/restore is deferred by founder decision. Do not run a hosted backup, export, or restore without explicit approval.
 
 ## 10. Coding-agent skills and MCP setup
 
@@ -174,7 +201,7 @@ test ("Let's make a react todo list" should auto-trigger `brainstorming`).
 | Server | Purpose | Setup |
 |---|---|---|
 | Context7 | Current framework/library documentation | [Official setup](https://context7.com/docs/installation); remote endpoint `https://mcp.context7.com/mcp` |
-| Supabase local MCP | Development schema/data assistance | Start local Supabase first; use the MCP endpoint printed by `supabase status` (commonly `http://localhost:54321/mcp`) |
+| Supabase local MCP | Development schema/data assistance | **Does not apply to this project.** There is no local Supabase stack (the local database is apt Postgres, which exposes no MCP endpoint), and `supabase start` needs a Docker daemon that cannot run containers here. Use `psql $DATABASE_URL`, `scripts/check_test_env.py`, and the migration files directly instead. Never point a Supabase MCP server at the hosted pilot project. |
 | Playwright MCP | Browser interaction and inspection | [Official guide](https://playwright.dev/docs/getting-started-mcp); command `npx @playwright/mcp@latest` |
 | GitHub MCP (optional) | Issues, pull requests and CI | [Official server](https://github.com/github/github-mcp-server); complete OAuth/least-privilege authorization in the selected client |
 | Figma MCP (optional) | Design context and design-system inspection | [Official guide](https://developers.figma.com/docs/figma-mcp-server/); remote endpoint `https://mcp.figma.com/mcp`, sign-in required |
@@ -194,7 +221,7 @@ Configure these using the coding agent's **native** MCP settings. The following 
 }
 ```
 
-The local Supabase URL must match the actual `supabase status` output. Use Supabase MCP only against local development or an explicitly read-only development project. Never connect it to production.
+The local Supabase URL must match the actual `supabase status` output. Use Supabase MCP only against local development or an explicitly read-only development project. Never connect it to production. **For this project the `supabase-local` entry below is inert** — there is no local Supabase stack (see §10.3 above); leave it out or leave it unconfigured rather than pointing it at the hosted pilot.
 
 ### 10.4 Product MCP is separate
 
@@ -205,7 +232,7 @@ The application's `ap-agent-mcp` server is implemented inside `apps/api/src/mcp_
 - [x] Skills appear in the Skills CLI list and their `SKILL.md` files are discoverable by the coding agent. — **Verified 2026-11-14:** 14/14 skills listed by `npx skills list`, 14 `SKILL.md` files under `.agents/skills/` (plus CLI-managed copies under `agent/skills/` and `.claude/skills/`).
 - [x] MCP configuration parses in the selected coding-agent client. — `.mcp.json` is a credential-free template (Context7, local Supabase, Playwright); no client here consumes it natively, so it is a template, not a live connection.
 - [ ] Context7 works if configured. — **Partial:** `GET https://mcp.context7.com/mcp` returns 405 (endpoint exists, GET not allowed); a POST MCP `initialize` timed out after 30s. Not verified end-to-end; needs a real MCP client.
-- [ ] Supabase MCP resolves to local/development only. — **Blocked:** needs `supabase start`, which needs a running Docker daemon (blocked on this machine).
+- [ ] Supabase MCP resolves to local/development only. — **Not applicable:** there is no local Supabase stack in this project (see §10.3 above); the local database is apt Postgres with no MCP endpoint. The check is whether anyone points a Supabase MCP server at the hosted pilot project — never do that.
 - [x] Playwright MCP can open a local/test page. — **Verified:** `npx -y @playwright/mcp@latest --help` runs and an MCP `initialize` handshake over stdio returns `serverInfo: Playwright 1.66.0-alpha-2026-11-09`.
 - [ ] GitHub/Figma sign-ins are marked pending until user authorization succeeds. — **Pending user action** (both optional; no OAuth attempted).
 - [x] No secret appears in a tracked config or Git diff. — **Verified 2026-11-14:** secret scan found only the words `service_role`/`anon` in third-party skill docs and config comments; `.env.example` holds placeholders only.
