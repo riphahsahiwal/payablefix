@@ -10,6 +10,11 @@ const apiMocks = vi.hoisted(() => ({
   getToken: vi.fn(),
   setToken: vi.fn(),
   clearToken: vi.fn(),
+  // lib/supabase.ts imports this from ./api (PR #5, F2 Secure cookie
+  // flag); the mock must provide it or the module import throws and
+  // the sign-out fallback path misbehaves. "" matches the real
+  // function under jsdom (http: protocol).
+  cookieSecureSuffix: vi.fn(() => ""),
 }));
 vi.mock("../lib/api", () => apiMocks);
 
