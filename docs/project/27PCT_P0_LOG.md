@@ -227,10 +227,12 @@ of the pre-verification uncommitted tree:
 
 ## Commits
 
-- `049dbe0` (branch `work/27pct-p0-security`, base `23d622d`):
+- `4ce3309` (branch `work/27pct-p0-security`, base `23d622d`):
   "security(P0): fix reject-resurrection, posting-over-rejection,
   exp-less stub tokens, correction FK 500 [skip netlify]" — 9 files,
-  +1474/−10. Pushed to `origin` (branch only, no PR, no merge).
+  +1474/−10. (First committed as `049dbe0`, amended once to record
+  this SHA in the log.) Pushed to `origin` (branch only, no PR,
+  no merge).
 
 ## Limitations
 
