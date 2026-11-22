@@ -55,7 +55,8 @@ routine push. Do not merge or deploy automatically.
 - [ ] Check the Netlify credit balance (Billing → General). Each
       production publish costs a **flat 15 credits**.
 - [ ] Balance after this publish must stay above zero for the rest
-      of the period (current: 223.7/300, period ends Dec 14, 2026).
+      of the period (current: 192.8/300, verified 2026-11-22 00:42 PKT,
+      period ends Dec 14, 2026).
       If it would not, stop and tell the founder — do not publish.
 - [ ] Confirm this release is worth a publish. Docs-only changes do
       **not** get a publish: put `[skip netlify]` in the commit
@@ -84,11 +85,11 @@ Before publishing, write down the rollback target. If the release
 goes wrong, this is what gets redeployed — no searching during an
 incident.
 
-- [ ] **Web rollback target:** Netlify deploy `6afc2e548dc8d7f505a6e0b1`
-      (commit `658e8b7`, published 2026-11-17 15:37 PKT). Update this
+- [ ] **Web rollback target:** Netlify deploy `6b01eda00da4112d6b93b5c8`
+      (commit `23d622d`, published 2026-11-22 ~00:19 PKT). Update this
       line after every successful release.
-- [ ] **API rollback target:** Render deploy `dep-dbtscvh42hec73ascn9g`
-      (@ `5a32504`, live since 2026-11-17 03:14 UTC). Update this line
+- [ ] **API rollback target:** Render deploy `dep-dc0jj5m1egvs7385fp1g`
+      (@ `804e36f`, live since 2026-11-21 ~11:27 PKT). Update this line
       after every successful API release.
 - [ ] The rollback is a dashboard redeploy of that deploy — never a
       new commit, never an environment-variable change unless the bad
