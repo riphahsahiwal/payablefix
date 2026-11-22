@@ -209,6 +209,69 @@ def test_app_role_cannot_delete_even_own_rows():
         )
 
 
+def test_force_rls_enabled_on_all_tenant_tables():
+    """FORCE ROW LEVEL SECURITY is on for every tenant table.
+
+    Plain RLS already applies to the app role, but FORCE is the
+    guarantee that the policies apply even if a table is ever owned
+    by the role running the app (migration 20261115130000, 20 tables).
+    """
+    expected = {
+        "tenants",
+        "memberships",
+        "vendors",
+        "purchase_orders",
+        "po_lines",
+        "goods_receipts",
+        "grn_lines",
+        "contracts",
+        "contract_prices",
+        "invoices",
+        "invoice_lines",
+        "extraction_runs",
+        "match_results",
+        "exceptions",
+        "approvals",
+        "erp_postings",
+        "audit_events",
+        "llm_calls",
+        "jobs",
+        "tenant_settings",
+    }
+    with psycopg.connect(TEST_DSN, autocommit=True) as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT relname FROM pg_class"
+            " WHERE relnamespace = 'public'::regnamespace"
+            " AND relkind = 'r' AND relforcerowsecurity"
+        )
+        forced = {row[0] for row in cur.fetchall()}
+    missing = expected - forced
+    assert not missing, f"tables without FORCE RLS: {sorted(missing)}"
+    assert expected <= forced
+
+
+def test_app_role_cannot_create_table_in_public_schema():
+    """Restricted schema permissions: USAGE only, no CREATE.
+
+    The app role can read/write the tenant tables it is granted on,
+    but it cannot create new tables (or other objects) in the public
+    schema — schema changes stay a migration/owner action.
+    """
+    with _app_conn() as conn, conn.cursor() as cur, pytest.raises(
+        psycopg.errors.InsufficientPrivilege
+    ):
+        cur.execute("CREATE TABLE public.rogue_table (id int)")
+
+
+def test_app_role_cannot_create_role():
+    """The negative check to match the rolcreaterole=False attribute:
+    the restricted role cannot create another role even if it tries."""
+    with _app_conn() as conn, conn.cursor() as cur, pytest.raises(
+        psycopg.errors.InsufficientPrivilege
+    ):
+        cur.execute("CREATE ROLE rogue_role LOGIN PASSWORD 'x'")
+
+
 def test_mcp_service_user_cannot_log_in(client):
     """The MCP identity's password is unusable — login always fails.
 
