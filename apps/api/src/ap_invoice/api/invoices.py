@@ -129,15 +129,14 @@ def upload_invoice(
             pass
     content = _read_upload_capped(file.file)
     try:
-        with get_conn() as conn:
-            set_rls_context(conn, ctx.user.id)
-            result = invoice_service.process_upload(
-                conn,
-                ctx.tenant_id,
-                ctx.user.id,
-                file.filename or "invoice",
-                content,
-            )
+        # N-04: process_upload borrows its own connections per phase
+        # and holds none during extraction; the route holds none.
+        result = invoice_service.process_upload(
+            ctx.tenant_id,
+            ctx.user.id,
+            file.filename or "invoice",
+            content,
+        )
     except DuplicateFileError as exc:
         raise ApiError(
             "DUPLICATE_FILE",

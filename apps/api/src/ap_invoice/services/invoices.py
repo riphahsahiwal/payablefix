@@ -574,7 +574,6 @@ def _run_match_and_store(
 
 
 def process_upload(
-    conn: psycopg.Connection[Any],
     tenant_id: UUID,
     user_id: UUID,
     filename: str,
@@ -584,8 +583,15 @@ def process_upload(
 ) -> dict[str, Any]:
     """Validate, store, extract and match one uploaded invoice file.
 
-    All DB writes happen in the caller's transaction. The file is stored
-    immutably under its SHA-256 before the transaction commits. With
+    N-04: the upload holds a pooled DB connection ONLY for the two
+    fast DB phases — (1) duplicate check + insert the 'uploaded' row
+    and (2) record the extraction + match. Extraction itself (up to
+    120 s) runs with NO connection held, so a slow extraction can
+    neither exhaust the 5-connection pool nor hold the per-tenant
+    audit advisory lock across the wait (previously both: every
+    other audited write in the tenant queued behind an extracting
+    upload). Each phase commits on exit; the file is stored
+    immutably under its SHA-256 before phase 1 commits. With
     STORAGE_BACKEND=supabase the same bytes are also uploaded to the
     private bucket (tenant-scoped key) before the invoice row is
     inserted; a bucket failure aborts the whole upload via
@@ -607,9 +613,6 @@ def process_upload(
             "File contents do not match the declared file type.",
         )
     file_sha = hashlib.sha256(content).hexdigest()
-    existing = repo.find_invoice_by_sha(conn, tenant_id, file_sha)
-    if existing is not None:
-        raise DuplicateFileError(existing["id"])
 
     invoice_id = uuid4()
     storage_dir = Path(settings.storage_dir)
@@ -618,48 +621,56 @@ def process_upload(
     if not storage_path.exists():
         storage_path.write_bytes(content)
 
+    # Phase 1: duplicate check + bucket upload + insert the
+    # 'uploaded' row + audit. Commits on exit, releasing the
+    # connection (and the audit advisory lock) before extraction.
     stored_path = str(storage_path)
-    if settings.storage_backend == "supabase":
-        client = storage_client or SupabaseStorage.from_settings()
-        key = object_key(tenant_id, invoice_id, file_sha, ext)
-        try:
-            client.upload(key, content, media_type_for(ext))
-        except StorageError as exc:
-            raise StorageUploadError(tenant_id, user_id, invoice_id, file_sha, exc.message) from exc
-        stored_path = supabase_storage_path(tenant_id, invoice_id, file_sha, ext)
-
-    with conn.cursor() as cur:
-        cur.execute(
-            "INSERT INTO public.invoices"
-            " (id, tenant_id, invoice_number, status, file_sha256,"
-            "  storage_path, uploaded_by)"
-            " VALUES (%s, %s, %s, 'uploaded', %s, %s, %s)"
-            " ON CONFLICT (tenant_id, file_sha256) DO NOTHING RETURNING id",
-            (
-                invoice_id,
-                tenant_id,
-                "PENDING-EXTRACTION",
-                file_sha,
-                stored_path,
-                user_id,
-            ),
+    with get_conn() as conn:
+        set_rls_context(conn, user_id)
+        existing = repo.find_invoice_by_sha(conn, tenant_id, file_sha)
+        if existing is not None:
+            raise DuplicateFileError(existing["id"])
+        if settings.storage_backend == "supabase":
+            client = storage_client or SupabaseStorage.from_settings()
+            key = object_key(tenant_id, invoice_id, file_sha, ext)
+            try:
+                client.upload(key, content, media_type_for(ext))
+            except StorageError as exc:
+                raise StorageUploadError(tenant_id, user_id, invoice_id, file_sha, exc.message) from exc
+            stored_path = supabase_storage_path(tenant_id, invoice_id, file_sha, ext)
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO public.invoices"
+                " (id, tenant_id, invoice_number, status, file_sha256,"
+                "  storage_path, uploaded_by)"
+                " VALUES (%s, %s, %s, 'uploaded', %s, %s, %s)"
+                " ON CONFLICT (tenant_id, file_sha256) DO NOTHING RETURNING id",
+                (
+                    invoice_id,
+                    tenant_id,
+                    "PENDING-EXTRACTION",
+                    file_sha,
+                    stored_path,
+                    user_id,
+                ),
+            )
+            if cur.fetchone() is None:
+                # A concurrent upload of the same file won the race.
+                existing = repo.find_invoice_by_sha(conn, tenant_id, file_sha)
+                raise DuplicateFileError(existing["id"] if existing else invoice_id)
+        audit_log.write_audit(
+            conn,
+            tenant_id,
+            user_id,
+            "invoice_uploaded",
+            "invoice",
+            invoice_id,
+            {"file_sha256": file_sha, "filename": filename},
         )
-        if cur.fetchone() is None:
-            # A concurrent upload of the same file won the race.
-            existing = repo.find_invoice_by_sha(conn, tenant_id, file_sha)
-            raise DuplicateFileError(existing["id"] if existing else invoice_id)
-    audit_log.write_audit(
-        conn,
-        tenant_id,
-        user_id,
-        "invoice_uploaded",
-        "invoice",
-        invoice_id,
-        {"file_sha256": file_sha, "filename": filename},
-    )
 
     # Extraction (synchronous, MVP). Any failure → status 'failed',
     # clerk corrects fields manually (PATCH /invoices/{id}/fields).
+    # NO connection is held here (N-04).
     extraction: dict[str, Any] = {}
     extraction_error: str | None = None
     method = "text_layer"
@@ -671,6 +682,79 @@ def process_upload(
         extraction_error = str(exc)[:500]
     latency_ms = int((time.monotonic() - started) * 1000)
 
+    # Phase 2: record the extraction outcome + match, on its own
+    # connection. On an unexpected error the invoice is marked
+    # 'failed' (best effort) instead of being left 'uploaded'
+    # forever, and the error still propagates.
+    try:
+        with get_conn() as conn:
+            set_rls_context(conn, user_id)
+            return _record_extraction_and_match(
+                conn,
+                tenant_id,
+                user_id,
+                invoice_id,
+                file_sha,
+                extraction,
+                extraction_error,
+                method,
+                latency_ms,
+            )
+    except Exception:
+        _mark_upload_failed(tenant_id, user_id, invoice_id)
+        raise
+
+
+def _mark_upload_failed(tenant_id: UUID, user_id: UUID, invoice_id: UUID) -> None:
+    """Best-effort: mark an invoice 'failed' after a phase-2 error.
+
+    Phase 1 already committed the 'uploaded' row, so an unexpected
+    phase-2 failure must not leave it stuck there — the manual-entry
+    path ('failed') is the honest state. Never raises.
+    """
+    try:
+        with get_conn() as conn:
+            set_rls_context(conn, user_id)
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE public.invoices SET status = 'failed', updated_at = now()"
+                    " WHERE tenant_id = %s AND id = %s",
+                    (tenant_id, invoice_id),
+                )
+            audit_log.write_audit(
+                conn,
+                tenant_id,
+                user_id,
+                "extraction_failed",
+                "invoice",
+                invoice_id,
+                {"error": "upload processing failed"},
+            )
+    except Exception:  # noqa: BLE001 -- never mask the original error
+        # Silent by design: this is a last-resort cleanup and the
+        # original exception is what the caller reports.
+        pass
+
+
+def _record_extraction_and_match(
+    conn: psycopg.Connection[Any],
+    tenant_id: UUID,
+    user_id: UUID,
+    invoice_id: UUID,
+    file_sha: str,
+    extraction: dict[str, Any],
+    extraction_error: str | None,
+    method: str,
+    latency_ms: int,
+) -> dict[str, Any]:
+    """Phase 2 of an upload: store the extraction outcome + match.
+
+    Runs on the phase-2 connection (borrowed by ``process_upload``).
+    Unchanged behaviour from the old single-transaction upload: an
+    extraction failure (or a missing invoice number) records a
+    failed run and returns status 'failed'; otherwise the invoice
+    is updated, lines stored, and the match is run and stored.
+    """
     if extraction_error is not None or not extraction.get("invoice_number"):
         with conn.cursor() as cur:
             cur.execute(
