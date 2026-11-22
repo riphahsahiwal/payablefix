@@ -897,6 +897,18 @@ def patch_invoice_fields(
     invoice = repo.get_invoice_with_lines(conn, tenant_id, invoice_id, for_update=True)
     if invoice is None:
         return None
+    # OPEN-1, Option A (DECIDED 2026-11-22, ADR-0008): an approved
+    # invoice is TERMINAL for direct correction. The approval is a
+    # point-in-time decision on the figures as they stood; changing
+    # them underneath it would leave the approval rows standing for
+    # figures nobody approved. There is no role bypass here by
+    # design — this service takes no role, and the terminal check
+    # runs for every caller including admin. A genuinely wrong
+    # approved invoice needs the separate un-approve / re-approval
+    # workflow (not yet specified); it must explicitly invalidate
+    # the prior approval, preserve the audit history, and require
+    # fresh authorization. Rejected alternatives: correctable-with-
+    # re-approval (silent reopen of the approval) and silent reopen.
     if invoice.get("status") in ("posted", "rejected", "approved"):
         raise CorrectionError(
             "INVOICE_TERMINAL",
@@ -1077,6 +1089,11 @@ def rematch_invoice(
     invoice = repo.get_invoice_with_lines(conn, tenant_id, invoice_id, for_update=True)
     if invoice is None:
         return None
+    # OPEN-1, Option A (DECIDED 2026-11-22, ADR-0008): same terminal
+    # rule as patch_invoice_fields — an approved invoice cannot be
+    # rematched back into the queue. See the comment at the
+    # correction guard for the rationale and the rejected
+    # alternatives.
     if invoice.get("status") in ("approved", "rejected", "posted"):
         raise RematchError(
             "INVOICE_TERMINAL",

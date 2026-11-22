@@ -47,6 +47,41 @@ from .test_reliability import (
 )
 
 
+def _invoice_row(invoice_id: UUID) -> dict:
+    """Direct DB read-back of the invoice row (bypasses the API)."""
+    columns = ("status", "invoice_number", "subtotal", "tax_total", "total", "currency")
+    with psycopg.connect(TEST_DSN, autocommit=True) as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT status, invoice_number, subtotal, tax_total, total, currency"
+            " FROM public.invoices WHERE tenant_id = %s AND id = %s",
+            (DEMO_TENANT, invoice_id),
+        )
+        row = cur.fetchone()
+        assert row is not None, "invoice row must exist"
+        return dict(zip(columns, row))
+
+
+def _audit_count(invoice_id: UUID, event_type: str) -> int:
+    with psycopg.connect(TEST_DSN, autocommit=True) as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT count(*) AS n FROM public.audit_events"
+            " WHERE tenant_id = %s AND entity_id = %s AND event_type = %s",
+            (DEMO_TENANT, invoice_id, event_type),
+        )
+        return int(cur.fetchone()[0])
+
+
+def _approvals_for_invoice(invoice_id: UUID) -> int:
+    with psycopg.connect(TEST_DSN, autocommit=True) as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT count(*) AS n FROM public.approvals a"
+            " JOIN public.exceptions e ON e.id = a.exception_id"
+            " WHERE a.tenant_id = %s AND e.invoice_id = %s",
+            (DEMO_TENANT, invoice_id),
+        )
+        return int(cur.fetchone()[0])
+
+
 def _decide(client, token, exc_id, key, decision="approve", reason="P0 test."):
     return client.post(
         f"/api/v1/exceptions/{exc_id}/decision",
@@ -417,14 +452,80 @@ def test_replay_writes_no_second_approval_or_audit_event(client, tokens, monkeyp
     assert _audit_decision_count(exc_id) == 1
 
 
-def test_correcting_approved_invoice_clears_approved_status_and_blocks_posting(
+# ---------------------------------------------------------------------------
+# §3b — OPEN-1, Option A (DECIDED 2026-11-22, ADR-0008): approved invoices
+# are TERMINAL for direct correction. The P0 test below previously
+# asserted the opposite (correction drops an approved invoice back to
+# 'exception'); it was rewritten when the founder ruled Option A.
+# Correcting an approved invoice is refused with 409 INVOICE_TERMINAL,
+# the invoice keeps its approval, and a genuinely wrong approved
+# invoice needs the separate un-approve / re-approval workflow (not
+# yet specified — see ADR-0008). The rejected alternatives were
+# (b) correctable-with-re-approval and (c) silent reopen.
+# ---------------------------------------------------------------------------
+
+
+def test_correcting_approved_invoice_is_refused_409_and_state_unchanged(
     client, tokens, monkeypatch
 ):
-    """An approved invoice whose total is corrected afterwards is no
-    longer approved: the correction re-runs the match, the invoice
-    drops back to 'exception', and posting is refused until a human
-    approves the corrected figures."""
+    """Option A: PATCH on an approved invoice is refused with 409
+    INVOICE_TERMINAL — the approval is a point-in-time decision and
+    the figures it authorised must not change underneath it. The
+    invoice stays 'approved', its financial values are unchanged, no
+    successful-correction audit event is written, the approval rows
+    stay valid (the invoice still posts), and the blocked attempt
+    leaves no trace in the invoice row."""
     invoice_id = _approved_invoice(client, tokens, monkeypatch)
+    before = _invoice_row(invoice_id)
+    assert before["status"] == "approved"
+    assert _approvals_for_invoice(invoice_id) == 2
+    assert _audit_count(invoice_id, "invoice_fields_updated") == 0
+    patch = client.patch(
+        f"/api/v1/invoices/{invoice_id}/fields",
+        json={"total": "12000.00"},
+        headers=auth_headers(tokens["clerk@demo.test"]),
+    )
+    assert patch.status_code == 409, patch.text
+    assert patch.json()["error"]["code"] == "INVOICE_TERMINAL"
+    assert _invoice_status(client, tokens["approver@demo.test"], invoice_id) == "approved"
+    # Direct DB read-back: nothing about the invoice row moved.
+    after = _invoice_row(invoice_id)
+    assert after == before, f"blocked correction mutated the invoice row: {before} -> {after}"
+    assert _approvals_for_invoice(invoice_id) == 2
+    # No successful-correction audit event for the blocked attempt.
+    assert _audit_count(invoice_id, "invoice_fields_updated") == 0
+    # The approval is still valid: the invoice posts normally.
+    post = _post(client, tokens, invoice_id, key="p0-corr-post-a")
+    assert post.status_code == 200, post.text
+    assert _invoice_status(client, tokens["approver@demo.test"], invoice_id) == "posted"
+
+
+def test_rematch_approved_invoice_is_refused_409(client, tokens, monkeypatch):
+    """Option A, rematch path: re-matching an approved invoice is
+    refused with the same 409 INVOICE_TERMINAL — rematch must not
+    silently un-approve it either. (Pins the P1 rematch guard from
+    the adversarial file; test_p1_reliability pins it too.)"""
+    invoice_id = _approved_invoice(client, tokens, monkeypatch)
+    before = _invoice_row(invoice_id)
+    resp = client.post(
+        f"/api/v1/invoices/{invoice_id}/rematch",
+        headers=auth_headers(tokens["clerk@demo.test"]),
+    )
+    assert resp.status_code == 409, resp.text
+    assert resp.json()["error"]["code"] == "INVOICE_TERMINAL"
+    assert _invoice_row(invoice_id) == before
+    assert _invoice_status(client, tokens["approver@demo.test"], invoice_id) == "approved"
+
+
+def test_correcting_unapproved_invoice_still_succeeds_and_rematches(
+    client, tokens, monkeypatch
+):
+    """Regression guard for Option A: the terminal rule applies only
+    to approved/posted/rejected invoices. Correcting a not-yet-
+    approved (exception) invoice still succeeds and re-runs the
+    match, regenerating its open exceptions."""
+    invoice_id = _upload_exception_invoice(client, tokens, monkeypatch)
+    assert _invoice_status(client, tokens["approver@demo.test"], invoice_id) == "exception"
     patch = client.patch(
         f"/api/v1/invoices/{invoice_id}/fields",
         json={"total": "12000.00"},
@@ -432,9 +533,30 @@ def test_correcting_approved_invoice_clears_approved_status_and_blocks_posting(
     )
     assert patch.status_code == 200, patch.text
     assert _invoice_status(client, tokens["approver@demo.test"], invoice_id) == "exception"
-    post = _post(client, tokens, invoice_id, key="p0-corr-post")
-    assert post.status_code == 409, post.text
-    assert post.json()["error"]["code"] == "CONFLICT"
+    exc = _open_exceptions(client, tokens["approver@demo.test"], invoice_id)
+    # The re-match regenerates the open exceptions: the two original
+    # price findings survive, and the changed total adds a
+    # TOTAL_MISMATCH of its own — the point is the match re-ran, not
+    # the exact count.
+    assert {e["reason_code"] for e in exc} >= {"PRICE_ABOVE_CONTRACT", "PRICE_ABOVE_PO"}
+    assert _audit_count(invoice_id, "invoice_fields_updated") == 1
+
+
+def test_admin_correcting_approved_invoice_is_refused_409(client, tokens, monkeypatch):
+    """Option A, no admin bypass: an admin holds no correction power
+    over an approved invoice either — the terminal guard is a state
+    rule, not a role rule, and the service layer takes no role."""
+    invoice_id = _approved_invoice(client, tokens, monkeypatch)
+    before = _invoice_row(invoice_id)
+    patch = client.patch(
+        f"/api/v1/invoices/{invoice_id}/fields",
+        json={"total": "12000.00"},
+        headers=auth_headers(tokens["admin@demo.test"]),
+    )
+    assert patch.status_code == 409, patch.text
+    assert patch.json()["error"]["code"] == "INVOICE_TERMINAL"
+    assert _invoice_row(invoice_id) == before
+    assert _invoice_status(client, tokens["approver@demo.test"], invoice_id) == "approved"
 
 
 # ---------------------------------------------------------------------------

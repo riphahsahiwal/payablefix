@@ -204,6 +204,29 @@ current MVP · **(3)** dependent on the first customer's processes ·
   approve any loosening: raising a tolerance is a financial-policy
   change, not a tuning knob.
 
+### 21. Approved-invoice correction (OPEN-1 — DECIDED 2026-11-22)
+- **DECIDED — Option A: approved invoices are terminal for direct
+  correction.** `PATCH /api/v1/invoices/{id}/fields` and rematch on
+  an `approved` invoice are refused with 409 `INVOICE_TERMINAL`;
+  the invoice keeps its status, figures, and approval rows, and no
+  `invoice_fields_updated` event is written for the blocked attempt.
+  There is no admin bypass — the guard is a state rule in the
+  service layer, not a role rule. Posting an approved invoice is
+  unchanged (the normal flow, re-verified at post time). Full
+  record: `docs/adr/0008-approved-invoices-terminal.md`.
+- **Rejected alternatives:** (b) correctable-with-re-approval — the
+  approval is a point-in-time decision on the figures as they stood,
+  and a status flip plus a correction audit event is not an explicit
+  invalidation of the prior approval; (c) silent reopen — the prior
+  approval is never explicitly invalidated at all.
+- **Open follow-up (not decided here):** a genuinely wrong approved
+  invoice has no correction path today. A future un-approve /
+  re-approval workflow must explicitly invalidate the prior
+  approval, preserve the audit history, and require fresh
+  authorization (SoD + fail-closed guards). Posted-invoice
+  corrections are a separate accounting workflow requiring customer
+  requirements + founder policy.
+
 ## Founder decisions needed (consolidated)
 
 1. Credit-note workflow: (a) separate approval chain, (b) netting,
@@ -220,3 +243,7 @@ current MVP · **(3)** dependent on the first customer's processes ·
 7. Pilot approval limits per approver (seed 500,000 is demo data).
 8. Any currency ever approvable, and by whom? (Proposal: none in
    the first pilot — fail-closed stands.)
+9. ~~Approved-invoice correction (OPEN-1)~~ — **DECIDED 2026-11-22:
+   Option A, approved is terminal** (see §21 and ADR-0008).
+   Follow-up still open: the un-approve / re-approval workflow, and
+   posted-invoice corrections as a separate accounting workflow.
