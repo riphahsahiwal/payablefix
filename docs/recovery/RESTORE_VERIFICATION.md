@@ -14,7 +14,7 @@ pilot users' credentials and is never automated.
 
 | # | Criterion | How it is checked | Tool |
 |---|---|---|---|
-| 1 | Row counts match the backup manifest, table by table | Compare per-table counts in the restored DB against the counts recorded at backup time | `scripts/backup-drill.sh` §4 (source present) / `scripts/restore-drill.sh` (manifest SHA + table presence; counts against the source DB where it is available) |
+| 1 | Row counts match the backup manifest, table by table | Compare per-table counts in the restored DB against the manifest's `[tables]` section (`scripts/restore-drill.sh` step 3b, `--check-manifest`); `scripts/backup-drill.sh` §4 compares against the live source DB as well | `scripts/restore-drill.sh` / `scripts/backup-drill.sh` |
 | 2 | Every invoice with a recorded `storage_path` has its file present in the restored bucket and its SHA-256 equals the recorded `file_sha256` | Hash every restored file and compare | `scripts/restore-drill.sh` §5 (also checks the backup's `storage.sha256` list) |
 | 3 | The audit hash chain verifies end to end | `verify_chain` for every tenant | `scripts/restore-drill.sh` §6 / `scripts/verify-audit-chain.py` / `POST /api/v1/audit/verify` |
 | 4 | RLS holds: FORCE RLS on, app-role grants correct, policies present | `relforcerowsecurity` on every public table; policy count matches the source; cross-tenant tests pass against the restored DB | `scripts/restore-drill.sh` §4 (FORCE RLS + policy count); full cross-tenant suite for a hosted restore |
@@ -51,8 +51,41 @@ pilot users' credentials and is never automated.
 - 2026-11-15 (scheduled backup + restore, dev DB): **passed** —
   restore 5 s, restore+verify 8 s; 8 stored documents, 0 missing,
   0 hash mismatches; audit chain intact (113 events).
-- 2026-11-22 (`scripts/restore-drill.sh`, this branch): see
-  `docs/project/27PCT_P1_LOG.md` "Drill evidence" (filled in after
-  the verification slot).
+- 2026-11-22 (`scripts/restore-drill.sh`, P1 branch): **passed**
+  (3rd run; runs 1–2 failed on script bugs, fixed in-slot) — see
+  `docs/project/27PCT_P1_LOG.md` "Drill evidence".
+- 2026-11-22 (`scripts/backup-drill.sh`, 24% backup workstream,
+  **before** the script fixes): **failed, exit 1** — the storage
+  copy held 0 files (a symlinked storage dir was copied as a link)
+  and all 13 invoices with a recorded file were reported MISSING
+  (their `storage_path` values point at another worktree's storage
+  dir; the dev DB is shared across worktrees). Row counts matched
+  (21 tables); the audit-chain step was never reached. This failure
+  drove the 24% fixes: `cp -aL`, in-scope vs out-of-scope
+  classification, and a synthetic fixture invoice in the drill DB.
+- 2026-11-22 (24% backup workstream, **after** the fixes):
+  `backup-drill.sh` **passed, exit 0** (restore 7 s; 21 tables;
+  dump 124K; storage 312 files / 7.7M; documents checked 1 — the
+  fixture — 0 missing, 0 mismatches, 13 out of scope; audit chain
+  intact both tenants, 136 + 0 events);
+  `backup-scheduled.sh` **passed, exit 0** (dump 124K; manifest
+  with `[tables]` + `[migrations]`; kept 1 of 1);
+  `restore-drill.sh` on that backup **passed, exit 0** (restore
+  12 s; manifest SHA matched; schema matched the repo, 7 files;
+  manifest check: all 21 tables matched, migrations matched;
+  FORCE RLS + 21 policies; storage.sha256 matched; documents
+  checked 1, 0 missing, 0 mismatches, 13 out of scope; audit chain
+  intact both tenants, 136 + 0 events). Negative tests
+  (`restore-drill-neg-*.log`): corrupt dump, tampered manifest SHA,
+  tampered manifest counts, deleted storage file — each must fail
+  with a nonzero exit; outcomes in
+  `docs/recovery/RECOVERY_ACCEPTANCE_TESTS.md` §5.
+- **Limitation (honest, still true):** the 13 ambient invoices with
+  a recorded file are out of scope for a worktree backup — their
+  files live in another worktree's storage dir, so the drill
+  reports them, not verifies them. The only in-scope document the
+  drill verifies is the synthetic fixture. That is the honest
+  boundary of a local drill on a shared dev DB; in production every
+  path is under the one bucket and the check runs with `--strict`.
 
 None of the above is a hosted restore. The recovery gate stays OPEN.
