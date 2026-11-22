@@ -1199,13 +1199,19 @@ def rematch_invoice(
     return get_invoice_detail(conn, tenant_id, invoice_id)
 
 
-def export_invoices_csv(conn: psycopg.Connection[Any], tenant_id: UUID) -> str:
+def export_invoices_csv(
+    conn: psycopg.Connection[Any], tenant_id: UUID
+) -> tuple[str, int]:
     """CSV export of the tenant's invoices (PRD scope).
 
     Capped at ``CSV_EXPORT_MAX_ROWS`` rows (newest first): the whole
     response is built in memory, so an uncapped export on a large
     tenant could exhaust it. The cap is a safety bound, not a page —
     callers needing the full history should page the list endpoint.
+
+    Returns ``(csv_text, row_count)``: the count is the number of
+    data rows (excluding the header), for the ``invoices_exported``
+    audit event (C-06).
     """
     import csv
     import io
@@ -1247,4 +1253,4 @@ def export_invoices_csv(conn: psycopg.Connection[Any], tenant_id: UUID) -> str:
                 r["status"],
             ]
         )
-    return buf.getvalue()
+    return buf.getvalue(), len(rows)

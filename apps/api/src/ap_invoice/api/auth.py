@@ -1,6 +1,8 @@
 """Auth router: local login + current-user info."""
 
+import hashlib
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
@@ -15,7 +17,7 @@ from ap_invoice.auth import AuthUser, create_token, verify_password
 from ap_invoice.config import settings
 from ap_invoice.db import get_conn, set_rls_context
 from ap_invoice.logging import get_logger
-from ap_invoice.services import repo
+from ap_invoice.services import audit_log, repo
 
 logger = get_logger(__name__)
 
@@ -34,6 +36,45 @@ class LoginResponse(BaseModel):
 
     access_token: str
     token_type: str = "bearer"
+
+
+def _record_login_failure(user_id: UUID, email: str, request: Request) -> None:
+    """Write one ``login_failed`` audit event per tenant (C-06).
+
+    Own connection on purpose: the login route raises 401 after
+    this call, and ``get_conn()`` rolls back on exception — an event
+    written on the login connection would never persist (the same
+    reason ``record_posting_failure`` uses its own connection).
+    Payload: SHA-256 of the normalised email + the client IP — never
+    the password or the raw email. Never raises: a failed audit
+    write must not turn a 401 into a 500.
+    """
+    try:
+        with get_conn() as conn:
+            set_rls_context(conn, user_id)
+            memberships = repo.get_memberships(conn, user_id)
+            email_hash = hashlib.sha256(
+                email.strip().lower().encode()
+            ).hexdigest()
+            for m in memberships:
+                audit_log.write_audit(
+                    conn,
+                    m["tenant_id"],
+                    user_id,
+                    "login_failed",
+                    "user",
+                    user_id,
+                    {
+                        "email_sha256": email_hash,
+                        "ip": client_ip(request),
+                        "reason": "bad_password",
+                    },
+                )
+    except Exception:  # noqa: BLE001 -- audit must never mask the 401
+        logger.warning(
+            "login failure audit failed",
+            extra={"event": "login_failure_audit_failed"},
+        )
 
 
 @router.post("/login", response_model=LoginResponse)
@@ -72,6 +113,14 @@ def login(body: LoginRequest, request: Request) -> LoginResponse:
             )
             row = cur.fetchone()
         if row is None or not verify_password(body.password, row["password_hash"]):
+            if row is not None:
+                # C-06: a failed login against a KNOWN account is an
+                # audit event (one per tenant the user belongs to).
+                # For an UNKNOWN email there is no tenant to scope
+                # the event to (audit_events.tenant_id is NOT NULL
+                # and the chain is per-tenant), so nothing is
+                # written; the 401 is still in the server log.
+                _record_login_failure(row["id"], body.email, request)
             raise ApiError("UNAUTHENTICATED", "Invalid email or password.", 401)
         set_rls_context(conn, row["id"])
         memberships = repo.get_memberships(conn, row["id"])

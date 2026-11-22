@@ -22,7 +22,7 @@ from ap_invoice.api.deps import (
 from ap_invoice.config import settings
 from ap_invoice.db import get_conn, set_rls_context
 from ap_invoice.logging import get_logger
-from ap_invoice.services import erp_posting, repo
+from ap_invoice.services import audit_log, erp_posting, repo
 from ap_invoice.services import invoices as invoice_service
 from ap_invoice.services.invoices import (
     CorrectionError,
@@ -131,7 +131,22 @@ def export_invoices(
         raise ApiError("VALIDATION_ERROR", "Only format=csv is supported.")
     with get_conn() as conn:
         set_rls_context(conn, ctx.user.id)
-        return invoice_service.export_invoices_csv(conn, ctx.tenant_id)
+        csv_text, row_count = invoice_service.export_invoices_csv(
+            conn, ctx.tenant_id
+        )
+        # C-06: invoice data leaves the system — record who took it.
+        # Same connection/transaction as the export read, so the event
+        # and the rows it describes cannot drift apart.
+        audit_log.write_audit(
+            conn,
+            ctx.tenant_id,
+            ctx.user.id,
+            "invoices_exported",
+            "invoice",
+            None,
+            {"format": "csv", "row_count": row_count},
+        )
+    return csv_text
 
 
 @router.get("")
@@ -188,7 +203,7 @@ def download_invoice_file(
         raise ApiError("NOT_FOUND", "Invoice file not found.", 404)
     stored_path = str(invoice["storage_path"])
     if is_supabase_path(stored_path):
-        return _download_from_bucket(stored_path)
+        return _download_from_bucket(stored_path, ctx, invoice_id)
     path = Path(stored_path)
     try:
         resolved = path.resolve()
@@ -198,6 +213,7 @@ def download_invoice_file(
         raise ApiError("NOT_FOUND", "Invoice file not found.", 404) from None
     if not resolved.is_file():
         raise ApiError("NOT_FOUND", "Invoice file not found.", 404)
+    _record_download(ctx, invoice_id)
     media_types = {
         ".pdf": "application/pdf",
         ".png": "image/png",
@@ -212,7 +228,37 @@ def download_invoice_file(
     )
 
 
-def _download_from_bucket(stored_path: str) -> Response:
+def _record_download(ctx: RequestContext, invoice_id: UUID) -> None:
+    """Write one ``invoice_downloaded`` audit event (C-06).
+
+    Only the invoice id and the actor: no file content, no filename
+    (a filename can name a vendor). Called only after the file was
+    confirmed servable, so a 404 writes no event. Never masks the
+    download itself: if the audit write fails, the download still
+    proceeds and the failure is logged.
+    """
+    try:
+        with get_conn() as conn:
+            set_rls_context(conn, ctx.user.id)
+            audit_log.write_audit(
+                conn,
+                ctx.tenant_id,
+                ctx.user.id,
+                "invoice_downloaded",
+                "invoice",
+                invoice_id,
+                {"invoice_id": str(invoice_id)},
+            )
+    except Exception:  # noqa: BLE001 -- audit must never block the download
+        logger.warning(
+            "invoice download audit failed",
+            extra={"event": "invoice_download_audit_failed"},
+        )
+
+
+def _download_from_bucket(
+    stored_path: str, ctx: RequestContext, invoice_id: UUID
+) -> Response:
     """Fetch a bucket-backed original (tenant already checked by RLS).
 
     The bucket is private and never exposed via a public URL; the
@@ -228,6 +274,7 @@ def _download_from_bucket(stored_path: str) -> Response:
         raise ApiError(
             "STORAGE_UNAVAILABLE", "Invoice storage is unavailable.", 502
         ) from exc
+    _record_download(ctx, invoice_id)
     return Response(
         content=content,
         media_type=media_type_for(Path(filename).suffix),
