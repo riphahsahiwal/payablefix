@@ -367,7 +367,10 @@ function formatDecimalString(amount: string): string | null {
     }
   }
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return `${sign}${grouped}.${String(cents).padStart(2, "0")}`;
+  // A sub-cent negative rounds to zero, not to negative zero:
+  // "-0.00" reads as a negative amount of nothing.
+  const isZero = /^0*$/.test(whole) && cents === 0;
+  return `${isZero ? "" : sign}${grouped}.${String(cents).padStart(2, "0")}`;
 }
 
 export function formatMoney(amount: string | number | null | undefined, currency?: string | null): string {
@@ -386,5 +389,7 @@ export function formatMoney(amount: string | number | null | undefined, currency
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(numeric);
+  // Same negative-zero rule as the string path above.
+  if (formatted === "-0.00") return currency ? `${currency} 0.00` : "0.00";
   return currency ? `${currency} ${formatted}` : formatted;
 }
