@@ -1,8 +1,9 @@
 # PayableFix — Release checklist
 
 **Scope:** any release to the restricted, synthetic-data-only demo.
-**Status:** 2026-11-18. A release is a founder-approved event, not a
-routine push. Do not merge or deploy automatically.
+**Status:** 2026-11-22 (refreshed: §1 mandatory full-E2E gate,
+§3 Netlify balance 192.8/300). A release is a founder-approved
+event, not a routine push. Do not merge or deploy automatically.
 
 ## Before you start
 
@@ -21,9 +22,19 @@ routine push. Do not merge or deploy automatically.
       (ruff, mypy, pytest), **Web** (lint, test, build), **Secret
       scan**. A red run blocks the release — fix it, do not merge
       around it.
-- [ ] If the change touches the UI, the full E2E suite passes locally
-      (last full run: 40/40). E2E does not run in CI, so a green CI
-      badge does not prove the journeys work — run it by hand.
+- [ ] **MANDATORY E2E GATE (B-06): the full E2E suite passes locally
+      before every production publish — no exceptions, not only when
+      the change touches the UI.** CI runs only the 9-spec smoke
+      (F-06); a green CI badge does not prove the journeys work.
+      Last full run: **46/46** on the code candidate `8dcb9a9`
+      (2026-11-22). The suite has since grown to **52 tests**
+      (`playwright test --list`, 2026-11-22, incl. the
+      session-security spec) — the next release's full run must cover
+      all 52, and its log (pass count + run time + commit) is filed
+      in the release package. A red full run blocks the release —
+      fix it, do not merge around it. (History: pre-RC-3, a CSP
+      defect broke 33/39 journeys while smoke was the only CI E2E —
+      exactly what this gate prevents.)
 - [ ] If the change renames any UI control, grep `apps/web/e2e/`
       case-insensitively for the old label first (helpers included) —
       a stale selector fails the suite with timeouts, not with a
@@ -55,8 +66,11 @@ routine push. Do not merge or deploy automatically.
 - [ ] Check the Netlify credit balance (Billing → General). Each
       production publish costs a **flat 15 credits**.
 - [ ] Balance after this publish must stay above zero for the rest
-      of the period (current: 223.7/300, period ends Dec 14, 2026).
-      If it would not, stop and tell the founder — do not publish.
+      of the period (current: 192.8/300, verified 2026-11-22 00:42
+      PKT, period ends Dec 14, 2026; billing lags ~15–30 min, so a
+      reading less than 30 minutes old is provisional — re-read
+      before deciding). If it would not, stop and tell the founder
+      — do not publish.
 - [ ] Confirm this release is worth a publish. Docs-only changes do
       **not** get a publish: put `[skip netlify]` in the commit
       message (Netlify-documented; skips that push's build, changes
