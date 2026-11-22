@@ -45,6 +45,38 @@ describe("security headers (next.config)", () => {
     expect(csp).toContain("script-src 'self' 'unsafe-inline'");
   });
 
+  it("production connect-src has no localhost:8000 (O-3)", async () => {
+    // Vitest runs with NODE_ENV=test, so next.config takes the
+    // production branch here. A production policy that allowed the
+    // local dev API origin would let any site that can reach a
+    // developer's localhost call it with the user's credentials.
+    const routes = await nextConfig.headers!();
+    const map = Object.fromEntries(
+      routes[0].headers.map((h) => [h.key, h.value]),
+    );
+    const csp = map["Content-Security-Policy"];
+    expect(csp).not.toContain("http://localhost:8000");
+    expect(csp).toContain("https://payablefix.onrender.com");
+  });
+
+  it("development connect-src keeps localhost:8000 (next dev + E2E)", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    try {
+      vi.resetModules();
+      const devConfig = (await import("../next.config")).default;
+      const routes = await devConfig.headers!();
+      const map = Object.fromEntries(
+        routes[0].headers.map((h) => [h.key, h.value]),
+      );
+      expect(map["Content-Security-Policy"]).toContain(
+        "http://localhost:8000",
+      );
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+  });
+
   it("development script-src keeps the unsafe-eval exception (next dev sourcemaps)", async () => {
     vi.stubEnv("NODE_ENV", "development");
     try {

@@ -13,13 +13,17 @@ from ap_invoice.api.deps import (
     get_current_user,
     rate_limiter,
 )
-from ap_invoice.auth import AuthUser, create_token, verify_password
+from ap_invoice.auth import AuthUser, create_token, hash_password, verify_password
 from ap_invoice.config import settings
 from ap_invoice.db import get_conn, set_rls_context
 from ap_invoice.logging import get_logger
 from ap_invoice.services import audit_log, repo
 
 logger = get_logger(__name__)
+
+# O-2 dummy hash: see login(). Hashed once at import; never matches
+# a real account (random salt, fixed dummy preimage).
+_DUMMY_PASSWORD_HASH = hash_password("no-such-user-dummy-password")
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -112,7 +116,16 @@ def login(body: LoginRequest, request: Request) -> LoginResponse:
                 (body.email,),
             )
             row = cur.fetchone()
-        if row is None or not verify_password(body.password, row["password_hash"]):
+        # O-2: unknown emails must cost the same PBKDF2 work as known
+        # ones, or response timing reveals whether an email exists.
+        # The dummy hash is computed once at import; the row-is-None
+        # check below still rejects unknown emails no matter what
+        # verify_password returns, so a dummy match is impossible.
+        password_ok = verify_password(
+            body.password,
+            row["password_hash"] if row is not None else _DUMMY_PASSWORD_HASH,
+        )
+        if row is None or not password_ok:
             if row is not None:
                 # C-06: a failed login against a KNOWN account is an
                 # audit event (one per tenant the user belongs to).
