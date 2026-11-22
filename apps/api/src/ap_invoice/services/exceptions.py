@@ -20,7 +20,12 @@ decider may still reject an invoice whose approval is blocked. The
 platform authorizes amounts in PKR only and performs no currency
 conversion; a non-PKR amount is never compared numerically to a PKR
 limit. Zero/negative totals (credit notes, adjustments) need a
-separately specified workflow and cannot be approved here.
+separately specified workflow and cannot be approved here. Decisions
+on an open exception of an already-approved or posted invoice are
+refused (409 INVOICE_TERMINAL, ADR-0008 Option A): such an exception
+is inconsistent state, and deciding it would silently un-approve
+the invoice. Rejected invoices are not covered — deciding their
+remaining open exceptions is the normal flow.
 """
 
 from decimal import Decimal
@@ -186,6 +191,24 @@ def decide_exception(
         raise DecisionError(
             "CONFLICT",
             f"Exception is already {exc['status']}.",
+            status=409,
+        )
+    # Terminal-invoice guard (SEC, 24% program; ADR-0008 Option A).
+    # An open exception on an approved or posted invoice is
+    # inconsistent state — no API path can create one, because
+    # correction and rematch refuse terminal invoices — and deciding
+    # it would silently un-approve the invoice: a reject flips the
+    # invoice to 'rejected' (and a posted invoice back out of the
+    # ERP flow) with no invalidation of the prior approval. The
+    # decision is refused with 409 INVOICE_TERMINAL for every role.
+    # 'Rejected' invoices are NOT covered: deciding their remaining
+    # open exceptions is the normal flow (the decisions are
+    # recorded, the invoice stays rejected).
+    if exc.get("invoice_status") in ("approved", "posted"):
+        raise DecisionError(
+            "INVOICE_TERMINAL",
+            f"Invoice in status '{exc.get('invoice_status')}' is terminal"
+            " and its exceptions cannot be decided.",
             status=409,
         )
     if role not in ("approver", "admin"):

@@ -226,6 +226,16 @@ current MVP · **(3)** dependent on the first customer's processes ·
   authorization (SoD + fail-closed guards). Posted-invoice
   corrections are a separate accounting workflow requiring customer
   requirements + founder policy.
+- **SEC hardening, 24% program (2026-11-22, ADR-0008):** the terminal
+  rule also covers decisions — an open exception on an approved or
+  posted invoice cannot be decided (409 `INVOICE_TERMINAL`); deciding
+  it would silently un-approve the invoice. Rejected invoices are
+  not covered (deciding their remaining open exceptions is the
+  normal flow). Corrections are validated fail-closed before any
+  write (400 `VALIDATION_ERROR`): money fields must be finite,
+  non-negative and fit `numeric(18,4)`; currency a 1–3 character
+  code; vendor must exist in the tenant; line tax rate is a fraction
+  in 0..1. Zero totals stay storable but unapprovable (F1).
 
 ## Founder decisions needed (consolidated)
 

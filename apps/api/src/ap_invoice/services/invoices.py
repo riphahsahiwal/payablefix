@@ -10,7 +10,7 @@ EXTRACTION_FAILED / template-explanation path instead of crashing.
 import hashlib
 import time
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
@@ -163,6 +163,42 @@ def _dec(value: Any) -> Decimal | None:
     if isinstance(value, Decimal):
         return value
     return Decimal(str(value))
+
+
+# Largest absolute value a corrected amount may hold: the money
+# columns are numeric(18,4), i.e. |value| < 10**14. Anything at or
+# above that overflows the column and surfaces as an unhandled 500.
+_MAX_NUMERIC_18_4 = Decimal(100000000000000)
+
+
+def _validate_correction_amount(value: Any, field: str) -> None:
+    """Fail-closed validation for one corrected numeric value.
+
+    Raises CorrectionError (400) when the value is not a finite,
+    non-negative number that fits numeric(18,4). The finiteness
+    check runs before any comparison: Decimal comparisons on NaN
+    raise InvalidOperation (an unhandled 500), and Postgres numeric
+    accepts NaN, so an unchecked value would either crash the
+    request or store an amount no approval guard can authorize.
+    Negative amounts are credit notes / adjustments and need the
+    separately specified workflow — they are not payable
+    corrections. Unparseable values (e.g. a boolean) fail the same
+    way instead of raising InvalidOperation out of _dec.
+    """
+    try:
+        amount = _dec(value)
+    except (InvalidOperation, ValueError) as exc:
+        raise CorrectionError(
+            "VALIDATION_ERROR", f"{field} must be a valid number.", status=400
+        ) from exc
+    if amount is None:
+        return
+    if not amount.is_finite() or amount < 0 or abs(amount) >= _MAX_NUMERIC_18_4:
+        raise CorrectionError(
+            "VALIDATION_ERROR",
+            f"{field} must be a finite, non-negative amount that fits numeric(18,4).",
+            status=400,
+        )
 
 
 def _run_extractor(path: Path, ext: str) -> dict[str, Any]:
@@ -918,22 +954,61 @@ def patch_invoice_fields(
     # Snapshot the pre-correction values for the audit trail.
     old_po_number = _latest_po_number(conn, tenant_id, invoice_id)
     old_lines = {int(ln.get("line_no") or 0): ln for ln in invoice.get("lines") or []}
+    # Fail-closed correction validation (SEC, 24% program). Runs
+    # before any write, so a refused correction leaves the invoice,
+    # its lines and the audit trail untouched. Header money fields
+    # must be finite, non-negative and fit numeric(18,4); currency
+    # is char(3); a corrected vendor must exist in this tenant
+    # (otherwise the FK rejects the UPDATE with an unhandled 500);
+    # line qty / unit price / amount follow the same amount rule,
+    # and the tax rate is a fraction (the engine multiplies by it
+    # directly; 0.18 in every fixture) in 0..1 — the old 0..100
+    # bound contradicted both the column (numeric(5,4), max < 10)
+    # and the engine, so a rate of 50 was an unhandled DB-overflow
+    # 500. Zero stays storable: a zero total is a representable
+    # amount, and approval of it stays blocked at the decision
+    # guard (F1) instead.
+    for column in ("subtotal", "tax_total", "total"):
+        if column in fields and fields[column] is not None:
+            _validate_correction_amount(fields[column], column)
+    if "currency" in fields and fields["currency"] is not None:
+        currency = fields["currency"]
+        if not isinstance(currency, str) or not (1 <= len(currency) <= 3):
+            raise CorrectionError(
+                "VALIDATION_ERROR",
+                "Currency must be a 1–3 character code.",
+                status=400,
+            )
+    if "vendor_id" in fields and fields["vendor_id"] is not None:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT 1 FROM public.vendors WHERE tenant_id = %s AND id = %s",
+                (tenant_id, fields["vendor_id"]),
+            )
+            if cur.fetchone() is None:
+                raise CorrectionError(
+                    "VALIDATION_ERROR",
+                    "Unknown vendor for this tenant.",
+                    status=400,
+                )
     if "lines" in fields and fields["lines"] is not None:
         for raw in fields["lines"]:
-            qty = _dec(raw.get("qty"))
-            unit_price = _dec(raw.get("unit_price"))
-            tax_rate = _dec(raw.get("tax_rate"))
-            if qty is not None and qty < 0:
+            _validate_correction_amount(raw.get("qty"), "Line quantity")
+            _validate_correction_amount(raw.get("unit_price"), "Line unit price")
+            _validate_correction_amount(raw.get("amount"), "Line amount")
+            try:
+                tax_rate = _dec(raw.get("tax_rate"))
+            except (InvalidOperation, ValueError) as exc:
                 raise CorrectionError(
-                    "VALIDATION_ERROR", "Line quantity cannot be negative.", status=400
-                )
-            if unit_price is not None and unit_price < 0:
+                    "VALIDATION_ERROR",
+                    "Line tax rate must be a valid number.",
+                    status=400,
+                ) from exc
+            if tax_rate is not None and (not tax_rate.is_finite() or not (0 <= tax_rate <= 1)):
                 raise CorrectionError(
-                    "VALIDATION_ERROR", "Line unit price cannot be negative.", status=400
-                )
-            if tax_rate is not None and not (0 <= tax_rate <= 100):
-                raise CorrectionError(
-                    "VALIDATION_ERROR", "Line tax rate must be between 0 and 100.", status=400
+                    "VALIDATION_ERROR",
+                    "Line tax rate must be a fraction between 0 and 1.",
+                    status=400,
                 )
     changes: list[dict[str, Any]] = []
 
