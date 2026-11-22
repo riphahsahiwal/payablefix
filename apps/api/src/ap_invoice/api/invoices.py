@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Header, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Header, Query, Request, UploadFile
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel
 
@@ -25,6 +25,7 @@ from ap_invoice.logging import get_logger
 from ap_invoice.services import audit_log, erp_posting, repo
 from ap_invoice.services import invoices as invoice_service
 from ap_invoice.services.invoices import (
+    MAX_UPLOAD_BYTES,
     CorrectionError,
     DuplicateFileError,
     RematchError,
@@ -73,14 +74,60 @@ class PatchFieldsRequest(BaseModel):
     lines: list[InvoiceLinePatch] | None = None
 
 
+# Multipart overhead allowance for the Content-Length pre-check: the
+# header covers the whole body (boundaries + part headers), not just
+# the file, so a file exactly at the limit legitimately reports a
+# slightly larger length. 64 KiB covers one file part's framing.
+_MULTIPART_SLACK_BYTES = 64 * 1024
+_READ_CHUNK_BYTES = 1024 * 1024
+
+
+def _read_upload_capped(upload_file: object, limit: int = MAX_UPLOAD_BYTES) -> bytes:
+    """Read an uploaded file, aborting past ``limit`` (C-15).
+
+    Reads in 1 MiB chunks and raises 400 ``FILE_TOO_LARGE`` as soon
+    as the total exceeds the limit — so a missing or lying
+    ``Content-Length`` cannot smuggle a huge body into memory. Peak
+    buffering is ``limit`` + one chunk. The service-side length
+    check stays as defence in depth.
+    """
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = upload_file.read(_READ_CHUNK_BYTES)  # type: ignore[attr-defined]
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > limit:
+            raise ApiError(
+                "FILE_TOO_LARGE", "File exceeds the 10 MB limit.", 400
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
 @router.post("", status_code=202)
 def upload_invoice(
+    request: Request,
     ctx: Annotated[RequestContext, Depends(CLERK_ROLES)],
     file: Annotated[UploadFile, File(...)],
 ) -> dict[str, object]:
     """Upload an invoice file (multipart ``file``, ≤ 10 MB)."""
     rate_limiter.check(f"upload:{ctx.user.id}", 10, 60)
-    content = file.file.read()
+    # C-15 pre-check: reject a request whose declared body is
+    # already over the limit + multipart slack before reading
+    # anything. A malformed length falls through to the capped
+    # reader, which enforces the limit regardless.
+    content_length = request.headers.get("content-length")
+    if content_length is not None:
+        try:
+            if int(content_length) > MAX_UPLOAD_BYTES + _MULTIPART_SLACK_BYTES:
+                raise ApiError(
+                    "FILE_TOO_LARGE", "File exceeds the 10 MB limit.", 400
+                )
+        except ValueError:
+            pass
+    content = _read_upload_capped(file.file)
     try:
         with get_conn() as conn:
             set_rls_context(conn, ctx.user.id)
