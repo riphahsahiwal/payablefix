@@ -108,15 +108,15 @@ Upload → Dedupe check → Extract → Validate → Match → (clean → Cleare
 - **Platforms:** web.
 
 ## 11. Assumptions & dependencies
-- Free-tier quotas (Supabase, Vercel, LLM API, container host) are sufficient for demo; **recheck current limits before launch**.
+- Free-tier quotas (Netlify, Render, Supabase, Groq/Gemini free tiers) are sufficient for demo; **recheck current limits before launch**.
 - Synthetic data is representative enough for benchmark v1; real samples need written permission.
-- Dependencies: Supabase, Vercel, free-tier LLM API, PaddleOCR, Ollama (local).
+- Dependencies: hosted Supabase (project `ap-invoice-pilot`), Netlify (web frontend), Render (API, Docker, free tier), RapidOCR (default OCR engine, local ONNX Runtime), Groq (primary LLM) with Gemini fallback. The LLM is disabled in production (`LLM_PROVIDER=none`). PaddleOCR's runtime is broken on this VM (kept as an engine value only for environments where PaddlePaddle works); Ollama is not used.
 
 ## 12. Open questions
 | # | Question | Owner | Due |
 |---|---|---|---|
-| 1 | Where to host the FastAPI/OCR service for the public demo (Vercel Python functions may not fit PaddleOCR)? | you | 2026-11-29 |
-| 2 | Which free-tier LLM and model to use as primary? | you | 2026-12-13 |
+| 1 | Where to host the FastAPI/OCR service for the public demo (Vercel Python functions may not fit PaddleOCR)? | — | Decided 2026-11-17: web on Netlify, API on Render (Docker, free tier), DB hosted Supabase; OCR is RapidOCR (local ONNX). Vercel is out (founder $0 decision). |
+| 2 | Which free-tier LLM and model to use as primary? | — | Decided: Groq primary, Gemini fallback; disabled in production (`LLM_PROVIDER=none`). |
 | 3 | Can 1-3 design partners supply approved sample invoices? | you | 2026-12-13 |
 | 4 | Default match tolerances per customer type? | you + accountant | 2026-12-27 |
 | 5 | Which accountant/tax professional reviews tax logic? | you | 2026-12-13 |

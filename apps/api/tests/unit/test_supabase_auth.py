@@ -55,8 +55,12 @@ def test_hs256_valid_token_verifies():
 
 def test_hs256_wrong_secret_rejected():
     token = jwt.encode(
-        {"sub": "x", "aud": "authenticated", "iss": ISSUER,
-         "exp": datetime.now(UTC) + timedelta(hours=1)},
+        {
+            "sub": "x",
+            "aud": "authenticated",
+            "iss": ISSUER,
+            "exp": datetime.now(UTC) + timedelta(hours=1),
+        },
         "a-different-secret-that-is-also-long",
         algorithm="HS256",
     )
@@ -106,8 +110,12 @@ def test_wrong_issuer_rejected():
 def test_wrong_algorithm_rejected():
     """A token signed with none/RS256 must not pass the HS256 path."""
     token = jwt.encode(
-        {"sub": "x", "aud": "authenticated", "iss": ISSUER,
-         "exp": datetime.now(UTC) + timedelta(hours=1)},
+        {
+            "sub": "x",
+            "aud": "authenticated",
+            "iss": ISSUER,
+            "exp": datetime.now(UTC) + timedelta(hours=1),
+        },
         HS_SECRET,
         algorithm="HS512",
     )
@@ -137,9 +145,7 @@ def _es256_token(private_key, **overrides):
         "exp": now + timedelta(hours=1),
     }
     payload.update(overrides)
-    return jwt.encode(
-        payload, private_key, algorithm="ES256", headers={"kid": "es-key-1"}
-    )
+    return jwt.encode(payload, private_key, algorithm="ES256", headers={"kid": "es-key-1"})
 
 
 def test_es256_jwks_valid_token_verifies(monkeypatch):
@@ -153,9 +159,15 @@ def test_es256_unknown_kid_rejected(monkeypatch):
     private_key, jwks = _es256_keypair()
     monkeypatch.setattr(supabase_auth, "_fetch_jwks", lambda: jwks)
     token = jwt.encode(
-        {"sub": "x", "aud": "authenticated", "iss": ISSUER,
-         "exp": datetime.now(UTC) + timedelta(hours=1)},
-        private_key, algorithm="ES256", headers={"kid": "no-such-key"},
+        {
+            "sub": "x",
+            "aud": "authenticated",
+            "iss": ISSUER,
+            "exp": datetime.now(UTC) + timedelta(hours=1),
+        },
+        private_key,
+        algorithm="ES256",
+        headers={"kid": "no-such-key"},
     )
     with pytest.raises(supabase_auth.Unauthenticated):
         supabase_auth.verify_supabase_token(token)
@@ -188,9 +200,15 @@ def test_jwks_cached_and_refreshed_on_unknown_kid(monkeypatch):
     assert calls["n"] == 1
     # Unknown kid forces a refetch, then still fails.
     token = jwt.encode(
-        {"sub": "x", "aud": "authenticated", "iss": ISSUER,
-         "exp": datetime.now(UTC) + timedelta(hours=1)},
-        private_key, algorithm="ES256", headers={"kid": "rotated-key"},
+        {
+            "sub": "x",
+            "aud": "authenticated",
+            "iss": ISSUER,
+            "exp": datetime.now(UTC) + timedelta(hours=1),
+        },
+        private_key,
+        algorithm="ES256",
+        headers={"kid": "rotated-key"},
     )
     with pytest.raises(supabase_auth.Unauthenticated):
         supabase_auth.verify_supabase_token(token)
