@@ -74,7 +74,10 @@ def ocr_stub(monkeypatch: pytest.MonkeyPatch):
         monkeypatch.setattr(
             ocr_mod,
             "ocr_pages",
-            lambda path: (["\n".join(LINES)], _words_for(LINES, score)),
+            lambda path, rotate_180=False: (
+                ["\n".join(LINES)],
+                _words_for(LINES, score),
+            ),
         )
 
     return _stub
@@ -206,6 +209,42 @@ def test_image_extraction_uses_ocr(ocr_stub, tmp_path: Path) -> None:
     ext = extract_invoice_image(img)
     assert ext.method == "ocr"
     assert ext.invoice_number == "INV-2026-0001"
+
+
+def test_rapidocr_upside_down_scan_retries_rotated(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """An upside-down scan (image-only PDF with /Rotate 180): the first
+    OCR pass reads nothing usable, so the extractor rotates the renders
+    180 degrees and retries once instead of failing outright. The
+    real-world counterpart of the RW set's rotated text PDFs, which
+    are rescued one layer up by the PyMuPDF text fallback.
+    """
+    pytest.importorskip("rapidocr_onnxruntime", reason="rapidocr not installed")
+    from eval.generator import generate_dataset
+
+    dataset = tmp_path / "ds"
+    generate_dataset(dataset, total=1, seed=7)
+    import json
+
+    case = json.loads((dataset / "labels.json").read_text())["cases"][0]
+    scanned = tmp_path / "scanned.pdf"
+    _make_image_only_pdf(dataset / case["file"], scanned)
+    rotated = tmp_path / "rotated.pdf"
+    import pymupdf
+
+    with pymupdf.open(scanned) as doc:
+        for page in doc:
+            page.set_rotation((page.rotation + 180) % 360)
+        doc.save(rotated)
+    monkeypatch.setattr("ap_invoice.config.settings.ocr_engine", "rapidocr")
+    ext = extract_invoice_pdf(rotated)
+    assert ext.method == "ocr"
+    assert ext.vendor_name.replace(" ", "") == case["vendor"]["name"].replace(" ", "")
+    assert ext.invoice_number == case["invoice_number"]
+    assert ext.total is not None and ext.total > 0
+    assert len(ext.lines) == 1
+    assert ext.lines[0].sku == "KBD-WL"
 
 
 def test_real_paddleocr_on_rendered_scan(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -386,6 +425,163 @@ def test_join_split_rows_leaves_bare_sku_header_alone() -> None:
     assert len(ext.lines) == 2
     assert ext.lines[0].sku == "PAP-A4"
     assert ext.lines[1].sku == "CHR-EX"
+
+
+def test_join_split_rows_merges_orphan_tax_percent() -> None:
+    """A row whose tax% lands alone on the next line ("|18%" / "18%")
+    loses the row: the 4-part row without its rate fails the row regex
+    (ocr-errors-056/058: both rows dropped, both invoices lost every
+    line, so no price finding could fire). The orphan joins the row
+    above it; label lines and complete rows are untouched."""
+    from ap_invoice.extraction.ocr import _join_split_rows
+
+    pages = _join_split_rows(
+        [
+            (
+                "TAX INVOICE\nVendor:Fasteners&Co\n"
+                "SKU\n"
+                "Description | Qty | Unit Price | Amount | Tax%\n"
+                "BLT-M8\n"
+                "Bolt M8 box |170 |2726.40 | 463488.00\n"
+                "|18%\n"
+                "WSH-M8\n"
+                "Washer M8 box | 91 | 1022.40 | 93038.40\n"
+                "18%\n"
+                "Subtotal: 556526.40\nTota1: 656701.15"
+            )
+        ]
+    )
+    assert "BLT-M8 Bolt M8 box |170 |2726.40 | 463488.00 18%" in pages[0]
+    assert "WSH-M8 Washer M8 box | 91 | 1022.40 | 93038.40 18%" in pages[0]
+    assert "Subtotal: 556526.40" in pages[0]
+    assert "Tota1: 656701.15" in pages[0]
+
+    from ap_invoice.extraction._parse import parse_invoice_text
+
+    ext = parse_invoice_text(pages, [[]], method="ocr")
+    assert len(ext.lines) == 2
+    assert ext.lines[0].sku == "BLT-M8"
+    assert ext.lines[0].qty == 170
+    assert ext.lines[0].amount == Decimal("463488.00")
+    assert ext.lines[1].sku == "WSH-M8"
+    assert ext.lines[1].qty == 91
+
+
+def test_join_split_rows_merges_orphan_tax_percent_with_stray_paren() -> None:
+    """The orphan may carry a stray OCR character (" )|18% " — OCR read
+    the pipe as a parenthesis (ocr-errors-058 second row). It still
+    joins the row above; the row parses with the invoice tax rate."""
+    from ap_invoice.extraction._parse import parse_invoice_text
+    from ap_invoice.extraction.ocr import _join_split_rows
+
+    pages = _join_split_rows(
+        [
+            (
+                "TAX INVOICE\nVendor: TechSupplyPvt) Ltd\n"
+                "SKU\n"
+                "LAP-14\n"
+                "Laptop 14in | 26| 210160.00|\n"
+                "5464160.00\n"
+                "|18%\n"
+                "MON-24\n"
+                "Monitor 24in|78 |47712.00|\n"
+                "3721536.00\n"
+                ")|18%\n"
+                "Subtota1:9185696.00\nTota1: 10839121.28"
+            )
+        ]
+    )
+    assert "LAP-14 Laptop 14in | 26| 210160.00| 5464160.00 18%" in pages[0]
+    # The stray ")" OCR read in place of the pipe is dropped by the
+    # join, so the row carries a clean "18%".
+    assert "MON-24 Monitor 24in|78 |47712.00| 3721536.00 18%" in pages[0]
+    ext = parse_invoice_text(pages, [[]], method="ocr")
+    assert len(ext.lines) == 2
+    assert ext.lines[0].sku == "LAP-14"
+    assert ext.lines[0].amount == Decimal("5464160.00")
+    assert ext.lines[1].sku == "MON-24"
+    assert ext.lines[1].amount == Decimal("3721536.00")
+
+
+def test_join_split_rows_orphan_cjk_bracket_joins_row_above() -> None:
+    """OCR may read the pipe as a CJK bracket ("」18%" — ocr-errors-053):
+    the orphan still joins the row above it, and the stray glyph must
+    not be left for the bare-token rule to merge with the NEXT row —
+    that fabricated sku "」18%" with the next row's amounts, producing
+    spurious TAX_MISMATCH + TOTAL_MISMATCH on a clean invoice."""
+    from ap_invoice.extraction._parse import parse_invoice_text
+    from ap_invoice.extraction.ocr import _join_split_rows
+
+    pages = _join_split_rows(
+        [
+            (
+                "TAX INVOICE\nVendor:Fasteners&Co\n"
+                "SKU\n"
+                "Description | Qty | Unit Price | Amount | Tax%\n"
+                "BLT-M8\n"
+                "Bolt M8 box |81| 2400.00 |194400.00\n"
+                "」18%\n"
+                "NUT-M8\n"
+                "Nut M8 box| 144 | 1800.00 |259200.00\n"
+                "18%\n"
+                "Subtotal:453600.00\nTax (18%): 81648.00\nTota1: 535248.00"
+            )
+        ]
+    )
+    assert "BLT-M8 Bolt M8 box |81| 2400.00 |194400.00 18%" in pages[0]
+    assert "NUT-M8 Nut M8 box| 144 | 1800.00 |259200.00 18%" in pages[0]
+    assert "」18% NUT-M8" not in pages[0]
+    ext = parse_invoice_text(pages, [[]], method="ocr")
+    assert len(ext.lines) == 2
+    assert ext.lines[0].sku == "BLT-M8"
+    assert ext.lines[0].amount == Decimal("194400.00")
+    assert ext.lines[1].sku == "NUT-M8"
+    assert ext.lines[1].amount == Decimal("259200.00")
+
+
+def test_table_header_with_ocr_misread_sku_still_opens_table() -> None:
+    """OCR may read the header's "SKU |" as "SKUI" (the pipe becomes
+    an "I" and the space is lost — seen on the rotated retry pass,
+    where the header otherwise never opens and the invoice loses
+    every line). The table is recognised by its column labels, so
+    the rows still parse."""
+    from ap_invoice.extraction._parse import parse_invoice_text
+    from ap_invoice.extraction.ocr import _join_split_rows
+
+    pages = [
+        (
+            "TAX INVOICE\nVendor: TechSupply (Pvt) Ltd\nInvoice Number: TS-3471\n"
+            "Invoice Date: 2026-10-26\nPO Number: PO-2026-1791\nCurrency: PKR\n"
+            "SKUI\nDescription |Qty |Unit Price|Amount | Tax%\n"
+            "KBD-WL|Keyboard wireless | 29|6500.00| 188500.00| 18%\n"
+            "Subtotal: 188500.00\nTax (18%): 33930.00\nTotal: 222430.00"
+        )
+    ]
+    ext = parse_invoice_text(_join_split_rows(pages), [[]], method="ocr")
+    assert len(ext.lines) == 1
+    assert ext.lines[0].sku == "KBD-WL"
+    assert ext.lines[0].qty == 29
+    assert ext.lines[0].unit_price == Decimal("6500.00")
+    assert ext.lines[0].amount == Decimal("188500.00")
+
+
+def test_join_split_rows_does_not_merge_orphan_after_complete_row() -> None:
+    """A "%" line after a row that already ends with its rate is not a
+    continuation — it stays separate (and the complete row is intact)."""
+    from ap_invoice.extraction.ocr import _join_split_rows
+
+    pages = _join_split_rows(
+        [
+            (
+                "SKU | Description | Qty | Unit Price | Amount | Tax%\n"
+                "RB-12MM | Rebar 12mm | 10 | 11000.00 | 110000.00 | 18%\n"
+                "18%\n"
+                "Subtotal: 110000.00\nTotal: 129800.00"
+            )
+        ]
+    )
+    assert "110000.00 | 18%\n18%" in pages[0]
+    assert "Subtotal: 110000.00" in pages[0]
 
 
 def test_ocr_split_row_parses_after_trailing_pipe_join() -> None:

@@ -56,6 +56,14 @@ _TAX = re.compile(r"^Tax(?:\s*\(\s*(\d+(?:\.\d+)?)\s*%\s*\))?\s*:\s*" + _AMOUNT,
 _TOTAL = re.compile(r"^(?:Grand\s+)?Total\s*:\s*" + _AMOUNT, re.IGNORECASE)
 _TOTAL_FUZZY = re.compile(r"^(?:Grand\s+)?Tota[l1]\s*:\s*" + _AMOUNT, re.IGNORECASE)
 _TABLE_HEADER = re.compile(r"SKU(?![A-Za-z])", re.IGNORECASE)
+# Fallback header signature: the column labels themselves. OCR may
+# misread the header's "SKU |" as "SKUI" (the pipe becomes an "I" and
+# the space is lost), so the SKU token never matches — but the rest
+# of the header line still carries the column names, and that is
+# enough to recognise the table.
+_TABLE_HEADER_COLUMNS = re.compile(
+    r"Description.*\bQty\b.*Unit\s*Price", re.IGNORECASE
+)
 _TABLE_END = re.compile(
     r"^(Subtotal|Tax|Total|Grand\s+Total|Amount\s+Due|Balance)\b", re.IGNORECASE
 )
@@ -165,6 +173,34 @@ def _parse_line_row(text: str, line_no: int) -> ExtractedLine | None:
                 amount=amount,
                 tax_rate=tax_rate,
             )
+    if len(parts) == 4:
+        # OCR dropped the pipe between amount and tax rate, so the last
+        # cell holds both ("93038.40 18%" — ocr-errors-056 row 2). The
+        # first cell still holds SKU + description merged. A 4-part row
+        # without a trailing rate stays unparsed (current behaviour).
+        tail = parts[3].split()
+        if len(tail) == 2 and tail[1].endswith("%"):
+            head = parts[0].split(None, 1)
+            if len(head) == 2:
+                sku, description = head
+                qty = _num(parts[1])
+                unit_price = _money(parts[2])
+                amount = _money(tail[0])
+                tax_rate = None
+                rate = _num(tail[1].rstrip("%"))
+                if rate is not None:
+                    tax_rate = (rate / Decimal(100)).quantize(Decimal("0.0001"))
+                if qty is None or unit_price is None or amount is None or not sku:
+                    return None
+                return ExtractedLine(
+                    line_no=line_no,
+                    sku=sku,
+                    description=description or None,
+                    qty=qty,
+                    unit_price=unit_price,
+                    amount=amount,
+                    tax_rate=tax_rate,
+                )
     if len(parts) >= 5:
         sku, description = parts[0], parts[1]
         qty = _num(parts[2])
@@ -378,7 +414,10 @@ def parse_invoice_text(
     line_no = 0
     for line in lines:
         if not in_table:
-            if _TABLE_HEADER.search(line):
+            if (
+                _TABLE_HEADER.search(line)
+                or _TABLE_HEADER_COLUMNS.search(line)
+            ):
                 in_table = True
             continue
         if not line or set(line) <= {"-", "="}:
