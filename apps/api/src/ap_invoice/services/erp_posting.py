@@ -508,7 +508,16 @@ def post_invoice(
         "invoice_posted",
         "invoice",
         invoice_id,
-        {"draft_id": result.get("draft_id"), "adapter": "mock"},
+        {
+            "draft_id": result.get("draft_id"),
+            "adapter": "mock",
+            # C-16/B-08: posting-time figures, matching the
+            # decision-time figures on exception_decided.
+            "invoice_total": (
+                str(invoice["total"]) if invoice.get("total") is not None else None
+            ),
+            "invoice_currency": invoice.get("currency"),
+        },
     )
     return {
         "invoice_id": str(invoice_id),

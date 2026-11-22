@@ -303,6 +303,16 @@ def decide_exception(
             "reason": reason,
             "invoice_id": str(exc["invoice_id"]),
             "approval_id": str(approval["id"]),
+            # C-16/B-08: decision-time figures, so the trail can
+            # answer "what amount was approved, in what currency,
+            # under whose limit, at that moment". Total is None
+            # only when the invoice has no total (reject path);
+            # approval_limit is None for admin (no limit applies).
+            "invoice_total": str(total) if total is not None else None,
+            "invoice_currency": currency,
+            "approval_limit": (
+                str(approval_limit) if approval_limit is not None else None
+            ),
         },
     )
     # Approving every open exception flips the invoice to 'approved';

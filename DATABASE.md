@@ -60,6 +60,7 @@ All tenant tables include `tenant_id uuid not null`, `created_at timestamptz def
 - Indexes: `invoices(tenant_id, status)`, `invoices(tenant_id, vendor_id, invoice_number)`, `invoice_lines(invoice_id)`, `exceptions(tenant_id, status)`, `po_lines(po_id, sku)`, `contract_prices(contract_id, sku, valid_from)`, `audit_events(tenant_id, id)`, `jobs(status, run_after)`.
 - Fuzzy duplicate rule supported by `unique`-adjacent index on `(tenant_id, vendor_id, invoice_number, total)` (non-unique; flagged not blocked).
 - **Audit chain:** `hash = SHA256(prev_hash || canonical_json(event))`; `audit_events` is insert-only (no UPDATE/DELETE grants; trigger raises on attempts).
+- **Audit payloads (C-16/B-08):** `exception_decided` carries the decision-time figures — `invoice_total`, `invoice_currency`, `approval_limit` (null for admin: no limit applies) — alongside `decision`/`reason`/`invoice_id`/`approval_id`; `invoice_posted` carries `invoice_total` + `invoice_currency` alongside `draft_id`/`adapter`. Events recorded before this change cannot be backfilled to decision-time figures.
 
 ## 5. Row-Level Security
 Policy pattern: `tenant_id in (select tenant_id from memberships where user_id = auth.uid())`. Write policies additionally check role. Service-role key is server-only. Tests must prove that tenant A cannot read tenant B.
