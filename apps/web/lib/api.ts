@@ -42,11 +42,22 @@ export function getToken(): string | null {
 
 export function setToken(token: string): void {
   // SameSite=Lax, path-wide; expires with the browser session.
-  document.cookie = `${TOKEN_COOKIE}=${encodeURIComponent(token)}; path=/; SameSite=Lax`;
+  // Secure on HTTPS only: a Secure cookie set over plain HTTP is
+  // refused by the browser, which would break local dev / E2E.
+  document.cookie = `${TOKEN_COOKIE}=${encodeURIComponent(token)}; path=/; SameSite=Lax${cookieSecureSuffix()}`;
 }
 
 export function clearToken(): void {
-  document.cookie = `${TOKEN_COOKIE}=; path=/; SameSite=Lax; Max-Age=0`;
+  // The deletion must carry the same attributes as the cookie
+  // itself, including Secure on HTTPS — otherwise the browser
+  // keeps the Secure cookie and the user stays signed in.
+  document.cookie = `${TOKEN_COOKIE}=; path=/; SameSite=Lax; Max-Age=0${cookieSecureSuffix()}`;
+}
+
+/** "; Secure" when this page was served over HTTPS, "" otherwise. */
+export function cookieSecureSuffix(): string {
+  if (typeof window === "undefined") return "";
+  return window.location.protocol === "https:" ? "; Secure" : "";
 }
 
 /** Error matching the API.md §6 envelope. */

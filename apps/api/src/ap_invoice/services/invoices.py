@@ -44,6 +44,16 @@ from ap_invoice.storage import (
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 ALLOWED_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg", ".txt"}
+
+# Longest an extractor may block the upload request (seconds). A hung
+# engine fails the upload into the manual-entry path instead of
+# hanging the request thread (see _extract_file).
+EXTRACTION_TIMEOUT_SECONDS = 120
+
+# Largest CSV export (rows). The export builds the whole response in
+# memory, so an uncapped tenant could exhaust it (see
+# export_invoices_csv).
+CSV_EXPORT_MAX_ROWS = 10000
 MAGIC_BYTES: dict[str, bytes] = {
     ".pdf": b"%PDF",
     ".png": b"\x89PNG\r\n\x1a\n",
@@ -123,6 +133,10 @@ class CorrectionError(UploadError):
     """Field correction rejected (e.g. invoice already posted)."""
 
 
+class RematchError(UploadError):
+    """Re-match rejected (e.g. invoice is terminal)."""
+
+
 def _change_value(value: Any) -> str | None:
     """Render an audited old/new value as a plain string (or None).
 
@@ -151,7 +165,7 @@ def _dec(value: Any) -> Decimal | None:
     return Decimal(str(value))
 
 
-def _extract_file(path: Path, ext: str) -> dict[str, Any]:
+def _run_extractor(path: Path, ext: str) -> dict[str, Any]:
     """Run the extraction module for a file; returns a plain dict.
 
     Returns the extractor's model dump when it is a Pydantic model, so
@@ -177,6 +191,37 @@ def _extract_file(path: Path, ext: str) -> dict[str, Any]:
     if hasattr(result, "model_dump"):
         return dict(result.model_dump(mode="json"))
     return dict(result)
+
+
+def _extract_file(path: Path, ext: str) -> dict[str, Any]:
+    """Run the extraction module for a file, bounded by a timeout.
+
+    Extractors run in-process (RapidOCR/ONNX, pdfplumber) or as a
+    subprocess (tesseract) and have no deadline of their own, so a
+    hung engine would block the upload request forever. The call runs
+    on a single daemon worker thread; on
+    ``EXTRACTION_TIMEOUT_SECONDS`` it raises ``ExtractionError`` and
+    the upload path marks the invoice 'failed' (manual-entry path).
+    The timed-out worker keeps running in the background until it
+    finishes or the process exits — the timeout bounds the *request*,
+    it cannot interrupt an in-process engine. A subprocess worker is
+    the real fix for that; it is out of scope for this change.
+    """
+    import concurrent.futures
+
+    from ap_invoice.extraction.errors import ExtractionError
+
+    executor = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="ap-extract")
+    try:
+        future = executor.submit(_run_extractor, path, ext)
+        return future.result(timeout=EXTRACTION_TIMEOUT_SECONDS)
+    except concurrent.futures.TimeoutError as exc:
+        raise ExtractionError(
+            f"extraction timed out after {EXTRACTION_TIMEOUT_SECONDS}s;"
+            " the file needs manual entry",
+        ) from exc
+    finally:
+        executor.shutdown(wait=False, cancel_futures=True)
 
 
 def _explainer_evidence(finding: Finding, top: dict[str, Any]) -> dict[str, Any]:
@@ -1022,10 +1067,24 @@ def rematch_invoice(
     user_id: UUID,
     invoice_id: UUID,
 ) -> dict[str, Any] | None:
-    """Re-run the match on the stored fields."""
+    """Re-run the match on the stored fields.
+
+    Terminal invoices (approved, rejected, posted) are history: their
+    decisions — and, for posted invoices, the ERP draft — must not be
+    silently undone by re-matching. Re-matching an approved invoice
+    used to delete its (decided) exceptions' cover and overwrite the
+    status with the match outcome, un-approving it with no audit
+    trail of the reversal.
+    """
     invoice = repo.get_invoice_with_lines(conn, tenant_id, invoice_id)
     if invoice is None:
         return None
+    if invoice.get("status") in ("approved", "rejected", "posted"):
+        raise RematchError(
+            "INVOICE_TERMINAL",
+            f"Invoice in status '{invoice.get('status')}' is terminal and cannot be rematched.",
+            status=409,
+        )
     repo.delete_open_exceptions_and_matches(conn, tenant_id, invoice_id)
     with conn.cursor() as cur:
         cur.execute(
@@ -1051,7 +1110,13 @@ def rematch_invoice(
 
 
 def export_invoices_csv(conn: psycopg.Connection[Any], tenant_id: UUID) -> str:
-    """CSV export of all invoices for the tenant (PRD scope)."""
+    """CSV export of the tenant's invoices (PRD scope).
+
+    Capped at ``CSV_EXPORT_MAX_ROWS`` rows (newest first): the whole
+    response is built in memory, so an uncapped export on a large
+    tenant could exhaust it. The cap is a safety bound, not a page —
+    callers needing the full history should page the list endpoint.
+    """
     import csv
     import io
 
@@ -1061,8 +1126,8 @@ def export_invoices_csv(conn: psycopg.Connection[Any], tenant_id: UUID) -> str:
             " i.currency, i.subtotal, i.tax_total, i.total, i.status"
             " FROM public.invoices i LEFT JOIN public.vendors v"
             " ON v.id = i.vendor_id WHERE i.tenant_id = %s"
-            " ORDER BY i.created_at DESC",
-            (tenant_id,),
+            " ORDER BY i.created_at DESC LIMIT %s",
+            (tenant_id, CSV_EXPORT_MAX_ROWS),
         )
         rows = cur.fetchall()
     buf = io.StringIO()

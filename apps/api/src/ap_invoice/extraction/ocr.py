@@ -49,6 +49,14 @@ from ap_invoice.extraction.schemas import InvoiceExtraction
 # rescaling — we keep image pixels and note the space in field_bbox).
 RENDER_DPI = 200
 
+# Longest one tesseract invocation may run (seconds, per page image).
+# A hung binary fails the page into the manual-entry path instead of
+# blocking the upload request forever (see _tesseract_pages). The
+# bound is deliberately generous: a working run takes seconds per
+# page, but on a loaded machine it can take much longer, and the
+# bound exists to kill a hung process, not to enforce a speed limit.
+_TESSERACT_TIMEOUT_SECONDS = 300
+
 _PADDLE_OCR = None  # lazy singleton: model load is slow (~seconds)
 _RAPID_OCR = None  # lazy singleton
 
@@ -135,7 +143,9 @@ def _tesseract_pages(path: Path) -> tuple[list[str], list[list[dict[str, Any]]]]
     0-100 confidence; boxes are converted to the same per-word dict
     shape RapidOCR returns, so parsing and confidence capping are
     identical across engines. Raises ExtractionError when the binary
-    is missing.
+    is missing. Each page image gets a bounded run time
+    (``_TESSERACT_TIMEOUT_SECONDS``) so a hung binary cannot block
+    the upload request forever.
     """
     import csv
     import io
@@ -152,12 +162,19 @@ def _tesseract_pages(path: Path) -> tuple[list[str], list[list[dict[str, Any]]]]
     words_by_page: list[list[dict[str, Any]]] = []
     with tempfile.TemporaryDirectory(prefix="ap-tess-") as tmp:
         for image in _render_page_images(path, Path(tmp)):
-            proc = subprocess.run(
-                ["tesseract", str(image), "stdout", "--psm", "6", "tsv"],
-                capture_output=True,
-                text=True,
-                check=True,
-            )
+            try:
+                proc = subprocess.run(
+                    ["tesseract", str(image), "stdout", "--psm", "6", "tsv"],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                    timeout=_TESSERACT_TIMEOUT_SECONDS,
+                )
+            except subprocess.TimeoutExpired as exc:
+                raise ExtractionError(
+                    f"tesseract timed out after {_TESSERACT_TIMEOUT_SECONDS}s"
+                    f" on {image.name}; the file needs manual entry"
+                ) from exc
             words: list[dict[str, Any]] = []
             reader = csv.DictReader(io.StringIO(proc.stdout), delimiter="\t")
             for row in reader:

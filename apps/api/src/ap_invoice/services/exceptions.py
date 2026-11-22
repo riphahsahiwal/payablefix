@@ -5,6 +5,22 @@ must not be the invoice uploader or the last field editor (segregation
 of duties), and the invoice total must be within their approval limit
 (admin exempt). A decision writes the ``approvals`` row and its audit
 row in the same transaction. There is no auto-approval path anywhere.
+
+Fail-closed financial authorization (F1): approval requires a valid
+positive PKR total inside the decider's limit. A missing total, a
+zero or negative total, a non-finite total (NaN or Infinity — the
+numeric column accepts them, and Decimal comparisons on them raise
+instead of returning False), a missing or unsupported currency, a NULL
+approver limit, or a total above the limit all fail closed for
+APPROVE — for every role, including admin. Admin is exempt from the
+*limit* only, never from the total/currency checks, and cannot
+approve a foreign-currency invoice (admin may reject or defer it).
+Rejection stays usable: it authorizes no payment, so an authorized
+decider may still reject an invoice whose approval is blocked. The
+platform authorizes amounts in PKR only and performs no currency
+conversion; a non-PKR amount is never compared numerically to a PKR
+limit. Zero/negative totals (credit notes, adjustments) need a
+separately specified workflow and cannot be approved here.
 """
 
 from decimal import Decimal
@@ -14,6 +30,10 @@ from uuid import UUID
 import psycopg
 
 from ap_invoice.services import audit_log, repo
+
+# The only currency an approver may decide in. The platform performs
+# no currency conversion; foreign-currency invoices escalate to admin.
+SUPPORTED_CURRENCY = "PKR"
 
 
 class DecisionError(Exception):
@@ -113,6 +133,18 @@ def decide_exception(
 ) -> dict[str, Any]:
     """Record a human decision on an open exception.
 
+    Fail-closed guards (F1), checked after role and segregation of
+    duties, before the limit comparison — they gate APPROVE only. A
+    missing invoice total, a zero, negative or non-finite total, a
+    non-PKR (or missing) currency, an approver without an explicitly
+    configured limit (NULL or non-finite), or a total above the
+    approver's limit all block approval for every role, including
+    admin. Admin is exempt from the *limit* only and cannot approve
+    a foreign-currency invoice; admin may reject or defer it. REJECT
+    is unaffected by these guards: it authorizes no payment. Zero
+    and negative totals are credit notes or adjustments and need a
+    separately specified workflow.
+
     Idempotency: replaying the exact same decision by the same decider
     returns the stored approval instead of erroring; a different body
     on an already-decided exception is a 409 CONFLICT.
@@ -120,7 +152,8 @@ def decide_exception(
     with conn.cursor() as cur:
         cur.execute(
             "SELECT e.*, i.invoice_number, i.total AS invoice_total,"
-            " i.uploaded_by FROM public.exceptions e"
+            " i.currency AS invoice_currency, i.uploaded_by"
+            " FROM public.exceptions e"
             " JOIN public.invoices i ON i.id = e.invoice_id"
             " WHERE e.tenant_id = %s AND e.id = %s FOR UPDATE",
             (tenant_id, exception_id),
@@ -168,16 +201,57 @@ def decide_exception(
             "The last field editor cannot decide this exception.",
         )
     total = exc["invoice_total"]
-    if (
-        role != "admin"
-        and approval_limit is not None
-        and total is not None
-        and total > approval_limit
-    ):
-        raise DecisionError(
-            "APPROVAL_LIMIT_EXCEEDED",
-            f"Invoice total {total} exceeds your approval limit {approval_limit}.",
-        )
+    currency = exc["invoice_currency"]
+    # Fail-closed financial authorization (F1). The guards gate
+    # APPROVE only: approval authorizes payment, so it requires a
+    # valid positive PKR total inside the decider's limit. REJECT
+    # authorizes no payment, so an authorized decider may still
+    # reject an invoice whose approval is blocked (role and
+    # segregation-of-duties checks above still apply). Admin may
+    # reject or defer a foreign-currency invoice, never approve it;
+    # no currency conversion is performed anywhere.
+    if decision == "approve":
+        if total is None:
+            raise DecisionError(
+                "INVOICE_TOTAL_MISSING",
+                "Invoice total is missing; correct the invoice before approving.",
+            )
+        if not total.is_finite():
+            # NaN/Infinity are storable in a numeric column, and a
+            # Decimal comparison on them raises InvalidOperation
+            # (a 500) instead of failing closed — so check finiteness
+            # explicitly, before any comparison. Without this, an
+            # infinite total would even approve for admin (no limit
+            # check applies to that role).
+            raise DecisionError(
+                "INVOICE_TOTAL_INVALID",
+                "Invoice total is not a finite amount; correct the invoice before approving.",
+            )
+        if total <= 0:
+            raise DecisionError(
+                "INVOICE_TOTAL_INVALID",
+                "Invoice total must be a positive amount to approve;"
+                " zero or negative totals need a separate credit-note"
+                " or adjustment workflow.",
+            )
+        if role == "approver" and (approval_limit is None or not approval_limit.is_finite()):
+            raise DecisionError(
+                "APPROVAL_LIMIT_NOT_CONFIGURED",
+                "Approver has no approval limit configured; ask an admin to set one.",
+            )
+        if currency is None or currency != SUPPORTED_CURRENCY:
+            raise DecisionError(
+                "CURRENCY_NOT_SUPPORTED",
+                f"Invoice currency {currency or 'missing'} is not supported"
+                f" for approval; only {SUPPORTED_CURRENCY} invoices can be"
+                " approved. Reject or defer foreign-currency invoices"
+                " instead; no exchange rate is applied.",
+            )
+        if role != "admin" and approval_limit is not None and total > approval_limit:
+            raise DecisionError(
+                "APPROVAL_LIMIT_EXCEEDED",
+                f"Invoice total {total} exceeds your approval limit {approval_limit}.",
+            )
 
     new_status = "approved" if decision == "approve" else "rejected"
     with conn.cursor() as cur:
