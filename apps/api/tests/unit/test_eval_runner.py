@@ -7,8 +7,6 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from ap_invoice.domain import matching
-from ap_invoice.extraction.schemas import InvoiceExtraction
 from eval.generator import generate_dataset
 from eval.runner import (
     _build_match_inputs,
@@ -17,6 +15,9 @@ from eval.runner import (
     prf1,
     run_eval,
 )
+
+from ap_invoice.domain import matching
+from ap_invoice.extraction.schemas import InvoiceExtraction
 
 
 def test_prf1() -> None:
