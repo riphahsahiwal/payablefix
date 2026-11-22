@@ -99,7 +99,7 @@ Money is always a decimal string with 4 places, never a JSON float. Unknown id, 
 
 **GET /invoices/{id}/file** — returns the stored original bytes. Same-tenant only; cross-tenant → 404.
 
-**PATCH /invoices/{id}/fields** — correct extracted fields (clerk+). Re-runs the match and re-explains. The decider for a later decision may not be the last field editor (segregation of duties covers editors, not just the uploader). Posted and rejected invoices cannot be corrected (409 `INVOICE_TERMINAL`); an approved invoice can still be corrected, but its decided exceptions are history and are not regenerated.
+**PATCH /invoices/{id}/fields** — correct extracted fields (clerk+). Re-runs the match and re-explains. The decider for a later decision may not be the last field editor (segregation of duties covers editors, not just the uploader). Posted, rejected, and approved invoices cannot be corrected (409 `INVOICE_TERMINAL`); a genuinely wrong approved invoice has no correction path today — see ADR-0008.
 
 **POST /invoices/{id}/rematch** — re-run the match (clerk+). Drops the open exceptions and match result for the invoice and recomputes them. Decided exceptions are kept. **Terminal invoices cannot be rematched**: `approved`, `rejected`, and `posted` invoices return 409 `INVOICE_TERMINAL` (reliability fix, `fix/matching-reliability` @ `68bf43a`).
 
@@ -166,7 +166,7 @@ Replay semantics: the `Idempotency-Key` header is required but is **not** stored
 | 401 | `UNAUTHENTICATED` |
 | 403 | `FORBIDDEN`, `SEGREGATION_OF_DUTIES`, `APPROVAL_LIMIT_EXCEEDED`, `APPROVAL_LIMIT_NOT_CONFIGURED`, `CURRENCY_NOT_SUPPORTED`, `INVOICE_TOTAL_MISSING`, `INVOICE_TOTAL_INVALID`, `APPROVAL_NOT_FOUND` (posting without an approval) |
 | 404 | `NOT_FOUND` |
-| 409 | `DUPLICATE_FILE`, `CONFLICT`, `IDEMPOTENCY_REPLAY_MISMATCH`, `INVOICE_TERMINAL` (rematch on an approved, rejected, or posted invoice; field-correction on a posted or rejected invoice — an approved invoice can still be corrected) |
+| 409 | `DUPLICATE_FILE`, `CONFLICT`, `IDEMPOTENCY_REPLAY_MISMATCH`, `INVOICE_TERMINAL` (rematch on an approved, rejected, or posted invoice; field-correction on a posted, rejected, or approved invoice) |
 | 429 | `RATE_LIMITED` (with `Retry-After`) |
 
 What the previous version got wrong here: `422 EXTRACTION_FAILED` does not exist in the code (extraction failure is an invoice `status: "failed"`, not an error response), and `503 DEPENDENCY_UNAVAILABLE` does not exist either (no 503 path is coded; a database failure surfaces as a 500). 422s from FastAPI's own request validation use FastAPI's default validation body, not this envelope — another known gap (Phase A §3).

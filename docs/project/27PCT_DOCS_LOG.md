@@ -81,6 +81,12 @@ reads recorded in the coordinator's session, not reproduced here).
   approved/rejected/posted rematch; field-correction terminal on
   posted/rejected only (an approved invoice can still be corrected).
   Updated API.md (was "no terminal-state guard").
+
+  > NOTE (2026-11-22, DOCSINT integration): superseded by ADR-0008 —
+  > approved invoices are terminal for field-correction too (409
+  > `INVOICE_TERMINAL`), per the founder ruling on OPEN-1 (Option A).
+  > The claim above described RC-3 behaviour; `API.md` now states the
+  > terminal set as posted, rejected, and approved.
 - **Settings still NOT range-validated.** `SettingsRequest` has no
   `ge=`/`le=` bounds — the overhaul claim stands, kept in API.md.
 - **CI: 3 jobs → 5 jobs + docker-smoke + monitoring.**

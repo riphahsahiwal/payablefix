@@ -8,6 +8,9 @@ tests, no merges, no deploys, no customer contact, no spend ($0).
 
 ## What was produced (39 new documents)
 
+> NOTE (2026-11-22, DOCSINT integration): 39 new files, of which 38 are
+> docs and 1 is this work log.
+
 ### Operations — `docs/operations/` (10 new files; existing 2026-11-18 set untouched)
 
 | File | Contents |

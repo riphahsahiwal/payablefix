@@ -46,7 +46,7 @@ No workstream commits were rewritten; merge commits only, each with
      (work/27pct-p3-commercial @ 2319680) into rc/27pct-docs-candidate
      [skip netlify]"
    - Result: clean, zero conflicts. Brought in `docs/commercial/*` (9 new),
-     `docs/compliance/*` (19 new), `docs/operations/*` (10 new),
+     `docs/compliance/*` (18 new), `docs/operations/*` (10 new),
      `docs/demo/SALES_PACKAGE.md`, `docs/project/27PCT_P3_LOG.md`, plus the
      shared security-evidence / testing / CI files already at main's level.
 2. **DOCS second** — `git merge --no-ff origin/work/27pct-docs-metrics`
