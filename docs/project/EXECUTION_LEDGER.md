@@ -1197,3 +1197,242 @@ ACTIVE. Outcome recorded in `RELEASE_APPROVAL_PACKAGE_RC3.md` §10.
 PRs #5/#12/#13 show as MERGED in GitHub (their commits reached main
 through #18; not merged separately — no duplicate changes). Production now runs main `23d622d`
 (frontend) + backend `804e36f`.
+
+## 2026-11-22 — "Final 27%" program (GAP + P0 + P1 + P2 + P3 + DOCS + INT-1 + INT-2 + FINAL-DOCS)
+
+Program: close the 27% between the 2026-11-18 score (73%) and a first
+paying customer. Base `origin/main` @ `23d622d` (RC-3). All work on
+isolated branches; **nothing merged to `main`, nothing deployed, no PRs,
+$0 spent**. Hosted data synthetic only; financial-action hold ACTIVE.
+Coordinator state: `~/workspace/27pct-coordinator-state.md`. Full
+record: `MASTER_27_PERCENT_EXECUTION_REPORT.md` (33 sections);
+recalculated scorecard: `COMPLETION_SCORECARD.md` (73% → 75%).
+
+### GAP — Gap matrix (COMPLETE 00:53 PKT)
+
+- Branch `docs/master-completion-report`, commit `f376177` ("docs: gap
+  matrix for 27% program — 78 gaps classified A–F on main 23d622d
+  [skip netlify]"), 1,756 lines. 78 gaps: A15 / B11 / C17 / D16 / E8 /
+  F11. Verified branch head + line count. Reconciliation after the
+  program (execution report §§6–12): A 15 (no work needed) ·
+  DONE-ON-BRANCH 2 · ADVANCED 22 · UNCHANGED 27 · DECIDED 1 (D-08,
+  already declined) · DEFERRED 11 (Class F) = 78.
+
+### P0 — Security (COMPLETE 02:45 PKT)
+
+- Branch `work/27pct-p0-security` @ `b732cb9` (commits `4ce3309` +
+  `b732cb9`; 9 files, +1,479/−10 vs `main` — implementation commit
+  +1,474/−10, log commit +5). Log `docs/project/27PCT_P0_LOG.md`;
+  audit `docs/security/AUDIT_27PCT.md` (390 lines).
+- Audit findings, all fixed with red-green proof: D-1 HIGH (reject
+  resurrection), D-2 HIGH (posting over a rejection), D-3 Medium
+  (exp-less stub tokens), D-4 HIGH (approved-invoice correction 500,
+  FK violation — found + fixed in verification). NOTE: the audit's
+  summary line says "2 High, 2 Medium"; the finding headings read
+  3 High + 1 Medium — recorded as a source discrepancy in the
+  execution report §28; the per-finding headings are used.
+- New adversarial file (22 tests): RED 6 failed / 16 passed; GREEN
+  3 failed / 19 passed (defect tests pass; the 3 unexpected failures
+  persisted, proving independence); after the 3 verification fixes,
+  22/22 on the exact committed tree. FULL API rerun **336 passed /
+  3 skipped / 0 failed** (994.48 s; pre-fix full run 333/3/3).
+  Vitest 131/131; E2E security-headers 6 passed (1 setup + 5 spec),
+  login 5 passed; ruff/mypy/tsc/eslint clean. Live production header
+  check by curl (read-only): CSP without `unsafe-eval`, nosniff, DENY,
+  HSTS (Netlify `6b01eda00da4112d6b93b5c8` @ `23d622d`).
+- Nonce-CSP assessed, NOT implemented (FD-P0-3). Known risks K-1
+  (JS-readable cookies), K-2 (no revocation). FD-P0-1–FD-P0-4 open.
+
+### P1 — Reliability / ERP / Backup-DR / CI (COMPLETE 01:55 PKT)
+
+- Branch `work/27pct-p1-reliability` @ `f95a841` (15 files,
+  +2,701/−68). Log `docs/project/27PCT_P1_LOG.md`; review
+  `docs/project/27PCT_P1_RELIABILITY_REVIEW.md`.
+- Fixed: F1 (approved joins the terminal set in `patch_invoice_fields`
+  + `FOR UPDATE` locks — one half of OPEN-1); F2 (failed-post
+  recording, 502 `ERP_POSTING_FAILED`, same-key retry,
+  permanent-failure guard, advisory lock). Verification fixes: V1
+  (critical — recording a failed post inside the posting transaction
+  deadlocked every adapter failure; fixed by recording after
+  rollback), V2 (test-helper `dict_row`), V3 (restore-drill script
+  bugs). Reported, not fixed: R1 (decision race — probe did NOT
+  reproduce), R2 (upload buffering), R3 (pool starvation —
+  demonstrated by probe: 5 concurrent uploads, 6th request 500),
+  R4 (422 envelope), R5 (`render.yaml` gate). `docker-smoke.yml`:
+  5 new trigger paths (parse-validated only, no CI run).
+- Restore drill (local synthetic): **PASSED** (exit 0, third run;
+  scratch DB `ap_invoice_restore_drill` dropped afterwards; audit
+  chain intact for both tenants). Limitation: per-invoice file-hash
+  check covered 0 documents (`storage_path IS NULL`). Hosted
+  recovery gate stays OPEN.
+- Tests: 7 new tests pass (67 s). FULL API **322 passed / 1 failed /
+  3 skipped** (877.18 s) — the 1 failure is the deleted scratch
+  race probe, not a product test. ruff/mypy clean.
+- Environment incident #12 (~01:33 PKT): VM replacement wiped PG
+  binaries + user mid-FULL-run; the killed run showed two
+  unidentified `F` markers with no summary — superseded by the clean
+  re-run; the extra `F` is unexplained (recorded honestly in the P1
+  log and the execution report §28).
+
+### P2 — OCR / frontend / demo / policy (COMPLETE 02:58 PKT)
+
+- Branch `work/27pct-p2-mvp` @ `15ad5e0` (14 files, +1,759/−8). Log
+  `docs/project/27PCT_P2_LOG.md`; eval `docs/ocr/OCR_EVAL_27PCT.md`;
+  policy paper `docs/project/FINANCIAL_POLICY_OPTIONS.md` (222 lines,
+  20 topics, 8 founder decisions with proposals).
+- OCR eval (dataset `27pct-ocr-v1`, seed 27, 34 scanned cases):
+  Tesseract 34/34, fields 149/165 (0.903), lines 89/106 (0.840),
+  1 timeout error (`layout_standard-2`, 300 s, VM contention);
+  RapidOCR 17/17 variant-1, fields 80/85 (0.941), lines 44/54
+  (0.815), mean 18.7 s, max RSS ~766 MB; **0 false auto-approvals on
+  both engines**; all 4 failure probes fail-safe on both engines.
+  Limitations: RapidOCR variant-2 never run; RapidOCR report header
+  says "n=2" but ran n=1.
+- Frontend: 5 bugs fixed (TDD) — `formatMoney` float-precision loss,
+  "Unknown vendor" loading state, evidence-panel currency, missing
+  pagination hint, mixed-currency sum labelled PKR. Vitest **135/135**
+  (re-run on final tree); new test file 6/6; tsc/eslint clean; E2E new
+  spec 2/2 (first run 1/2 + second-run failure — both TEST bugs, no
+  app code changed in verification). Demo pre-flight OK (exit 0; dev
+  seed 22 invoices / 10 open exceptions; "24 seeded invoices"
+  corrected to "22").
+
+### P3 — Commercial / ops / compliance (COMPLETE 00:57 PKT)
+
+- Branch `work/27pct-p3-commercial` @ `2319680` (2 commits `851ff47`
+  + `2319680`; 39 new files, +4,184 lines: 10 ops, 18 compliance,
+  9 commercial, 1 demo, 1 log — i.e. 38 docs + 1 log). Log
+  `docs/project/27PCT_P3_LOG.md`. Docs only.
+- Ops 10, compliance 18 (incl. DRAFT retention/deletion/privacy/DPA/
+  disclosure materials, all flagged for professional review),
+  commercial 9 (incl. `EVIDENCE_TRACKER.md`, created EMPTY and staying
+  empty), `docs/demo/SALES_PACKAGE.md`. No live verification performed;
+  referenced kits live on unmerged branches — merge order for the four
+  doc branches still to be confirmed. No prices, no ERP selection, no
+  customer data — none invented. Still 0 interviews.
+
+### DOCS — Metrics / performance / sweep (COMPLETE 03:16 PKT)
+
+- Branch `work/27pct-docs-metrics` @ `6390453` (15 files,
+  +1,558/−249). Log `docs/project/27PCT_DOCS_LOG.md`.
+- 6 core docs reconciled to RC-3 (from `docs/overhaul` @ `c17cd02`,
+  verified unchanged `f2ced52`→`23d622d`; 5 of the overhaul's own
+  claims corrected); ADRs 0001–0004 restored + 0007 new. Out of scope
+  and flagged: `DEPLOYMENT.md`, `render.yaml`, PRD/DESIGN/RULES/
+  PROGRESS/PLAN.md, one Dockerfile comment.
+- Coverage re-measured (test slot): full API WITH coverage **314
+  passed / 3 skipped / 0 failed, TOTAL 89%** (3,039 stmts, 275 missed,
+  922 branches, 131 partial); suite grew 274 → 317 tests, total flat
+  89%. `erp_posting` 83% → 88%; `extraction/ocr` 80% → 72% (engines
+  not installed in `.venv`, not a regression); `integrations/erp`
+  lowest at 61%; financial core 88–100%. Web 129/129 plain;
+  79.88% stmts / 73.38% branches / 65.61% funcs (coverage runs
+  126/129 then 128/129 — oversize-upload timeout under v8
+  instrumentation; the run-1 3 failures' names were not captured,
+  output truncated).
+- Perf: cold uvicorn 2.15 s; read-only GET medians 11–17 ms
+  (invoices 0.017 s, metrics 0.011 s, exceptions 0.015 s, export
+  0.017 s; coldest rep <40 ms). Build 72 s; First Load JS 104–194 kB.
+  No optimization implemented (no measurement proved a defect).
+- Sweep: 0 fixed, 9 deferred with reason (S-01–S-09, incl. S-01
+  hardcoded local superuser password in tracked scripts, S-09
+  missing fresh-cluster `initdb` procedure), 12 false positives.
+  Coverage-gate proposal staged (Stage 1 measure-only done; Stages
+  2–3 need a founder policy decision).
+
+### INT-1 — Code candidate (COMPLETE 23:23 PKT)
+
+- Branch `rc/27pct-code-candidate` @ `031c68d`, tree `d12fa3d3`
+  (full `d12fa3d3340b55e6130e407e88d20e09f34f5a59`). Merges P0
+  `163306c` + P1 `4bdedd0` + P2 `20cd926`, **zero textual conflicts**;
+  38 files, +6,231/−86 vs `main` (37 files, +5,939/−86 before the
+  record file). Record `docs/project/RC4_CODE_CANDIDATE.md`; logs
+  `~/workspace/ap-invoice-exception-agent-worktrees/27pct-rc4-logs/`.
+- Battery: web vitest **137/137**, tsc/eslint/build clean, E2E
+  **46/46**, Docker GREEN (buildah; image
+  `localhost/ap-invoice-api:rc4`, fail-closed guard + healthy start),
+  ruff/mypy clean, secret scan + pip-audit GREEN. **API 342 passed /
+  1 FAILED / 3 skipped — NOT GREEN (OPEN-1).**
+- Environment incident #13 (~22:34 PKT): VM/service restart wiped apt
+  PG binaries mid-task (also cut off a vitest run, discarded and
+  re-run) and `buildah` (reinstalled 1.33.7). E2E first attempt failed
+  at setup (API down in the restart window); full suite re-run from
+  scratch: 46/46. The aborted run's log was overwritten by the green
+  rerun (partial record only).
+
+### INT-2 — Docs candidate (COMPLETE 23:52 PKT)
+
+- Branch `rc/27pct-docs-candidate` @ `0b51182`, tree `4461c942`
+  (full `4461c9429d3d2b417441d3592bd188866346865b`). Merges P3
+  `f19c2d4` + DOCS `6207063`, **zero conflicts**. Record
+  `docs/project/RC4_DOCS_CANDIDATE.md`; logs
+  `~/workspace/ap-invoice-exception-agent-worktrees/27pct-rc4-docs-logs/`.
+- Docs-only guard PASS: 65 files, +12,385/−249 vs `main` (64 files,
+  +12,159/−249 at merge head `6207063`); non-docs paths: NONE.
+- Battery ALL GREEN: API **314/3/0** (exactly the main baseline);
+  vitest **129/129**; tsc/eslint/build exit 0; E2E **39/39**; Docker
+  PASS (image `localhost/ap-invoice-api:rc4-docs`); ruff/mypy clean;
+  secret scan + pip-audit clean. No failures. **Mergeable, subject to
+  founder approval.**
+
+### OPEN-1 — Blocker (founder ruling owed)
+
+- P0 D-4: an approved invoice is CORRECTABLE by design (correction
+  re-runs match, audited `invoice_fields_updated`). P1 F1: approved
+  joins the TERMINAL set + `FOR UPDATE` lock. Test
+  `test_correcting_approved_invoice_clears_approved_status_and_blocks_posting`
+  fails on the merged tree (PATCH approved → 409 INVOICE_TERMINAL,
+  test expects 200 + drop to exception). Not a merge artifact. P2's
+  policy paper does NOT decide this. Ruling: (a) approved terminal
+  (keep P1 guard, update P0 test to assert 409) or (b) approved
+  correctable with re-approval (revert P1 guard only, keep lock,
+  update P1 test). After the ruling, re-run the affected FULL API
+  suite before any green claim. Evidence: `RC4_CODE_CANDIDATE.md` §5
+  + `api-full.log` in `27pct-rc4-logs/`. Code candidate is NOT GREEN.
+
+### Environment incidents during the program
+
+- VM replacements #11 (~00:42 PKT 2026-11-22, program start), #12
+  (~01:33 PKT, mid-P1-verification), #13 (~22:34 PKT, mid-INT-1);
+  #10 (~21:32 PKT 2026-11-21) bracketed the program during RC-3
+  verification. All recovered per the repo procedure; recorded in
+  `~/AGENTS.md`. Lesson: after any VM restart, verify PG binaries +
+  `buildah` exist before starting test work, not mid-run.
+
+### CI limitation (recorded, not hidden)
+
+- Branch pushes trigger no CI (`ci.yml`: `main` + PRs only). All
+  candidate verification in this program is LOCAL-only; there are NO
+  CI run IDs for the candidates. Recorded as a limitation in the
+  execution report §27 and the candidate package.
+
+### FINAL-DOCS — This report set (2026-11-22)
+
+- Branch `docs/master-completion-report` (head `f376177` before this
+  commit). 7 files under `docs/project/`:
+  `MASTER_27_PERCENT_EXECUTION_REPORT.md` (33 sections — reconstructed
+  from the executed scope; the directive's §24A 33-section list was
+  NOT found in the workspace despite a coordinator search 2026-11-22
+  ~23:52 PKT, stated plainly in the report's introduction),
+  `COMPLETION_SCORECARD.md` (recalculated, same weights/method:
+  73% → 75% overall; core 81% → 82%; readiness 62% → 65% software
+  only; path 55% → 58%; remainder 25% = engineering 13 / founder
+  authorization 8 / customer evidence 4), `REMAINING_GATES.md`
+  (updated, prior entries kept), `FOUNDER_ACTION_PLAN.md`,
+  `FINAL_RELEASE_CANDIDATE_PACKAGE.md`, `EXECUTION_LEDGER.md`
+  (this entry), `EXECUTIVE_SUMMARY.md` (rewritten for this program).
+- Verification performed by FINAL-DOCS (docs only, no test slot, no
+  test suites run): all 9 branch SHAs re-verified with
+  `git ls-remote origin`; diff stats re-verified with `git diff
+  --shortstat` in each worktree; log tails re-verified
+  (INT-1 `api-full.log` 342/1/3, INT-2 `api-full.log` 314/3/0,
+  P0 `full-api-rerun.log` 336/3/0, INT-1 E2E 46 passed, INT-2 E2E
+  39 passed). Discrepancies found and recorded in the execution
+  report §28 (P0 audit severity count; P3 compliance count 18 vs
+  INT-2's 19; P3 "39 docs" = 39 files / 38 docs + 1 log; P0/code/
+  docs-candidate diff stats at commit vs branch-HEAD scope; P1 killed
+  run's unexplained `F` markers; INT-1 E2E first-attempt log
+  overwritten; DOCS coverage run-1 failures unnamed). No headline
+  number in the report set is unsourced.
+- Commit with `[skip netlify]`; push the BRANCH ONLY (never main,
+  never force-push, never open a PR).

@@ -1,10 +1,14 @@
 # PayableFix — Completion Scorecard
 
-**Date:** 2026-11-18. **Base:** `main` @ `f2ced52`.
-**Method:** 12 areas scored 0–100 from the evidence in
-`MASTER_COMPLETION_REPORT.md`; weights sum to 100; overall is
-the weighted mean. Scores describe the **branch state** (code
-that exists and passes tests). Deployment is 0 for all new work.
+**Date:** 2026-11-22 (recalculated for the "Final 27%" program).
+**Base:** `main` @ `23d622d` (RC-3) + the 27% program branches listed in
+`MASTER_27_PERCENT_EXECUTION_REPORT.md` §2. **Previous scorecard:**
+2026-11-18, base `main` @ `f2ced52`, overall 73%.
+**Method:** UNCHANGED from the 2026-11-18 scorecard — the same 12 areas
+scored 0–100 from the evidence in the master report; the same weights
+summing to 100; the overall is the weighted mean. Scores describe the
+**branch state** (code that exists and passes tests). Deployment is 0
+for all new work. Nothing in this program was merged or deployed.
 
 ## Readiness is not permission
 
@@ -16,23 +20,30 @@ ERP posting, or real invoices. Permission is a separate ladder,
 granted only by explicit founder decisions, and it is currently
 **not granted**:
 
-1. **Release decision** — founder approves the PR #4 release
-   naming the exact commit `76254bf`, then the merge order in
-   `RELEASE_APPROVAL_PACKAGE.md`.
-2. **Deployment + hosted verification** — Render first, then
+1. **OPEN-1 ruling** — the founder decides whether an approved invoice
+   is terminal or correctable with re-approval
+   (`MASTER_27_PERCENT_EXECUTION_REPORT.md` §23). Until it is ruled
+   on, the code candidate is not green.
+2. **Release decision** — the founder approves a merge naming the exact
+   commit (docs candidate `0b51182` is green now; the code candidate
+   only after OPEN-1 is resolved and re-verified), then the merge order
+   in `FINAL_RELEASE_CANDIDATE_PACKAGE.md`.
+3. **Deployment + hosted verification** — Render first, then
    Netlify; the production smoke checks pass; the hosted
    financial-action hold is lifted only after verification.
-3. **Recovery gate (binary)** — first hosted backup authorized
+4. **Recovery gate (binary)** — first hosted backup authorized
    and executed, RPO/RTO targets set, restore drilled and
    verified on a scratch target. Until this gate is met,
    real-customer readiness for real financial data is
-   effectively **0**, whatever the 62% below says.
-4. **Hosted session-expiry verification** — before any
+   effectively **0**, whatever the 65% below says. (A local
+   synthetic restore drill PASSED in this program — P1 — but a
+   local drill is never a hosted restore.)
+5. **Hosted session-expiry verification** — before any
    real-data use.
-5. **Currency policy + credit-note workflow** — founder-specified;
+6. **Currency policy + credit-note workflow** — founder-specified;
    foreign-currency and zero/negative totals stay fail-closed
    until then.
-6. **Pilot terms** — DPA, privacy, retention and deletion terms
+7. **Pilot terms** — DPA, privacy, retention and deletion terms
    for the first real pilot; price set by the founder.
 
 Until every rung is met, the demo stays synthetic-only, two
@@ -41,50 +52,79 @@ stays in force. The "real-customer readiness" figure below is
 **software completeness only** — it answers "how much of the
 software exists", never "may it touch real invoices".
 
-| # | Area | Weight | Score | What the score rests on |
-|---|---|---|---|---|
-| 1 | Financial security | 15 | 88 | F1 guards complete, 20 tests, PR #4 @ `76254bf`; not deployed |
-| 2 | Authentication & sessions | 10 | 72 | F3 fixed + F2 headers; no HttpOnly/SSR, no JWT revocation, hosted session expiry unverified |
-| 3 | Matching & exception workflows | 10 | 85 | Lifecycle fixes + 15 tests; E2E 39/39 on the reliability branch (superuser caveat) and 39/39 on the local integration candidate as the app role |
-| 4 | OCR & extraction | 8 | 82 | Recall 1.0 local; hosted disabled; PO recall 0.5; PaddleOCR unmeasured |
-| 5 | ERP & posting | 8 | 75 | Mock contract tested 11/11; no real provider, no retries/timeouts |
-| 6 | Database, RLS & audit | 10 | 88 | FORCE RLS, chain + lock; bucket `public` unverified |
-| 7 | Testing & verification | 10 | 80 | Coverage 89% / 80.7%; smoke job validated in CI (run 4) and locally; combined candidate verification 311/2/0 + 120/120 + 39/39 |
-| 8 | CI & DevOps | 5 | 78 | pip-audit + smoke jobs (smoke green in CI run 4); format drift unaddressed |
-| 9 | Backup & recovery | 10 | 25 | Spec + checks + gaps written; nothing implemented; RPO 24h / RTO 48h set (provisional, 2026-11-19) |
-| 10 | Operations & monitoring | 5 | 70 | Workflow live but scheduler late; Netlify/Render/Supabase alerting unconfirmed |
-| 11 | Documentation & dev readiness | 4 | 85 | Overhaul done; PRD/DESIGN/RULES/PROGRESS still stale |
-| 12 | Customer validation & commercial | 5 | 30 | Kit complete; zero interviews; no price; no pilot |
+## How scores moved — the rule
 
-**Weighted overall: 73%.**
-(88×15 + 72×10 + 85×10 + 82×8 + 75×8 + 88×10 + 80×10 +
-78×5 + 25×10 + 70×5 + 85×4 + 30×5) / 100 = 7,306 / 100 =
-73.06.
+A score moves ONLY where the evidence in this program supports it.
+Founder/customer-gated items stay unmoved. No percentage was moved
+toward 100% for presentation. Six areas moved; six did not. Every
+move names its evidence (workstream log / candidate record / log file)
+in the table below; the full evidence is in
+`MASTER_27_PERCENT_EXECUTION_REPORT.md` §§13–20.
 
-**Derived figures (arithmetic shown in the master report §27):**
+| # | Area | Weight | Before (2026-11-18) | Now (2026-11-22) | What the score rests on |
+|---|---|---|---|---|---|
+| 1 | Financial security | 15 | 88 | **88** | No move. P0's D-1/D-2/D-3/D-4 fixes + 22 adversarial tests (full API 336/3/0 on `work/27pct-p0-security` @ `b732cb9`) strengthen the branch, but OPEN-1 leaves approved-correction semantics contradictory on the merged tree, and nonce-CSP was assessed, not implemented (FD-P0-3). Gains and open conflict cancel. |
+| 2 | Authentication & sessions | 10 | 72 | **72** | No move. No HttpOnly/SSR, no JWT revocation, hosted session expiry unverified (B-01). P0's header E2E spec (6 passed incl. setup) is verification, not new capability. |
+| 3 | Matching & exception workflows | 10 | 85 | **85** | No move. P1's `FOR UPDATE` locks + terminal guard and P2's 5 frontend fixes are real, and E2E is 46/46 on the code candidate — but OPEN-1 means the workflow is in a contradictory state on the merged tree. Breadth confirmed; the disputed semantics are not. |
+| 4 | OCR & extraction | 8 | 82 | **82** | No move. P2's new 27pct eval confirms quality on a new dataset (Tesseract 34/34, fields 0.903; RapidOCR 17/17 variant-1, fields 0.941; 0 false auto-approvals both engines) but changes no capability; RapidOCR variant-2 unrun; hosted OCR still disabled; PR #8 still unmerged. |
+| 5 | ERP & posting | 8 | 75 | **78** | +3. P1 F2: failed-post recording (`erp_postings` failed row + `invoice_posting_failed` audit event), 502 `ERP_POSTING_FAILED`, same-key retry, permanent-failure guard, advisory lock; V1 deadlock fixed; 6 new tests pass; full API 322/1/3 on `work/27pct-p1-reliability` @ `f95a841` (the 1 is a deleted scratch probe). Capped: no real provider, no adapter timeouts, no reconciliation, R1/R3 open. |
+| 6 | Database, RLS & audit | 10 | 88 | **88** | No move. P1's locks + local drill are reliability, not RLS/audit; B-03 (bucket flag), B-04 (`/health` heuristic), B-08/C-16 (audit payloads lack decision-time total/currency) untouched. |
+| 7 | Testing & verification | 10 | 80 | **84** | +4. Suite 274 → 317 tests (DOCS coverage run, 314/3/0, TOTAL 89%); API 336/3/0 on P0's branch; adversarial file 22/22; OCR eval both legs complete; local restore drill PASS (exit 0); E2E 46/46 on the code candidate, 39/39 on the docs candidate. Capped: coverage flat at 89%; no gate; OPEN-1 fails on the merged tree. |
+| 8 | CI & DevOps | 5 | 78 | **79** | +1. P1 added 5 trigger paths to `docker-smoke.yml`; both candidates passed the local Docker gate (buildah). Capped: the trigger edit is parse-validated only (no CI run exists — branch pushes run no workflow); web-only releases still trigger no Docker evidence. |
+| 9 | Backup & recovery | 10 | 25 | **35** | +10. Local restore drill PASSED (exit 0, scratch DB `ap_invoice_restore_drill`, audit chain intact for both tenants) + `scripts/restore-drill.sh` + `docs/recovery/` spec, verification doc, gap register. Capped hard: hosted backup still NOT implemented; the binary gate is still unmet, so effective real-data readiness stays 0. |
+| 10 | Operations & monitoring | 5 | 70 | **70** | No move. P3's 10 ops docs improve documentation of monitoring, not monitoring itself; B-05/D-11/D-14 open; no fresh slot data. |
+| 11 | Documentation & dev readiness | 4 | 85 | **90** | +5. P3: 39 files (+4,184 lines: 10 ops, 18 compliance, 9 commercial, 1 demo, 1 log); DOCS: 6 core docs reconciled to RC-3, ADRs 0001–0004 restored + 0007 new; INT-2: 65-file green docs candidate (docs-only guard PASS). Capped: unmerged; C-13 product docs, `DEPLOYMENT.md`, `render.yaml` still stale. |
+| 12 | Customer validation & commercial | 5 | 30 | **33** | +3. P3 commercial kit (sales package, pricing models compared, pilot prep, discovery guide, qualification scorecard) + P2 policy paper (8 founder decisions with proposals). Capped: 0 interviews, no price, no pilot, evidence tracker empty — the validation sub-score is unchanged. |
 
-- Core software complete: **81%** — mean of areas 1–8.
-- Full proposed product complete: **73%** — the weighted overall.
-- Real-customer readiness: **62%** — weighted mean of the
-  gating areas (1, 2, 9, 10, 12). **This is software
+**Weighted overall: 75%.**
+(88×15 + 72×10 + 85×10 + 82×8 + 78×8 + 88×10 + 84×10 +
+79×5 + 35×10 + 70×5 + 90×4 + 33×5) / 100 = 7,510 / 100 =
+75.10. (Was 7,306 / 100 = 73.06 → 73%.)
+
+**Derived figures (same definitions as the 2026-11-18 scorecard):**
+
+- Core software complete: **82%** — mean of areas 1–8:
+  (88 + 72 + 85 + 82 + 78 + 88 + 84 + 79) / 8 = 656 / 8 = 82.0.
+  (Was 648 / 8 = 81%.)
+- Full proposed product complete: **75%** — the weighted overall.
+- Real-customer readiness: **65%** — weighted mean of the
+  gating areas (1, 2, 9, 10, 12):
+  (88×15 + 72×10 + 35×10 + 70×5 + 33×5) / 45 = 2,905 / 45 =
+  64.56 → 65%. (Was 2,790 / 45 = 62%.) **This is software
   completeness only, not permission** (see "Readiness is not
   permission" above). **Caveat: backup is a binary
-  gate (NOT IMPLEMENTED); until it is met, real-customer
+  gate (NOT IMPLEMENTED on hosted); until it is met, real-customer
   readiness for real financial data is effectively 0.**
-- Path to first paying customer: **55%** — mean of 73, 30,
-  and 62. The founder's planning estimate is ~60%.
+- Path to first paying customer: **58%** — mean of 75, 33,
+  and 65: 173 / 3 = 57.67 → 58%. (Was mean of 73, 30, and 62 = 55%.)
+  The founder's planning estimate was ~60%.
 
-**Headline measurements behind the scores:**
+**Remainder: 100 − 75 = 25%.** Split by GAP-class counts among the
+52 actionable gaps (B+C+D+E = 52; see `GAP_MATRIX_27_PERCENT.md`
+and the execution report §6/§21): implementable engineering
+(B+C = 28 gaps) 28/52 × 25 ≈ **13 points**; founder authorization
+(D = 16 gaps) 16/52 × 25 ≈ **8 points**; real customer evidence
+(E = 8 gaps) 8/52 × 25 ≈ **4 points**. 13 + 8 + 4 = 25. This is a
+GAP-count approximation, stated as such — it counts gaps, not points —
+and it excludes Class F (11 gaps, deferred by design, not part of the
+25%).
 
-- API: 272 passed / 2 skipped (PR #4 head); 282 / 2 on the
-  reliability branch; **311 / 2 on the local integration
-  candidate** (PR #4 + PR #16 + reliability combined);
-  coverage 89%.
-- Web: 120 passed (PR #4 head); **120 / 120 on the
-  candidate**; coverage 80.7% statements,
-  72.9% branches, 65.3% functions.
-- E2E: 39 passed (PR #4 head); **39 / 39 on the candidate,
-  run as the restricted `ap_invoice_app` role**.
-- OCR overbilling recall: 0.5833 → **1.0**; false
-  auto-approval 0.0 throughout.
+**Headline measurements behind the scores (all 2026-11-22, local
+unless noted):**
+
+- API: 314 passed / 3 skipped / 0 failed with coverage on the DOCS
+  branch (TOTAL 89%: 3,039 stmts, 275 missed, 922 branches, 131
+  partial); **336 / 3 / 0** on the P0 branch; **342 / 1 / 3** on the
+  code candidate (the 1 is OPEN-1); **314 / 3 / 0** on the docs
+  candidate (exactly the main baseline).
+- Web: 129 passed (DOCS branch); **131 / 131** (P0 branch);
+  **135 / 135** (P2 branch); **137 / 137** (code candidate);
+  coverage 79.88% statements, 73.38% branches, 65.61% functions.
+- E2E: **46 / 46** on the code candidate; **39 / 39** on the docs
+  candidate (both as the restricted `ap_invoice_app` role).
+- OCR: Tesseract 34/34 (fields 0.903, lines 0.840, 1 timeout error);
+  RapidOCR 17/17 variant-1 (fields 0.941, lines 0.815); false
+  auto-approval 0.0 on both engines.
+- Restore: local synthetic drill PASSED (exit 0); hosted backup NOT
+  implemented.
 - Spend: **$0**. Nothing merged, nothing deployed.
