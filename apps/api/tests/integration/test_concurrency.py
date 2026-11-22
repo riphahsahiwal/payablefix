@@ -8,6 +8,7 @@ storage dir is shared via the settings monkeypatch.
 """
 
 from concurrent.futures import ThreadPoolExecutor
+import threading
 
 import psycopg
 from fastapi.testclient import TestClient
@@ -55,6 +56,94 @@ def _count(table: str, where: str = "", params: tuple = ()) -> int:
         row = cur.fetchone()
         assert row is not None
         return int(row[0])
+
+
+def test_concurrent_approve_and_reject_invoice_ends_rejected(
+    client, tokens, monkeypatch
+):
+    """N-03 / R1 reproduction attempt: concurrent approve + reject on
+    DIFFERENT exceptions of the same invoice must end 'rejected',
+    never 'approved'. The decide path locks the exception row AND
+    the invoice row in one FOR UPDATE join, so the second decider
+    must see the first's committed state. Run 10 rounds with a
+    start barrier: if the race were real, at least one round would
+    flip the invoice to 'approved' despite the rejection."""
+    make_master_data(price="1000")
+    monkeypatch.setattr(
+        invoice_service,
+        "_extract_file",
+        lambda path, ext: extraction_dict(unit_price="1150", qty="90"),
+    )
+    def _invoice_status(invoice_id: str) -> str:
+        resp = client.get(
+            f"/api/v1/invoices/{invoice_id}",
+            headers=auth_headers(tokens["approver@demo.test"]),
+        )
+        assert resp.status_code == 200, resp.text
+        return resp.json()["status"]
+
+    for round_no in range(10):
+        number = f"INV-R1-{round_no}"
+        monkeypatch.setattr(
+            invoice_service,
+            "_extract_file",
+            lambda path, ext, n=number: extraction_dict(
+                unit_price="1150", qty="90", invoice_number=n
+            ),
+        )
+        resp = upload_invoice(
+            client,
+            tokens["clerk@demo.test"],
+            content=f"invoice {number}".encode(),
+            filename=f"{number}.txt",
+        )
+        assert resp.status_code == 202, resp.text
+        invoice_id = resp.json()["id"]
+        exc_list = client.get(
+            "/api/v1/exceptions",
+            headers=auth_headers(tokens["approver@demo.test"]),
+        ).json()["items"]
+        exc_ids = [
+            e["id"] for e in exc_list if e["invoice_id"] == invoice_id
+        ]
+        assert len(exc_ids) == 2, (
+            f"round {round_no}: expected 2 open exceptions, got "
+            f"{len(exc_ids)}: {exc_list}"
+        )
+
+        # Barrier: both threads must be inside the decide call before
+        # either proceeds, so the two transactions genuinely overlap
+        # instead of one finishing before the other starts.
+        barrier = threading.Barrier(2)
+
+        def attempt(args: tuple[str, str]) -> int:
+            exc_id, decision = args
+            with _thread_client() as c:
+                barrier.wait(timeout=30)
+                resp = c.post(
+                    f"/api/v1/exceptions/{exc_id}/decision",
+                    json={"decision": decision, "reason": "R1 race probe."},
+                    headers={
+                        **auth_headers(tokens["approver@demo.test"]),
+                        "Idempotency-Key": f"r1-{round_no}-{decision}",
+                    },
+                )
+                return resp.status_code
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            codes = list(
+                pool.map(attempt, [(exc_ids[0], "approve"), (exc_ids[1], "reject")])
+            )
+        assert sorted(codes) == [200, 200], f"round {round_no}: {codes}"
+        assert _invoice_status(invoice_id) == "rejected", (
+            f"round {round_no}: invoice ended "
+            f"{_invoice_status(invoice_id)}, not 'rejected'"
+        )
+        assert _count(
+            "public.exceptions",
+            "WHERE invoice_id = %s AND status = 'open'",
+            (invoice_id,),
+        ) == 0
 
 
 def test_concurrent_duplicate_upload_one_wins(client, tokens, monkeypatch):
