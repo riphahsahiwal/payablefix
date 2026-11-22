@@ -20,10 +20,14 @@ Failure model (provider-independent; see ``docs/erp/ADAPTER_CONTRACT.md``):
 - The mock makes no network call and cannot time out. A timeout from a
   real adapter surfaces as a transient ``ERPAdapterError``; the
   "unknown outcome" case (provider committed, response lost) is
-  handled by the provider's reconcile step, not here — for the mock
-  there is no separate provider transaction, so a raised adapter
-  rolls the insert back with the request transaction and the retry is
-  an ordinary transient retry.
+  handled by ``get_draft_status`` (C-07): the mock answers it from
+  its own ``erp_postings`` store, so a retry first reconciles
+  against the stored draft instead of re-posting blindly. A real
+  adapter must ask the provider, not the local store.
+- Adapter timeouts (``erp_connect_timeout_seconds`` /
+  ``erp_read_timeout_seconds``, contract §5 defaults 5 s / 30 s) are
+  config only for the mock — there is no network call to bound. A
+  real adapter must honor them per attempt.
 """
 
 import hashlib
@@ -67,6 +71,59 @@ def _posted_response(invoice_id: UUID, invoice_number: str, idempotency_key: str
         "invoice_number": invoice_number,
         "replayed": False,
     }
+
+
+def get_draft_status(
+    conn: psycopg.Connection[Any], tenant_id: UUID, draft_id: str
+) -> dict[str, Any] | None:
+    """Reconcile: does this draft exist, and in what state? (C-07)
+
+    Contract §5: a real adapter MUST call the provider before it
+    retries an unknown outcome (provider committed, response lost).
+    The mock has no provider to ask — its own ``erp_postings`` store
+    IS the draft record, so the reconcile reads it: a ``posted`` row
+    means the draft exists and must be replayed, never re-posted;
+    ``None`` means no draft exists for this id (a failed attempt
+    never creates one). Returns ``{"draft_id", "status",
+    "invoice_id", "adapter"}`` or ``None``.
+    """
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT status, invoice_id FROM public.erp_postings"
+            " WHERE tenant_id = %s AND response->>'draft_id' = %s",
+            (tenant_id, draft_id),
+        )
+        row = cur.fetchone()
+    if row is None:
+        return None
+    return {
+        "draft_id": draft_id,
+        "status": row["status"],
+        "invoice_id": str(row["invoice_id"]),
+        "adapter": "mock",
+    }
+
+
+def health_check(conn: psycopg.Connection[Any]) -> dict[str, Any]:
+    """Read-only liveness probe for the adapter (C-07).
+
+    The mock is in-process, so the probe verifies its store is
+    reachable (one ``SELECT`` on ``erp_postings``). A real adapter
+    must probe the provider instead — without touching customer
+    financial data. Raises transient :class:`ERPAdapterError` when
+    the store cannot be reached.
+    """
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT 1 FROM public.erp_postings LIMIT 1")
+            cur.fetchone()
+    except Exception as exc:
+        raise ERPAdapterError(
+            "ERP_UNAVAILABLE",
+            "ERP adapter store is unreachable.",
+            transient=True,
+        ) from exc
+    return {"adapter": "mock", "ok": True}
 
 
 def post_draft(

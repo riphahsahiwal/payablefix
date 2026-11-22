@@ -18,9 +18,9 @@ and provider (see §8 of the design doc).
 |---|---|
 | `post_draft(conn, tenant_id, invoice_id, idempotency_key, invoice_number) -> dict` | Implemented (mock). Returns `{"posted": bool, "draft_id": str, "adapter": "mock", "invoice_id": str, "invoice_number": str, "replayed": bool}`. |
 | `ERPAdapterError(code, message, transient=True)` | Implemented. The error type every adapter raises (see §2). |
-| `get_draft_status(provider_draft_id)` | NOT implemented — no provider to ask. Required of any real adapter before it may retry an unknown outcome (§5). |
-| `void_draft(provider_draft_id)` | NOT implemented — optional per provider (§6 of the design doc). |
-| `health_check()` | NOT implemented — no provider to probe. Required of any real adapter. |
+| `get_draft_status(conn, tenant_id, draft_id)` | Implemented (mock, C-07): reads the mock's own `erp_postings` store — `{"draft_id", "status", "invoice_id", "adapter"}` or `None` when no draft exists. A real adapter MUST ask the provider instead; the local store is not the provider's truth. Required before retrying an unknown outcome (§5). |
+| `void_draft(provider_draft_id)` | NOT implemented — optional per provider (§6 of the design doc). Only a real adapter can implement this (no provider exists yet). |
+| `health_check(conn)` | Implemented (mock, C-07): verifies the `erp_postings` store is reachable, returns `{"adapter": "mock", "ok": true}`. A real adapter must probe the provider instead, without touching customer financial data. |
 
 The service layer (`services/erp_posting.py::post_invoice`) owns the
 transaction, the idempotency record, the invoice status change, and
@@ -121,8 +121,12 @@ are raised as `PostingError` before the adapter is ever called.
   in the same transaction as the rest of the post, so a raised
   adapter rolls the insert back and the retry is an ordinary
   transient retry (pinned by
-  `test_adapter_raise_after_insert_retries_to_posted`). A real
-  adapter MUST implement `get_draft_status` and the reconcile
+  `test_adapter_raise_after_insert_retries_to_posted`). Its
+  `get_draft_status` (C-07) answers from the mock's own store, so
+  the reconcile step is exercisable against the mock — but the
+  mock's stored row can never disagree with the provider, because
+  there is no provider. A real adapter MUST implement
+  `get_draft_status` against the provider and the reconcile
   step before it is allowed to retry — that is a selection
   criterion, not an implementation detail.
 - The second line of defence is the invoice status gate: once an

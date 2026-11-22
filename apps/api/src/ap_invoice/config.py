@@ -80,6 +80,13 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     llm_provider: str = "none"
     erp_adapter: str = "mock"
+    # ERP adapter timeouts (seconds per attempt; ADAPTER_CONTRACT §5
+    # proposed defaults: connect 5 s, read 30 s). The mock adapter
+    # makes no network call, so it ignores them; a real adapter MUST
+    # honor them and surface a timeout as a transient ERPAdapterError
+    # (ERP_TIMEOUT) — never silently retry inside the request.
+    erp_connect_timeout_seconds: float = 5.0
+    erp_read_timeout_seconds: float = 30.0
     supabase_url: str = "http://127.0.0.1:54321"
     # Who issues access tokens: "stub" (local dev/test only — the
     # password login in api/auth.py) or "supabase" (hosted). Hosted
