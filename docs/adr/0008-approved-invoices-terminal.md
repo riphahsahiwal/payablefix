@@ -55,6 +55,34 @@ founder ruled on 2026-11-22: **Option A — approved is terminal.**
   attempt.
 - `POST /api/v1/invoices/{id}/rematch` on an `approved` invoice is
   refused with the same 409 `INVOICE_TERMINAL`.
+- **Decisions on an approved or posted invoice are refused too
+  (SEC hardening, 24% program, 2026-11-22).** An open exception on
+  an approved/posted invoice is inconsistent state — no API path
+  can create one, because correction and rematch refuse terminal
+  invoices — and deciding it would silently un-approve the
+  invoice: a reject flips it to `rejected` (a posted invoice back
+  out of the ERP flow) with no invalidation of the prior approval.
+  `decide_exception` therefore refuses with 409 `INVOICE_TERMINAL`
+  when the invoice is `approved` or `posted`, for every role.
+  `rejected` invoices are NOT covered: deciding their remaining
+  open exceptions is the normal flow (decisions recorded, invoice
+  stays `rejected`).
+- **Correction values are validated fail-closed before any write
+  (SEC hardening, 24% program, 2026-11-22).**
+  `patch_invoice_fields` refuses with 400 `VALIDATION_ERROR`:
+  header money fields (`subtotal`, `tax_total`, `total`) and line
+  `qty` / `unit_price` / `amount` must be finite, non-negative and
+  fit `numeric(18,4)`; `currency` must be a 1–3 character code
+  (`char(3)`); a corrected `vendor_id` must exist in the tenant
+  (otherwise the FK rejects the UPDATE with an unhandled 500);
+  line `tax_rate` is a fraction in 0..1 — the old 0..100 bound
+  contradicted both the column (`numeric(5,4)`, max < 10) and the
+  engine, which multiplies by the rate directly, so a rate of 50
+  was an unhandled DB-overflow 500. Non-finite values sent over
+  HTTP are already refused at the schema layer (Pydantic 422
+  `finite_number`); the service check is defense in depth for
+  non-HTTP callers. Zero stays storable: approval of a zero total
+  stays blocked at the decision guard (F1).
 - The terminal set is `posted`, `rejected`, `approved` on both
   paths. The guard sits in the service layer
   (`services/invoices.py::patch_invoice_fields`,
@@ -119,5 +147,11 @@ founder ruled on 2026-11-22: **Option A — approved is terminal.**
 - Tests: `test_p0_adversarial.py` (Option A pins) and
   `test_p1_reliability.py` (`test_patch_approved_invoice_refused_409`,
   `test_rematch_approved_invoice_refused_409`) pin this behaviour.
-  Any future un-approve workflow must update these tests explicitly
-  and deliberately — never silently weaken them.
+  The 24% SEC hardening adds `test_sec_option_a.py` (every field
+  route × clerk/approver/admin, repeated + concurrent attempts,
+  re-upload, phantom-exception decisions, cross-tenant, audit
+  integrity) and `test_sec_financial_adversarial.py` (correction
+  validation, posting re-verification against NaN/NULL limits,
+  settings as an indirect route). Any future un-approve workflow
+  must update these tests explicitly and deliberately — never
+  silently weaken them.
