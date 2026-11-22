@@ -110,17 +110,23 @@ incident.
 
 ## 6. Merge and publish (founder-approved step)
 
+**API first:** the backend is published and verified healthy
+BEFORE the frontend — never publish the frontend against a stale
+backend. Order: (1) Render API live on the expected commit +
+`/health` ok (see §7); (2) only then the Netlify production deploy.
+
 - [ ] Merge with a **merge commit** (not squash) when the branch
       contains a `[skip netlify]` docs commit — a squash would carry
       the marker into the merge and skip the release deploy.
+- [ ] Confirm the Render service is Live on the expected commit (if
+      the release touched the API) and `GET /health` is ok / db up
+      (see §7) — before the frontend publishes.
 - [ ] Watch the Netlify production deploy to Published. Record the
       new deploy ID and the publish time.
 - [ ] Confirm the build log shows "Using Next.js Runtime" and the
       Functions page lists functions. 0 functions means the runtime
       missed again (the 2026-11-16 incident) — stop and fix it
       before calling the release done.
-- [ ] Confirm the Render service is Live on the expected commit (if
-      the release touched the API).
 
 ## 7. Post-release verification (before reopening the demo)
 
@@ -128,7 +134,9 @@ Run the hosted smoke test (`docs/hosted-smoke-test.md` §B and §C).
 Minimum, all read-only except the dialog check:
 
 - [ ] `GET /health` returns `ok` / `db: up` /
-      `schema_version: v1+v2-applied` / `llm_provider: none` /
+      `schema_version: <latest migration filename in
+      supabase/migrations/>` (B-04: the exact applied migration, no
+      longer the `v1+v2-applied` heuristic) / `llm_provider: none` /
       `erp_adapter: mock`.
 - [ ] Production login page loads (wordmark + tagline), and
       protected routes redirect to `/login` when signed out.

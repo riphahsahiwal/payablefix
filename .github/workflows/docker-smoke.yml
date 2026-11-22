@@ -134,7 +134,10 @@ jobs:
           body=$(curl -fsS http://127.0.0.1:8000/health)
           echo "$body" | grep -q '"status":"ok"'
           echo "$body" | grep -q '"db":"up"'
-          echo "$body" | grep -q 'v1+v2-applied'
+          # B-04: schema_version is the exact applied migration
+          # filename (e.g. 20261115130001_....sql), not the old
+          # v1+v2-applied heuristic.
+          echo "$body" | grep -Eq '"schema_version":"[0-9]{14}_[a-z0-9_]+\.sql"'
 
       - name: Container must connect as the restricted role
         # The DATABASE_URL the container runs on must resolve to the
