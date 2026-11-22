@@ -1,10 +1,12 @@
 # PayableFix — Final Release Candidate Package ("Final 27%" program)
 
 **Date:** 2026-11-22. **Base:** `main` @ `23d622d` (RC-3, released
-2026-11-22). **Spend:** $0. **Status:** two candidates — one GREEN
-(docs), one NOT GREEN (code, blocked on OPEN-1). Nothing here is
-merged, deployed, or PR'd. Each candidate needs a separate founder
-approval naming its exact commit before any merge or deploy.
+2026-11-22). **Spend:** $0. **Status:** three candidates — docs
+GREEN (`0b51182`), code `031c68d` NOT GREEN (superseded, was blocked
+on OPEN-1), code-a `8dcb9a9` GREEN (OPEN-1 resolved, Option A).
+Nothing here is merged, deployed, or PR'd. Each candidate needs a
+separate founder approval naming its exact commit before any merge
+or deploy.
 
 **Limitation that applies to both candidates:** `ci.yml` triggers on
 `main` pushes and PRs only, so branch pushes trigger no CI. All
@@ -116,7 +118,144 @@ tree hash, and a fresh full battery.
 
 **NOT GREEN. Must not be called green, merged, or released** until
 OPEN-1 is ruled on and the affected full API suite is re-run green on
-the new head.
+the new head. **Superseded by Candidate 1A below** — do not merge
+`031c68d`.
+
+---
+
+## Candidate 1A — Code candidate (GREEN — OPEN-1 resolved, Option A)
+
+| Field | Value |
+|---|---|
+| Branch | `rc/27pct-code-candidate-a` |
+| Head SHA | `8dcb9a9` (full `8dcb9a9cd210f3d0b760b20c09ec69ace02152c1`) |
+| Tree hash | `7936da8c` (full `7936da8cc9a2e85a4aebe25d99fd0459cea87c46`) |
+| Base | `rc/27pct-code-candidate` @ `031c68d` (itself from `origin/main` @ `23d622d`) |
+| Parent | `031c68d` — one commit on top, no rebase, no history rewrite |
+| Diff vs `main` @ `23d622d` | **40 files, +6,521/−86** |
+| Diff vs `031c68d` | **5 files, +298/−8** (Option A only: guard comments, test rewrite + 3 new tests, ADR-0008, ADR index, policy-paper §21) |
+| Textual conflicts | **NONE** — single commit on top of `031c68d`, no merge |
+| Migrations | NONE added (no new files under `supabase/migrations/`) — no schema rollback needed |
+| Record | This package (Candidate 1A); ADR-0008 on the branch; `docs/project/FINANCIAL_POLICY_OPTIONS.md` §21 |
+| Logs | `~/workspace/ap-invoice-exception-agent-worktrees/27pct-rc4-open1a-logs/` |
+| Integrated | 2026-11-22 ~10:30–12:30 PKT (test slot held for the whole battery; one VM replacement mid-verification — the affected API run was re-run from scratch, see below) |
+
+### OPEN-1 resolution (founder ruling 2026-11-22: Option A — approved terminal)
+
+- **Ruling:** approved invoices are TERMINAL for direct corrections.
+- **Implementation:** P1's terminal guard + `FOR UPDATE` lock kept as
+  the code (no behaviour change — the guard was already on the
+  branch); Option A policy comment at the `patch_invoice_fields`
+  guard + pointer at the `rematch_invoice` guard, both pointing to
+  ADR-0008.
+- **Tests:** the failing P0 test was rewritten (renamed
+  `test_correcting_approved_invoice_is_refused_409_and_state_unchanged`)
+  to assert PATCH approved → 409 `INVOICE_TERMINAL`, status stays
+  `approved` on API + direct DB read-back (row byte-identical),
+  approvals intact (2), no `invoice_fields_updated` event, and the
+  invoice then still posts 200 (approval record still valid). 3 new
+  tests: rematch approved → 409; non-approved correction still
+  succeeds + rematches; Admin correction of approved → 409 (no
+  bypass). The other 21 adversarial tests still pass (file 25/25).
+  No security assertion was weakened — the old test's assertion
+  (correction of an approved invoice must not corrupt state) is now
+  asserted more strongly (the correction is refused outright and the
+  state is proven unchanged).
+- **Mutation-path audit (9 paths):** `patch_invoice_fields` BLOCKS
+  409 (terminal set `posted`/`rejected`/`approved`, guard before any
+  mutation, `FOR UPDATE` lock, no role parameter → no Admin bypass);
+  `rematch_invoice` BLOCKS 409 (same terminal set + lock);
+  re-extraction provably cannot alter (no re-extraction endpoint
+  exists; extraction runs only at upload); no other field/status/
+  correction endpoints exist (route grep); upload-duplicate BLOCKS
+  409 before any insert; ERP posting is the NORMAL flow and intact
+  (only `approved` invoices post; posting-time re-verification
+  enforced); exception decisions on an approved invoice are terminal
+  (409 `CONFLICT` or idempotent replay, no mutation); admin-only
+  settings PUT touches no invoice rows; MCP store is read-only +
+  audit insert. Security re-review: no high-confidence
+  vulnerabilities identified in the guard change.
+- **Docs on the branch:** ADR-0008 (`docs/adr/0008-approved-invoices-
+  terminal.md`, decision + rejected alternatives (b) correctable-with-
+  re-approval and (c) silent reopen + future-workflow requirements +
+  posted corrections as a separate workflow); policy paper §21
+  "Approved-invoice correction (OPEN-1 — DECIDED 2026-11-22)".
+- **Runtime notice:** an execution-risk notice fired on the original
+  `git worktree add` result; the founder explicitly authorized
+  proceeding in this worktree in plain words (2026-11-22 10:07 PKT)
+  after the notice was inspected and recorded
+  (`~/workspace/27pct-open1a-security-notice-record.md`); no genuine
+  threat was identified. If a new threat appears, work stops.
+
+### What it contains (vs `main` @ `23d622d`)
+
+Everything in Candidate 1 (P0 + P1 + P2, 38 files) plus the Option A
+delta (5 files): the guard comments, the rewritten + 3 new adversarial
+tests, ADR-0008 + ADR index, policy-paper §21. No other behaviour
+change vs `031c68d`.
+
+### Full verification table (new head `8dcb9a9`, fresh runs)
+
+| # | Check | Result |
+|---|---|---|
+| 1 | Full API suite (`pytest -q`, 942.30 s) | **346 passed / 3 skipped / 0 failed**, exit 0 — GREEN. (The first attempt was killed at ~41% by a VM replacement that wiped the PG binaries + user; environment recovered per repo procedure and the suite was re-run from scratch — the 346/3/0 above is the clean re-run, not the partial run.) Log `api-full.log` (tail verified by the coordinator). |
+| 1a | Adversarial file (`test_p0_adversarial.py`) | **25 passed / 0 failed** (356 s) — GREEN. Log `adversarial-full.log`. |
+| 1b | Restricted-role RLS tests (targeted re-run) | **21 passed** (`test_rls.py` 5, `test_rls_app_role.py` 12, `test_db_role.py` 4), exit 0 — GREEN. Also inside the full suite (0 failed overall). Log `rls-restricted-role.log`. |
+| 2a | Web vitest (full run) | **137 passed / 0 failed** (22 files, 71.25 s) — GREEN. Log `web-vitest.log`. |
+| 2b | `tsc --noEmit` | exit 0, no errors — GREEN. Log `web-tsc.log` (empty). |
+| 2c | ESLint | exit 0 — GREEN. Log `web-eslint.log`. |
+| 2d | `pnpm build` (no dev server running; ports verified free) | exit 0 — GREEN. Log `web-build.log`. |
+| 3 | Full E2E, app role (`pnpm exec playwright test`, 46 specs) | **46 passed / 0 failed** (19.9 min), exit 0 — GREEN, **single clean run, no reruns** (0 "flaky"/"retry" markers in the log; 46 ✓). Log `e2e-full.log`. |
+| 4 | Docker gate (buildah local equivalent) | GREEN. Image `localhost/ap-invoice-api:rc4-open1a`, ID `e98d6e98fe44f97712461804152a8ea07c42a0476659f690a7b6af4b37423359`, 561 MB. Build exit 0 (proxy build-args + host uv cache mount; `buildah run` takes a container ID — `from` → `run` flow; env file copied with `chmod 644` via `--user 0`; app-role DATABASE_URL passed via env file, never on a command line; file + working container deleted afterwards). Fail-closed: no `DATABASE_URL` → exit 1 with the superuser-guard message. Healthy start: `/health` ok (`db: up`, `schema_version: v1+v2-applied`, `llm_provider: none`, `erp_adapter: mock`). App-role check: `('ap_invoice_app', False, False)`. Logs `docker-build.log`, `docker-fail-closed.log`, `docker-healthy.log`. |
+| 5a | `ruff check src tests` | exit 0, "All checks passed!" — GREEN. Log `api-ruff.log`. |
+| 5b | `mypy src` | exit 0, "no issues found in 42 source files" — GREEN. Log `api-mypy.log`. |
+| 6a | Secret scan (exact CI `secrets`-job patterns) | No matches (empty log) — GREEN. Log `secret-scan.log`. |
+| 6b | `pip-audit` (exact CI form) | **"No known vulnerabilities found"**, exit 0 — GREEN. Log `pip-audit.log`. |
+| 7 | State invariance (Option A) | The 4 Step-2 tests (renamed + 3 new), all passing; DB read-back + audit-count evidence in-test. Logs `adversarial-new4.log`, `adversarial-full.log`. |
+
+### Deployment implications (from the diff vs `main` @ `23d622d`)
+
+- **`apps/api` changed** (`services/invoices.py`, `services/erp_posting.py`,
+  `services/exceptions.py`, `api/invoices.py`, `auth.py`, `integrations/
+  erp.py`, `services/repo.py` + tests) → **a Render redeploy IS required**
+  (production backend is `804e36f`; the candidate's backend differs).
+- **Shipped web code changed** (`app/(app)/exceptions/[id]/page.tsx`,
+  `app/(app)/invoices/page.tsx`, `app/(app)/page.tsx`, `lib/api.ts`) →
+  **a Netlify publish IS required: 15 credits.** Balance last verified
+  192.8/300 (2026-11-22 00:42 PKT) → 177.8 remaining after one publish.
+  Re-read the balance before publishing; treat a <30-min-old reading as
+  provisional. Auto-publishing stays LOCKED; publish the built deploy
+  via the dashboard after backend verification, per the RC-2/RC-3
+  pattern.
+- **No migrations** → no schema change, no migration rollback.
+- **Deployment order:** Render redeploy FIRST (verify `/health` +
+  read-only smoke), then Netlify publish, then hosted smoke checks
+  (read-only, SELECT-only count verification before and after).
+  Hold stays in force until separately lifted.
+
+### Rollback plan (Candidate 1A)
+
+- **Before any merge:** the candidate exists only as a branch.
+  Rollback = do not merge. Delete the branch locally and remotely if
+  abandoned (`git branch -D rc/27pct-code-candidate-a`,
+  `git push origin --delete rc/27pct-code-candidate-a`). The parent
+  `031c68d` remains as the pre-Option-A record.
+- **If merged later and a revert is needed:** revert the merge commit
+  with `git revert -m 1 <merge-sha>`. (Candidate 1A is a single commit
+  on top of `031c68d`, so a merge of it is one merge commit; reverting
+  it restores `031c68d`'s tree exactly.)
+- **Database:** no migration is added, so there is no schema rollback.
+  The dev/test databases were only re-seeded by the E2E runs
+  (standard seed data).
+- **Environment:** the local image `localhost/ap-invoice-api:rc4-open1a`
+  and the buildah storage are local-only artifacts; remove with
+  `buildah rmi localhost/ap-invoice-api:rc4-open1a` if no longer needed.
+
+### Verdict
+
+**GREEN — mergeable, subject to founder approval naming `8dcb9a9`.**
+OPEN-1 is resolved (Option A) and the full battery is green on the new
+head. Do not merge `031c68d` — merge `8dcb9a9` instead.
 
 ---
 
@@ -251,7 +390,8 @@ tree was needed.
 | Candidate | Mergeable now? | Condition |
 |---|---|---|
 | Docs candidate @ `0b51182` | **YES — mergeable now** | Founder approval naming the exact commit `0b51182`. Merge message must carry `[skip netlify]` (docs-only). Post-merge CI on the exact `main` head + tree-equality check, per the RC-2/RC-3 pattern. Decide the docs vehicle at the same time (this candidate vs PR #6 `docs/overhaul` — they rewrite the same six core docs and will conflict). |
-| Code candidate @ `031c68d` | **NO — blocked on OPEN-1** | Founder ruling (a) or (b) first; then the affected FULL API suite re-run on the new head; then a fresh candidate package (new SHA/tree/battery) and a founder approval naming that new head. Do not merge `031c68d` as-is. |
+| Code candidate-a @ `8dcb9a9` | **YES — mergeable now** | Founder approval naming the exact commit `8dcb9a9` (merge + deploy, Candidate 1A above). Merge commit, NO `[skip netlify]` (a code release). Post-merge CI on the exact `main` head + tree-equality check. Then Render redeploy + Netlify publish per the deployment order in Candidate 1A. |
+| Code candidate @ `031c68d` | **NO — superseded** | Do not merge. OPEN-1 was resolved on the child branch `8dcb9a9`; merge that instead. |
 
 ### Exact steps + approvals to turn each into a release
 
@@ -271,22 +411,22 @@ tree was needed.
 5. If any step changes the tree (conflict resolution, rebase), stop:
    the battery above does not transfer; re-verify on the new head.
 
-**Code candidate → release (after OPEN-1):**
+**Code candidate-a → release (OPEN-1 resolved — Option A):**
 
-1. Founder rules on OPEN-1 (a) or (b).
-2. Implement the ruling on a branch from `031c68d` (update the losing
-   test to assert the ruled behaviour; change only the guard or the
-   test the ruling names — nothing else).
-3. Re-run the affected FULL API suite on the new head (plus vitest,
-   E2E, lint/types, build, scans, Docker gate — the full battery).
-4. Package the new head as a fresh release candidate (new SHA, new
-   tree hash, new verification table) — do not reuse the `031c68d`
-   numbers.
-5. Founder approves the merge + deploy naming the exact new head.
+1. Founder ruled on OPEN-1 (a) on 2026-11-22 — DONE.
+2. Implemented on a branch from `031c68d` (only the Option A delta;
+   the losing test updated to assert the ruled behaviour) — DONE
+   (`8dcb9a9`).
+3. Full battery re-run on the new head (API, vitest, E2E, lint/types,
+   build, scans, Docker gate) — DONE, all green (Candidate 1A above).
+4. Packaged as Candidate 1A (new SHA, new tree hash, new verification
+   table) — DONE (this package).
+5. Founder approves the merge + deploy naming the exact new head
+   `8dcb9a9`.
 6. Merge (merge commit, NO `[skip netlify]` — a code release).
    Post-merge CI on the exact `main` head; tree-equality check.
-7. Deploy: Render redeploy only if `apps/api` changed vs production
-   `804e36f`; Netlify publish only if web changed (15 credits —
+7. Deploy: Render redeploy (`apps/api` changed vs production
+   `804e36f`); Netlify publish (web changed, 15 credits —
    re-read the balance first, B-10; treat a <30-min-old reading as
    provisional). Hosted smoke checks, read-only, with SELECT-only
    count verification before and after. Hold stays in force until

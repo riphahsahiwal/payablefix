@@ -8,15 +8,17 @@ scorecard).
 ## The numbers, exactly
 
 - **% at start: 73%.**
-- **% now: 75%.**
-- **% remaining: 25%.**
+- **% now: 76%.** (75% at the end of the 27% program; +1 after the
+  OPEN-1 resolution below.)
+- **% remaining: 24%.**
 - **The remainder splits into: implementable engineering 13 points /
-  founder authorization 8 points / real customer evidence 4 points.**
-  (GAP-count basis: of the 52 actionable gaps, engineering is 28,
-  founder authorization 16, customer evidence 8. Class F — 11 gaps —
-  is deferred by design and is not part of the 25%.)
+  founder authorization 7 points / real customer evidence 4 points.**
+  (GAP-count basis: of the 51 actionable gaps, engineering is 28,
+  founder authorization 15, customer evidence 8. Class F — 11 gaps —
+  is deferred by design and is not part of the 24%. OPEN-1, a founder
+  gap, is now closed.)
 
-The supporting figures moved with it: core software 81% → **82%**;
+The supporting figures moved with it: core software 81% → **83%**;
 real-customer readiness 62% → **65%** (software completeness only —
 see the caveat below); path to the first paying customer 55% →
 **58%**.
@@ -40,16 +42,17 @@ fully verified locally — one for code, one for docs.
 
 ## The three things that matter most
 
-1. **The code is finished except for one decision.** Four security
+1. **The code is finished and the last decision is made.** Four security
    defects were found and fixed with test proof (a rejected invoice
    could be resurrected to approved; a posting could go through over a
    rejection; tokens without expiry were accepted; correcting an
    approved invoice crashed). Failed postings are now recorded,
-   audited, and retryable. But the two workstreams disagree about one
-   rule — whether an approved invoice may be corrected — and the
-   merged code fails exactly one test out of 346 because of it
-   (**OPEN-1**). It is a business rule, not a bug, and only the
-   founder can choose.
+   audited, and retryable. The one open rule — whether an approved
+   invoice may be corrected — was decided by the founder on
+   2026-11-22: **approved means locked (Option A)**. The corrected
+   code (`rc/27pct-code-candidate-a` @ `8dcb9a9`) passes the full
+   test suite green (346/3/0 API, 137/137 web, 46/46 E2E) and needs
+   only the founder's approval naming `8dcb9a9` to merge and deploy.
 2. **The documentation release is ready now.** A documentation-only
    candidate (65 files, no code changes at all) passed every check —
    the product's test suites return exactly today's numbers
@@ -67,31 +70,33 @@ fully verified locally — one for code, one for docs.
 
 - API: **336 passed / 3 skipped / 0 failed** (P0 branch);
   **322 / 1 / 3** (P1 branch — the 1 is a deleted scratch probe);
-  **342 / 1 / 3** (code candidate — the 1 is OPEN-1);
+  **342 / 1 / 3** (code candidate — the 1 was OPEN-1, now resolved);
   **314 / 3 / 0** (docs candidate — exactly the current version's
-  numbers). Coverage 89% (3,039 statements), suite grown 274 → 317
-  tests.
+  numbers); **346 / 3 / 0** (Option A candidate @ `8dcb9a9` — green).
+  Coverage 89% (3,039 statements), suite grown 274 → 321 tests.
 - Web: 129–137 passed depending on the branch (137/137 on the code
-  candidate); coverage 79.88% statements.
-- E2E: **46 / 46** (code candidate); **39 / 39** (docs candidate).
+  and Option A candidates); coverage 79.88% statements.
+- E2E: **46 / 46** (code and Option A candidates); **39 / 39** (docs candidate).
 - OCR: Tesseract 34/34 (fields 0.903), RapidOCR 17/17 (fields 0.941),
   **0 false auto-approvals on both engines**.
 - Spend: **$0**. Nothing merged, nothing deployed, nothing published.
   Netlify credits still 192.8/300 (last verified 2026-11-22 00:42 PKT;
   not re-read during this program).
 - Completion (recalculated, arithmetic in the scorecard): full product
-  **75%**, core software **82%**, real-customer readiness **65%**
+  **76%**, core software **83%**, real-customer readiness **65%**
   (software only; effectively 0 for real data until the backup gate
   is met), path to first paying customer **58%**.
 
 ## The exact actions to the first paying customer
 
-1. **Rule on OPEN-1** — approved invoices: locked, or correctable with
-   re-approval?
+1. **OPEN-1 — DECIDED 2026-11-22 (Option A):** approved invoices are
+   locked for direct corrections. Implemented + verified green on
+   `rc/27pct-code-candidate-a` @ `8dcb9a9`.
 2. **Approve the documentation merge** (branch `rc/27pct-docs-candidate`,
    commit `0b51182`) — green now, docs-only.
-3. **Team re-tests the code** after the OPEN-1 ruling; you approve the
-   code merge and deploy naming the exact new version.
+3. **Approve the code merge and deploy** naming `8dcb9a9` (branch
+   `rc/27pct-code-candidate-a`) — the re-test after the ruling is
+   already done and green (346/3/0 API, 137/137 web, 46/46 E2E).
 4. **Authorize the first hosted backup + restore test** and set the
    recovery targets (draft: no more than 24 hours of data lost, back
    within 48 hours) — the binary gate.
@@ -111,8 +116,9 @@ fully verified locally — one for code, one for docs.
   pilot users, mock system only). The financial-action hold stays in
   force until you explicitly lift it.
 - **Merging or deploying either release candidate** without your
-  approval naming the exact version — and for the code candidate, not
-  before OPEN-1 is decided and the full test suite is re-run green.
+  approval naming the exact version — the code candidate needs
+  approval naming `8dcb9a9`; the docs candidate needs approval
+  naming `0b51182`.
 - **Running a hosted backup, restore, or test** without your
   authorization.
 - **Approving any non-Pakistani-rupee invoice or any zero/negative
@@ -130,6 +136,8 @@ fully verified locally — one for code, one for docs.
   professional review; they must not be shown to a customer as agreed
   terms.
 
-Until the founder rules on OPEN-1, the code stays on its branch, the
-hosted pilot keeps running the released version (RC-3), the hold stays
-in force, and the open US-dollar invoice stays open.
+OPEN-1 is decided and the code candidate is green and ready for your
+approval naming `8dcb9a9`. Until you approve a merge, the code stays
+on its branch, the hosted pilot keeps running the released version
+(RC-3), the hold stays in force, and the open US-dollar invoice stays
+open.

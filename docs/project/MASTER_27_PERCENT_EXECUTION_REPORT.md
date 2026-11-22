@@ -58,20 +58,21 @@ P0+P1+P2, and a docs candidate merging P3+DOCS). It closed no gap on `main`
   (cold start 2.15 s; read-only GET medians 11–17 ms).
 
 The recalculated score (same weights and method as the 2026-11-18
-scorecard — see §21) is **75% overall**, core software **82%**,
+scorecard — see §21) is **76% overall**, core software **83%**,
 real-customer readiness **65%** (software only), path to the first paying
-customer **58%**. **25% remains**: ~13 points implementable engineering,
-~8 points founder authorization, ~4 points real customer evidence
+customer **58%**. **24% remains**: ~13 points implementable engineering,
+~7 points founder authorization, ~4 points real customer evidence
 (GAP-count basis, §21).
 
-One blocker stops the code candidate being called green: **OPEN-1** (§23).
-P0 and P1 disagree, in verified code, on whether an approved invoice may
-be corrected. The merged code candidate fails exactly one API test
-(342 passed / 1 failed / 3 skipped). The docs candidate is fully green
-(314/3/0 API, 129/129 web, 39/39 E2E, Docker, scans) and is mergeable
-subject only to founder approval. The hosted financial-action hold is
-still in force; INV-2026-207 is still open and undecided; no real customer
-data was touched at any point.
+**OPEN-1 is resolved (2026-11-22, §23):** the founder ruled Option A —
+approved invoices are terminal for direct corrections. The new code
+candidate `rc/27pct-code-candidate-a` @ `8dcb9a9` is fully green
+(API 346/3/0, web 137/137, E2E 46/46, Docker gate green) and awaits
+only the founder's merge/deploy approval naming that head. The docs
+candidate is fully green (314/3/0 API, 129/129 web, 39/39 E2E, Docker,
+scans) and is mergeable subject only to founder approval. The hosted
+financial-action hold is still in force; INV-2026-207 is still open
+and undecided; no real customer data was touched at any point.
 
 ## 2. Program mandate and scope
 
@@ -887,9 +888,9 @@ its source (§§13–20).
 
 | # | Area | Wt | Before | Now | What moved it (evidence) |
 |---|---|---|---|---|---|
-| 1 | Financial security | 15 | 88 | **88** | No move. P0's D-1/D-2/D-3/D-4 fixes + 22 adversarial tests strengthen the branch, but OPEN-1 leaves approved-correction semantics contradictory on the merged tree, and nonce-CSP was not implemented. The gains and the open conflict cancel. |
+| 1 | Financial security | 15 | 88 | **90** | +2 (OPEN-1 resolved, 2026-11-22). The conflict that cancelled P0's gains is gone: founder ruling Option A; P0's D-1/D-2/D-3/D-4 fixes + 22 adversarial tests + 4 new Option A tests, full API 346/3/0 on `rc/27pct-code-candidate-a` @ `8dcb9a9`, E2E 46/46, state-invariance proven by DB read-back. Capped: nonce-CSP not implemented; no JWT revocation; hosted session expiry unverified. |
 | 2 | Authentication & sessions | 10 | 72 | **72** | No move. No HttpOnly/SSR, no JWT revocation, hosted session expiry unverified. P0's header E2E is verification, not new capability. |
-| 3 | Matching & exception workflows | 10 | 85 | **85** | No move. P1's `FOR UPDATE` locks + terminal guard and P2's 5 frontend fixes are real, but OPEN-1 means the workflow is in a contradictory state on the merged tree; E2E 46/46 confirms breadth, not the disputed semantics. |
+| 3 | Matching & exception workflows | 10 | 85 | **88** | +3 (OPEN-1 resolved, 2026-11-22). Approved-correction semantics decided (Option A) and verified green; the workflow is no longer contradictory on the merged tree. P1's `FOR UPDATE` locks + terminal guard + P2's 5 frontend fixes + E2E 46/46 + 9-path mutation audit. Capped: no genuine-correction workflow exists yet; R1 race unfixed. |
 | 4 | OCR & extraction | 8 | 82 | **82** | No move. The new 27pct eval confirms quality on a new dataset (0 false auto-approvals) but changes no capability; RapidOCR variant-2 unrun; hosted OCR still disabled; PR #8 still unmerged. |
 | 5 | ERP & posting | 8 | 75 | **78** | +3. P1 F2: failed-post recording + same-key retry + permanent-failure guard, V1 deadlock fixed, 6 tests pass. Capped: no real provider, no adapter timeouts, no reconciliation, R1/R3 open. |
 | 6 | Database, RLS & audit | 10 | 88 | **88** | No move. P1's locks + local drill are reliability, not RLS/audit; B-03/B-04/B-08/C-16 untouched; audit payloads still lack decision-time total/currency. |
@@ -902,32 +903,35 @@ its source (§§13–20).
 
 **Arithmetic (shown, not asserted):**
 
-- Weighted overall: (88×15 + 72×10 + 85×10 + 82×8 + 78×8 + 88×10 +
-  84×10 + 79×5 + 35×10 + 70×5 + 90×4 + 33×5) / 100 = 7,510 / 100 =
-  **75.10 → 75%** (was 73.06 → 73%).
-- Core software complete: mean of areas 1–8 = 656 / 8 = **82.0%**
-  (was 648 / 8 = 81%).
+- Weighted overall: (90×15 + 72×10 + 88×10 + 82×8 + 78×8 + 88×10 +
+  84×10 + 79×5 + 35×10 + 70×5 + 90×4 + 33×5) / 100 = 7,570 / 100 =
+  **75.70 → 76%** (was 75.10 → 75% before the OPEN-1 resolution;
+  73.06 → 73% on 2026-11-18).
+- Core software complete: mean of areas 1–8 = 661 / 8 = **82.625 →
+  83%** (was 656 / 8 = 82.0%).
 - Real-customer readiness: weighted mean of gating areas (1, 2, 9, 10,
-  12) = (1,320 + 720 + 350 + 350 + 165) / 45 = 2,905 / 45 = **64.56 →
-  65%** (was 2,790 / 45 = 62%). **Software completeness only; the
+  12) = (1,350 + 720 + 350 + 350 + 165) / 45 = 2,935 / 45 = **65.22 →
+  65%** (was 2,905 / 45 = 64.56 → 65%). **Software completeness only; the
   binary backup gate is unmet, so real-data readiness is effectively
   0 until D-02 is met.**
-- Path to first paying customer: mean of 75, 33, and 65 = 173 / 3 =
-  **57.67 → 58%** (was mean of 73, 30, 62 = 55%).
+- Path to first paying customer: mean of 76, 33, and 65 = 174 / 3 =
+  **58.0 → 58%** (was mean of 75, 33, and 65 = 57.67 → 58%).
 
-**Remainder: 100 − 75 = 25%.** Split by GAP-class counts among the 52
-actionable gaps (B+C+D+E): implementable engineering (B+C = 28 gaps)
-28/52 × 25 ≈ **13 points**; founder authorization (D = 16 gaps)
-16/52 × 25 ≈ **8 points**; real customer evidence (E = 8 gaps)
-8/52 × 25 ≈ **4 points**. 13 + 8 + 4 = 25. This is a GAP-count
-approximation, stated as such — it counts gaps, not points, and it
-excludes Class F (11 gaps, deferred by design, not part of the 25%).
-Full detail in `COMPLETION_SCORECARD.md`.
+**Remainder: 100 − 76 = 24%.** Split by GAP-class counts among the 51
+actionable gaps (B+C+D+E = 51 — OPEN-1, a D gap, is now closed):
+implementable engineering (B+C = 28 gaps) 28/51 × 24 ≈ **13 points**;
+founder authorization (D = 15 gaps) 15/51 × 24 ≈ **7 points**; real
+customer evidence (E = 8 gaps) 8/51 × 24 ≈ **4 points**. 13 + 7 + 4 =
+24. This is a GAP-count approximation, stated as such — it counts gaps,
+not points, and it excludes Class F (11 gaps, deferred by design, not
+part of the 24%). Full detail in `COMPLETION_SCORECARD.md`.
 
 ## 22. Gates — what closed, what moved, what remains
 
-No gate was fully closed by this program (nothing merged, nothing
-hosted, nothing decided by the founder during it). What moved:
+**OPEN-1 was closed after this program (2026-11-22, §23):** the founder
+ruled Option A, the code was implemented on `rc/27pct-code-candidate-a`
+@ `8dcb9a9`, and the full battery was re-run green. What moved during
+the program itself:
 
 - **G-3 (hosted backup + restore, D-02):** preparation advanced from
   "spec only" to "spec + local drill proven" (P1). The gate itself is
@@ -938,18 +942,18 @@ hosted, nothing decided by the founder during it). What moved:
 - **C-02/C-03 (docs merges):** the content is now assembled in a
   green, docs-only candidate instead of scattered draft PRs.
 
-What remains is the full list in `REMAINING_GATES.md`: OPEN-1 (new,
-§23); G-3 hosted backup + restore drill; D-blockers (currency policy,
-credit-note workflow, price, DPA/pilot terms, INV-2026-207 disposition,
-merge/deploy approvals, password-reset/MFA scope, JWT revocation vs
-SSR, monitoring remedy, GitHub 2FA by 2026-12-08, old Render service
-fate, notification settings, hosted session-expiry check, Supabase
-Pro); E-blockers (founder interviews 0 to date, first ERP choice,
-hosted OCR, real-invoice validation); C-items left from the GAP matrix
-(§9); FD items (P0 FD-P0-1–FD-P0-4, P1 R2/R3/R4/R5/F1, DOCS S-01/S-09,
+What remains is the full list in `REMAINING_GATES.md`: G-3 hosted backup
++ restore drill; D-blockers (currency policy, credit-note workflow,
+price, DPA/pilot terms, INV-2026-207 disposition, merge/deploy
+approvals, password-reset/MFA scope, JWT revocation vs SSR, monitoring
+remedy, GitHub 2FA by 2026-12-08, old Render service fate, notification
+settings, hosted session-expiry check, Supabase Pro); E-blockers
+(founder interviews 0 to date, first ERP choice, hosted OCR,
+real-invoice validation); C-items left from the GAP matrix (§9); FD
+items (P0 FD-P0-1–FD-P0-4, P1 R2/R3/R4/R5, DOCS S-01/S-09,
 coverage-gate stages 2–3); P2 OCR limitations (RapidOCR variant-2
 unrun, Tesseract `layout_standard-2` timeout, RapidOCR header
-"n=2" mislabel).
+"n=2" mislabel). OPEN-1 is no longer in the list — it is closed (§23).
 
 Prior gate history is preserved: G-1 DONE (RC-2/RC-3 released); G-2
 RESOLVED by founder decision (live probe declined 2026-11-19, do not
@@ -1028,20 +1032,49 @@ found in INTEGRATION-1. This is the program's one blocking item.**
   27pct-rc4-logs/`; `docs/project/27PCT_P0_LOG.md` D-4;
   `docs/project/27PCT_P1_LOG.md` F1 + "Founder decisions needed".
 
+### Resolution — Option A (2026-11-22)
+
+**DECIDED: (a) approved is terminal.** The founder ruled on 2026-11-22
+that approved invoices are terminal for direct corrections.
+Implemented on `rc/27pct-code-candidate-a` @ `8dcb9a9` (branch from
+`031c68d`): P1's terminal guard + `FOR UPDATE` lock kept; the P0 test
+rewritten to assert 409 `INVOICE_TERMINAL` + state unchanged (direct
+DB read-back — row byte-identical, approvals intact, no
+`invoice_fields_updated`); 3 new tests (rematch → 409, non-approved
+correction still succeeds, Admin → 409 with no bypass); 9-path
+mutation audit (every path blocks with 409 or provably cannot alter an
+approved invoice); ADR-0008; `docs/project/FINANCIAL_POLICY_OPTIONS.md`
+§21 DECIDED. Full battery re-run green on the new head: API **346
+passed / 3 skipped / 0 failed** (942 s), adversarial file 25/25, web
+137/137, E2E **46/46** (single clean run, 19.9 min, no reruns), RLS
+21/21, Docker gate green (image `localhost/ap-invoice-api:rc4-open1a`,
+fail-closed guard + healthy start + app-role check), ruff/mypy/tsc/
+eslint/build, secret scan, pip-audit. Logs:
+`~/workspace/ap-invoice-exception-agent-worktrees/27pct-rc4-open1a-logs/`.
+The old candidate `031c68d` stays preserved (NOT GREEN, superseded).
+No merge or deploy yet — founder approval naming `8dcb9a9` is still
+owed. Option (b) is a rejected alternative, recorded in ADR-0008.
+A runtime execution-risk notice fired on the original worktree
+creation; the founder explicitly authorized proceeding in that
+worktree in plain words (2026-11-22 10:07 PKT) after the notice was
+inspected and recorded (`~/workspace/27pct-open1a-security-notice-record.md`);
+no genuine threat was identified.
+
 ## 24. Founder decisions — all other FD items
 
 Prioritised list (OPEN-1 first — §23). Full detail, owners, and
 acceptance criteria in `REMAINING_GATES.md` and
 `FOUNDER_ACTION_PLAN.md`.
 
-1. **OPEN-1** — approved-correction semantics (a) terminal or
-   (b) correctable with re-approval (§23).
+1. **OPEN-1** — **DECIDED 2026-11-22 (a) terminal** (§23); implemented
+   + verified green on `rc/27pct-code-candidate-a` @ `8dcb9a9`.
+   Merge/deploy approval for `8dcb9a9` still owed (item 3).
 2. **D-02 / G-3** — authorize the first hosted backup + restore drill;
    set RPO/RTO (provisional 24 h / 48 h) or confirm them; authorize a
    scratch target (D-16).
 3. **D-07** — approve merges naming exact commits, one at a time:
-   docs candidate `0b51182` (green, ready now) and, after OPEN-1 is
-   resolved and re-verified, the code candidate (new head TBD).
+   docs candidate `0b51182` (green, ready now) and code candidate
+   `8dcb9a9` (green, Option A, ready now).
 4. **D-03** — currency policy + credit-note / zero-negative workflow
    (P2's 8-decision paper is the options set; its decisions 1, 7, 8
    bear directly on this). Policy decisions from the paper: (1)
@@ -1337,7 +1370,8 @@ score in this report changes them:
 | Candidate | Verdict | Basis |
 |---|---|---|
 | Docs candidate `rc/27pct-docs-candidate` @ `0b51182` (tree `4461c942…`) | **GREEN — mergeable, subject to founder approval** | Docs-only guard PASS (65 files, +12,385/−249, no non-docs paths); full battery green (API 314/3/0 = main baseline, web 129/129, E2E 39/39, Docker, ruff/mypy/tsc/eslint/build, secret scan, pip-audit); no failures; no migration; no code change. |
-| Code candidate `rc/27pct-code-candidate` @ `031c68d` (tree `d12fa3d3…`) | **NOT GREEN — blocked on OPEN-1** | Everything green except the API suite: 342 passed / 1 FAILED / 3 skipped. The failure is a genuine design conflict, not a merge artifact. Must not be called green, merged, or released until OPEN-1 is ruled on and the affected full API suite is re-run. |
+| Code candidate `rc/27pct-code-candidate-a` @ `8dcb9a9` (tree `7936da8c…`) | **GREEN — mergeable, subject to founder approval** | Full battery green on the new head (API 346/3/0, adversarial 25/25, web 137/137, E2E 46/46 single clean run, RLS 21/21, Docker gate green, ruff/mypy/tsc/eslint/build, secret scan, pip-audit); no failures; no migration; Option A implemented + ADR-0008. Supersedes `031c68d`. |
+| Code candidate `rc/27pct-code-candidate` @ `031c68d` (tree `d12fa3d3…`) | **NOT GREEN — superseded by `8dcb9a9`** | Was blocked on OPEN-1 (API 342/1/3). The blocker is resolved; do not merge `031c68d` — merge `8dcb9a9` instead. |
 
 **Production `main` @ `23d622d` is unchanged by this program.** The
 hosted pilot still runs RC-3; the hold is still in force; INV-2026-207
@@ -1348,21 +1382,21 @@ because nothing was merged or deployed; rollback for each candidate is
 
 ## 32. Recommended next execution order
 
-1. **Founder rules on OPEN-1** (a) or (b) — the single unblocker for
-   the code candidate (§23).
+1. **Founder ruled on OPEN-1 — DONE 2026-11-22:** Option A chosen,
+   implemented on `8dcb9a9`, full battery green (§23).
 2. **Founder approves the docs-candidate merge** (`0b51182`) — it is
    green now and independent of OPEN-1. Merge with `[skip netlify]`
    in the message; post-merge CI on the exact `main` head; tree-
    equality check. Decide the docs vehicle (this candidate vs PR #6)
    at the same time so the loser is closed, not left to conflict.
-3. **Re-run the affected full API suite on the post-ruling code tree**
-   (new head), then package it as a fresh release candidate with a
-   new SHA/tree and a full battery — do not reuse the `031c68d`
-   verification for a changed tree.
+3. **Re-run after the ruling — DONE:** the affected full API suite +
+   full battery were re-run on `8dcb9a9` and packaged as Candidate 1A
+   in `FINAL_RELEASE_CANDIDATE_PACKAGE.md`. Do not reuse the `031c68d`
+   verification for the changed tree — use the `8dcb9a9` battery.
 4. **Founder approves the code-candidate merge + deploy** naming the
-   exact new head (Render redeploy only if `apps/api` changed vs
-   production `804e36f`; Netlify publish only if web changed — 15
-   credits; re-read the balance first, B-10).
+   exact new head `8dcb9a9` (Render redeploy — `apps/api` changed vs
+   production `804e36f`; Netlify publish — web changed, 15 credits;
+   re-read the balance first, B-10).
 5. **Founder authorizes D-02** (hosted backup + drill; RPO/RTO;
    scratch target via D-16) — the binary gate.
 6. **Founder decides D-03/D-04/D-05** (currency + credit notes; price;
@@ -1395,7 +1429,8 @@ because nothing was merged or deployed; rollback for each candidate is
 | P2 | `work/27pct-p2-mvp` | `15ad5e0` (`15ad5e0261ee3c8433d94a6b6fbcdede0daee502`) | — |
 | P3 | `work/27pct-p3-commercial` | `2319680` (`231968036c0a86c7485e91f19cd7c6bd8ca7552d`) | — |
 | DOCS | `work/27pct-docs-metrics` | `6390453` (`6390453d939b98e1aa83c7c8d757a308a4de209d`) | — |
-| Code candidate | `rc/27pct-code-candidate` | `031c68d` (`031c68d6b26b9a9c913abcb8db5964557823ecde`) | `d12fa3d3…` (full `d12fa3d3340b55e6130e407e88d20e09f34f5a59`) |
+| Code candidate | `rc/27pct-code-candidate` | `031c68d` (`031c68d6b26b9a9c913abcb8db5964557823ecde`) | `d12fa3d3…` (full `d12fa3d3340b55e6130e407e88d20e09f34f5a59`) — NOT GREEN (OPEN-1), superseded |
+| Code candidate — Option A (GREEN) | `rc/27pct-code-candidate-a` | `8dcb9a9` (`8dcb9a9cd210f3d0b760b20c09ec69ace02152c1`) | `7936da8c…` (full `7936da8cc9a2e85a4aebe25d99fd0459cea87c46`) |
 | Docs candidate | `rc/27pct-docs-candidate` | `0b51182` (`0b5118291ebf779f14893921503268ae52e0d211`) | `4461c942…` (full `4461c9429d3d2b417441d3592bd188866346865b`) |
 | Docs candidate at merge completion (pre-record) | `rc/27pct-docs-candidate` | `6207063` | `78005e6ffea6cda84b7ff81a4bc321f15b6c1766` |
 

@@ -8,28 +8,44 @@ background needed. Technical detail lives in
 `MASTER_27_PERCENT_EXECUTION_REPORT.md` (cited per item) and
 `REMAINING_GATES.md`.
 
-**The short version:** the product is 75% complete (up from 73%).
-Nothing is ready to sell yet. One decision — OPEN-1, item 1 — is the
-only thing standing between the finished code and a releasable version.
-After that, the biggest step is authorizing the first hosted backup.
-Everything else is paperwork you approve, or conversations you lead.
+**The short version:** the product is 76% complete (up from 73%;
+75% before the OPEN-1 resolution below). Nothing is ready to sell
+yet. The one decision that blocked the code release — OPEN-1, item
+1 — is now **decided** (see item 1). After that, the biggest step is
+authorizing the first hosted backup. Everything else is paperwork
+you approve, or conversations you lead.
 
 ---
 
-## 1. FIRST — Decide: can an approved invoice be corrected? (OPEN-1)
+## 1. FIRST — ~~Decide: can an approved invoice be corrected?~~ DECIDED 2026-11-22 (OPEN-1)
 
-**What it is:** two parts of the finished code disagree about one rule.
-One part says: "once an invoice is approved, its figures can still be
-corrected — the correction is logged, the invoice goes back for
-re-approval, and nothing can be paid until a human approves again."
-The other part says: "once an invoice is approved, its figures are
-locked — no corrections at all." Both were tested and both pass on
-their own. Put together, one test fails. This is a business rule, not
-a bug — only you can choose which rule the product follows.
+**You chose (a): approved means locked.** On 2026-11-22 you ruled
+that approved invoices are terminal for direct corrections. The team
+implemented it on branch `rc/27pct-code-candidate-a` @ `8dcb9a9`:
+corrections and rematching of approved invoices return a controlled
+409 (no database crash), the invoice's figures, approval, and audit
+trail stay exactly as they were, and there is no Admin bypass.
+Corrections still work for invoices that are not yet approved. The
+full test suite was re-run green on the new code (346 passed, 3
+skipped, 0 failed; web 137/137; E2E 46/46; Docker gate green). The
+code release (item 9) is now ready for your approval naming
+`8dcb9a9`. A future approved-invoice correction workflow, if you ever
+want one, must explicitly cancel the old approval, keep the audit
+history, and require a fresh approval — that is recorded in ADR-0008.
 
-**Your two options:**
+*The original question, kept for the record:* two parts of the
+finished code disagreed about one rule. One part said: "once an
+invoice is approved, its figures can still be corrected — the
+correction is logged, the invoice goes back for re-approval, and
+nothing can be paid until a human approves again." The other part
+said: "once an invoice is approved, its figures are locked — no
+corrections at all." Both were tested and both pass on their own. Put
+together, one test failed. This is a business rule, not a bug — only
+you can choose which rule the product follows.
 
-- **(a) Approved means locked.** An approved invoice cannot be
+**Your two options were:**
+
+- **(a) Approved means locked. ✓ CHOSEN.** An approved invoice cannot be
   corrected. If a figure is genuinely wrong after approval, someone
   will need a separate "un-approve" process — which does not exist
   yet and would have to be designed.
@@ -37,15 +53,12 @@ a bug — only you can choose which rule the product follows.
   drops the invoice back to "needs approval", the correction is logged,
   and nothing can be paid until a human approves the corrected figures.
 
-**What it unblocks:** the entire code release. Until you rule, the
-finished code cannot be called ready, merged, or released — it fails
-exactly one test out of 346.
+**What it unblocked:** the entire code release. Until you ruled, the
+finished code could not be called ready, merged, or released — it
+failed exactly one test out of 346.
 
-**What happens if it is not done:** the code stays on its branch. The
-documentation release (item 2) can still go ahead, but no code ships.
-
-**After you rule:** the team re-runs the full test suite on the
-corrected code before anyone claims it is ready. No re-test, no claim.
+**What happens if it is not done:** this item is done. The code stays
+on its branch until you approve item 9.
 
 ## 2. Approve merging the documentation release
 
@@ -212,16 +225,19 @@ exceptions" currently has to explain this one.
 **What happens if it is not done:** it stays open, correctly, under the
 existing hold. It is untidy, not dangerous.
 
-## 9. Approve the code release — after item 1 is decided
+## 9. Approve the code release — item 1 is decided; ready for your approval
 
-**What it is:** once you have ruled on OPEN-1 and the team has re-run
-the full test suite green on the corrected code, the code release can
-be approved — again naming the exact version, one decision at a time.
+**What it is:** you have ruled on OPEN-1 (Option A, item 1) and the
+team has re-run the full test suite green on the corrected code
+(`rc/27pct-code-candidate-a` @ `8dcb9a9`: API 346/3/0, web 137/137,
+E2E 46/46, Docker gate green). The code release can now be approved
+— naming the exact version `8dcb9a9`, one decision at a time.
 It contains: four security fixes (a rejected invoice could be
 resurrected to approved; a posting could go through over a rejection;
 tokens without expiry were accepted; correcting an approved invoice
-crashed), failed-posting recording and retry, five small interface
-fixes, the new OCR evaluation, and the demo walkthrough.
+crashed — now a controlled 409), failed-posting recording and retry,
+five small interface fixes, the new OCR evaluation, and the demo
+walkthrough.
 
 **What it unblocks:** the hosted pilot runs the fixed code instead of
 the pre-fix code.
@@ -261,6 +277,10 @@ checks are the fallback.
 
 For the record, these are settled and the team will not ask again:
 
+- **OPEN-1 (Option A):** decided 2026-11-22 — approved invoices are
+  terminal for direct corrections. Implemented + verified green on
+  `rc/27pct-code-candidate-a` @ `8dcb9a9`. Do not re-raise the
+  correctable alternative; it is recorded as rejected in ADR-0008.
 - **Live test on INV-2026-207:** declined 2026-11-19. Do not re-ask.
 - **GitHub upgrade for branch protection:** declined 2026-11-21. The
   procedural substitute (every release must cite its check results)
@@ -281,10 +301,10 @@ For the record, these are settled and the team will not ask again:
 
 ## The path, step by step
 
-1. Rule on OPEN-1 (item 1).
+1. ~~Rule on OPEN-1 (item 1).~~ **DONE 2026-11-22 — Option A.**
 2. Approve the documentation merge (item 2).
-3. Team re-tests the code after the OPEN-1 ruling; you approve the code
-   merge and deploy (item 9).
+3. Approve the code merge and deploy naming `8dcb9a9` (item 9) —
+   the re-test after the ruling is already done and green.
 4. Authorize the first hosted backup + restore test (item 3).
 5. Decide the money rules (item 4), set the price (item 5), approve the
    pilot terms with professional review (item 6).

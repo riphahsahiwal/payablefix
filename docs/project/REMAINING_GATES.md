@@ -9,18 +9,25 @@ EXECUTION_REPORT.md` (esp. §§6–12, 22–24) and `GAP_MATRIX_27_PERCENT.md`
 
 ## 2026-11-22 update — what the 27% program changed
 
-- **NEW BLOCKER — OPEN-1 (P0):** approved-invoice correction semantics.
-  P0 (verified 336/3/0) says approved is CORRECTABLE by design;
-  P1 (verified 322/1/3) made approved TERMINAL + `FOR UPDATE` lock.
-  The merged code candidate fails exactly one API test (342/1/3).
-  Ruling owed: (a) approved terminal (keep P1 guard, update P0 test to
-  assert 409) or (b) approved correctable with re-approval (revert P1
-  guard only, keep lock, update P1 test). After the ruling, re-run the
-  affected FULL API suite before any green claim. Owner: Founder.
-  Cost: $0. Risk if not done: the code candidate cannot be called
-  green, merged, or released; the two verified behaviours stay
-  contradictory. Acceptance: a written ruling + the updated test(s) +
-  a full API re-run green on the new head.
+- **OPEN-1 CLOSED 2026-11-22 ~12:30 PKT (founder ruling: Option A —
+  approved invoices are TERMINAL for direct corrections).** Implemented
+  on `rc/27pct-code-candidate-a` @ `8dcb9a9` (from `031c68d`): P1's
+  terminal guard + `FOR UPDATE` lock kept; the P0 test rewritten to
+  assert 409 `INVOICE_TERMINAL` + state unchanged (DB read-back);
+  3 new tests (rematch 409, non-approved correction still works,
+  Admin 409 — no bypass); 9-path mutation audit (all block or
+  provably cannot alter); ADR-0008; full battery green — API
+  **346/3/0**, web 137/137, E2E **46/46** single clean run, Docker
+  gate green, ruff/mypy/scans clean. The old candidate `031c68d`
+  stays preserved (NOT GREEN, superseded by `8dcb9a9`). No merge or
+  deploy yet — founder approval naming `8dcb9a9` is still owed.
+- **OPEN-1 (was the blocker, now closed):** approved-invoice correction
+  semantics. P0 (verified 336/3/0) said approved is CORRECTABLE by
+  design; P1 (verified 322/1/3) made approved TERMINAL + `FOR UPDATE`
+  lock. The merged code candidate failed exactly one API test (342/1/3).
+  The founder ruled (a) approved terminal on 2026-11-22; the losing
+  test was updated to assert the ruled behaviour and the FULL API suite
+  was re-run green on the new head (`8dcb9a9`, 346/3/0).
 - **G-3 moved (preparation only):** local synthetic restore drill
   PASSED (exit 0, P1) + `scripts/restore-drill.sh` + `docs/recovery/`.
   The hosted gate is still OPEN — it needs founder authorization.
@@ -37,7 +44,7 @@ EXECUTION_REPORT.md` (esp. §§6–12, 22–24) and `GAP_MATRIX_27_PERCENT.md`
 
 | Gate | What clears it | Who | Cost |
 |---|---|---|---|
-| OPEN-1 Approved-correction semantics | Founder ruling (a) terminal or (b) correctable with re-approval; the losing test updated to assert the ruled behaviour; affected FULL API suite re-run green on the new head | Founder | $0 |
+| OPEN-1 Approved-correction semantics | **CLOSED 2026-11-22:** founder ruled (a) approved terminal; implemented on `rc/27pct-code-candidate-a` @ `8dcb9a9` (test rewritten to assert 409 + state unchanged; 3 new tests; full API 346/3/0 green). Merge/deploy approval for `8dcb9a9` still owed (see M-5). | Founder (ruled) | $0 |
 | OPEN-2 (none) | No second open item from integration. The INT-1 environment item (VM restart #13) is closed — recovered, no code impact. | — | — |
 
 ## Gates that block real-data use (P0)
@@ -58,7 +65,7 @@ EXECUTION_REPORT.md` (esp. §§6–12, 22–24) and `GAP_MATRIX_27_PERCENT.md`
 | M-2 `SUPPORTED_CURRENCY` unification | **Satisfied on the integration candidate** — `erp_posting` imports the constant from `services.exceptions` (`77c2cd2`, identity verified); the same cleanup applies at merge time | Agent (at merge) |
 | M-3 CI smoke-job validation | **Satisfied in CI** — run 4 (44390399428) GREEN: approve/reject 4/4, login 5/5. **Local smoke re-run also DONE** (2026-11-19): approve/reject 4/4 + login 5/5 after one contention-flake re-run | CI (done); local re-run agent |
 | M-4 B1 E2E verification | **CLOSED 2026-11-21:** the RC-3 candidate `release/rc-3` @ `90ea8ac` verifies the B1 fix at E2E level — full local E2E 38/39 + login 5/5 re-run + retry-proof 5/5 (effectively 39/39 as `ap_invoice_app`), including the approve flow rendering the exception detail with the total; CI E2E smoke 9/9 on the exact head (run 44930425865). Evidence in `RELEASE_APPROVAL_PACKAGE_RC3.md` §6. The RC-3 release itself still needs the founder's separate merge/deployment approval. | Agent (done); Founder (release approval) |
-| M-5 Merge approvals | Founder approves each branch merge (PR #4 first, then reliability, F2, B1, CI, docs). **CLOSED 2026-11-21 for PR #17:** merged as `804e36f` and deployed to Render (deploy `dep-dc0jj5m1egvs7385fp1g`, live) — see `RELEASE_APPROVAL_PACKAGE_RC2_RECOVERY.md` §12. Next release still needs a separate founder approval. **2026-11-22 update:** two new candidates await approval — docs candidate `rc/27pct-docs-candidate` @ `0b51182` (GREEN, ready now) and code candidate `rc/27pct-code-candidate` @ `031c68d` (BLOCKED on OPEN-1). | Founder |
+| M-5 Merge approvals | Founder approves each branch merge (PR #4 first, then reliability, F2, B1, CI, docs). **CLOSED 2026-11-21 for PR #17:** merged as `804e36f` and deployed to Render (deploy `dep-dc0jj5m1egvs7385fp1g`, live) — see `RELEASE_APPROVAL_PACKAGE_RC2_RECOVERY.md` §12. Next release still needs a separate founder approval. **2026-11-22 update:** two candidates await approval — docs candidate `rc/27pct-docs-candidate` @ `0b51182` (GREEN, ready now) and code candidate `rc/27pct-code-candidate-a` @ `8dcb9a9` (GREEN, Option A, replaces superseded `031c68d` which was blocked on OPEN-1 — now closed). | Founder |
 | M-6 Docker-layout startup verification | **SATISFIED 2026-11-21:** the RC-2 `_ROOT` Docker-layout bug is fixed on PR #17 (`deadc91`); full API 315/2/0, E2E 39/39 as `ap_invoice_app`, production image built + started locally with `/health` ok and the restricted role confirmed; the new `docker-smoke` CI gate is GREEN on the PR (run 44813285251) and runs on every PR touching `apps/api/**` and every push to `main`. **RELEASED 2026-11-21:** PR #17 merged as `804e36f` (tree == `deadc91` tree, exact); post-merge CI green on both workflows (CI 44875341925, Docker smoke 44875341913); Render deploy `dep-dc0jj5m1egvs7385fp1g` @ `804e36f` live, `/health` ok. **Limitation:** making it a *blocking* required check needs GitHub branch protection, unavailable on a free private repo (403) — founder decision (Pro upgrade or public repo); founder declined a GitHub upgrade in the 2026-11-21 release approval. Until then it is mandatory by release procedure: every release package must cite its run ID and conclusion. **2026-11-22 update:** P1 extended the `docker-smoke` trigger with 5 paths (migrations, `db-migrate.sh`, app-role SQL, `pyproject.toml`, `uv.lock`) — parse-validated only, no CI run; web-only releases still trigger no Docker evidence (C-17/B-07). | Agent (done); Founder (branch-protection decision) |
 
 ## Gates that block the first paid pilot (P2/P3)
@@ -84,7 +91,7 @@ EXECUTION_REPORT.md` (esp. §§6–12, 22–24) and `GAP_MATRIX_27_PERCENT.md`
 | FD-P0-2 HttpOnly SSR cookies | Founder | Approve the SSR hardening as a follow-up (design + E2E pass) or defer | $0 now; L effort if approved | Session tokens stay JS-readable (K-1); XSS can steal a live session | Decision recorded; if approved, a scoped design + tests |
 | FD-P0-3 Nonce-CSP spike | Founder | Approve the spike (middleware + `headers()` + Report-Only rollout + production-build E2E) or keep the interim CSP | $0 now | Interim CSP keeps `'unsafe-inline'`; no nonce protection | Decision recorded; if approved, a spike branch + production-build verification |
 | FD-P0-4 Credit-note workflow | Founder | Specify the workflow (see C-2 / policy paper decision 1) | $0 | Zero/negative totals stay fail-closed for all roles incl. admin; a customer with credit notes cannot use the product | A specified workflow doc + decision-guard tests mirroring the F1 tests |
-| P1 F1 follow-up (OPEN-1) | Founder | See OPEN-1 above | $0 | Code candidate stays not-green | As OPEN-1 |
+| P1 F1 follow-up (OPEN-1) | **CLOSED with OPEN-1 (2026-11-22):** Option A implemented + verified green on `8dcb9a9`. | $0 | — | Done (see OPEN-1 above) |
 | P1 R1 fix ownership | Founder/coordinator | Assign the invoice-row lock fix in `decide_exception` (P0's file) | $0 | Concurrent approve + reject can end `approved` despite a rejection (medium; needs two approvers at the same moment) | Fix merged + a concurrency test that reproduces the race deterministically |
 | P1 R2 upload buffering | Agent (owner of `api/invoices.py`) | Chunked read / Content-Length pre-check, keeping the service check as defence in depth | $0 | Multi-hundred-MB uploads exhaust memory before the size check | Test: oversize rejected with bounded memory + existing oversize test still passes |
 | P1 R3 pool starvation | Founder/coordinator + agent | Design review: split the upload so the connection is released during extraction | $0 | 5 concurrent uploads block every other request incl. `/health` (demonstrated by probe) | Design approved + probe re-run showing the 6th request no longer 500s |
@@ -145,9 +152,10 @@ EXECUTION_REPORT.md` (esp. §§6–12, 22–24) and `GAP_MATRIX_27_PERCENT.md`
   a record, not a release.
 - The `docs/validation-kit` merge — stays unmerged; the kit is
   used from its branch.
-- OPEN-1's (b) option does not waive the full-suite re-run: whichever
-  ruling is chosen, the affected FULL API suite must be re-run before
-  any green claim on the code candidate.
+- OPEN-1 was ruled (a) approved terminal on 2026-11-22 and the
+  affected FULL API suite was re-run green on the new head
+  (`8dcb9a9`, 346/3/0) before any green claim — the (b) option is
+  now a rejected alternative, recorded in ADR-0008.
 - The docs candidate's green battery does not transfer to any other
   tree: a merge that changes the tree (conflict resolution, rebase)
   needs its own verification on the new head.
