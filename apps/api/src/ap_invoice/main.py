@@ -9,6 +9,7 @@ import uuid
 from typing import Any
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
@@ -117,9 +118,10 @@ async def api_error_handler(request: Request, exc: ApiError) -> JSONResponse:
 async def http_error_handler(request: Request, exc: HTTPException) -> JSONResponse:
     """Auth errors (raised as HTTPException by the auth dependencies)
     use the standard envelope too (API.md §6): the deps carry
-    ``detail={"code", "message"}``. Any other HTTPException (e.g. a
-    422 validation error, whose detail is a list) keeps FastAPI's
-    default ``{"detail": ...}`` shape untouched.
+    ``detail={"code", "message"}``. Any other HTTPException keeps
+    FastAPI's default ``{"detail": ...}`` shape untouched.
+    (Pydantic request-validation 422s are handled separately by
+    ``validation_error_handler`` (C-08), which strips echoed values.)
     """
     detail = exc.detail
     if isinstance(detail, dict) and "code" in detail and "message" in detail:
@@ -139,6 +141,39 @@ async def http_error_handler(request: Request, exc: HTTPException) -> JSONRespon
         extra={"event": "http_error", "status": exc.status_code},
     )
     return JSONResponse(status_code=exc.status_code, content={"detail": detail})
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    """422s that name the field but never echo the value (C-08).
+
+    FastAPI's default 422 body carries each error's ``input`` — the
+    submitted value verbatim — which can leak data across
+    tenant/context boundaries in edge cases. This handler keeps the
+    same top-level ``{"detail": [...]}`` shape but strips every
+    value-carrying key: only ``loc`` (field path), ``msg`` (generic
+    message) and ``type`` survive. The log carries field paths
+    only, never values.
+    """
+    errors = [
+        {
+            "loc": list(err.get("loc", [])),
+            "msg": err.get("msg", "Invalid value."),
+            "type": err.get("type", ""),
+        }
+        for err in exc.errors()
+    ]
+    logger.warning(
+        "validation error",
+        extra={
+            "event": "validation_error",
+            "status": 422,
+            "fields": [".".join(str(p) for p in e["loc"]) for e in errors],
+        },
+    )
+    return JSONResponse(status_code=422, content={"detail": errors})
 
 
 @app.exception_handler(Exception)

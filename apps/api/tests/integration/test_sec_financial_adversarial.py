@@ -470,15 +470,18 @@ def test_settings_put_requires_admin_and_does_not_move_approved_values(client, t
     approved invoice keeps its exact values and still posts."""
     invoice_id = _approved_invoice(client, tokens, monkeypatch)
     before = _invoice_row(invoice_id)
+    # 0.05 = 5%: tolerances are fractions (domain/matching.py
+    # `_within`: value <= limit * (1 + tol)). "5.00" would be 500%
+    # and is rejected by the C-05 range validation.
     clerk_put = client.put(
         "/api/v1/settings",
-        json={"price_tolerance_pct": "5.00"},
+        json={"price_tolerance_pct": "0.05"},
         headers=auth_headers(tokens["clerk@demo.test"]),
     )
     assert clerk_put.status_code == 403, clerk_put.text
     admin_put = client.put(
         "/api/v1/settings",
-        json={"price_tolerance_pct": "5.00"},
+        json={"price_tolerance_pct": "0.05"},
         headers=auth_headers(tokens["admin@demo.test"]),
     )
     assert admin_put.status_code == 200, admin_put.text

@@ -91,7 +91,7 @@ Duplicate upload → `409`:
 | 403 | `FORBIDDEN`, `SEGREGATION_OF_DUTIES`, `APPROVAL_LIMIT_EXCEEDED` |
 | 404 | `NOT_FOUND` |
 | 409 | `DUPLICATE_FILE`, `CONFLICT`, `IDEMPOTENCY_REPLAY_MISMATCH` |
-| 422 | `EXTRACTION_FAILED` |
+| 422 | `EXTRACTION_FAILED`, plus Pydantic request-validation errors: `{"detail": [{"loc": [...], "msg": "...", "type": "..."}]}` — field names + generic messages only, submitted values are never echoed (C-08) |
 | 429 | `RATE_LIMITED` (with `Retry-After`) |
 | 503 | `DEPENDENCY_UNAVAILABLE` |
 
