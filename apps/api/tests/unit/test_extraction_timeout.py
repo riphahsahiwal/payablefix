@@ -64,7 +64,11 @@ def test_tesseract_pages_timeout_maps_to_extraction_error(monkeypatch, tmp_path)
 
     monkeypatch.setattr("shutil.which", lambda name: "/usr/bin/tesseract")
     monkeypatch.setattr(subprocess, "run", fake_run)
-    monkeypatch.setattr(ocr_mod, "_render_page_images", lambda path, tmp: [tmp_path / "p.png"])
+    # _render_page_images takes (path, tmpdir, rotate_180) since the
+    # C-01 OCR merge; the mock accepts the third arg and ignores it.
+    monkeypatch.setattr(
+        ocr_mod, "_render_page_images", lambda path, tmp, rotate_180=False: [tmp_path / "p.png"]
+    )
     with pytest.raises(ExtractionError, match="timed out"):
         ocr_mod._tesseract_pages(tmp_path / "scan.pdf")
     assert calls and calls[0].get("timeout") is not None

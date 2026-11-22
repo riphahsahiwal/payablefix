@@ -241,6 +241,6 @@ def _schema_heuristic(cur: Any) -> str:
             if row["s"] is not None:
                 return "v1+v2-applied"
             return "v1-applied"
-    except Exception:  # noqa: BLE001 -- health probe must never raise
+    except Exception:  # noqa: BLE001, S110 -- health probe must never raise
         pass
     return "v1-not-applied"

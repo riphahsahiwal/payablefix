@@ -94,7 +94,7 @@ def test_oversize_upload_with_lying_content_length_is_400(client, tokens):
 def test_upload_at_exact_limit_still_accepted(client, tokens, monkeypatch):
     from ap_invoice.services import invoices as invoice_service
 
-    from .conftest import extraction_dict, make_master_data, upload_invoice
+    from .conftest import extraction_dict, make_master_data
 
     make_master_data(price="1000")
     monkeypatch.setattr(

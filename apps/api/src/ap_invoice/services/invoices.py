@@ -732,7 +732,7 @@ def _mark_upload_failed(tenant_id: UUID, user_id: UUID, invoice_id: UUID) -> Non
                 invoice_id,
                 {"error": "upload processing failed"},
             )
-    except Exception:  # noqa: BLE001 -- never mask the original error
+    except Exception:  # noqa: BLE001, S110 -- never mask the original error
         # Silent by design: this is a last-resort cleanup and the
         # original exception is what the caller reports.
         pass

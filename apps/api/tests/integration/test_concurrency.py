@@ -7,8 +7,8 @@ Each thread gets its own TestClient (one client per thread); the
 storage dir is shared via the settings monkeypatch.
 """
 
-from concurrent.futures import ThreadPoolExecutor
 import threading
+from concurrent.futures import ThreadPoolExecutor
 
 import psycopg
 from fastapi.testclient import TestClient
@@ -112,7 +112,7 @@ def test_concurrent_approve_and_reject_invoice_ends_rejected(client, tokens, mon
         # instead of one finishing before the other starts.
         barrier = threading.Barrier(2)
 
-        def attempt(args: tuple[str, str]) -> int:
+        def attempt(args: tuple[str, str], *, barrier=barrier, round_no=round_no) -> int:
             exc_id, decision = args
             with _thread_client() as c:
                 barrier.wait(timeout=30)
