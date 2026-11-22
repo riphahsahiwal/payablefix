@@ -115,7 +115,7 @@ Vercel: connect repo, set `apps/web` as root, add env vars. API/worker container
 - **Crash reporting:** Sentry free tier is optional (scrub PII); otherwise rely on structured logs + Langfuse traces for agent runs.
 - **Performance:** Python `py-spy`/`cProfile` for extraction; Lighthouse for web; check LLM latency in `llm_calls`.
 - **Reproducing production bugs:** copy the `request_id`, fetch related `audit_events` and `extraction_runs`, replay the stored document hash against the same `engine_version` and `rules_version` locally, add a regression test.
-- **Backups/restore drill:** `pg_dump` nightly; monthly restore to a scratch project and run `make test-api` against it.
+- **Backups/restore drill:** no scheduled backup exists and no hosted backup has ever been taken (founder deferral 2026-11-16, still in force). Local backup/restore tooling is verified on the dev DB only; a restore drill runs only when the founder authorises it — see `docs/recovery/`.
 
 ## 10. Coding-agent skills and MCP setup
 

@@ -85,4 +85,4 @@ No offline client sync in MVP. Local dev DB is rebuilt from migrations + seed. C
 - Privacy: no personal data processing in the demo beyond synthetic names; revisit before any real customer (check current Pakistani and customer-jurisdiction requirements with counsel).
 
 ## 10. Backup
-Free tier may not include point-in-time recovery: **do not rely on it.** Nightly `pg_dump` via GitHub Action to encrypted artifact/storage; monthly restore drill documented in SETUP.md; originals mirrored by script. Recheck current Supabase plan backup features.
+Free tier may not include point-in-time recovery: **do not rely on it.** There is **no nightly `pg_dump` and no monthly restore drill** — no scheduled backup exists and no hosted backup has ever been taken (founder deferral 2026-11-16, still in force). Local backup/restore tooling is verified on the dev DB only (`docs/recovery/`). Originals are mirrored by script locally. Recheck current Supabase plan backup features.
