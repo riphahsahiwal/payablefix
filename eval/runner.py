@@ -286,9 +286,13 @@ def _field_matches(field: str, case: dict[str, Any], extraction: InvoiceExtracti
             return currency is None and want is None
         return currency == str(want)
     if field == "po_number":
-        # EXACT match, no normalization: an OCR misread ('P0-…')
-        # must score as a miss — the C-11(e) finding. Normalizing
-        # 'P0-' → 'PO-' without evidence would hide the misread.
+        # EXACT match, no normalization HERE: the scorer must keep
+        # measuring the raw extraction, so it never hides a misread.
+        # The 'P0-' → 'PO-' repair lives in the parser instead
+        # (_parse._repair_ocr_po_number, OCR path only, evidence:
+        # RW RapidOCR eval 2026-11-22, 15/15 misses one confusion);
+        # if that guard ever regresses, this exact comparison is
+        # what catches it.
         po_number = extraction.po_number
         want = case.get("po_number")
         if po_number is None or want is None:
@@ -345,9 +349,12 @@ def run_eval(
                 # (verified on scan-013/016, scan-poor-027), and the
                 # engine correctly refuses to guess which PO. Fuzzy PO
                 # matching would risk matching the WRONG PO (a money
-                # risk); the remedy is a PO-correction path in the UI,
-                # recorded as a product gap. Spurious fault reasons
-                # (price/tax/total/qty/duplicate) still fail.
+                # risk). The 'P0-YYYY-NNNN' misread itself is repaired
+                # in the parser (_parse._repair_ocr_po_number, OCR path
+                # only); PO_NOT_FOUND stays tolerated for misreads that
+                # escape that narrow guard (e.g. a misread label).
+                # Spurious fault reasons (price/tax/total/qty/duplicate)
+                # still fail.
                 return predicted <= {
                     "LOW_CONFIDENCE_FIELD",
                     "PO_NOT_FOUND",

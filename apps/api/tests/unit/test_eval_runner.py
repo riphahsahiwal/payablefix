@@ -65,11 +65,15 @@ def test_run_eval_scores_subtotal_currency_po_number(tmp_path: Path) -> None:
 
 def test_build_match_inputs_p0_po_number_finds_no_po(tmp_path: Path) -> None:
     """C-11(e): an OCR misread of the PO number ('P0-…' for 'PO-…')
-    must NOT match the PO. The lookup is exact by design — fuzzy PO
-    matching could match the WRONG PO (a money risk) — so the
-    misread yields po=None and the matcher fails safe to
-    PO_NOT_FOUND; the remedy is a PO-correction path in the UI, not
-    a 'P0-' → 'PO-' normalization.
+    must NOT match the PO at the MATCHING layer. The lookup is exact
+    by design — fuzzy PO matching could match the WRONG PO (a money
+    risk) — so a misread that reaches the matcher yields po=None
+    and the matcher fails safe to PO_NOT_FOUND. The 'P0-YYYY-NNNN'
+    misread itself is repaired earlier, in the parser
+    (_parse._repair_ocr_po_number, OCR path only, on the 15/15
+    evidence from the RW RapidOCR eval 2026-11-22); this test guards
+    the lookup invariant, not the repair, so it still constructs the
+    misread extraction directly, bypassing the parser.
     """
     dataset = tmp_path / "frozen"
     generate_dataset(dataset, total=16, seed=99)

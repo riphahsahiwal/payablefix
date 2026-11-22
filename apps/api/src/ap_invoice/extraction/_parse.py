@@ -41,6 +41,40 @@ _PO_NO = re.compile(
     r"\bP\.?\s*O\.?\s*(?:No\.?|Number|#)?\s*[:#]?\s*([A-Za-z0-9][A-Za-z0-9\-/]{2,})",
     re.IGNORECASE,
 )
+# OCR misread of the PO prefix: the letter "O" read as the digit "0".
+# Evidence (RW RapidOCR eval 2026-11-22, frozen_test_rw-v1, seed 43):
+# all 15 po_number misses are exactly this one single-character
+# confusion — extracted 'P0-2026-XXXX' vs expected 'PO-2026-XXXX'
+# (tp 83, fp 15, fn 15, F1 0.8469); 10 are the ocr-errors variant
+# (the generator renders 'P0-' to simulate the confusion) and 5 are
+# genuine RapidOCR misreads (scan-013/017/019/020, scan-poor-025).
+# Scope is deliberately narrow, and the repair lives ONLY in the OCR
+# extraction path (``method == "ocr"``), never for text-layer or
+# user-typed values:
+# - only a leading 'P0-' (uppercase, exact) followed by the system's
+#   PO-number shape, year + 4-digit sequence ('P0-YYYY-NNNN');
+# - short forms ('P0-1') and off-shape values are left verbatim —
+#   there is no evidence for them and a genuine external PO could
+#   plausibly start 'P0-';
+# - no genuine 'P0-' PO exists in this system: seed and generated
+#   POs are all 'PO-…' ('PO-1', 'PO-2026-NNNN'), so the repair
+#   cannot rewrite a real PO number issued here.
+# The repaired value is reported at FALLBACK confidence (0.85), not
+# EXACT: it was repaired, not read verbatim. The exact PO lookup in
+# matching stays exact — this repair happens before lookup, at
+# extraction — so a misread that escapes the guard still fails safe
+# to PO_NOT_FOUND (see test_build_match_inputs_p0_po_number_…).
+_PO_OCR_MISREAD = re.compile(r"^P0-(\d{4}-\d{4})$")
+
+
+def _repair_ocr_po_number(value: str) -> str | None:
+    """Repair 'P0-YYYY-NNNN' → 'PO-YYYY-NNNN'; None if not that shape."""
+    match = _PO_OCR_MISREAD.match(value)
+    if match is None:
+        return None
+    return f"PO-{match.group(1)}"
+
+
 _DATE_ISO = re.compile(r"(\d{4}-\d{2}-\d{2})")
 _DATE_DMY = re.compile(r"(\d{2})/(\d{2})/(\d{4})")
 _DATE_LABEL = re.compile(r"Date\s*:", re.IGNORECASE)
@@ -314,7 +348,14 @@ def parse_invoice_text(
     for line in lines:
         match = _PO_NO.search(line)
         if match:
-            set_field("po_number", match.group(1), EXACT)
+            raw_po = match.group(1)
+            repaired = _repair_ocr_po_number(raw_po) if method == "ocr" else None
+            if repaired is not None:
+                # bbox_text=raw_po: the printed token is the misread
+                # form, so the bbox lookup must use it, not the repair.
+                set_field("po_number", repaired, FALLBACK, bbox_text=raw_po)
+            else:
+                set_field("po_number", raw_po, EXACT)
             break
     else:
         confidence["po_number"] = MISSING

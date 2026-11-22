@@ -99,6 +99,68 @@ def test_ocr_clean_scan_parses_fields(ocr_stub, tmp_path: Path) -> None:
     assert ext.field_confidence["total"] >= 0.70
 
 
+def test_ocr_p0_po_number_normalized_to_po() -> None:
+    """C-11(e) guard: OCR reads 'O' as '0' in the PO number
+    ('P0-2026-1849' for 'PO-2026-1849'). Evidence: RW RapidOCR eval
+    2026-11-22 — all 15 po_number misses are exactly this one
+    single-character confusion (tp 83, fp 15, fn 15, F1 0.8469).
+    The OCR path repairs the leading 'P0-' to 'PO-' when the value
+    matches the system's PO-number shape; confidence is FALLBACK,
+    not EXACT, because the value was repaired, not read verbatim.
+    """
+    from ap_invoice.extraction._parse import parse_invoice_text
+
+    lines = [ln.replace("PO-2026-0001", "P0-2026-1849") for ln in LINES]
+    ext = parse_invoice_text(["\n".join(lines)], None, method="ocr")
+    assert ext.po_number == "PO-2026-1849"
+    assert ext.field_confidence["po_number"] == pytest.approx(0.85)
+
+
+def test_text_layer_p0_po_number_left_untouched() -> None:
+    """The guard is OCR-only: a digital PDF whose text layer really
+    says 'P0-…' must be reported verbatim — rewriting it would
+    corrupt a genuine value."""
+    from ap_invoice.extraction._parse import parse_invoice_text
+
+    lines = [ln.replace("PO-2026-0001", "P0-2026-1849") for ln in LINES]
+    ext = parse_invoice_text(["\n".join(lines)], None, method="text_layer")
+    assert ext.po_number == "P0-2026-1849"
+    assert ext.field_confidence["po_number"] == pytest.approx(0.99)
+
+
+def test_ocr_genuine_po_number_unchanged() -> None:
+    """A correctly read PO number is untouched by the guard."""
+    from ap_invoice.extraction._parse import parse_invoice_text
+
+    ext = parse_invoice_text(["\n".join(LINES)], None, method="ocr")
+    assert ext.po_number == "PO-2026-0001"
+    assert ext.field_confidence["po_number"] == pytest.approx(0.99)
+
+
+def test_ocr_short_p0_number_not_normalized() -> None:
+    """No evidence covers short PO numbers: 'P0-1' has no
+    year-sequence shape, so the guard leaves it alone rather than
+    guessing it is a misread 'PO-1'."""
+    from ap_invoice.extraction._parse import parse_invoice_text
+
+    lines = [ln.replace("PO-2026-0001", "P0-1") for ln in LINES]
+    ext = parse_invoice_text(["\n".join(lines)], None, method="ocr")
+    assert ext.po_number == "P0-1"
+
+
+def test_ocr_p0_wrong_shape_not_normalized() -> None:
+    """Only the exact 'P0-YYYY-NNNN' shape is repaired: a 3-digit
+    sequence (or anything else off-shape) stays verbatim."""
+    from ap_invoice.extraction._parse import parse_invoice_text
+
+    lines = [ln.replace("PO-2026-0001", "P0-2026-184") for ln in LINES]
+    ext = parse_invoice_text(["\n".join(lines)], None, method="ocr")
+    assert ext.po_number == "P0-2026-184"
+    lines = [ln.replace("PO-2026-0001", "P0-2026-18499") for ln in LINES]
+    ext = parse_invoice_text(["\n".join(lines)], None, method="ocr")
+    assert ext.po_number == "P0-2026-18499"
+
+
 def test_ocr_low_scores_cap_confidence_below_threshold(ocr_stub, tmp_path: Path) -> None:
     ocr_stub(score=0.5)
     scan = tmp_path / "scan.pdf"
