@@ -56,6 +56,21 @@ from ap_invoice.services.exceptions import SUPPORTED_CURRENCY
 
 logger = get_logger(__name__)
 
+# Bound on waiting for a row/advisory lock inside a posting
+# transaction (Postgres ``lock_timeout``). Without it a post blocked
+# behind a long-held invoice lock waits forever while holding one of
+# the 5 pooled connections (R3-adjacent starvation: the request
+# never returns, the connection never comes back). 10 s is generous
+# for the mock adapter (milliseconds) and for a real adapter's
+# lock waits, and far below the 30 s pool-borrow timeout. A timeout
+# is a transient contention failure (503, retryable), never an
+# adapter failure: no adapter attempt was made, so no failed
+# posting row is recorded for it. The recording path uses a
+# shorter bound (5 s) because it must never out-wait the request
+# it is recording.
+_LOCK_TIMEOUT = "10s"
+_RECORD_LOCK_TIMEOUT = "5s"
+
 # The platform authorizes amounts in PKR only; no currency conversion
 # is performed anywhere. The single definition lives in
 # services.exceptions; this import keeps the two in sync by
@@ -255,6 +270,16 @@ def record_posting_failure(
         with get_conn() as conn:
             set_rls_context(conn, user_id)
             with conn.cursor() as cur:
+                # Bound the wait on the erp_postings row lock: a
+                # concurrent recording for the same key holds it only
+                # briefly, so a timeout here means real contention,
+                # not a lost attempt — and recording must never hang
+                # the 502 response it follows.
+                cur.execute(
+                    "SELECT set_config('lock_timeout', %s, true)",
+                    (_RECORD_LOCK_TIMEOUT,),
+                )
+            with conn.cursor() as cur:
                 cur.execute(
                     "SELECT status, response FROM public.erp_postings"
                     " WHERE tenant_id = %s AND idempotency_key = %s"
@@ -335,13 +360,31 @@ def post_invoice(
     The invoice row is locked for the transaction, so two concurrent
     posts on the same invoice serialize: the second sees the posted
     status (or the first post's idempotency row) instead of posting
-    a second draft. A failed attempt is recorded by the route after
+    a second draft. The wait on that lock is bounded by
+    ``lock_timeout`` (10 s): a post blocked behind a long-held lock
+    fails fast with 503 ``ERP_POSTING_LOCK_TIMEOUT`` instead of
+    hanging forever on a pooled connection, and no failed posting
+    row is recorded — no adapter attempt was made. A failed attempt
+    is recorded by the route after
     this transaction rolls back (see ``record_posting_failure`` —
     recording here would deadlock on the row lock) and the invoice
     stays ``approved``; retrying with the same key re-verifies the
     approval and re-attempts, unless the failure was permanent.
     """
-    invoice = repo.get_invoice_with_lines(conn, tenant_id, invoice_id, for_update=True)
+    with conn.cursor() as cur:
+        # set_config(..., is_local=true) is SET LOCAL; it also
+        # bounds the advisory-lock wait inside the adapter call below.
+        cur.execute("SELECT set_config('lock_timeout', %s, true)", (_LOCK_TIMEOUT,))
+    try:
+        invoice = repo.get_invoice_with_lines(conn, tenant_id, invoice_id, for_update=True)
+    except psycopg.Error as exc:
+        if getattr(exc, "sqlstate", None) == "55P03":
+            raise PostingError(
+                "ERP_POSTING_LOCK_TIMEOUT",
+                "The invoice is locked by another operation; retry the posting.",
+                status=503,
+            ) from exc
+        raise
     if invoice is None:
         raise PostingError("NOT_FOUND", "Invoice not found.", status=404)
     with conn.cursor() as cur:
@@ -410,6 +453,25 @@ def post_invoice(
             idempotency_key,
             invoice["invoice_number"],
         )
+    except psycopg.Error as exc:
+        # A lock wait inside the adapter (advisory lock, bounded by
+        # the SET LOCAL lock_timeout above) is contention, not an
+        # adapter failure: no provider attempt was made, so record
+        # nothing and fail fast with 503.
+        if getattr(exc, "sqlstate", None) == "55P03":
+            raise PostingError(
+                "ERP_POSTING_LOCK_TIMEOUT",
+                "The posting is locked by another operation; retry the posting.",
+                status=503,
+            ) from exc
+        raise PostingError(
+            "ERP_POSTING_FAILED",
+            "Posting to the ERP failed; the invoice stays approved and"
+            " the attempt is recorded — retry with the same"
+            " idempotency key.",
+            status=502,
+            adapter_error=exc,
+        ) from exc
     except Exception as exc:
         # Do NOT record here: this transaction still holds the
         # invoice row FOR UPDATE, and the failed row's invoice_id
