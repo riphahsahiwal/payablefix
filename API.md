@@ -32,6 +32,8 @@ URL major version (`/v1`). Additive changes allowed within a version; breaking c
 | POST | `/audit/verify` | Verify hash chain | all |
 | GET | `/metrics/summary` | Dashboard numbers | all |
 | GET/PUT | `/settings` | Tolerances, thresholds | admin |
+
+**PUT `/settings` accepted ranges (C-05, server-validated; out-of-range → `400 VALIDATION_ERROR`, nothing stored):** `price_tolerance_pct` and `qty_tolerance_pct` are fractions, `0`–`1` inclusive (`1` = 100%); `amount_tolerance` is an absolute amount, `0`–`1000000` inclusive; `confidence_threshold` is `0`–`1`. Non-finite values are rejected. Defaults: price `0`, qty `0.02`, amount `0.01`, confidence `0.70`.
 | GET | `/health` | Liveness + schema version | public |
 
 ## 5. Examples
