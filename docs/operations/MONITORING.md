@@ -262,7 +262,13 @@ not copied, so there is only one copy.
 
 - **Schedule:** every 6 hours, off the hour (`17 */6 * * *` UTC —
   00:17, 06:17, 12:17, 18:17 UTC; 05:17, 11:17, 17:17, 23:17 PKT),
-  plus manual dispatch.
+  plus manual dispatch. GitHub runs the schedule best-effort —
+  scheduled runs fire late or not at all. Measured adherence is
+  logged in `MONITORING_SCHEDULE_LOG.md` (B-05): baseline
+  2026-11-18 → 2026-11-22 is 9 of 16 slots covered (56%), 7
+  missed, delays 8–343 min (median 62 min). The 1-week observation
+  window runs 2026-11-22 → 2026-11-29; the remedy is D-11,
+  founder-owned.
 - **Permissions:** `contents: read` only. The workflow performs no
   checkout and writes nothing.
 - **Overlap:** `concurrency: group: monitoring-probe,
