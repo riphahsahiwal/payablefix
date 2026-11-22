@@ -26,7 +26,7 @@ from this page.
 | V1 text layer (200 cases) | All field F1 1.0, line accuracy 1.0, duplicate recall 1.0, overbilling recall 1.0, false auto-approval 0.0, gates PASS | Same: perfect throughout (FINAL.md `v1-final`; ENG-RESUME re-run 2026-11-22) |
 | RW text layer (98 cases) | Not re-run in C11E (see §3) | 30 extraction failures, overbilling recall 0.5, FAA 0.0, gates FAILED — fails by construction, wrong engine |
 | RW RapidOCR (98 cases) | po_number F1 **1.0** (98/0/0); all fields F1 1.0; line accuracy 0.9709; overbilling recall 1.0; FAA 0.0; gates PASS | po_number F1 0.8469 (83 tp, 15 fp/fn); PO_NOT_FOUND precision 0.25; PRICE_ABOVE_PO recall 0.5; otherwise same (ENG-RESUME 2026-11-22) |
-| 27pct harness, both engines (34 cases × 2) | RapidOCR field recall **1.0 in every category except poor_scan (0.0)** (was 0.875–1.0 pre-guard); Tesseract field recall 0.625–1.0; **false auto-approvals 0**, 0 errors; Tesseract ~141 MB RSS, RapidOCR ~681 MB (multipage 766.6 MB) | False auto-approvals 0, both engines (P2 2026-11-21; ENG-RESUME merged-tree re-run 2026-11-22) |
+| 27pct harness, both engines (34 cases × 2) | RapidOCR field recall **1.0 in every category except poor_scan (0.0)** (was 0.875–1.0 pre-guard); Tesseract field recall 0.625–1.0; **false auto-approvals 0**, 0 errors; Tesseract 135–164 MB RSS, RapidOCR ~681 MB (multipage 766.6 MB) | False auto-approvals 0, both engines (P2 2026-11-21; ENG-RESUME merged-tree re-run 2026-11-22) |
 | 27pct variant-2, RapidOCR only (17 `-2` cases) | Field recall **1.0 in every category except poor_scan (0.0)**; fields 128/136, lines 41/54; **false auto-approvals 0**; header "(n=1 per cell)" | False auto-approvals 0 (ENG-RESUME 2026-11-22) |
 
 ## 2. V1 — text layer (200 cases, seed 42)
