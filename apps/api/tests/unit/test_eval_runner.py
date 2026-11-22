@@ -3,11 +3,21 @@
 from __future__ import annotations
 
 import json
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
 from eval.generator import generate_dataset
-from eval.runner import false_auto_approval_rate, per_reason_metrics, prf1, run_eval
+from eval.runner import (
+    _build_match_inputs,
+    false_auto_approval_rate,
+    per_reason_metrics,
+    prf1,
+    run_eval,
+)
+
+from ap_invoice.domain import matching
+from ap_invoice.extraction.schemas import InvoiceExtraction
 
 
 def test_prf1() -> None:
@@ -39,6 +49,73 @@ def test_per_reason_metrics() -> None:
     assert metrics["C"]["fp"] == 1 and metrics["C"]["precision"] == 0.0
 
 
+def test_run_eval_scores_subtotal_currency_po_number(tmp_path: Path) -> None:
+    """C-11(b): the runner scores subtotal, currency and PO number,
+    not just vendor/date/number/total/tax. Text-layer extraction
+    reads all three perfectly on the v1 set, so F1 is 1.0 here; the
+    point of the test is that the fields exist and are scored at all.
+    """
+    dataset = tmp_path / "frozen"
+    generate_dataset(dataset, total=16, seed=99)
+    report = run_eval(dataset, extraction_only=True, limit=None)
+    for field in ("subtotal", "currency", "po_number"):
+        assert field in report["field_metrics"], field
+        assert report["field_metrics"][field]["f1"] == 1.0, field
+
+
+def test_build_match_inputs_p0_po_number_finds_no_po(tmp_path: Path) -> None:
+    """C-11(e): an OCR misread of the PO number ('P0-…' for 'PO-…')
+    must NOT match the PO at the MATCHING layer. The lookup is exact
+    by design — fuzzy PO matching could match the WRONG PO (a money
+    risk) — so a misread that reaches the matcher yields po=None
+    and the matcher fails safe to PO_NOT_FOUND. The 'P0-YYYY-NNNN'
+    misread itself is repaired earlier, in the parser
+    (_parse._repair_ocr_po_number, OCR path only, on the 15/15
+    evidence from the RW RapidOCR eval 2026-11-22); this test guards
+    the lookup invariant, not the repair, so it still constructs the
+    misread extraction directly, bypassing the parser.
+    """
+    dataset = tmp_path / "frozen"
+    generate_dataset(dataset, total=16, seed=99)
+    labels = json.loads((dataset / "labels.json").read_text(encoding="utf-8"))
+    case = next(c for c in labels["cases"] if c["po"] is not None)
+    extraction = InvoiceExtraction(
+        vendor_name=case["vendor"]["name"],
+        invoice_number=case["invoice_number"],
+        method="text_layer",
+        po_number=case["po_number"].replace("PO-", "P0-"),
+        currency=case["currency"],
+        subtotal=Decimal(case["subtotal"]),
+        tax_total=Decimal(case["tax_total"]),
+        total=Decimal(case["total"]),
+    )
+    inputs = _build_match_inputs(matching, case, extraction, [])
+    assert inputs["po"] is None
+    result = matching.match_invoice(
+        inputs["invoice"],
+        inputs["po"],
+        inputs["grns"],
+        inputs["contract_prices"],
+        inputs["duplicate_candidates"],
+        inputs["tolerances"],
+    )
+    assert "PO_NOT_FOUND" in {f.reason_code for f in result.findings}
+
+
+def test_cell_n_label_reports_actual_per_cell_n() -> None:
+    """N-07(3): the 27pct report header must state the per-cell n
+    that actually ran, not the copied 'n=2 per cell' template text
+    (RapidOCR ran n=1 per cell — variant-1 only)."""
+    from eval.run_27pct import _cell_n_label
+
+    assert _cell_n_label({("a", "rapidocr"): {"n": 2}}) == "(n=2 per cell)"
+    assert _cell_n_label({("a", "rapidocr"): {"n": 1}}) == "(n=1 per cell)"
+    assert (
+        _cell_n_label({("a", "rapidocr"): {"n": 1}, ("b", "rapidocr"): {"n": 2}})
+        == "(n varies per cell: 1–2)"
+    )
+
+
 def test_run_eval_extraction_only(tmp_path: Path) -> None:
     dataset = tmp_path / "frozen"
     generate_dataset(dataset, total=16, seed=99)
@@ -54,6 +131,47 @@ def test_run_eval_extraction_only(tmp_path: Path) -> None:
     assert report["gates"]["field_f1>=0.95"] is True
     assert report["gates"]["line_accuracy>=0.90"] is True
     assert report["gates"]["duplicate_recall>=0.98"] == "BLOCKED"
+
+
+def test_run_eval_records_ocr_engine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The report must name the OCR engine that actually ran, so a
+    recall figure is never read without knowing whether it came from
+    the text layer, RapidOCR, or Tesseract (Phase 4 residual)."""
+    from ap_invoice.config import settings
+
+    dataset = tmp_path / "frozen"
+    generate_dataset(dataset, total=8, seed=5)
+    monkeypatch.setattr(settings, "ocr_engine", "tesseract")
+    report = run_eval(dataset, extraction_only=True, limit=None)
+    assert report["ocr_engine"] == "tesseract"
+
+    monkeypatch.setattr(settings, "ocr_engine", "RapidOCR")
+    report = run_eval(dataset, extraction_only=True, limit=None)
+    assert report["ocr_engine"] == "rapidocr"
+
+    # "" and "none" both mean text-layer-only extraction
+    # (extraction/pdf.py:135), so the report says so plainly.
+    monkeypatch.setattr(settings, "ocr_engine", "")
+    report = run_eval(dataset, extraction_only=True, limit=None)
+    assert report["ocr_engine"] == "text_layer"
+    monkeypatch.setattr(settings, "ocr_engine", "none")
+    report = run_eval(dataset, extraction_only=True, limit=None)
+    assert report["ocr_engine"] == "text_layer"
+
+
+def test_write_reports_includes_ocr_engine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from eval.runner import write_reports
+
+    from ap_invoice.config import settings
+
+    dataset = tmp_path / "frozen"
+    generate_dataset(dataset, total=8, seed=5)
+    monkeypatch.setattr(settings, "ocr_engine", "tesseract")
+    report = run_eval(dataset, extraction_only=True, limit=None)
+    out_dir = tmp_path / "reports"
+    md_path, json_path = write_reports(report, out_dir)
+    assert "OCR engine: `tesseract`" in md_path.read_text()
+    assert json.loads(json_path.read_text())["ocr_engine"] == "tesseract"
 
 
 def test_run_eval_missing_dataset_raises(tmp_path: Path) -> None:

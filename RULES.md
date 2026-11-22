@@ -59,6 +59,6 @@
 - Automated check (axe) in Playwright on key screens; manual screen-reader pass before each milestone demo.
 
 ## 10. AI/LLM rules
-- Prompts live in `agent/prompts/` and are versioned; changes require eval run.
+- Prompts are inline in `apps/api/src/ap_invoice/agent/explainer.py` (there is no separate `agent/prompts/` directory); changes require eval run.
 - Explanations may cite only values present in the evidence bundle; validator rejects unseen numbers.
 - Free-tier or hosted endpoints: **synthetic data only** (enforced by `tenants.is_synthetic`).

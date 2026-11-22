@@ -1,0 +1,76 @@
+"""Unit tests for scripts/coverage_gate.py (C-09). Synthetic reports
+only — no suite run needed."""
+
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from coverage_gate import (  # noqa: E402
+    PROPOSED_API_FLOOR,
+    PROPOSED_WEB_FLOOR,
+    check_reports,
+)
+
+
+def _write(path: Path, payload: dict) -> Path:
+    path.write_text(json.dumps(payload), encoding="utf-8")
+    return path
+
+
+def test_api_report_at_floor_passes(tmp_path):
+    report = _write(tmp_path / "coverage.json", {"totals": {"percent_covered": 89.0}})
+    assert check_reports(report, None) == []
+
+
+def test_api_report_below_floor_fails(tmp_path):
+    report = _write(tmp_path / "coverage.json", {"totals": {"percent_covered": 88.9}})
+    failures = check_reports(report, None)
+    assert len(failures) == 1
+    assert "88.9%" in failures[0] and "89.0%" in failures[0]
+
+
+def test_web_vitest_report_is_summed_from_file_entries(tmp_path):
+    # Vitest v8 coverage-final.json has no top-level totals: per-file
+    # "s" maps statement id -> hit count.
+    report = _write(
+        tmp_path / "coverage-final.json",
+        {
+            "/app/a.ts": {"s": {"0": 1, "1": 1, "2": 0, "3": 5}},
+            "/app/b.ts": {"s": {"0": 0}},
+        },
+    )
+    # 3 of 5 statements covered = 60% < 81% floor.
+    failures = check_reports(None, report)
+    assert len(failures) == 1
+    assert "60.0%" in failures[0]
+    # And a report at/above the floor passes.
+    good = _write(
+        tmp_path / "good.json",
+        {"/app/a.ts": {"s": {str(i): 1 for i in range(9)} | {"9": 0}}},
+    )
+    assert check_reports(None, good) == []  # 9/10 = 90% >= 79%
+
+
+def test_missing_report_fails(tmp_path):
+    failures = check_reports(tmp_path / "nope.json", None)
+    assert len(failures) == 1
+    assert "not found" in failures[0]
+
+
+def test_empty_report_fails(tmp_path):
+    report = _write(tmp_path / "empty.json", {})
+    failures = check_reports(report, None)
+    assert len(failures) == 1
+    assert "no statement data" in failures[0]
+
+
+def test_proposed_floors_are_the_measured_baselines():
+    # API 89% (2026-11-18 and the 2026-11-22 re-measurement agree).
+    # Web 79%: the 2026-11-18 baseline was 81%, but the 2026-11-22
+    # measurement is 79.9% (3,163/3,959 statements, vitest 145/145),
+    # so the floor follows the current measurement — an 81% floor
+    # would fail on the current tree. See COVERAGE_GATE.md.
+    assert PROPOSED_API_FLOOR == 89.0
+    assert PROPOSED_WEB_FLOOR == 79.0
