@@ -1,5 +1,17 @@
 # PayableFix — Gap Matrix for the Final 27%
 
+> **Reconciliation note (2026-11-22, "Final 24%" program, workstream GAP):** this matrix is
+> preserved as the historical record of the 27% program as audited on `main` @ `23d622d`.
+> It has been fully re-examined gap by gap against the code candidate
+> `rc/27pct-code-candidate-a` @ `8dcb9a9`, the docs candidate `rc/27pct-docs-candidate`
+> @ `0b51182`, and the docs branch @ `9f695c8`. The reconciled register is
+> [`FINAL_REMAINING_GAPS.md`](FINAL_REMAINING_GAPS.md) (86 gaps: the 78 here + 8 new,
+> N-01–N-08). Ten classifications CHANGED (B-06, B-08, B-09, B-10, C-02, C-03, C-07,
+> C-14, C-17, D-08); counts by status there are completed 17 / implemented-not-tested 7 /
+> missing-locally-implementable 20 / founder-blocked 21 / customer-blocked 5 /
+> infra-or-budget-blocked 4 / no-longer-necessary 12. No scores were raised by the
+> reconciliation. Do not act on this matrix without reading the new register first.
+
 **Workstream:** GAP (gap reconciliation, directive §4 of the "Final 27%" program)
 **Date:** 2026-11-22
 **Base audited:** `main` @ `23d622d` (RC-3 merge, 2026-11-22 00:14 PKT; tree `78316c03…`;
