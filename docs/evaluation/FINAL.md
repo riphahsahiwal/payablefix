@@ -239,7 +239,12 @@ These are the honest residuals after all fixes, RapidOCR:
    exact PO number). Fail-safe: the case is still flagged
    `PO_NOT_FOUND` and goes to review; the contract leg catches the
    overbilling itself. Not a safety issue; it is a review-burden
-   and a detection-completeness issue.
+   and a detection-completeness issue. C-11(e) investigation
+   (2026-11-22): the exact-match guard is deliberate and is now
+   pinned by `test_build_match_inputs_p0_po_number_finds_no_po` —
+   fuzzy PO matching could match the WRONG PO (a money risk), so no
+   `P0-` → `PO-` normalization was added; the remedy stays a
+   PO-correction path in the UI.
 2. **6 of 206 lines still wrong** (line accuracy 0.9709). The
    known shapes: SKU truncation (`LAP-14` → `LAP-1` — the line
    still parses, but the SKU is wrong so that line's contract
@@ -255,6 +260,34 @@ These are the honest residuals after all fixes, RapidOCR:
    Tesseract; the mismatch comes from a line-level tax read), and
    2 vendor misreads (`TechSupply MPvt) Ltd`). These are why the
    default stays RapidOCR.
+
+## C-11 code residuals — implemented 2026-11-22 (no eval re-run)
+
+The numbers above are unchanged: the eval re-runs that would
+measure these are blocked (OCR eval reproduction — see N-07), so
+only the code parts landed here, each pinned by a unit test:
+
+- **(b) Field scoring extended.** The runner now scores
+  `subtotal`, `currency` and `po_number` alongside
+  vendor/date/number/total/tax (`eval/runner.py`, `FIELD_NAMES` +
+  `_field_matches`; exact match for `po_number`, no
+  normalization). The v1 text-layer run still scores F1 1.0 on all
+  eight fields.
+- **(c) Duplicate recall on the RW set.** The metric code already
+  exists in the runner (`duplicate_recall` from duplicate-fault
+  cases); the 27pct RW set produces no duplicate-fault cases by
+  design (`FAULTS_SECOND` is only price-above-contract /
+  total-mismatch), so the value stays n/a on RW until a dataset
+  revision adds duplicate cases. No runner change was needed.
+- **(d) Tesseract PSM tuning.** The PSM is now a setting
+  (`tesseract_psm`, default 6 — the measured value); tuning to
+  another value is a future eval run, not a config guess.
+- **N-07(3) header fix.** The 27pct report header now states the
+  per-cell n that actually ran (`_cell_n_label`) instead of the
+  hardcoded "n=2 per cell" template text (RapidOCR ran n=1).
+  N-07(1)–(2) — the RapidOCR variant-2 run and the Tesseract
+  `layout_standard-2` re-run — are still owed and still need a
+  quiet-VM eval window.
 
 ## Resource usage
 

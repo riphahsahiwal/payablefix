@@ -123,6 +123,11 @@ class Settings(BaseSettings):
     # deterministic parser and matching rules apply, and low OCR scores
     # cap field confidence so uncertain fields force human review.
     ocr_engine: str = "rapidocr"
+    # Tesseract page-segmentation mode (C-11(d) tuning knob). Default 6
+    # (uniform text block) is the measured value from the 2026-11-15
+    # comparison; no other PSM has eval evidence behind it, so tuning
+    # to another value is a future eval run, not a config guess.
+    tesseract_psm: int = 6
     # runs on :3000 locally; production sets this to the deployed web
     # origin(s), comma-separated, e.g. "https://app.example.com".
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"

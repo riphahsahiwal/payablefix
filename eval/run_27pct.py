@@ -27,7 +27,6 @@ import json
 import os
 import statistics
 import subprocess
-import sys
 from datetime import date
 from pathlib import Path
 
@@ -37,6 +36,20 @@ DEFAULT_OUT = REPO_ROOT / "eval" / "reports" / "27pct"
 WORKER = REPO_ROOT / "eval" / "_ocr_worker_27pct.py"
 VENV_PY = REPO_ROOT / "apps" / "api" / ".venv" / "bin" / "python"
 TIMEOUT_S = 300
+
+
+def _cell_n_label(agg: dict[tuple[str, str], dict]) -> str:
+    """Per-cell n for the report header, from the data that ran.
+
+    N-07(3): the header used to hardcode '(n=2 per cell)' (copied
+    template text) even when a run covered only variant-1 (n=1 per
+    cell, as the RapidOCR run did). A run that mixes cell sizes says
+    so instead of picking one number.
+    """
+    ns = {a["n"] for a in agg.values()}
+    if len(ns) == 1:
+        return f"(n={ns.pop()} per cell)"
+    return f"(n varies per cell: {min(ns)}–{max(ns)})"
 
 
 def _run_worker(env_extra: dict[str, str], args: list[str]) -> dict:
@@ -183,7 +196,7 @@ def main() -> int:
     lines = [f"# OCR eval extension — 27% program ({stamp}{suffix})", "",
              f"Dataset `{labels['dataset_version']}`, seed {labels['seed']}, "
              f"{len(cases)} scanned synthetic cases, engines: {', '.join(engines)}.",
-             "Per-category results (n=2 per cell). A blended accuracy is "
+             f"Per-category results {_cell_n_label(agg)}. A blended accuracy is "
              "deliberately NOT reported: one strong layout must not hide "
              "a weak one.", "",
              "| Category | Engine | Field recall | Line recall | False approvals "

@@ -204,7 +204,14 @@ def _tesseract_pages(
         for image in _render_page_images(path, Path(tmp), rotate_180):
             try:
                 proc = subprocess.run(
-                    ["tesseract", str(image), "stdout", "--psm", "6", "tsv"],
+                    [
+                        "tesseract",
+                        str(image),
+                        "stdout",
+                        "--psm",
+                        str(settings.tesseract_psm),
+                        "tsv",
+                    ],
                     capture_output=True,
                     text=True,
                     check=True,

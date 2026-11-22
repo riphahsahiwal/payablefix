@@ -55,7 +55,7 @@ TARGET_DUPLICATE_RECALL = 0.98
 TARGET_OVERBILLING_RECALL = 0.95
 TARGET_FALSE_AUTO_APPROVAL = 0.0
 
-FIELD_NAMES = ("vendor", "date", "number", "total", "tax")
+FIELD_NAMES = ("vendor", "date", "number", "total", "tax", "subtotal", "currency", "po_number")
 
 
 # ---------------------------------------------------------------------------
@@ -271,6 +271,29 @@ def _field_matches(field: str, case: dict[str, Any], extraction: InvoiceExtracti
         if tax is None or want is None:
             return tax is None and want is None
         return tax == Decimal(want)
+    if field == "subtotal":
+        # Same None==None rule as total/tax: a deliberately omitted
+        # field (RW missing-fields variant) is correctly absent.
+        subtotal = extraction.subtotal
+        want = case.get("subtotal")
+        if subtotal is None or want is None:
+            return subtotal is None and want is None
+        return subtotal == Decimal(want)
+    if field == "currency":
+        currency = extraction.currency
+        want = case.get("currency")
+        if currency is None or want is None:
+            return currency is None and want is None
+        return currency == str(want)
+    if field == "po_number":
+        # EXACT match, no normalization: an OCR misread ('P0-…')
+        # must score as a miss — the C-11(e) finding. Normalizing
+        # 'P0-' → 'PO-' without evidence would hide the misread.
+        po_number = extraction.po_number
+        want = case.get("po_number")
+        if po_number is None or want is None:
+            return po_number is None and want is None
+        return po_number == str(want)
     return False
 
 
@@ -382,6 +405,9 @@ def run_eval(
             "number": case["invoice_number"],
             "total": case["total"],
             "tax": case["tax_total"],
+            "subtotal": case.get("subtotal"),
+            "currency": case.get("currency"),
+            "po_number": case.get("po_number"),
         }
         for field in FIELD_NAMES:
             if _field_matches(field, case, extraction):
@@ -390,7 +416,8 @@ def run_eval(
                 got = getattr(extraction, {
                     "vendor": "vendor_name", "date": "invoice_date",
                     "number": "invoice_number", "total": "total",
-                    "tax": "tax_total",
+                    "tax": "tax_total", "subtotal": "subtotal",
+                    "currency": "currency", "po_number": "po_number",
                 }[field])
                 field_counts[field]["fn"] += 1
                 if got is not None:

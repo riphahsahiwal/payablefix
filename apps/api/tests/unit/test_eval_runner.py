@@ -3,11 +3,20 @@
 from __future__ import annotations
 
 import json
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from ap_invoice.domain import matching
+from ap_invoice.extraction.schemas import InvoiceExtraction
 from eval.generator import generate_dataset
-from eval.runner import false_auto_approval_rate, per_reason_metrics, prf1, run_eval
+from eval.runner import (
+    _build_match_inputs,
+    false_auto_approval_rate,
+    per_reason_metrics,
+    prf1,
+    run_eval,
+)
 
 
 def test_prf1() -> None:
@@ -37,6 +46,69 @@ def test_per_reason_metrics() -> None:
     assert metrics["B"]["tp"] == 0 and metrics["B"]["fn"] == 1
     assert metrics["B"]["recall"] == 0.0
     assert metrics["C"]["fp"] == 1 and metrics["C"]["precision"] == 0.0
+
+
+def test_run_eval_scores_subtotal_currency_po_number(tmp_path: Path) -> None:
+    """C-11(b): the runner scores subtotal, currency and PO number,
+    not just vendor/date/number/total/tax. Text-layer extraction
+    reads all three perfectly on the v1 set, so F1 is 1.0 here; the
+    point of the test is that the fields exist and are scored at all.
+    """
+    dataset = tmp_path / "frozen"
+    generate_dataset(dataset, total=16, seed=99)
+    report = run_eval(dataset, extraction_only=True, limit=None)
+    for field in ("subtotal", "currency", "po_number"):
+        assert field in report["field_metrics"], field
+        assert report["field_metrics"][field]["f1"] == 1.0, field
+
+
+def test_build_match_inputs_p0_po_number_finds_no_po(tmp_path: Path) -> None:
+    """C-11(e): an OCR misread of the PO number ('P0-…' for 'PO-…')
+    must NOT match the PO. The lookup is exact by design — fuzzy PO
+    matching could match the WRONG PO (a money risk) — so the
+    misread yields po=None and the matcher fails safe to
+    PO_NOT_FOUND; the remedy is a PO-correction path in the UI, not
+    a 'P0-' → 'PO-' normalization.
+    """
+    dataset = tmp_path / "frozen"
+    generate_dataset(dataset, total=16, seed=99)
+    labels = json.loads((dataset / "labels.json").read_text(encoding="utf-8"))
+    case = next(c for c in labels["cases"] if c["po"] is not None)
+    extraction = InvoiceExtraction(
+        vendor_name=case["vendor"]["name"],
+        invoice_number=case["invoice_number"],
+        method="text_layer",
+        po_number=case["po_number"].replace("PO-", "P0-"),
+        currency=case["currency"],
+        subtotal=Decimal(case["subtotal"]),
+        tax_total=Decimal(case["tax_total"]),
+        total=Decimal(case["total"]),
+    )
+    inputs = _build_match_inputs(matching, case, extraction, [])
+    assert inputs["po"] is None
+    result = matching.match_invoice(
+        inputs["invoice"],
+        inputs["po"],
+        inputs["grns"],
+        inputs["contract_prices"],
+        inputs["duplicate_candidates"],
+        inputs["tolerances"],
+    )
+    assert "PO_NOT_FOUND" in {f.reason_code for f in result.findings}
+
+
+def test_cell_n_label_reports_actual_per_cell_n() -> None:
+    """N-07(3): the 27pct report header must state the per-cell n
+    that actually ran, not the copied 'n=2 per cell' template text
+    (RapidOCR ran n=1 per cell — variant-1 only)."""
+    from eval.run_27pct import _cell_n_label
+
+    assert _cell_n_label({("a", "rapidocr"): {"n": 2}}) == "(n=2 per cell)"
+    assert _cell_n_label({("a", "rapidocr"): {"n": 1}}) == "(n=1 per cell)"
+    assert (
+        _cell_n_label({("a", "rapidocr"): {"n": 1}, ("b", "rapidocr"): {"n": 2}})
+        == "(n varies per cell: 1–2)"
+    )
 
 
 def test_run_eval_extraction_only(tmp_path: Path) -> None:
