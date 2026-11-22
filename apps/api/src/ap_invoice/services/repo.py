@@ -233,10 +233,7 @@ def get_prior_invoiced_qty(
             " GROUP BY pl.id",
             (po_id, tenant_id, exclude_invoice_id, po_number),
         )
-        return {
-            str(row["po_line_id"]): Decimal(str(row["invoiced_qty"]))
-            for row in cur.fetchall()
-        }
+        return {str(row["po_line_id"]): Decimal(str(row["invoiced_qty"])) for row in cur.fetchall()}
 
 
 def get_invoice_with_lines(

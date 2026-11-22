@@ -20,7 +20,9 @@ ROOT = Path(__file__).resolve().parents[4]
 
 def _blueprint() -> dict:
     text = (ROOT / "render.yaml").read_text()
-    assert "Vercel" not in text, "render.yaml still names Vercel — the frontend is on Netlify (C-12)"
+    assert "Vercel" not in text, (
+        "render.yaml still names Vercel — the frontend is on Netlify (C-12)"
+    )
     data = yaml.safe_load(text)
     assert isinstance(data, dict)
     services = data["services"]

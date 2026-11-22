@@ -636,7 +636,9 @@ def process_upload(
             try:
                 client.upload(key, content, media_type_for(ext))
             except StorageError as exc:
-                raise StorageUploadError(tenant_id, user_id, invoice_id, file_sha, exc.message) from exc
+                raise StorageUploadError(
+                    tenant_id, user_id, invoice_id, file_sha, exc.message
+                ) from exc
             stored_path = supabase_storage_path(tenant_id, invoice_id, file_sha, ext)
         with conn.cursor() as cur:
             cur.execute(
@@ -1283,9 +1285,7 @@ def rematch_invoice(
     return get_invoice_detail(conn, tenant_id, invoice_id)
 
 
-def export_invoices_csv(
-    conn: psycopg.Connection[Any], tenant_id: UUID
-) -> tuple[str, int]:
+def export_invoices_csv(conn: psycopg.Connection[Any], tenant_id: UUID) -> tuple[str, int]:
     """CSV export of the tenant's invoices (PRD scope).
 
     Capped at ``CSV_EXPORT_MAX_ROWS`` rows (newest first): the whole

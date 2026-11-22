@@ -42,9 +42,7 @@ def _post_draft_via_api(client, tokens, monkeypatch) -> str:
         "/api/v1/exceptions",
         headers=auth_headers(tokens["approver@demo.test"]),
     ).json()["items"]
-    for i, e in enumerate(
-        [e for e in exc_list if e["invoice_id"] == invoice_id]
-    ):
+    for i, e in enumerate([e for e in exc_list if e["invoice_id"] == invoice_id]):
         decide = client.post(
             f"/api/v1/exceptions/{e['id']}/decision",
             json={"decision": "approve", "reason": "Agreed."},

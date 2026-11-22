@@ -310,9 +310,7 @@ def decide_exception(
             # approval_limit is None for admin (no limit applies).
             "invoice_total": str(total) if total is not None else None,
             "invoice_currency": currency,
-            "approval_limit": (
-                str(approval_limit) if approval_limit is not None else None
-            ),
+            "approval_limit": (str(approval_limit) if approval_limit is not None else None),
         },
     )
     # Approving every open exception flips the invoice to 'approved';

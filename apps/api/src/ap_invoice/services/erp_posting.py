@@ -513,9 +513,7 @@ def post_invoice(
             "adapter": "mock",
             # C-16/B-08: posting-time figures, matching the
             # decision-time figures on exception_decided.
-            "invoice_total": (
-                str(invoice["total"]) if invoice.get("total") is not None else None
-            ),
+            "invoice_total": (str(invoice["total"]) if invoice.get("total") is not None else None),
             "invoice_currency": invoice.get("currency"),
         },
     )

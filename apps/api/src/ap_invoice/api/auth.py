@@ -57,9 +57,7 @@ def _record_login_failure(user_id: UUID, email: str, request: Request) -> None:
         with get_conn() as conn:
             set_rls_context(conn, user_id)
             memberships = repo.get_memberships(conn, user_id)
-            email_hash = hashlib.sha256(
-                email.strip().lower().encode()
-            ).hexdigest()
+            email_hash = hashlib.sha256(email.strip().lower().encode()).hexdigest()
             for m in memberships:
                 audit_log.write_audit(
                     conn,
@@ -111,8 +109,7 @@ def login(body: LoginRequest, request: Request) -> LoginResponse:
             # Auth the function does not exist and this endpoint is
             # disabled (auth_provider=supabase).
             cur.execute(
-                "SELECT id, email, password_hash "
-                "FROM public.auth_user_credential(%s)",
+                "SELECT id, email, password_hash FROM public.auth_user_credential(%s)",
                 (body.email,),
             )
             row = cur.fetchone()

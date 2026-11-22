@@ -59,9 +59,7 @@ def _jwks_url() -> str:
 
 def _fetch_jwks() -> dict[str, Any]:
     """Fetch the key set from the Supabase project (stdlib only)."""
-    request = urllib.request.Request(
-        _jwks_url(), headers={"Accept": "application/json"}
-    )
+    request = urllib.request.Request(_jwks_url(), headers={"Accept": "application/json"})
     try:
         with urllib.request.urlopen(request, timeout=_JWKS_TIMEOUT_SECONDS) as resp:
             data = json.loads(resp.read().decode("utf-8"))
@@ -78,11 +76,7 @@ def _get_jwks(*, force_refresh: bool = False) -> dict[str, Any]:
     global _jwks_keys, _jwks_fetched_at
     now = time.time()
     cached = _jwks_keys
-    if (
-        cached is not None
-        and not force_refresh
-        and now - _jwks_fetched_at < JWKS_TTL_SECONDS
-    ):
+    if cached is not None and not force_refresh and now - _jwks_fetched_at < JWKS_TTL_SECONDS:
         return cached
     try:
         jwks = _fetch_jwks()
@@ -145,9 +139,7 @@ def verify_supabase_token(token: str) -> dict[str, Any]:
     if alg == "HS256":
         secret = settings.supabase_jwt_secret
         if not secret:
-            raise Unauthenticated(
-                "HS256 verification is not configured (SUPABASE_JWT_SECRET)."
-            )
+            raise Unauthenticated("HS256 verification is not configured (SUPABASE_JWT_SECRET).")
         key: Any = secret
     elif alg.startswith(("ES", "RS")):
         key = _key_for(kid, alg)

@@ -40,8 +40,7 @@ def _events(event_type: str) -> list[dict]:
             (DEMO_TENANT, event_type),
         )
         return [
-            {"entity_id": str(r[0]), "actor_id": str(r[1]) if r[1] else None,
-             "payload": dict(r[2])}
+            {"entity_id": str(r[0]), "actor_id": str(r[1]) if r[1] else None, "payload": dict(r[2])}
             for r in cur.fetchall()
         ]
 
@@ -118,9 +117,7 @@ def test_failed_login_known_user_writes_event(client, tokens):
     assert resp.status_code == 401, resp.text
     events = _events("login_failed")
     assert len(events) == 1
-    assert events[0]["payload"]["email_sha256"] == hashlib.sha256(
-        email.encode()
-    ).hexdigest()
+    assert events[0]["payload"]["email_sha256"] == hashlib.sha256(email.encode()).hexdigest()
     assert "email" not in events[0]["payload"]
     assert "password" not in events[0]["payload"]
     assert events[0]["payload"]["reason"] == "bad_password"

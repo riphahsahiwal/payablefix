@@ -99,9 +99,7 @@ def _read_upload_capped(upload_file: object, limit: int = MAX_UPLOAD_BYTES) -> b
             break
         total += len(chunk)
         if total > limit:
-            raise ApiError(
-                "FILE_TOO_LARGE", "File exceeds the 10 MB limit.", 400
-            )
+            raise ApiError("FILE_TOO_LARGE", "File exceeds the 10 MB limit.", 400)
         chunks.append(chunk)
     return b"".join(chunks)
 
@@ -122,9 +120,7 @@ def upload_invoice(
     if content_length is not None:
         try:
             if int(content_length) > MAX_UPLOAD_BYTES + _MULTIPART_SLACK_BYTES:
-                raise ApiError(
-                    "FILE_TOO_LARGE", "File exceeds the 10 MB limit.", 400
-                )
+                raise ApiError("FILE_TOO_LARGE", "File exceeds the 10 MB limit.", 400)
         except ValueError:
             pass
     content = _read_upload_capped(file.file)
@@ -177,9 +173,7 @@ def export_invoices(
         raise ApiError("VALIDATION_ERROR", "Only format=csv is supported.")
     with get_conn() as conn:
         set_rls_context(conn, ctx.user.id)
-        csv_text, row_count = invoice_service.export_invoices_csv(
-            conn, ctx.tenant_id
-        )
+        csv_text, row_count = invoice_service.export_invoices_csv(conn, ctx.tenant_id)
         # C-06: invoice data leaves the system — record who took it.
         # Same connection/transaction as the export read, so the event
         # and the rows it describes cannot drift apart.
@@ -302,9 +296,7 @@ def _record_download(ctx: RequestContext, invoice_id: UUID) -> None:
         )
 
 
-def _download_from_bucket(
-    stored_path: str, ctx: RequestContext, invoice_id: UUID
-) -> Response:
+def _download_from_bucket(stored_path: str, ctx: RequestContext, invoice_id: UUID) -> Response:
     """Fetch a bucket-backed original (tenant already checked by RLS).
 
     The bucket is private and never exposed via a public URL; the
@@ -317,9 +309,7 @@ def _download_from_bucket(
     except StorageError as exc:
         if exc.not_found:
             raise ApiError("NOT_FOUND", "Invoice file not found.", 404) from exc
-        raise ApiError(
-            "STORAGE_UNAVAILABLE", "Invoice storage is unavailable.", 502
-        ) from exc
+        raise ApiError("STORAGE_UNAVAILABLE", "Invoice storage is unavailable.", 502) from exc
     _record_download(ctx, invoice_id)
     return Response(
         content=content,

@@ -53,9 +53,7 @@ def _upload_exception(client, tokens, monkeypatch):
     return invoice_id, exc["id"]
 
 
-def test_exception_decided_payload_carries_total_currency_limit(
-    client, tokens, monkeypatch
-):
+def test_exception_decided_payload_carries_total_currency_limit(client, tokens, monkeypatch):
     invoice_id, exc_id = _upload_exception(client, tokens, monkeypatch)
     invoice = client.get(
         f"/api/v1/invoices/{invoice_id}",
@@ -77,9 +75,7 @@ def test_exception_decided_payload_carries_total_currency_limit(
     assert payload["approval_limit"] == "500000.0000"
 
 
-def test_exception_rejected_payload_carries_total_currency(
-    client, tokens, monkeypatch
-):
+def test_exception_rejected_payload_carries_total_currency(client, tokens, monkeypatch):
     invoice_id, exc_id = _upload_exception(client, tokens, monkeypatch)
     invoice = client.get(
         f"/api/v1/invoices/{invoice_id}",
@@ -100,9 +96,7 @@ def test_exception_rejected_payload_carries_total_currency(
     assert payload["invoice_currency"] == "PKR"
 
 
-def test_invoice_posted_payload_carries_total_currency(
-    client, tokens, monkeypatch
-):
+def test_invoice_posted_payload_carries_total_currency(client, tokens, monkeypatch):
     invoice_id, _exc_id = _upload_exception(client, tokens, monkeypatch)
     # A price-1150 upload raises two exceptions (PO + contract legs);
     # approve every open exception so the invoice reaches 'approved'.
@@ -110,9 +104,7 @@ def test_invoice_posted_payload_carries_total_currency(
         "/api/v1/exceptions",
         headers=auth_headers(tokens["approver@demo.test"]),
     ).json()["items"]
-    for i, e in enumerate(
-        [e for e in exc_list if e["invoice_id"] == invoice_id]
-    ):
+    for i, e in enumerate([e for e in exc_list if e["invoice_id"] == invoice_id]):
         decide = client.post(
             f"/api/v1/exceptions/{e['id']}/decision",
             json={"decision": "approve", "reason": "Agreed."},

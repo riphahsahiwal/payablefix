@@ -61,9 +61,7 @@ _TABLE_HEADER = re.compile(r"SKU(?![A-Za-z])", re.IGNORECASE)
 # the space is lost), so the SKU token never matches — but the rest
 # of the header line still carries the column names, and that is
 # enough to recognise the table.
-_TABLE_HEADER_COLUMNS = re.compile(
-    r"Description.*\bQty\b.*Unit\s*Price", re.IGNORECASE
-)
+_TABLE_HEADER_COLUMNS = re.compile(r"Description.*\bQty\b.*Unit\s*Price", re.IGNORECASE)
 _TABLE_END = re.compile(
     r"^(Subtotal|Tax|Total|Grand\s+Total|Amount\s+Due|Balance)\b", re.IGNORECASE
 )
@@ -414,10 +412,7 @@ def parse_invoice_text(
     line_no = 0
     for line in lines:
         if not in_table:
-            if (
-                _TABLE_HEADER.search(line)
-                or _TABLE_HEADER_COLUMNS.search(line)
-            ):
+            if _TABLE_HEADER.search(line) or _TABLE_HEADER_COLUMNS.search(line):
                 in_table = True
             continue
         if not line or set(line) <= {"-", "="}:

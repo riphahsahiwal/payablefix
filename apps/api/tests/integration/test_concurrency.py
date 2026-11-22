@@ -58,9 +58,7 @@ def _count(table: str, where: str = "", params: tuple = ()) -> int:
         return int(row[0])
 
 
-def test_concurrent_approve_and_reject_invoice_ends_rejected(
-    client, tokens, monkeypatch
-):
+def test_concurrent_approve_and_reject_invoice_ends_rejected(client, tokens, monkeypatch):
     """N-03 / R1 reproduction attempt: concurrent approve + reject on
     DIFFERENT exceptions of the same invoice must end 'rejected',
     never 'approved'. The decide path locks the exception row AND
@@ -74,6 +72,7 @@ def test_concurrent_approve_and_reject_invoice_ends_rejected(
         "_extract_file",
         lambda path, ext: extraction_dict(unit_price="1150", qty="90"),
     )
+
     def _invoice_status(invoice_id: str) -> str:
         resp = client.get(
             f"/api/v1/invoices/{invoice_id}",
@@ -103,12 +102,9 @@ def test_concurrent_approve_and_reject_invoice_ends_rejected(
             "/api/v1/exceptions",
             headers=auth_headers(tokens["approver@demo.test"]),
         ).json()["items"]
-        exc_ids = [
-            e["id"] for e in exc_list if e["invoice_id"] == invoice_id
-        ]
+        exc_ids = [e["id"] for e in exc_list if e["invoice_id"] == invoice_id]
         assert len(exc_ids) == 2, (
-            f"round {round_no}: expected 2 open exceptions, got "
-            f"{len(exc_ids)}: {exc_list}"
+            f"round {round_no}: expected 2 open exceptions, got {len(exc_ids)}: {exc_list}"
         )
 
         # Barrier: both threads must be inside the decide call before
@@ -131,19 +127,19 @@ def test_concurrent_approve_and_reject_invoice_ends_rejected(
                 return resp.status_code
 
         with ThreadPoolExecutor(max_workers=2) as pool:
-            codes = list(
-                pool.map(attempt, [(exc_ids[0], "approve"), (exc_ids[1], "reject")])
-            )
+            codes = list(pool.map(attempt, [(exc_ids[0], "approve"), (exc_ids[1], "reject")]))
         assert sorted(codes) == [200, 200], f"round {round_no}: {codes}"
         assert _invoice_status(invoice_id) == "rejected", (
-            f"round {round_no}: invoice ended "
-            f"{_invoice_status(invoice_id)}, not 'rejected'"
+            f"round {round_no}: invoice ended {_invoice_status(invoice_id)}, not 'rejected'"
         )
-        assert _count(
-            "public.exceptions",
-            "WHERE invoice_id = %s AND status = 'open'",
-            (invoice_id,),
-        ) == 0
+        assert (
+            _count(
+                "public.exceptions",
+                "WHERE invoice_id = %s AND status = 'open'",
+                (invoice_id,),
+            )
+            == 0
+        )
 
 
 def test_concurrent_duplicate_upload_one_wins(client, tokens, monkeypatch):
@@ -235,9 +231,7 @@ def test_concurrent_same_decision_one_replays(client, tokens, monkeypatch):
         results = list(pool.map(lambda _: attempt(), range(2)))
     assert sorted(r[0] for r in results) == [200, 200], results
     assert sorted(r[1] for r in results) == [False, True], results
-    assert _count(
-        "public.approvals", "WHERE exception_id = %s", (exc_id,)
-    ) == 1
+    assert _count("public.approvals", "WHERE exception_id = %s", (exc_id,)) == 1
     assert (
         _count(
             "public.audit_events",
@@ -268,9 +262,7 @@ def test_concurrent_conflicting_decisions_one_wins(client, tokens, monkeypatch):
     with ThreadPoolExecutor(max_workers=2) as pool:
         codes = list(pool.map(attempt, ["approve", "reject"]))
     assert sorted(codes) == [200, 409], codes
-    assert _count(
-        "public.approvals", "WHERE exception_id = %s", (exc_id,)
-    ) == 1
+    assert _count("public.approvals", "WHERE exception_id = %s", (exc_id,)) == 1
 
 
 def test_repeated_approval_replays(client, tokens, monkeypatch):
@@ -295,9 +287,7 @@ def test_repeated_approval_replays(client, tokens, monkeypatch):
     )
     assert second.status_code == 200
     assert second.json()["replayed"] is True
-    assert _count(
-        "public.approvals", "WHERE exception_id = %s", (exc_id,)
-    ) == 1
+    assert _count("public.approvals", "WHERE exception_id = %s", (exc_id,)) == 1
 
 
 def test_concurrent_same_key_erp_post_one_posting(client, tokens, monkeypatch):
@@ -353,9 +343,7 @@ def test_concurrent_same_key_erp_post_one_posting(client, tokens, monkeypatch):
     )
 
 
-def test_concurrent_posts_different_keys_both_rejected_after_first(
-    client, tokens, monkeypatch
-):
+def test_concurrent_posts_different_keys_both_rejected_after_first(client, tokens, monkeypatch):
     """Two simultaneous posts with DIFFERENT keys: the first posts, the
     second gets 409 (the invoice is no longer approved) — never two
     postings of the same invoice."""

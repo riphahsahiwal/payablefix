@@ -517,9 +517,7 @@ def test_rematch_approved_invoice_is_refused_409(client, tokens, monkeypatch):
     assert _invoice_status(client, tokens["approver@demo.test"], invoice_id) == "approved"
 
 
-def test_correcting_unapproved_invoice_still_succeeds_and_rematches(
-    client, tokens, monkeypatch
-):
+def test_correcting_unapproved_invoice_still_succeeds_and_rematches(client, tokens, monkeypatch):
     """Regression guard for Option A: the terminal rule applies only
     to approved/posted/rejected invoices. Correcting a not-yet-
     approved (exception) invoice still succeeds and re-runs the

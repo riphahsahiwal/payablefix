@@ -22,9 +22,7 @@ def _put(client, tokens, body):
 
 
 def _get(client, tokens):
-    return client.get(
-        "/api/v1/settings", headers=auth_headers(tokens["admin@demo.test"])
-    ).json()
+    return client.get("/api/v1/settings", headers=auth_headers(tokens["admin@demo.test"])).json()
 
 
 def test_negative_price_tolerance_is_400(client, tokens):

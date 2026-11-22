@@ -76,9 +76,7 @@ _PADDLE_OCR = None  # lazy singleton: model load is slow (~seconds)
 _RAPID_OCR = None  # lazy singleton
 
 
-def _render_page_images(
-    path: Path, tmpdir: Path, rotate_180: bool = False
-) -> list[Path]:
+def _render_page_images(path: Path, tmpdir: Path, rotate_180: bool = False) -> list[Path]:
     """Rasterise a PDF (one PNG per page) or return [path] for images.
 
     With ``rotate_180`` the renders are turned upside-down-corrected:
@@ -172,8 +170,7 @@ def _tesseract_words_to_text(words: list[dict[str, Any]]) -> str:
                 continue
         lines.append([word])
     return "\n".join(
-        " ".join(w["text"] for w in sorted(line, key=lambda w: w["x0"]))
-        for line in lines
+        " ".join(w["text"] for w in sorted(line, key=lambda w: w["x0"])) for line in lines
     )
 
 
@@ -313,11 +310,7 @@ def _join_split_rows(pages: list[str]) -> list[str]:
                     # Append the bare rate ("18%"): strip the stray
                     # leading characters OCR read for the pipe, so no
                     # glyph lands in an amount cell.
-                    merged[-1] = (
-                        merged[-1]
-                        + " "
-                        + re.sub(r"^[^\da-zA-Z]+", "", line.strip())
-                    )
+                    merged[-1] = merged[-1] + " " + re.sub(r"^[^\da-zA-Z]+", "", line.strip())
                     changed = True
                     i += 1
                     continue
@@ -353,9 +346,7 @@ def _join_split_rows(pages: list[str]) -> list[str]:
     return out
 
 
-def _split_line_to_words(
-    text: str, quad: list[list[float]], score: float
-) -> list[dict[str, Any]]:
+def _split_line_to_words(text: str, quad: list[list[float]], score: float) -> list[dict[str, Any]]:
     """Split one recognised line into word entries.
 
     PaddleOCR returns one box per text line/segment, but the parser's
@@ -407,8 +398,7 @@ def _paddleocr_pages(
         from paddleocr import PaddleOCR  # type: ignore
     except ImportError as exc:
         raise ExtractionError(
-            "OCR engine 'paddleocr' is configured but the paddleocr "
-            "package is not installed"
+            "OCR engine 'paddleocr' is configured but the paddleocr package is not installed"
         ) from exc
     global _PADDLE_OCR
     if _PADDLE_OCR is None:
@@ -502,9 +492,7 @@ def apply_ocr_confidence(
 
     index: dict[str, list[float]] = {}
     for w in all_words:
-        index.setdefault(norm_token(str(w["text"])), []).append(
-            float(w.get("score", 0.0))
-        )
+        index.setdefault(norm_token(str(w["text"])), []).append(float(w.get("score", 0.0)))
 
     def mean_score_for(value: object) -> float | None:
         if value is None:
@@ -519,9 +507,7 @@ def apply_ocr_confidence(
         mean = mean_score_for(value)
         if mean is None or field not in extraction.field_confidence:
             return
-        extraction.field_confidence[field] = round(
-            extraction.field_confidence[field] * mean, 4
-        )
+        extraction.field_confidence[field] = round(extraction.field_confidence[field] * mean, 4)
 
     for field in (
         "vendor_name",
@@ -550,9 +536,7 @@ def _parse_ocr_pages(
     return extraction
 
 
-def _ocr_pass(
-    pdf_path: Path, rotate_180: bool
-) -> InvoiceExtraction:
+def _ocr_pass(pdf_path: Path, rotate_180: bool) -> InvoiceExtraction:
     """One OCR pass: recognise, join split rows, parse, cap confidence."""
     pages, words_by_page = ocr_pages(pdf_path, rotate_180=rotate_180)
     if not any(page.strip() for page in pages):

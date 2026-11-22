@@ -175,9 +175,7 @@ def put_settings(
         for _name in ("price_tolerance_pct", "qty_tolerance_pct"):
             _value = values[_name]
             if not _value.is_finite() or not 0 <= _value <= 1:
-                raise ApiError(
-                    "VALIDATION_ERROR", f"{_name} must be 0–1."
-                )
+                raise ApiError("VALIDATION_ERROR", f"{_name} must be 0–1.")
         _amount = values["amount_tolerance"]
         if not _amount.is_finite() or not 0 <= _amount <= 1_000_000:
             raise ApiError(

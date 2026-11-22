@@ -163,7 +163,9 @@ def _make_image_only_pdf(source_pdf: Path, out: Path) -> None:
         new.save(out)
 
 
-def test_scanned_pdf_falls_back_to_ocr(ocr_stub, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_scanned_pdf_falls_back_to_ocr(
+    ocr_stub, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     from eval.generator import generate_dataset
 
     dataset = tmp_path / "ds"

@@ -133,9 +133,7 @@ async def http_error_handler(request: Request, exc: HTTPException) -> JSONRespon
                 "status": exc.status_code,
             },
         )
-        return _envelope(
-            request, str(detail["code"]), str(detail["message"]), exc.status_code, {}
-        )
+        return _envelope(request, str(detail["code"]), str(detail["message"]), exc.status_code, {})
     logger.warning(
         "http error",
         extra={"event": "http_error", "status": exc.status_code},
@@ -144,9 +142,7 @@ async def http_error_handler(request: Request, exc: HTTPException) -> JSONRespon
 
 
 @app.exception_handler(RequestValidationError)
-async def validation_error_handler(
-    request: Request, exc: RequestValidationError
-) -> JSONResponse:
+async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
     """422s that name the field but never echo the value (C-08).
 
     FastAPI's default 422 body carries each error's ``input`` — the
@@ -238,8 +234,7 @@ def _schema_heuristic(cur: Any) -> str:
     """Best-effort schema state when the migration tracker is absent."""
     try:
         cur.execute(
-            "SELECT to_regclass('public.invoices') AS t,"
-            " to_regclass('public.tenant_settings') AS s"
+            "SELECT to_regclass('public.invoices') AS t, to_regclass('public.tenant_settings') AS s"
         )
         row = cur.fetchone()
         if row and row["t"] is not None:

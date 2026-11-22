@@ -107,9 +107,7 @@ def _write_pdf(path: Path, lines: list[str]) -> None:
     c.save()
 
 
-def test_rotated_pdf_falls_back_to_pymupdf_text(
-    small_dataset: Path, tmp_path: Path
-) -> None:
+def test_rotated_pdf_falls_back_to_pymupdf_text(small_dataset: Path, tmp_path: Path) -> None:
     """A 180-degree-rotated page defeats pdfplumber: it returns the
     text character-reversed ("83.2120901 :latoT"), so the parse finds
     no invoice fields. PyMuPDF reads the same page correctly
