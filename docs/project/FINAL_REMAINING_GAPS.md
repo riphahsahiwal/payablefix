@@ -1,0 +1,628 @@
+# PayableFix — Final Remaining Gaps (reconciled register)
+
+**Workstream:** GAP (gap reconciliation, directive §4 of the "Final 24%" program)
+**Date:** 2026-11-22
+**Branch:** `work/24pct-gap-reconciliation` (from `docs/master-completion-report` @ `9f695c8`)
+**Bases re-checked independently (not copied from the old matrix):**
+- `main` @ `23d622d` (RC-3, production head)
+- Code candidate `rc/27pct-code-candidate-a` @ `8dcb9a9` (OPEN-1 Option A; P0+P1+P2 merged)
+- Docs candidate `rc/27pct-docs-candidate` @ `0b51182` (P3+D0CS merged)
+- Docs branch `docs/master-completion-report` @ `9f695c8` (final deliverables + scorecard 76%)
+- Live `gh pr list` 2026-11-22 (8 open draft PRs: #3, #6, #7, #8, #9, #10, #11, #14)
+- Fresh check run by this workstream: `ruff format --check` on `8dcb9a9` (ruff 0.17.5)
+
+**Method:** every one of the 78 gaps in `docs/project/GAP_MATRIX_27_PERCENT.md` was
+re-opened and re-checked against the actual code/docs/evidence on the refs above
+(`git show` / `git grep` / `git diff` per gap). Old classifications were NOT copied:
+each gap was re-determined from what exists now. New gaps found during the re-check
+are N-01–N-08. No test suite was run by this workstream (docs-only; no test DB used),
+except the read-only `ruff format --check` above. Suite numbers on `8dcb9a9`
+(API 346/3, web 137/137, E2E 46/46) are taken from the OPEN-1 commit message and the
+coordinator's verification record, not re-run here — see "Could not verify".
+
+**Standing constraints restated:** $0; no merge, no deploy, no production Supabase
+changes, no hosted financial actions, no real customer data, no prospect/customer
+contact, no spending, no secrets. The financial-action hold is still in force
+(D-01). Hosted state was not re-probed by this workstream.
+
+**Scores:** this register does NOT raise any score and does NOT claim completion for
+documentation alone. The 76% scorecard on `9f695c8` credits work on unmerged branches;
+`main` is still RC-3 `23d622d`. The gap count GREW from 78 to 86 (8 new gaps found),
+so the remaining work did not shrink by count — see §"What changed".
+
+## Statuses used
+
+| Status | Meaning |
+|---|---|
+| **Completed + verified** | Implemented and verified with evidence; no work needed |
+| **Implemented, not sufficiently tested** | Exists (on a candidate/branch) but unmerged, unverified after merge, or evidence incomplete |
+| **Still missing, locally implementable** | Not present; buildable locally without a founder/customer/platform decision |
+| **Blocked by founder permission** | Needs a founder decision, approval, or hands-on action |
+| **Blocked by external customer evidence** | Needs a real customer/prospect (interviews, pilot, real invoices, provider) |
+| **Blocked by infrastructure or budget** | Needs a platform slot, paid tier, or third-party platform behaviour |
+| **No longer necessary for first paying customer** | Deferred / decided / out of scope, with justification |
+
+**Severity:** P0 blocks any real-data use; P1 blocks a reliable paid pilot;
+P2 blocks a smooth first-customer experience; P3 hygiene.
+**Effort:** XS < 0.5 day · S 0.5–2 days · M 3–5 days · L 1–2 weeks · XL > 2 weeks
+(local engineering time only).
+
+## Summary — counts by status (86 gaps)
+
+| Status | Count | IDs |
+|---|---|---|
+| Completed + verified | 17 | A-01–A-15 (15), B-09, B-10 |
+| Implemented, not sufficiently tested | 7 | B-05, B-07, C-02, C-03, C-07, C-17, N-07 |
+| Still missing, locally implementable | 20 | B-04, B-06, B-08, C-01, C-04, C-05, C-06, C-08, C-09, C-10, C-11, C-12, C-13, C-15, C-16, N-02, N-03, N-04, N-05, N-06 |
+| Blocked by founder permission | 21 | B-01, B-02, B-03, B-11, C-14, D-01, D-02, D-03, D-04, D-05, D-06, D-07, D-09, D-10, D-11, D-12, D-13, D-14, D-15, N-01, N-08 |
+| Blocked by external customer evidence | 5 | E-01, E-02, E-03, E-04, E-08 |
+| Blocked by infrastructure or budget | 4 | D-16, E-05, E-06, E-07 |
+| No longer necessary for first paying customer | 12 | D-08, F-01–F-11 |
+| **Total** | **86** | 78 old + 8 new (N-01–N-08) |
+
+## Summary — counts by category
+
+| Category | Total | Completed | Impl., not tested | Missing, local | Founder | Customer | Infra/budget | Not necessary |
+|---|---|---|---|---|---|---|---|---|
+| A — done + verified | 15 | 15 | 0 | 0 | 0 | 0 | 0 | 0 |
+| B — implemented, under-verified | 11 | 2 | 2 | 3 | 4 | 0 | 0 | 0 |
+| C — missing, executable locally | 17 | 0 | 4 | 12 | 1 | 0 | 0 | 0 |
+| D — founder approval | 16 | 0 | 0 | 0 | 14 | 0 | 1 | 1 |
+| E — customer / third party | 8 | 0 | 0 | 0 | 0 | 5 | 3 | 0 |
+| F — not needed for first customer | 11 | 0 | 0 | 0 | 0 | 0 | 0 | 11 |
+| N — new in this reconciliation | 8 | 0 | 1 | 5 | 2 | 0 | 0 | 0 |
+| **Total** | **86** | **17** | **7** | **20** | **21** | **5** | **4** | **12** |
+
+## What changed vs the old matrix (10 reclassifications)
+
+| Gap | Old → New | Reason (evidence) |
+|---|---|---|
+| B-06 | B → Still missing, locally implementable | The mandatory-rule text was never written. The checklist on the docs candidate (`0b51182:docs/operations/RELEASE_CHECKLIST.md:24`) is the stale 2026-11-18 PR #10 version: full E2E is conditional ("If the change touches the UI"), cites "last full run: 40/40" (code candidate now has 46 specs) and "223.7/300" credits (balance is 192.8/300). The manual gate itself continues; the written rule does not exist. |
+| B-08 | B → Still missing, locally implementable | Re-read on `8dcb9a9`: `exception_decided` payload (`services/exceptions.py:271-283`) still carries only decision/reason/invoice_id/approval_id — no total, currency, or limit. The evidence half is now settled (definitively absent); what remains is the build (C-16). |
+| B-09 | B → Completed + verified | Re-measurement DONE on the docs candidate: `docs/testing/COVERAGE-2026-11-22.md` — API 89% (314 passed / 3 skipped, 3,039 stmts), web numbers from `coverage-final.json`. The gate itself is still C-09. |
+| B-10 | B → Completed + verified | Balance 192.8/300 (verified 2026-11-22 00:42 PKT) is now recorded in the docs candidate in three places (`docs/compliance/INFRASTRUCTURE_AND_SUBPROCESSORS.md:14`, `SECURITY_QUESTIONNAIRE_RESPONSES.md:141`, `docs/demo/SALES_PACKAGE.md:175`). The optional checklist lag note is still absent — trivial follow-up, folded into C-12 hygiene. |
+| C-02 | C → Implemented, not sufficiently tested | The overhaul IS merged into the verified docs candidate `0b51182` (README/ARCHITECTURE/API.md/DATABASE.md/SETUP.md/TESTING.md rewritten, ADRs 0001–0004 + 0007 restored; docs-only guard PASS). What remains is founder merge approval (D-07) + post-merge verification, not the build. The two number refreshes were not verified line-by-line — see "Could not verify". |
+| C-03 | C → Implemented, not sufficiently tested (partial) | #7 commercial (9 files), #11 ERP design (+ new ADAPTER_CONTRACT/CONTRACT_TEST_PLAN), #14 master report, and #10 ops (small edits) are on a verified candidate; #9's recovery paperwork exists only as P1's rewrite on the code candidate (see C-03 entry). Only #3 (assessment record) is on neither candidate. The PRs themselves are still unmerged — D-07. |
+| C-07 | C → Implemented, not sufficiently tested | Mock-side failure recording is IMPLEMENTED on `8dcb9a9`: `record_posting_failure` + `invoice_posting_failed` audit event + failed `erp_postings` row, transient/permanent distinction, human retry with the same key, timeout-after-commit replay test (`test_p1_reliability.py:162-284`); API 346 green on `8dcb9a9`. Remaining: `get_draft_status`/`health_check` NOT implemented (ADAPTER_CONTRACT.md says required of any real adapter), no adapter timeout config, and P1's human-only retry choice still needs the founder's retry-policy ratification. |
+| C-14 | C → Blocked by founder permission | The code fact is unchanged (auto-confirm present on `8dcb9a9`, `services/invoices.py` `_explain`), but the only honest fixes are the founder's choice between (a) correct-the-doc (XS) and (b) build a real explanation-review step (M). There is no locally implementable step that does not presuppose the choice. |
+| C-17 | C → Implemented, not sufficiently tested (partial) | Trigger extended on `8dcb9a9` (`.github/workflows/docker-smoke.yml`): +5 paths (migrations, `db-migrate.sh`, `db-create-app-role.sql`, `pyproject.toml`, `uv.lock`). But it is NOT the every-push-to-`main` option the matrix proposed; web-only releases still trigger no Docker evidence, and the change is parse-validated only (no CI run — branch pushes run no workflow). Scorecard area 8 on `9f695c8` agrees (+1, capped). |
+| D-08 | D → No longer necessary | Already decided: founder declined the GitHub upgrade 2026-11-21. There is no open decision; the procedural substitute (cite run ID / image-identity evidence in every release package) worked for RC-2/RC-3. Do not re-raise unasked. |
+
+Progress WITHOUT a status change (recorded so the next workstream does not redo it):
+B-07 (trigger extended, see C-17); C-01 (OCR branch head advanced `ef86cbf` → `cfa51e2`, adding C-11(a)); C-11(a) done on the OCR branch; D-02 (local restore drill PASSED on the code candidate, scorecard area 9: 25 → 35); D-03 (16-section policy options paper on the code candidate); D-05 (DPA starter + privacy/retention/deletion drafts on the docs candidate, all marked DRAFT, no legal review); D-12/D-13/D-14 (checklists on the docs candidate: `GITHUB_2FA_CHECKLIST.md`, `OLD_RENDER_SERVICE_DELETION_RECOMMENDATION.md`, `NOTIFICATION_SETTINGS.md`); E-05 (Tesseract memory re-measured ~139–150 MB — contradicts the matrix's 686 MB; see Discrepancies).
+
+## New gaps found in this reconciliation (N-01–N-08)
+
+- **N-01** — No genuine-correction workflow for approved invoices (created by OPEN-1 Option A). **N-02** — Code candidate + docs candidate + docs branch are unintegrated (no combined tree verified). **N-03** — R1 decision race (concurrent approve + reject can end `approved` despite a rejection). **N-04** — R3 pool starvation (5 concurrent uploads block every other request). **N-05** — `render.yaml` validated by no gate. **N-06** — P0 audit observations O-1/O-2/O-3 (advisory Idempotency-Key; login timing oracle; `localhost:8000` in production CSP). **N-07** — P2 OCR eval evidence incomplete (RapidOCR variant-2 never run; Tesseract `layout_standard-2` timeout; report header n=2 vs n=1). **N-08** — DOCS sweep S-01/S-09 founder decisions owed (superuser password literal in tracked scripts; fresh-cluster `initdb` procedure missing/unverified). Full entries in the register below.
+
+---
+
+# Register — Class A (already implemented + verified)
+
+## A-01 — F1 approval guards (fail-closed decision guards)
+- **Status:** Completed + verified. **Priority:** P0. **Old class:** A (unchanged).
+- **Evidence:** Guards intact on `8dcb9a9`: `services/exceptions.py:36` (`SUPPORTED_CURRENCY = "PKR"`), `:228-243` (total-invalid / currency-not-supported / limit-exceeded 403s). 20 guard tests in `tests/integration/test_decision_guards.py`; P0 adversarial suite on the candidate (API 346 passed / 3 skipped per OPEN-1 commit message). OPEN-1 Option A strengthens this (approved now terminal).
+- **Files:** `apps/api/src/ap_invoice/services/exceptions.py`. **Risk if left:** none — present. **Required:** none. **Tests:** none new. **Depends on:** none. **Blocker:** none. **Next action:** none. **Owner:** —.
+
+## A-02 — F3 failed-sign-out fallback chain
+- **Status:** Completed + verified. **Priority:** P1. **Old class:** A (unchanged).
+- **Evidence:** `apps/web/lib/auth.tsx` `logout()` unchanged by P0/P1/P2 (no diff on `8dcb9a9`); 8 unit tests in `__tests__/auth.test.tsx`; E2E logout test. Hosted expiry is the separate gap B-01.
+- **Files:** `apps/web/lib/auth.tsx`. **Risk:** none — present. **Required:** none. **Tests:** none. **Depends on:** none. **Blocker:** none. **Next action:** none. **Owner:** —.
+
+## A-03 — F2 security headers + Secure cookies
+- **Status:** Completed + verified. **Priority:** P1. **Old class:** A (unchanged).
+- **Evidence:** Headers verified live at RC-3 (`/login`, 2026-11-22 00:27 PKT); P0 added E2E `security-headers.spec.ts` (6 passed, coordinator-verified on `b732cb9`) and `__tests__/security-headers.test.tsx` changes on `8dcb9a9`. Live DevTools inspection of the Secure flag itself remains B-02.
+- **Files:** `apps/web/next.config.ts`, `lib/api.ts`, `lib/supabase.ts`. **Risk:** none — present. **Required:** none. **Tests:** none. **Depends on:** none. **Blocker:** none. **Next action:** none. **Owner:** —.
+
+## A-04 — Config `_ROOT` fix + silent-superuser startup guard + app-role operation
+- **Status:** Completed + verified. **Priority:** P0. **Old class:** A (unchanged).
+- **Evidence:** `config.py` root resolution + `_refuse_silent_superuser_default()` untouched by the 27% streams (no diff on `8dcb9a9`); `test_config.py` + `test_db_role.py` + `test_rls_app_role.py` in the green candidate suite.
+- **Files:** `apps/api/src/ap_invoice/config.py`. **Risk:** none. **Required:** none. **Tests:** none. **Depends on:** none. **Blocker:** none. **Next action:** none. **Owner:** —.
+
+## A-05 — Reliability fixes: rematch guard, CSV cap, posting re-check, MCP lock, extraction timeout
+- **Status:** Completed + verified. **Priority:** P1. **Old class:** A (unchanged).
+- **Evidence:** All five present on `8dcb9a9` and extended by P1: `INVOICE_TERMINAL` now includes `approved` (`services/invoices.py:914,1099`, OPEN-1); `CSV_EXPORT_MAX_ROWS = 10000`, `EXTRACTION_TIMEOUT_SECONDS = 120`; MCP advisory lock in `mcp_server/store.py`; posting re-check in `services/erp_posting.py` (now also refuses when any exception on the invoice was rejected — P1). P0's D-4 fix in `services/repo.py:305-318` (decided exceptions' match results are kept; the old delete 500d approved-invoice corrections with an FK violation).
+- **Files:** `services/invoices.py`, `services/erp_posting.py`, `services/repo.py`, `mcp_server/store.py`. **Risk:** none. **Required:** none. **Tests:** none. **Depends on:** none. **Blocker:** none. **Next action:** none. **Owner:** —.
+
+## A-06 — Mock ERP posting contract (idempotent, tenant-scoped, audited)
+- **Status:** Completed + verified. **Priority:** P1. **Old class:** A (unchanged).
+- **Evidence:** 11 contract tests in `tests/integration/test_erp_posting.py` green on the candidate; P1 extended `services/erp_posting.py` (+253 lines) and `integrations/erp.py` (+141) without breaking the contract (replay returns stored draft; mismatch → 409). Failed-post recording is the separate gap C-07.
+- **Files:** `services/erp_posting.py`, `integrations/erp.py`. **Risk:** none. **Required:** none. **Tests:** none. **Depends on:** none. **Blocker:** none. **Next action:** none. **Owner:** —.
+
+## A-07 — B1 exception-detail total flash fix
+- **Status:** Completed + verified. **Priority:** P2. **Old class:** A (unchanged).
+- **Evidence:** `apps/web/app/(app)/exceptions/[id]/page.tsx` 2-line change on `8dcb9a9` is P2's further fix, not a regression of B1; unit regression test 6/6; E2E approve flow renders the total (RC-3 + P2's `p2-frontend-fixes.spec.ts` 2/2).
+- **Files:** `apps/web/app/(app)/exceptions/[id]/page.tsx`. **Risk:** none. **Required:** none. **Tests:** none. **Depends on:** none. **Blocker:** none. **Next action:** none. **Owner:** —.
+
+## A-08 — CI: pip-audit + E2E smoke + docker-smoke jobs, green on `main`
+- **Status:** Completed + verified. **Priority:** P1. **Old class:** A (unchanged).
+- **Evidence:** `ci.yml` unchanged on both candidates (no diff vs `23d622d`); post-merge CI on `23d622d` run 44939877740 SUCCESS, all 5 jobs. The web-only trigger gap is B-07/C-17, not this item.
+- **Files:** `.github/workflows/ci.yml`, `docker-smoke.yml`. **Risk:** none. **Required:** none. **Tests:** none. **Depends on:** none. **Blocker:** none. **Next action:** none. **Owner:** —.
+
+## A-09 — Database: RLS + FORCE RLS + hash-chained append-only audit
+- **Status:** Completed + verified. **Priority:** P0. **Old class:** A (unchanged).
+- **Evidence:** No migration changes on either candidate (no new migration since `20261115130001`); RLS/chain tests green on the candidate suite. Bucket `public` setting is B-03; payload completeness is B-08/C-16.
+- **Files:** `supabase/migrations/`. **Risk:** none. **Required:** none. **Tests:** none. **Depends on:** none. **Blocker:** none. **Next action:** none. **Owner:** —.
+
+## A-10 — Segregation of duties + role authorization + approval limits
+- **Status:** Completed + verified. **Priority:** P0. **Old class:** A (unchanged).
+- **Evidence:** Decision guards (A-01) + posting re-check (A-05) intact on `8dcb9a9`; SoD E2E journey passes; P0 adversarial tests pin SoD paths. OPEN-1 adds: no admin bypass on the approved-terminal guard (ADR-0008).
+- **Files:** `services/exceptions.py`, `services/erp_posting.py`, `api/*`. **Risk:** none. **Required:** none. **Tests:** none. **Depends on:** none. **Blocker:** none. **Next action:** none. **Owner:** —.
+
+## A-11 — Deterministic four-leg matching engine + exception lifecycle
+- **Status:** Completed + verified. **Priority:** P0. **Old class:** A (unchanged).
+- **Evidence:** Matching code untouched by P0/P1/P2 (no diff on `8dcb9a9` outside invoices-service terminal guards); eval V1 text-layer set still perfect per the candidate record. OCR extraction quality feeding the matcher is C-01.
+- **Files:** `domain/matching/`, `services/invoices.py`. **Risk:** none. **Required:** none. **Tests:** none. **Depends on:** none. **Blocker:** none. **Next action:** none. **Owner:** —.
+
+## A-12 — Decimal money handling + idempotent posting + LLM-disabled operation
+- **Status:** Completed + verified. **Priority:** P0. **Old class:** A (unchanged).
+- **Evidence:** No float/money handling touched on `8dcb9a9`; live `/health` on Render still reports `llm_provider: none`, `erp_adapter: mock` (RC-3). Real-LLM explanations remain F-05 (deferred).
+- **Files:** —. **Risk:** none. **Required:** none. **Tests:** none. **Depends on:** none. **Blocker:** none. **Next action:** none. **Owner:** —.
+
+## A-13 — Rate limiting (login + upload)
+- **Status:** Completed + verified. **Priority:** P1. **Old class:** A (unchanged).
+- **Evidence:** `api/auth.py` diff on `8dcb9a9` is P0's (login hardening, 11 lines) — the 5/min login limit is intact; upload 10/min intact (`api/invoices.py` still calls `rate_limiter.check(f"upload:{ctx.user.id}", 10, 60)` before reading the file).
+- **Files:** `api/auth.py`, `api/invoices.py`. **Risk:** none. **Required:** none. **Tests:** none. **Depends on:** none. **Blocker:** none. **Next action:** none. **Owner:** —.
+
+## A-14 — Test suite breadth (API + web + E2E, all green at the release head)
+- **Status:** Completed + verified (on the code candidate; `main` numbers unchanged). **Priority:** P1. **Old class:** A (unchanged).
+- **Evidence:** Code candidate `8dcb9a9` (OPEN-1 commit message + coordinator verification): API **346 passed / 3 skipped / 0 failed**, web vitest **137/137** + tsc/eslint/build clean, E2E **46/46**, Docker build + fail-closed + healthy-role check green. Docs candidate `0b51182`: API 314/3/0 (exactly the `main` baseline — docs-only, no new tests), vitest 129/129, E2E 39/39. No combined-tree suite run exists yet — that is N-02.
+- **Files:** —. **Risk:** none on the candidates. **Required:** none (except N-02). **Tests:** none new. **Depends on:** none. **Blocker:** none. **Next action:** none (N-02 covers the combined run). **Owner:** —.
+
+## A-15 — INV-2026-207 guard evidence (local reproduction + read-only hosted inspection)
+- **Status:** Completed + verified (as decided). **Priority:** P0. **Old class:** A (unchanged).
+- **Evidence:** Local reproduction still returns 403 for approver and admin (guards A-01 intact); hosted inspection in RC-3 confirmed the exception still open/undecided; live guard probe DECLINED by founder decision 2026-11-19 (G-2 resolved — do not re-ask). OPEN-1 narrows the future: an approved invoice can no longer be corrected at all, so INV-2026-207's disposition (D-06) can only be decided under a D-03 policy, closed as won't-fix, or left as a permanent guard-test artifact.
+- **Files:** —. **Risk:** none (hold D-01 is the compensating control). **Required:** none. **Tests:** none. **Depends on:** none. **Blocker:** none. **Next action:** none (D-06 owns the disposition). **Owner:** —.
+
+# Register — Class B (implemented but inadequately verified)
+
+## B-01 — Hosted session expiry unverified (G-4)
+- **Status:** Blocked by founder permission. **Priority:** P0. **Old class:** B (unchanged).
+- **Evidence:** None new. No hosted check was performed in the 27% program (no hosted actions authorized); `monitoring.yml` and auth code unchanged on both candidates. The 5 regression tests still live only on `chore/session-expiry-test` @ `7d046d2` (C-04).
+- **Files:** none (verification only). **Risk:** a stolen/abandoned hosted session may stay usable past expiry. **Required:** real-browser hosted check (sign in → force/past expiry → protected routes redirect, API rejects stale token), recorded with timestamps. **Tests:** merge C-04 first so the check has a repeatable form. **Depends on:** C-04, D-15. **Blocker:** founder performs or authorizes the hosted check (G-4). **Next action:** founder decision; engineering prep is the D-15 check script (still unwritten — see D-15). **Owner:** Founder (execution); Engineering (script).
+
+## B-02 — Secure cookie flag: live inspection never performed
+- **Status:** Blocked by founder permission. **Priority:** P2. **Old class:** B (unchanged).
+- **Evidence:** None new. Code-verified on both set and delete paths (`cookieSecureSuffix()`); P0's E2E header specs do not inspect the flag in a real browser. No DevTools-capable hosted inspection exists.
+- **Files:** none (verification only). **Risk:** if the flag were silently dropped, session cookies could travel over plain HTTP. **Required:** one DevTools cookie inspection on the live site. **Tests:** none. **Depends on:** D-15 (ride with the B-01 session). **Blocker:** founder's browser / DevTools-capable session. **Next action:** bundle into the D-15 hosted check. **Owner:** Founder.
+
+## B-03 — Storage bucket `public=false` unverified on hosted
+- **Status:** Blocked by founder permission. **Priority:** P1. **Old class:** B (unchanged).
+- **Evidence:** None new. No hosted bucket read-back in the 27% program; `test_storage_supabase.py` covers only the local backend path.
+- **Files:** none unless the flag is wrong (then a hosted config fix, founder-only). **Risk:** a public bucket would expose every uploaded invoice to anyone with the URL. **Required:** read-only read of the hosted bucket's public flag + one authenticated/unauthenticated access probe. **Tests:** recorded read-back + probe result. **Depends on:** founder authorization for the hosted read (dashboard or Management API). **Blocker:** founder authorization. **Next action:** founder authorizes the read; can ride with B-01/B-11 in one hosted session. **Owner:** Founder.
+
+## B-04 — `/health` `schema_version` is a table-existence heuristic, not a migration read
+- **Status:** Still missing, locally implementable. **Priority:** P3. **Old class:** B (unchanged).
+- **Evidence:** Verified still heuristic on `8dcb9a9`: `main.py` `/health` still does `SELECT to_regclass('public.invoices'), to_regclass('public.tenant_settings')` and reports `v1+v2-applied` for "both tables exist". No diff to `main.py` on either candidate.
+- **Files:** `apps/api/src/ap_invoice/main.py`, `apps/api/tests/unit/test_health.py`, `docs/operations/`. **Risk:** a partially-migrated DB reports healthy while a later migration is missing — silent drift. **Required:** read the latest applied migration id from `schema_migrations` and report it; test asserting the value matches the migration list. **Tests:** unit test (heuristic replaced by exact read); `/health` probe in CI smoke or release checklist. **Depends on:** none. **Blocker:** none. **Next action:** implement in the §16 engineering workstream (rank 11). **Owner:** Engineering.
+
+## B-05 — Monitoring schedule fires late or not at all (GitHub best-effort)
+- **Status:** Implemented, not sufficiently tested. **Priority:** P1. **Old class:** B (unchanged).
+- **Evidence:** `monitoring.yml` unchanged on both candidates (no diff). `docs/operations/MONITOR_LIMITATIONS_AND_MANUAL_DISPATCH.md` on the docs candidate documents the lateness honestly (misses + multi-hour delays, manual-dispatch fallback, GitHub failure-mail only). **No 1-week schedule-adherence log was produced** by any 27% stream — the evidence half is still missing.
+- **Files:** `.github/workflows/monitoring.yml` (re-save only), `docs/operations/MONITOR_LIMITATIONS_AND_MANUAL_DISPATCH.md`. **Risk:** the pilot can be down for hours with no alert; "monitored" is overstated. **Required:** (1) a 1-week run log (scheduled vs actual start times); (2) apply the D-11 remedy. **Tests:** post-remedy observation window (next 6–12 slots). **Depends on:** D-11 (remedy choice). **Blocker:** founder chooses the remedy (PR re-save or Actions toggle); the platform limit itself cannot be fixed by code. **Next action:** start the 1-week log now (locally implementable); founder picks the remedy. **Owner:** Engineering (log); Founder (remedy).
+
+## B-06 — Full 39-test E2E is a manual release gate; CI covers only 9 smoke specs
+- **Status:** Still missing, locally implementable. **Priority:** P2. **Old class:** B → CHANGED (see change table).
+- **Evidence:** The written rule does not exist. The checklist on the docs candidate is the stale PR #10 version: full E2E is conditional ("If the change touches the UI", `RELEASE_CHECKLIST.md:24`), cites "last full run: 40/40" (the code candidate now runs 46 specs) and Netlify "223.7/300" (balance is 192.8/300). CI smoke (9/9) still green; full suite still manual. `ci.yml` unchanged on both candidates.
+- **Files:** `docs/operations/RELEASE_CHECKLIST.md` (rule text only). **Risk:** a release can pass CI while a non-smoke journey (corrections, audit view, a11y) is broken — as happened pre-RC-3 when the CSP defect broke 33/39 while smoke was the only CI E2E. **Required:** write the rule (full E2E mandatory before every production publish, with the log filed) and refresh the checklist's stale numbers. **Tests:** none new; enforce the existing manual gate by procedure. **Depends on:** none. **Blocker:** none. **Next action:** implement in §16 (rank 6, XS docs). **Owner:** Engineering.
+
+## B-07 — `docker-smoke` does not run on web-only releases (path filter)
+- **Status:** Implemented, not sufficiently tested. **Priority:** P2. **Old class:** B (unchanged, partial progress — see C-17).
+- **Evidence:** Trigger extended on `8dcb9a9` (see C-17): migrations/scripts/deps paths added, with a comment recording the remaining gap. Still `paths:`-filtered; web-only releases still produce no Docker evidence; the change is parse-validated only (no CI run exists). Scorecard area 8 on `9f695c8` agrees (+1, capped).
+- **Files:** `.github/workflows/docker-smoke.yml`. **Risk:** a release ships with startup evidence by image-identity argument only; if that argument is ever wrong, the regression ships. **Required:** C-17 (option (a) every-push trigger or (b) image-identity check job) + a CI run proving it. **Tests:** a web-only test push/merge proving the job runs (or a `workflow_dispatch` dry run). **Depends on:** C-17; D-08 for the blocking-check variant (declined — do not re-raise). **Blocker:** none for the trigger variant. **Next action:** implement in §16 (with C-17). **Owner:** Engineering.
+
+## B-08 — Audit payloads omit decision-time total and currency
+- **Status:** Still missing, locally implementable. **Priority:** P2. **Old class:** B → CHANGED (see change table).
+- **Evidence:** Re-read on `8dcb9a9`: `services/exceptions.py:271-283` — `exception_decided` payload is still `{decision, reason, invoice_id, approval_id}` only. The 6 completed hosted approvals (events 59, 60, 62, 64, 70, 79) still cannot be reconstructed to decision-time totals/currencies; backfill is impossible — record that honestly.
+- **Files:** `services/exceptions.py`, `services/erp_posting.py`, `tests/integration/test_decision_guards.py`, `DATABASE.md` §4. **Risk:** in a dispute, the audit trail cannot answer "what amount was approved, in what currency, at that moment". **Required:** add `total` + `currency` (+ limit applied) to the `exception_decided` payload in `decide_exception` and the posting re-check path; no migration needed (JSONB). **Tests:** integration test asserting payload fields for approve and reject; `verify_chain` still passes. **Depends on:** none. **Blocker:** none (merge approval only, D-07). **Next action:** implement as C-16 in §16 (rank 4). **Owner:** Engineering.
+
+## B-09 — Coverage measured but no gate set; web include dilutes the number
+- **Status:** Completed + verified. **Priority:** P3. **Old class:** B → CHANGED (see change table).
+- **Evidence:** Re-measured on the docs candidate: `docs/testing/COVERAGE-2026-11-22.md` — API **89%** (3,039 stmts, 275 missed, 922 branches, 131 partial; suite grew 274 → 317 tests, total flat at 89%), full API run 314 passed / 3 skipped / 0 failed; web 129/129 from the draft report (79.88/73.38/65.61); lowest real module `integrations/erp` 61%. The report states "No coverage gate is enforced yet; §6 proposes a staged adoption plan" — the gate is C-09.
+- **Files:** `docs/testing/COVERAGE-2026-11-22.md`. **Risk:** none for the measurement itself. **Required:** none (gate is C-09). **Tests:** none. **Depends on:** none. **Blocker:** none. **Next action:** none (C-09 owns the gate). **Owner:** —.
+
+## B-10 — Netlify credit balance needs a post-RC-3 re-check
+- **Status:** Completed + verified. **Priority:** P3. **Old class:** B → CHANGED (see change table).
+- **Evidence:** Balance verified 2026-11-22 00:42 PKT: 7 production deploys / 105 credits, 107.2 consumed, **192.8/300 remaining** (period Nov 15 – Dec 14, 2026); now recorded in the docs candidate (`INFRASTRUCTURE_AND_SUBPROCESSORS.md:14`, `SECURITY_QUESTIONNAIRE_RESPONSES.md:141`, `SALES_PACKAGE.md:175`). The billing lag (~15–30 min) is documented in RC-3 package §10 limitations (a). The optional one-line checklist note was NOT added — fold into C-12.
+- **Files:** —. **Risk:** none (balance healthy). **Required:** none. **Tests:** none. **Depends on:** none. **Blocker:** none. **Next action:** none (re-read the balance before any publish decision; treat a <30-min-old reading as provisional). **Owner:** —.
+
+## B-11 — CORS live value not re-read after RC-3
+- **Status:** Blocked by founder permission. **Priority:** P2. **Old class:** B (unchanged).
+- **Evidence:** None new. No hosted CORS read-back in the 27% program; `render.yaml:42` on the docs candidate still says "CORS_ORIGINS — the deployed Vercel web origin(s) only" (stale host name, see C-12). No evidence of a problem; no evidence of correctness either.
+- **Files:** none unless the value is wrong. **Risk:** an over-permissive CORS setting would let any site call the API with the user's credentials. **Required:** read-only read of the Render CORS setting + one cross-origin probe from a non-allowed origin expecting rejection. **Tests:** recorded read-back + probe result. **Depends on:** founder authorization for the hosted read (Render dashboard). **Blocker:** founder authorization (can ride with B-01/B-03 in one hosted session). **Next action:** founder authorizes the read. **Owner:** Founder.
+
+# Register — Class C (missing and executable locally)
+
+## C-01 — Merge the OCR improvement branch (PR #8) + re-verify after merge — HIGHEST PRIORITY
+- **Status:** Still missing, locally implementable. **Priority:** P1. **Old class:** C (unchanged).
+- **Evidence:** Branch `ocr/eval-improvements` head is now `cfa51e2` (was `ef86cbf` in the matrix). Extraction fixes verified present on the branch: `_ORPHAN_TAX` + `rotate_180` in `extraction/ocr.py:65-102`; 4-part row parsing + text-layer fallback chain in `_parse.py`/`pdf.py` (merge-base diff `f2ced52..cfa51e2`: 7 files, +854/−33). NOT on `main`, NOT on either candidate (`git grep rotate_180` on `8dcb9a9`: zero hits). Merge-base is `f2ced52` (pre-RC-3), so the merge is larger than the matrix's 2-hunk probe from `release/rc-1` suggested — re-probe conflicts at merge time. PR #8 still open (draft, `gh pr list` 2026-11-22).
+- **Files:** `extraction/{ocr,_parse,pdf}.py`, `tests/unit/test_extraction_{ocr,pdf}.py`, `test_eval_runner.py`, `eval/runner.py`, `docs/evaluation/{METHODOLOGY,BASELINE,FINAL}.md`. **Risk:** `main` still ships the 0.5833-recall extractor — 5 of 12 overbilled synthetic invoices slip past the matcher into "clean" (false auto-approval still 0.0; they go to review, but the review burden and miss rate are the product's core quality claim). **Required:** merge PR #8 (merge commit, founder approval D-07 naming the exact head); then re-run the full eval on the merged tree + full API suite + E2E smoke (branch numbers do not transfer automatically). **Tests:** RW set re-run on merged tree (recall ≥ 0.95, FAA 0.0); V1 text-layer set still perfect. **Depends on:** D-07. **Blocker:** founder merge approval (build/verify work is local). **Next action:** §16 rank 1. **Owner:** Engineering (merge + verify); Founder (approval).
+
+## C-02 — Merge the documentation overhaul (PR #6) — HIGHEST PRIORITY
+- **Status:** Implemented, not sufficiently tested. **Priority:** P2. **Old class:** C → CHANGED.
+- **Evidence:** Overhaul merged into the verified docs candidate `0b51182`: README/ARCHITECTURE/API.md/DATABASE.md/SETUP.md/TESTING.md rewritten (README now states Netlify, not Vercel); ADRs 0001–0004 restored + 0007 new; docs-only guard PASS; battery green (API 314/3/0 = `main` baseline, vitest 129/129, E2E 39/39). PR #6 still open (draft). The two number refreshes (Netlify 192.8/300; `main` head refs) were NOT verified line-by-line in the overhaul's own pages — see "Could not verify".
+- **Files:** the 14 files in the PR #6 diff. **Risk:** until merged, `main`'s docs still say Vercel/PaddleOCR and mislead operators (risk R15). **Required:** merge PR #6 (merge commit, `[skip netlify]`); verify the two refreshed numbers; post-merge check that no app code moved. **Tests:** none (docs); secret scan over the merged tree. **Depends on:** D-07. **Blocker:** founder merge approval. **Next action:** founder approves; coordinator merges + verifies. **Owner:** Founder (approval); Coordinator (merge).
+
+## C-03 — Merge the remaining docs-only branches (PRs #3, #7, #9, #10, #11, #14)
+- **Status:** Implemented, not sufficiently tested (partial — see per-PR). **Priority:** P2 (P1 for #9's paperwork). **Old class:** C → CHANGED.
+- **Evidence per PR (all still open drafts, `gh pr list` 2026-11-22):**
+  - **#3 assessment record** — STILL MISSING: `docs/completion/project-assessment.md` exists on NEITHER candidate. Locally implementable merge.
+  - **#7 commercial kit** — ON the docs candidate: `docs/commercial/` 9 files (questionnaire, interview guide, pricing models compared, pilot preparation, evidence tracker, etc.). The "no dependency scanning in CI" answer is corrected in `docs/compliance/SECURITY_QUESTIONNAIRE_RESPONSES.md:170` ("CI runs pip-audit and a secret scan"); whether PR #7's own questionnaire file carries the correction was not separately verified.
+  - **#9 backup spec** — NOT merged as such. P1 wrote REPLACEMENT `docs/recovery/` files on the code candidate (`RECOVERY_SPEC.md`, `RESTORE_VERIFICATION.md`, `GAP_REGISTER.md` — 29 lines vs PR #9's 218-line register; diff `7ca4e15..8dcb9a9`: 309 insertions / 907 deletions). Whether P1's rewrite covers all of PR #9's 16 gaps (G-01..G-16) was not line-compared — see "Could not verify". Founder should close #9 as superseded (or merge the delta) once the coverage check is done, not merge it blindly over P1's rewrite.
+  - **#10 ops review** — PARTIAL on the docs candidate: P3's new ops docs are present, but PR #10's `REVIEW-2026-11-18.md` (327 lines) is ABSENT and only small diffs to `OPERATIONS.md`/`MONITORING.md`/`RELEASE_CHECKLIST.md` (+11 lines) are visible. Which of the 9 doc fixes are applied was not individually verified.
+  - **#11 ERP design** — ON the code candidate: `docs/erp/INTEGRATION_DESIGN.md` (P1, +47 lines over the branch) + NEW `ADAPTER_CONTRACT.md` (218 lines, pins the implemented contract incl. `get_draft_status` NOT implemented) + `CONTRACT_TEST_PLAN.md`. The 11 contract tests live on `main` via the reliability branch.
+  - **#14 master report** — ON the docs branch `9f695c8` (final 33-section report + OPEN-1 updates) and in earlier form on the docs candidate; the two copies DIVERGE (diff `0b51182..9f695c8` on `docs/project/`: 10 files, +2,862/−951). The final version is the docs-branch one.
+- **Files:** `docs/{commercial,recovery,operations,erp,project,completion}/`. **Risk:** the recovery spec, ERP design, and commercial kit exist only on branches/candidates an operator will not find; the next release re-derives decisions already made. **Required:** merge each PR (merge commits, `[skip netlify]`); for #9, decide superseded-vs-delta first; verify no branch touches app code (docs-only) + secret scan. **Tests:** none (docs). **Depends on:** D-07 (per PR or batch, founder's choice). **Blocker:** founder merge approvals. **Next action:** #3 merge in §16 (rank 19); #9 coverage check, then close-or-merge decision. **Owner:** Founder (approvals); Coordinator (merge).
+
+## C-04 — Merge the session-expiry regression tests (`chore/session-expiry-test`)
+- **Status:** Still missing, locally implementable. **Priority:** P2. **Old class:** C (unchanged).
+- **Evidence:** `apps/web/e2e/session-expiry.spec.ts` exists on NEITHER candidate nor the docs branch (ls-tree grep on `8dcb9a9`, `0b51182`, `9f695c8`: zero hits). Branch still at `7d046d2` (6 files, +265/−3), no PR.
+- **Files:** `apps/web/e2e/session-expiry.spec.ts`, `docs/ui-redesign/*`. **Risk:** without the tests, the B-01 hosted expiry check is a one-off manual probe that cannot be re-run at the next release. **Required:** open a draft PR, run CI, merge with a merge commit into the next justified release (do not squash). **Tests:** the 5 specs pass locally (stub mode) + CI smoke unaffected. **Depends on:** D-07 (batched with the next release). **Blocker:** founder merge approval (build work is local). **Next action:** §16 rank 12. **Owner:** Engineering.
+
+## C-05 — Settings tolerance range validation (R13)
+- **Status:** Still missing, locally implementable. **Priority:** P2. **Old class:** C (unchanged).
+- **Evidence:** Verified still missing on `8dcb9a9`: `api/readonly.py` `put_settings` still range-checks ONLY `confidence_threshold` (`0 <= x <= 1`); `price_tolerance_pct`, `qty_tolerance_pct`, `amount_tolerance` are accepted as any Decimal and stored. No diff to `readonly.py` on either candidate.
+- **Files:** `api/readonly.py`, `tests/integration/test_security.py` (or a settings test file), `API.md`. **Risk:** an admin (or bad request) can set a negative or absurd tolerance (e.g. price tolerance −50% or 10,000%), silently changing what counts as "matched" for every invoice in the tenant. **Required:** validate ranges server-side (tolerances ≥ 0 with documented maxima; reject negatives with `VALIDATION_ERROR`); document accepted ranges in API.md/DATABASE.md. **Tests:** TDD red → green (negative, zero, huge, valid); full API suite re-run. **Depends on:** none (maxima are an engineering choice; specific founder bounds would be a D-03-adjacent policy call). **Blocker:** none. **Next action:** §16 rank 3. **Owner:** Engineering.
+
+## C-06 — Audit logging for downloads, exports, and failed logins (R14)
+- **Status:** Still missing, locally implementable. **Priority:** P2. **Old class:** C (unchanged).
+- **Evidence:** Verified still missing on `8dcb9a9`: `git grep` for `invoice_downloaded|invoices_exported|login_failed` across `apps/api/src` and tests returns zero hits. Adjacent but NOT this item: P1 added `invoice_posting_failed` (`services/erp_posting.py:442`) and storage-upload-failure audit.
+- **Files:** `api/invoices.py`, `api/auth.py`, `services/audit_log.py` (if a new event type is needed), tests. **Risk:** invoice data can leave the system (CSV export, file download) with no trace of who took it; failed-login patterns (possible credential stuffing) are invisible in the audit trail — the trail is incomplete exactly where an investigation would start. **Required:** audit events `invoice_downloaded` (invoice id, actor, no file content), `invoices_exported` (row count, actor, filters), `login_failed` (email hash or actor id if known, IP — never the password or full email beyond existing practice); use `write_audit` (advisory lock) consistently. **Tests:** integration tests asserting one event per action + chain integrity after concurrent downloads; no PII in payloads. **Depends on:** none. **Blocker:** none (merge approval only, D-07). **Next action:** §16 rank 5. **Owner:** Engineering.
+
+## C-07 — Failed-post recording + adapter timeout/retry design
+- **Status:** Implemented, not sufficiently tested. **Priority:** P2. **Old class:** C → CHANGED.
+- **Evidence:** Mock-side DONE on `8dcb9a9` (see change table): `record_posting_failure`, `invoice_posting_failed` event, failed `erp_postings` row, transient/permanent, human retry with same key, timeout-after-commit replay test; `docs/erp/ADAPTER_CONTRACT.md` pins the contract. NOT done: `get_draft_status` (NOT implemented — "required of any real adapter before it may retry an unknown outcome"), `health_check`, `void_draft` (optional per provider); no adapter timeout config (mock makes no network call); no automatic in-request retry — DELIBERATE (P1: holding the row lock + a pooled connection through backoff sleeps would starve the 5-connection pool; see N-04). The founder's retry-policy decision (bounded auto-retry vs human-only retry, master report P2-2) is still owed — P1 chose human-only without a founder ruling.
+- **Files:** `integrations/erp.py`, `services/erp_posting.py`, `tests/integration/test_erp_posting.py`, `docs/erp/`. **Risk:** a failed post against a REAL provider would still have no reconciliation call (`get_draft_status`) and no timeout — but no real provider exists yet (E-04), so the residual risk is confined to the mock path, which is now recorded and retryable. **Required:** (1) founder ratifies human-only retry or directs bounded auto-retry; (2) add `get_draft_status` to the adapter interface + timeout config (design against the mock first); (3) contract tests for the design's §3–§5. **Tests:** failed-post event test (exists), timeout test (mock adapter with injected latency), retry-bound test, reconcile-first test. **Depends on:** founder retry-policy ratification; E-04 for real-provider behaviour. **Blocker:** founder ratification for the policy half; none for the interface half. **Next action:** §16 rank 7 (interface + timeouts). **Owner:** Engineering (interface); Founder (policy).
+
+## C-08 — 422 validation responses echo submitted values
+- **Status:** Still missing, locally implementable. **Priority:** P3. **Old class:** C (unchanged).
+- **Evidence:** Verified still present on `8dcb9a9`: `main.py` HTTPException handler still notes a 422 "keeps FastAPI's default `{\"detail\": ...}` shape untouched" (list echoing submitted values). No diff to `main.py` on either candidate. P1 lists it as R4 (NOT fixed).
+- **Files:** `apps/api/src/ap_invoice/main.py`, tests, `API.md` (error format). **Risk:** low — submitted values are the caller's own input in most paths — but echoing can leak data across tenant/context boundaries in edge cases. **Required:** custom validation-error handler returning field names + generic messages without echoing values (or redacting values). **Tests:** sentinel-value tests asserting the sentinel is absent from 422 bodies. **Depends on:** none. **Blocker:** none. **Next action:** §16 rank 9. **Owner:** Engineering.
+
+## C-09 — Coverage gate + per-module floors + narrowed web include
+- **Status:** Still missing, locally implementable. **Priority:** P3. **Old class:** C (unchanged).
+- **Evidence:** `fail_under`/`fail-under` grep on BOTH candidates (`pyproject.toml`, `vitest.config.ts`, `ci.yml`): zero hits. Prerequisite B-09 is now done (fresh 89% measurement); `COVERAGE-2026-11-22.md` §6 proposes a staged adoption plan and notes the web include should narrow to `lib/**` + `components/**` when a gate is set. `make lint` still runs `ruff check` + `mypy` only.
+- **Files:** `apps/api/pyproject.toml` (or `.coveragerc`), `apps/web/vitest.config.ts`, `.github/workflows/ci.yml`, `docs/testing/`. **Risk:** without a gate the measured 89% decays silently; without the narrowed include the web number understates real app coverage and the gate misfires. **Required:** (1) founder sets the floor policy (P1-6); (2) implement `fail_under` + CI step failing below the floor; narrow the web include; record the baseline. **Tests:** CI run proving the gate fails below the floor (temporary threshold test) and passes at it. **Depends on:** founder floor policy (which numbers, per-module or global). **Blocker:** founder policy for the numbers; the mechanism can be prepared without it. **Next action:** §16 rank 17 (prepare mechanism + propose floor). **Owner:** Engineering (mechanism); Founder (floor).
+
+## C-10 — Ruff format drift cleanup (26 files)
+- **Status:** Still missing, locally implementable. **Priority:** P3. **Old class:** C (unchanged).
+- **Evidence:** FRESH CHECK by this workstream (read-only): `ruff format --check apps/api/src apps/api/tests` on `8dcb9a9` (ruff 0.17.5) → **24 files would be reformatted, 55 already formatted** (exit 1). Same scope on `main` @ `23d622d` → also 24 files. The matrix's "26" is corrected to 24 on this scope. `make lint` still never runs the formatter; `Makefile`/`ci.yml` unchanged on both candidates. Drift files include `api/auth.py`, `api/deps.py`, `api/invoices.py`, `extraction/ocr.py`, `logging.py`, `main.py`, `services/repo.py`, `storage.py`, `supabase_auth.py`, `test_auth_supabase.py`, `test_concurrency.py`, `test_corrections.py`, `test_erp_posting.py`, `test_p0_adversarial.py`, `test_rls_app_role.py`, `test_security.py`, `test_config.py`, `test_matching.py`, and others.
+- **Files:** the 24 drift files + `Makefile` + `.github/workflows/ci.yml`. **Risk:** none functional — but every future diff carries formatting noise. **Required:** one formatting-only commit (`ruff format`, no logic changes), then add `ruff format --check` to `make lint` and the CI API job; verify the full API suite still passes. **Tests:** full API suite green after the format commit. **Depends on:** none. **Blocker:** none. **Next action:** §16 rank 15 (own commit, to keep later diffs clean). **Owner:** Engineering.
+
+## C-11 — OCR eval residuals (engine in reports, more fields, duplicate recall, PO recall)
+- **Status:** Still missing, locally implementable. **Priority:** P2. **Old class:** C (unchanged, partial progress).
+- **Evidence:** (a) DONE on the OCR branch: `cfa51e2` "feat(eval): record the OCR engine in eval reports" — every eval JSON carries `ocr_engine`, markdown header names it; 2 new unit tests (red → green); live runner check on frozen V1 set. NOT on any candidate. (b)–(e) NOT done anywhere: no subtotal/currency/PO field scoring, no duplicate recall on the RW set, no Tesseract PSM tuning, PRICE_ABOVE_PO recall still 0.5 (PO misread as `P0-…` fails safe to review, not approval). P2's eval doc (`docs/ocr/OCR_EVAL_27PCT.md` on `8dcb9a9`) records the residuals honestly. 6/206 lines still wrong (SKU truncation `LAP-14` → `LAP-1`); clean-wrongly-flagged 0.3462 (review burden, not safety).
+- **Files:** `eval/runner.py`, `eval/reports/*`, `docs/evaluation/FINAL.md`, possibly `extraction/_parse.py` for (e). **Risk:** the 1.0 overbilling-recall headline hides a 0.5 PRICE_ABOVE_PO recall and unmeasured duplicate recall. **Required:** implement (a)–(d) in `eval/runner.py` + report schema; investigate (e) — likely a PO-reference normalization guard (explicitly NOT normalizing `P0-` → `PO-` without evidence). Re-run RW + V1 and record deltas. **Tests:** eval re-runs with new fields scored; no fixture changes (empty diff under `eval/datasets/`). **Depends on:** C-01 (merge the OCR branch first). **Blocker:** none (after C-01). **Next action:** §16 rank 16. **Owner:** Engineering.
+
+## C-12 — Stale deploy/ops docs on `main` (`render.yaml`, release checklist, ops review gaps)
+- **Status:** Still missing, locally implementable. **Priority:** P2. **Old class:** C (unchanged).
+- **Evidence:** `render.yaml` STILL stale on the docs candidate `0b51182`: header says "The web frontend runs on Vercel, not here" (line 11), service name `ap-invoice-api` (line 14), CORS note "the deployed Vercel web origin(s) only" (line 42). `RELEASE_CHECKLIST.md` on the docs candidate is the stale PR #10 version (2026-11-18): no API-first order statement anywhere (grep for "api-first / API first / backend first / Render then Netlify": zero hits), "40/40" E2E, "223.7/300" credits, no B-10 lag note. The overhaul (C-02) fixed README/ARCHITECTURE but NOT `render.yaml`.
+- **Files:** `render.yaml`, `docs/operations/RELEASE_CHECKLIST.md`, `docs/security/release-sequence-2026-11-18.md` (or successor). **Risk:** an operator following `render.yaml` would create a service named `ap-invoice-api` (the failed old service's name — D-13) and believe the frontend runs on Vercel; a future release can publish the frontend against a stale backend (no API-first order stated). **Required:** fix `render.yaml` (service name, hosting note, region/plan accuracy) + RELEASE_CHECKLIST §6 (API-first order) + release-sequence monitoring note + B-10 lag note; keep the "this file creates NOTHING on its own" warning. **Tests:** none (docs); YAML re-parse after editing `render.yaml`. **Depends on:** coordinate with C-02/C-03 merges to avoid edit conflicts (do it IN those merges if possible). **Blocker:** none. **Next action:** §16 rank 18. **Owner:** Engineering.
+
+## C-13 — Remaining stale product docs (PRD, DESIGN, RULES, PROGRESS, PLAN.md)
+- **Status:** Still missing, locally implementable. **Priority:** P3. **Old class:** C (unchanged).
+- **Evidence:** PRD/DESIGN/RULES/PLAN.md untouched on the docs candidate (no diff vs `23d622d`). `PRD.md:111-118` still asks "Where to host the FastAPI/OCR service (Vercel Python functions may not fit PaddleOCR)?" (due 2026-11-29) and lists "Supabase, Vercel, free-tier LLM API, PaddleOCR, Ollama (local)" as dependencies. `PLAN.md` Next steps still reference the settled backup decision ("backup decision", "RTO/RPO + backup decision").
+- **Files:** `PRD.md`, `DESIGN.md`, `RULES.md`, `MEMORY.md`, `docs/PROGRESS.md`, `PLAN.md`. **Risk:** the product's own requirements doc still asks settled questions and names dead hosting/OCR — operators and future engineers work from false premises. **Required:** focused corrections pass (not a rewrite): hosting/OCR answers in PRD/DESIGN, correct RULES §10 if it references removed behaviour, close PLAN.md item 1, refresh PROGRESS.md status. Do not invent new requirements. **Tests:** none (docs). **Depends on:** coordinate with C-02 to avoid edit conflicts. **Blocker:** none. **Next action:** §16 rank 19. **Owner:** Engineering.
+
+## C-14 — Explainer "human checkpoint" is auto-confirmed immediately
+- **Status:** Blocked by founder permission. **Priority:** P3. **Old class:** C → CHANGED.
+- **Evidence:** Auto-confirm verified still present on `8dcb9a9`: `services/invoices.py` `_explain` calls `confirm_explanation(exception_id, True)` immediately after `explain_exception`; the code comment is honest ("Confirming the *explanation draft* is not an invoice approval"). The architecture-level claim is the gap. Low risk — explanations don't decide money; the approver is the gate.
+- **Files:** `ARCHITECTURE.md` (§11/§7) for option (a); `services/invoices.py`, `agent/explainer.py`, exception UI for option (b). **Risk:** the "human-in-the-loop" claim overstates the control; a wrong/misleading explanation reaches the approver with no human gate. **Required:** founder chooses (a) keep auto-confirm + correct the architecture doc to say explanations are drafts reviewed implicitly by the approver at decision time (XS), or (b) build a real explanation-review step (M, changes the exception workflow). **Tests:** (a) none beyond doc accuracy; (b) integration tests for the pending-explanation state + timeout. **Depends on:** founder design choice. **Blocker:** founder choice (a) vs (b). **Next action:** founder decides. **Owner:** Founder.
+
+## C-15 — Upload size check happens after the full file is buffered
+- **Status:** Still missing, locally implementable. **Priority:** P3. **Old class:** C (unchanged).
+- **Evidence:** Verified still buffered on `8dcb9a9`: `api/invoices.py` upload route still does `content = file.file.read()` before any size check; the service-side check is still `len(content) > MAX_UPLOAD_BYTES` (10 MB, `services/invoices.py:565`). The 10 MB cap itself works (E2E oversize test passes); the ORDERING is the gap. P1 lists it as R2 (NOT fixed). Rate limiting (10/min/user) bounds the abuse window.
+- **Files:** `api/invoices.py`, `services/invoices.py`, tests. **Risk:** bounded but real — a flood of 10 MB uploads can consume worker memory; the check is correct but late. **Required:** pre-check `Content-Length` (when present) in the route before reading, and/or stream with a capped reader that aborts past 10 MB + small tolerance; keep the service-side check as defence in depth. **Tests:** unit/integration test for the pre-check path; existing oversize test still passes. **Depends on:** none. **Blocker:** none. **Next action:** §16 rank 8. **Owner:** Engineering.
+
+## C-16 — Audit-payload completeness (decision-time total/currency) — implementation half
+- **Status:** Still missing, locally implementable. **Priority:** P2. **Old class:** C (unchanged).
+- **Evidence:** Same as B-08: payload on `8dcb9a9` is `{decision, reason, invoice_id, approval_id}` only (`services/exceptions.py:271-283`).
+- **Files:** `services/exceptions.py`, `services/erp_posting.py`, `tests/integration/test_decision_guards.py`, `DATABASE.md` §4. **Risk:** as B-08. **Required:** as B-08. **Tests:** as B-08. **Depends on:** none. **Blocker:** none (merge approval only, D-07). **Next action:** §16 rank 4 (with B-08). **Owner:** Engineering.
+
+## C-17 — `docker-smoke` trigger extension (web-only releases)
+- **Status:** Implemented, not sufficiently tested (partial). **Priority:** P2. **Old class:** C → CHANGED.
+- **Evidence:** On `8dcb9a9`, `.github/workflows/docker-smoke.yml` gained 5 trigger paths (migrations, `db-migrate.sh`, `db-create-app-role.sql`, `pyproject.toml`, `uv.lock`) with a comment recording what is still NOT covered (`render.yaml`; branch pushes — "push trigger is main only; a branch push runs no workflow at all"). It is NOT option (a) (run on every push to `main` regardless of paths) and NOT option (b) (image-identity check job). The edit is parse-validated only — no CI run exists for it.
+- **Files:** `.github/workflows/docker-smoke.yml`, release-package template. **Risk:** as B-07. **Required:** implement option (a) (simpler, stronger; ~2 min/run) or (b) (lightweight tree-hash job); record the choice in the release-package template. **Tests:** a web-only test push/merge proving the job runs (or a `workflow_dispatch` dry run) + CI green. **Depends on:** none. **Blocker:** none. **Next action:** §16 with B-07. **Owner:** Engineering.
+
+# Register — Class D (blocked by founder approval)
+
+## D-01 — Lift the hosted financial-action hold (G-5)
+- **Status:** Blocked by founder permission. **Priority:** P0. **Old class:** D (unchanged).
+- **Evidence:** Execution report on `9f695c8` (§"Gates", line 264): "UNCHANGED — Nothing new; G-1 already passed (RC-3). Explicit founder lift statement. Hold stays in force." No lift statement exists on any branch.
+- **Files:** none. **Risk:** until lifted, the two pilot users cannot use the hosted demo for real decisions even on synthetic data — the product is demonstrably safe but not usable. **Required:** none by agents. Preparation done (RC-3 verification, read-only smoke procedure, rollback targets). **Tests:** none. **Depends on:** none outstanding (G-1 passed). **Blocker:** founder's explicit "lift the hold" statement after reviewing the RC-3 release outcome. **Next action:** founder decides. **Owner:** Founder.
+
+## D-02 — First hosted backup + restore drill (G-3) — THE BIGGEST SINGLE LEVER
+- **Status:** Blocked by founder permission. **Priority:** P0. **Old class:** D (unchanged, major preparation progress).
+- **Evidence:** Local restore drill PASSED on the code candidate: `scripts/restore-drill.sh`, scratch DB `ap_invoice_restore_drill`, 2026-11-22 01:52–01:54 PKT, audit chain intact for both tenants (P1 log lines 304–325); P1's rewritten `docs/recovery/` on `8dcb9a9`. Scorecard area 9 on `9f695c8`: 25 → 35, capped hard: "hosted backup still NOT implemented; the binary gate is still unmet, so effective real-data readiness stays 0". RPO/RTO still PROVISIONAL (24 h / 48 h, set 2026-11-19). No backup, export, restore, drill, or scratch project has been executed on hosted (founder deferral 2026-11-16, still in force).
+- **Files:** none until authorized (execution is a hosted action, not a code change). **Risk:** with no backup at all, RPO today is everything since seeding (unbounded) and RTO is undefined. One Supabase incident, one bad migration, one deletion destroys the pilot's financial record with no recovery path. No real customer can be onboarded. **Required:** founder authorizes the first backup + restore drill; sets RPO/RTO targets (or confirms provisional 24 h / 48 h); authorizes the scratch target (D-16). Do NOT execute without authorization; do NOT follow the stale "reset the database password first" line in `docs/first-backup-guide-2026-11-16.md` (would break the live API's DATABASE_URL). **Tests:** the 20 restore-verification checks (scratch target only); first real drill replaces provisional RTO with a measured time. **Depends on:** D-16 (scratch slot), D-05-adjacent (retention rule), C-03/#9 (spec on `main` before execution — now P1's rewrite on the code candidate instead). **Blocker:** founder authorization + RPO/RTO decision + scratch target. **Next action:** founder decides. **Owner:** Founder.
+
+## D-03 — Currency policy + credit-note / zero-negative workflow (C-1, C-2)
+- **Status:** Blocked by founder permission. **Priority:** P0. **Old class:** D (unchanged, preparation complete).
+- **Evidence:** The options paper now EXISTS on the code candidate: `docs/project/FINANCIAL_POLICY_OPTIONS.md` (249 lines, 16 sections) — §1 unsupported currencies, §2 conversion options, §3 credit notes (PROPOSAL: option (a), credit note as its own type linked to the original, exemption scoped to the credit-note type only, SoD still applies), §4 debit notes deferred, §15 disputed/voided invoices, §16 exception reopenings, §21 OPEN-1 DECIDED. No policy is decided; no exchange rate is invented anywhere (correct); interim founder decisions 2026-11-18 16:48 PKT still govern (admin is escalation/review for foreign currency but cannot finalize; zero/negative fail closed for all roles).
+- **Files:** `docs/project/FINANCIAL_POLICY_OPTIONS.md` (draft only). **Risk:** every non-PKR invoice and every zero/negative invoice fails closed for approval including admin: INV-2026-207 (USD 342,694.42) can never be decided, and the legitimate hosted credit note CN-2026-001 (PKR −201,231.30) has no approval path. A paying customer with USD suppliers or credit notes cannot use the product. **Required:** founder specifies the currency policy and the credit-note workflow (from the options paper). **Tests:** none until a policy is chosen; then decision-guard tests mirroring the 20 F1 tests for the new paths. **Depends on:** E-01 (which currencies customers actually use). **Blocker:** founder policy decision. **Next action:** founder decides (the paper is ready to choose from). **Owner:** Founder.
+
+## D-04 — Price (C-3)
+- **Status:** Blocked by founder permission. **Priority:** P1. **Old class:** D (unchanged).
+- **Evidence:** No price exists anywhere. `docs/commercial/PRICING_MODELS_COMPARED.md` on the docs candidate compares models; it does not set a price. Pricing discovery framework ready on PR #7 ("never name a price first"). Economics work shows the product loses money at every interview test point including PKR 10,000 — no price approved.
+- **Files:** none until decided. **Risk:** no price → no paid pilot, no revenue, no "first paying customer". **Required:** none further — do not invent a price. **Tests:** none. **Depends on:** E-01 (willingness-to-pay evidence). **Blocker:** founder sets the price. **Next action:** founder decides. **Owner:** Founder.
+
+## D-05 — Pilot terms: DPA / privacy / retention / deletion (C-4)
+- **Status:** Blocked by founder permission. **Priority:** P0. **Old class:** D (unchanged, preparation complete).
+- **Evidence:** Drafts now EXIST on the docs candidate (`docs/compliance/`, 18 files): `DATA_PROCESSING_AGREEMENT_STARTER.md` ("DRAFT STARTER — NOT an agreement. NOT signed with anyone. NOT in force… must be rewritten by an appropriately qualified professional"), `PRIVACY_POLICY_DRAFT.md`, `RETENTION_POLICY_PROPOSAL.md` ("DRAFT PROPOSAL — NOT an approved policy. NOT in force… founder decision required"), `DATA_DELETION_PROCEDURE_PROPOSAL.md`, `TERMS_OF_SERVICE_ISSUES.md`, `CUSTOMER_DATA_HANDLING_POLICY.md`. All flagged: no legal review. The procurement/security questionnaire (33 Qs) still answers honestly NO / NOT VERIFIED for DPA, SLA, hosted backup, restore verification, pen test.
+- **Files:** `docs/compliance/` (drafts only). **Risk:** without a DPA and a retention/deletion rule, no company can legally hand over real invoices — the pilot cannot start regardless of software readiness. **Required:** founder approves pilot terms (and whether counsel is engaged); drafts must be professionally reviewed before customer use. Do not present a draft as agreed terms. **Tests:** none. **Depends on:** possibly external legal counsel; D-02 (retention interacts with backup retention). **Blocker:** founder approval (+ counsel if wanted). **Next action:** founder decides. **Owner:** Founder.
+
+## D-06 — Final disposition of INV-2026-207
+- **Status:** Blocked by founder permission. **Priority:** P2. **Old class:** D (unchanged).
+- **Evidence:** Execution report on `9f695c8` (line 269): "UNCHANGED — Nothing (P2's demo doc uses it as the fail-closed showcase; that is not a disposition)." Still open and undecided since 2026-11-15 (USD 342,694.42, `CURRENCY_MISMATCH`). The live probe question is closed (G-2 resolved — do not re-ask the probe); the DISPOSITION was never decided. OPEN-1 narrows the options: correction is now impossible, so the choice is decide-under-D-03-policy / close-as-won't-fix with a recorded reason / leave-open-as-permanent-guard-test-artifact.
+- **Files:** none. **Risk:** an undecided exception sits open on the hosted pilot forever; every future audit of "open exceptions" must explain it. **Required:** none by agents (a one-paragraph disposition options note already exists in the execution report). **Tests:** none. **Depends on:** D-03 (a currency policy would likely decide it). **Blocker:** founder disposition decision (or explicit deferral to D-03). **Next action:** founder decides. **Owner:** Founder.
+
+## D-07 — Merge + deployment approvals for every unmerged branch (M-5)
+- **Status:** Blocked by founder permission. **Priority:** P1. **Old class:** D (unchanged).
+- **Evidence:** Live `gh pr list` 2026-11-22: 8 open draft PRs (#3, #6, #7, #8, #9, #10, #11, #14) — unchanged. Plus the two 27% candidates (`rc/27pct-code-candidate-a` @ `8dcb9a9`, `rc/27pct-docs-candidate` @ `0b51182`) and the docs branch itself, all unmerged; plus un-PR'd `chore/session-expiry-test`. The merge order that worked (RC-2, RC-3): security first, then reliability, then web/CI, then docs — with mandatory post-merge CI on the exact final `main` commit and a tree-equality check before any deploy.
+- **Files:** none until approved. **Risk:** finished work (OCR recall 1.0, docs overhaul, backup spec, commercial kit, ERP design, ops review, this report, P0/P1/P2 fixes) sits on branches while `main` and production run older code/docs. **Required:** per-PR release packages in the RC-3 pattern (candidate head + tree hash + CI run IDs + verification evidence + rollback targets), one PR at a time. **Tests:** post-merge CI per package. **Depends on:** class C items merge-ready. **Blocker:** founder approves each merge/deploy naming the exact commit (never a bundled approval). **Next action:** founder approves, one at a time. **Owner:** Founder (approvals); Coordinator (packages).
+
+## D-08 — Branch protection / blocking required checks (docker-smoke as a required check)
+- **Status:** No longer necessary for the first paying customer. **Priority:** P2. **Old class:** D → CHANGED (see change table).
+- **Evidence:** Unavailable on a free private repo (GitHub returns 403 for branch protection settings). Founder DECLINED a GitHub upgrade in the 2026-11-21 release approval. The procedural substitute (every release package must cite its run ID or image-identity evidence) is in force and worked for RC-2/RC-3.
+- **Files:** none. **Risk:** none accepted beyond the procedural control. **Required:** none — the decision is made (declined). Revisit only if the founder re-opens it (public repo vs Pro upgrade). **Tests:** none. **Depends on:** a paid GitHub tier or a public repo — both founder decisions with cost/visibility consequences. **Blocker:** none owed. **Next action:** none; do not re-raise unasked. **Owner:** —.
+
+## D-09 — Password-reset flow + MFA verification (scope decision)
+- **Status:** Blocked by founder permission. **Priority:** P2. **Old class:** D (unchanged).
+- **Evidence:** Still absent in code (no `reset_password`/MFA/TOTP code in `apps/api/src` or `apps/web/{lib,app}` on `8dcb9a9` — no diff touching it). Scope context now DOCUMENTED on the docs candidate: `docs/compliance/AUTHENTICATION_MODEL.md` — "MFA / SSO: None… Known gap. Do not claim otherwise to a customer"; "No JWT revocation, no MFA, no SSO"; "A forgotten password is reset by the founder in the Supabase dashboard". Supabase Auth supports both natively; the work is wiring + UI + email templates.
+- **Files (when approved):** `apps/web/app/(app)/` (reset + MFA pages), `lib/auth.tsx`, `lib/supabase.ts`, Supabase Auth config (dashboard, founder-only). **Risk:** a pilot user who forgets a password has no self-service recovery (founder must intervene); accounts approving payments have only password + session-token protection. **Required:** scope note (Supabase-native reset via email link vs custom flow; MFA options via TOTP; email-sender implications; MFA required for approvers/admins or optional). Build only after the scope decision. **Tests:** E2E reset journey; MFA enroll + verify + reject-wrong-code tests. **Depends on:** D-05 (minor email/privacy implications). **Blocker:** founder scope decision. **Next action:** founder decides scope. **Owner:** Founder.
+
+## D-10 — JWT revocation list or SSR HttpOnly cookies (architecture decision)
+- **Status:** Blocked by founder permission. **Priority:** P2. **Old class:** D (unchanged).
+- **Evidence:** Still documented, not implemented. P0's audit (`docs/security/AUDIT_27PCT.md` on `8dcb9a9`) carries it as FD-P0-2 (HttpOnly SSR migration) and FD-P0-3 (nonce-based CSP — feasibility assessed, NOT implemented; spike steps recorded). The interim F2 hardening (A-03) is the accepted mitigation; an issued access JWT stays valid until expiry (Supabase default 1 h; stub 8 h) after sign-out, and session cookies are JS-readable.
+- **Files (when approved):** `api/deps.py` (+ revocation table + migration) for the list; `apps/web/` (middleware, `lib/supabase.ts`, `lib/auth.tsx`) for SSR. **Risk:** a stolen token is usable for up to an hour with no kill switch. **Required:** architecture options note (revocation list vs SSR migration vs accept-the-risk with the 1 h window documented). Build only after the decision. **Tests:** revocation test (sign out → old token 401s); SSR test (no token in `document.cookie`; sign-out clears HttpOnly cookie). **Depends on:** none technical. **Blocker:** founder architecture decision. **Next action:** founder decides. **Owner:** Founder.
+
+## D-11 — Monitoring-schedule remedy
+- **Status:** Blocked by founder permission. **Priority:** P1. **Old class:** D (unchanged).
+- **Evidence:** Neither remedy applied. `monitoring.yml` unchanged on both candidates (no diff); no re-save PR exists; the Actions toggle is the founder's own step. `MONITOR_LIMITATIONS_AND_MANUAL_DISPATCH.md` on the docs candidate documents the limitations and the manual-dispatch fallback. No 1-week adherence log exists (B-05).
+- **Files:** `.github/workflows/monitoring.yml` (re-save only). **Risk:** as B-05 — "monitored" is overstated until the schedule is reliable or the fallback is formalized. **Required:** choose the remedy (PR re-save or Actions toggle) and apply/approve it. A re-save PR can be prepared (no content change — re-saving re-registers the schedule). **Tests:** post-remedy observation window (next 6–12 scheduled slots). **Depends on:** B-05 (1-week log to judge whether the remedy worked). **Blocker:** founder chooses + applies/approves the remedy. **Next action:** founder decides. **Owner:** Founder.
+
+## D-12 — GitHub 2FA before 2026-12-08 (C-8)
+- **Status:** Blocked by founder permission. **Priority:** P1. **Old class:** D (unchanged, preparation done).
+- **Evidence:** Not done (founder-side item, deadline 2026-12-08). Preparation now exists: `docs/operations/GITHUB_2FA_CHECKLIST.md` on the docs candidate (76 lines). Agents cannot do it (founder's account, founder's device). Status not re-checked (founder-side, not probed).
+- **Files:** none. **Risk:** a compromised GitHub account is a compromised repo, CI, and deployment pipeline. **Required:** none by agents. **Tests:** none. **Depends on:** founder's device/time. **Blocker:** founder enables 2FA before 2026-12-08. **Next action:** founder acts. **Owner:** Founder.
+
+## D-13 — Fate of the old failed Render service `ap-invoice-api` (`srv-dbt1s58ae00c739dvbdg`)
+- **Status:** Blocked by founder permission. **Priority:** P3. **Old class:** D (unchanged, preparation done).
+- **Evidence:** Service still exists (failed, not running) — not re-checked live by this workstream. Preparation now exists: `docs/operations/OLD_RENDER_SERVICE_DELETION_RECOMMENDATION.md` on the docs candidate (83 lines). `render.yaml` still carries its name (C-12).
+- **Files:** none (hosted only). **Risk:** a stale failed service invites misdirected redeploys and confuses every future operator. **Required:** none by agents (Render dashboard, founder-only). **Tests:** verify the production deploy is unchanged afterwards. **Depends on:** none. **Blocker:** founder decides delete or keep. **Next action:** founder decides. **Owner:** Founder.
+
+## D-14 — Confirm Netlify / Render / Supabase notification settings (C-7)
+- **Status:** Blocked by founder permission. **Priority:** P2. **Old class:** D (unchanged, preparation done).
+- **Evidence:** Unconfirmed (founder's accounts; agents cannot change notification settings on his accounts). Preparation now exists: `docs/operations/NOTIFICATION_SETTINGS.md` on the docs candidate (88 lines — a checklist of exactly which settings to confirm on each dashboard). Only GitHub's failure mail is verified.
+- **Files:** none (hosted settings). **Risk:** a failed deploy, a down database, or a free-tier limit breach can go unnoticed until a user reports it — the monitoring workflow only probes `/health` + login, not platform events. **Required:** founder confirms the three platforms' settings using the checklist (deploy notifications, error alerts, usage alerts, recipient address). **Tests:** a test deploy-failure or usage-threshold alert observed end-to-end (optional; at minimum the settings read-back). **Depends on:** founder's accounts. **Blocker:** founder confirms the settings. **Next action:** founder acts (minutes, with the checklist). **Owner:** Founder.
+
+## D-15 — Hosted session-expiry verification needs the founder's hands (G-4 execution)
+- **Status:** Blocked by founder permission. **Priority:** P0. **Old class:** D (unchanged).
+- **Evidence:** Blocked on the founder's hands. Local regression tests exist (C-04); the hosted check has no authorized method yet. **The step-by-step hosted check script was NOT written** by any 27% stream: no session-expiry check script exists on either candidate (`docs/operations/` on `0b51182` has `HEALTH_CHECK_RUNBOOK.md`, `RELEASE_CHECKLIST.md`, `ROLLBACK_CHECKLIST.md`, `GITHUB_2FA_CHECKLIST.md` — a different check). B-02 and B-11 can ride in the same session.
+- **Files:** new doc under `docs/operations/` (check script only — XS, locally implementable as prep). **Risk:** as B-01. **Required:** (1) write the script (sign in → record token expiry → wait/force expiry → probe protected route + API → record results); (2) founder performs or authorizes the check. **Tests:** the recorded check itself. **Depends on:** C-04 (merge the regression tests first). **Blocker:** founder performs/authorizes the check. **Next action:** §16 writes the script as prep (see "Locally implementable prep items"); founder performs/authorizes. **Owner:** Engineering (script); Founder (execution).
+
+## D-16 — Supabase Pro upgrade ($25/mo) for scratch slot + automatic backups
+- **Status:** Blocked by infrastructure or budget. **Priority:** P1. **Old class:** D (unchanged).
+- **Evidence:** Not approved; $0 rule forbids any paid tier until the first paying customer unless the founder explicitly approves. The org holds 2 projects (CaseThread + pilot) against the 2-project free allowance — no free slot exists (E-06). Manual `pg_dump`-based backup does not need Pro — but the scratch *target* does need a project slot.
+- **Files:** none. **Risk:** without Pro (or another slot), the restore drill has nowhere to run and automatic backups don't exist — D-02 stays blocked. **Required:** cost/options note (Pro $25/mo vs manual backup + local-Postgres scratch restore — a local restore proves the dump, not the hosted restore path, say so honestly — vs pausing another project, not recommended). The local-drill half of that alternative is now DONE (D-02), which strengthens the manual-backup option's evidence without changing the hosted gap. **Tests:** none. **Depends on:** D-02 (the drill it unblocks). **Blocker:** founder cost decision ($25/mo Pro, or direct the manual-backup + local-scratch alternative with its honest limitation recorded). **Next action:** founder decides. **Owner:** Founder.
+
+# Register — Class E (blocked by real customer input or a third-party service)
+
+## E-01 — Customer discovery interviews (10 + 5) — founder leads
+- **Status:** Blocked by external customer evidence. **Priority:** P1. **Old class:** E (unchanged).
+- **Evidence:** Still ZERO: `docs/commercial/EVIDENCE_TRACKER.md` on the docs candidate states "This tracker is EMPTY — and it must stay empty until real evidence exists. No interviews have been conducted, no customers have been contacted, no commitments, prices, or willingness-to-pay findings exist. Do not invent any." The kit is complete (interview guides, FEEDBACK_TEMPLATE, qualification checklist, ROI template with clearly-labelled invented numbers — never to be quoted).
+- **Files:** `docs/validation/` tracker (only when real findings exist). **Risk:** every commercial claim remains a labelled hypothesis (H-1–H-13). Without interviews there is no evidence for who buys, at what price, for which ERP, or whether the 0.5 PRICE_ABOVE_PO recall even matters to buyers. **Required:** none further by agents — no agent-sent outreach, no invented interviews/feedback/demand. **Tests:** none. **Depends on:** founder's time and network (he leads personally). **Blocker:** founder conducts the interviews; prospects must agree to talk. **Next action:** founder acts. **Owner:** Founder + prospects.
+
+## E-02 — First paying customer / first qualified paid pilot
+- **Status:** Blocked by external customer evidence. **Priority:** P1 (the program's goal). **Old class:** E (unchanged).
+- **Evidence:** Not started. Blocked by D-02 (backup gate), D-04 (price), D-05 (terms), E-01 (evidence), D-01 (hold lift for the demo path) — ALL still blocked. Pilot scope doc exists (PR #7: Required vs Deferrable).
+- **Files:** none until a customer exists. **Risk:** this is the outcome the 24% is measured against; until it exists, the path-to-first-customer figure is arithmetic, not progress. **Required:** none by agents — no customer contact, no real invoices, no real ERP, no charges without separate authorization. **Tests:** pilot acceptance criteria (from the scope doc) verified at pilot end. **Depends on:** D-01, D-02, D-04, D-05, E-01 — all of them. **Blocker:** founder signs the first pilot; the customer must exist and agree. **Next action:** founder acts (after the blockers clear). **Owner:** Founder + first customer.
+
+## E-03 — First target ERP chosen from interview evidence (C-6)
+- **Status:** Blocked by external customer evidence. **Priority:** P1. **Old class:** E (unchanged).
+- **Evidence:** No vendor assumed, none chosen. The design + first-provider selection criteria exist on the code candidate (`docs/erp/INTEGRATION_DESIGN.md`, P1 version); the mock adapter is the only implementation. Provider idempotency support is a *disqualifier* per the design.
+- **Files:** none until chosen. **Risk:** building any real ERP adapter before this choice risks building the wrong one (SAP vs Oracle vs Odoo vs QuickBooks vs Xero vs Dynamics differ in idempotency, auth, and draft APIs). **Required:** none further — the selection criteria are written. **Tests:** none. **Depends on:** E-01 (which ERP prospects run). **Blocker:** founder chooses from interview evidence. **Next action:** founder decides (after E-01). **Owner:** Founder.
+
+## E-04 — Real ERP provider integration (any vendor)
+- **Status:** Blocked by external customer evidence. **Priority:** P1. **Old class:** E (unchanged).
+- **Evidence:** Not started, correctly. The mock adapter is contract-tested (A-06); the vendor-neutral design is written (C-03/#11); the retry/timeout/failure design is C-07 (mock-side done). NEW precision from the code candidate: `docs/erp/ADAPTER_CONTRACT.md` states `get_draft_status`, `health_check` NOT implemented and `void_draft` NOT implemented (optional per provider) — all three are required of any real adapter before it may retry an unknown outcome / be operated.
+- **Files (when approved):** `integrations/<provider>.py`, `services/erp_posting.py` (provider selection), `config.py` (`erp_adapter` becomes live), tests, `docs/erp/`. **Risk:** until this exists, posting is mock-only — approvals produce a mock draft_id, not a real ERP draft. No customer gets end-to-end value. **Required:** none until E-03. Then: provider sandbox access, adapter behind the existing interface, contract tests against the sandbox, reconciliation procedure. **Tests:** sandbox contract tests (replay, mismatch, timeout, reconcile); no real-customer data in tests. **Depends on:** E-03; the provider's sandbox/API availability and its idempotency support; C-07; D-07. **Blocker:** founder chooses the provider (E-03); the provider must offer sandbox access + idempotency support. **Next action:** founder decides (after E-01/E-03). **Owner:** Founder + provider.
+
+## E-05 — Hosted OCR enablement (deployment decision + Render memory ceiling)
+- **Status:** Blocked by infrastructure or budget. **Priority:** P2. **Old class:** E (unchanged — but see the evidence correction below).
+- **Evidence:** Disabled on hosted by design. P2 measured both engines (`docs/ocr/OCR_EVAL_27PCT.md` on `8dcb9a9`): RapidOCR max RSS **~766 MB** (ONNX Runtime model load dominates; mean latency 18.7 s); Tesseract max RSS **~150 MB** (~139 MB in the cross-engine read: "RapidOCR ~5× the memory of Tesseract (~680 MB vs ~139 MB)"), mean latency 31.3 s (300 s timeout included; 2–6 s on clean renders when the VM is quiet, collapsing under CPU contention). **EVIDENCE CORRECTION vs the old matrix:** the matrix said "Tesseract is lighter (686 MB measured) but still over 512 MB". P2's measurement puts Tesseract at ~139–150 MB — which would FIT the 512 MB Render free tier. The 686 MB figure appears to have been RapidOCR's memory misattributed to Tesseract. This workstream could NOT re-verify the measurement (per-case report files are gitignored, local-only) — see "Could not verify" and Discrepancies. Both engines fail closed on `poor_scan` and `skew`; neither is usable as-is on 100-DPI blurred scans or skewed pages without a deskew/upscale pre-pass.
+- **Files (when approved):** `render.yaml`/deploy config, `config.py` (`OCR_ENGINE`), `docs/operations/`. **Risk:** hosted extraction is text-layer only today; a scanned invoice uploaded to the pilot extracts nothing (or fails) — the demo cannot show its OCR quality to a prospect with paper scans. **Required:** founder picks a deployment option, now with corrected numbers: (a) accept text-layer-only hosted + local OCR for scans; (b) a separate OCR worker/container on a free host; (c) a paid Render tier ($0 rule — founder cost decision); (d) an OCR API (paid, not needed — local engines suffice). A Tesseract-on-free-tier option should be re-examined with the ~150 MB figure before any paid option is chosen. No implementation until the founder picks. **Tests:** hosted OCR smoke (one scanned synthetic invoice, recall spot-check) after enablement. **Depends on:** founder deployment decision; the chosen host's memory/CPU; C-01 (the OCR code itself is still unmerged). **Blocker:** founder picks the option (and approves any spend). **Next action:** founder decides, with the corrected Tesseract figure in front of him. **Owner:** Founder.
+
+## E-06 — Supabase free-tier project slot for a scratch restore target
+- **Status:** Blocked by infrastructure or budget. **Priority:** P1. **Old class:** E (unchanged).
+- **Evidence:** The org holds 2 projects (CaseThread + pilot) against the 2-project free allowance — no free slot exists (Phase 8 gap G-03). Third-party platform limit, not a code gap. The local drill (D-02) proves the dump/restore procedure locally; it does not create a hosted slot.
+- **Files:** none. **Risk:** as D-16 — the hosted drill has nowhere to run. **Required:** the options note under D-16. No action available to agents (no scratch project may be created without authorization). **Tests:** none. **Depends on:** D-16 (Pro decision) or a slot freed by another decision (not recommended, not the agent's to make). **Blocker:** founder approves Pro ($25/mo) or directs an alternative. **Next action:** founder decides (with D-16). **Owner:** Founder / Supabase.
+
+## E-07 — GitHub Actions schedule reliability (third-party best-effort)
+- **Status:** Blocked by infrastructure or budget. **Priority:** P2. **Old class:** E (unchanged).
+- **Evidence:** Best-effort confirmed by observation (misses + multi-hour lateness; see B-05). Mitigations that exist: manual dispatch fallback; failure mail; the D-11 remedy (re-save/toggle) which sometimes re-registers the schedule. No code change can fix GitHub's scheduler.
+- **Files:** none. **Risk:** as B-05. **Required:** none — this is a platform property. If schedule reliability ever becomes a hard requirement, the alternative is an external cron (another service) triggering `workflow_dispatch` — itself a third-party dependency and a founder decision. **Tests:** B-05 adherence log. **Depends on:** GitHub (platform); D-11 (remedy attempt). **Blocker:** none actionable — accept best-effort + manual fallback, or founder directs an external-cron alternative. **Next action:** none (B-05/D-11 own the follow-ups). **Owner:** —.
+
+## E-08 — Validation on real invoices (matching/OCR quality beyond synthetic fixtures)
+- **Status:** Blocked by external customer evidence. **Priority:** P2. **Old class:** E (unchanged).
+- **Evidence:** Unmeasured and unmeasurable without real data — correctly so (synthetic-only rule; no real customer data until D-02 + D-05 + E-02). Every quality number (recall 1.0, field F1 1.0, line accuracy 0.9709) is measured on synthetic fixtures. Clean-wrongly-flagged 0.3462 already hints at the review burden on messier input. **No real-data eval protocol was drafted** by any 27% stream (the only mention is this matrix's own predecessor).
+- **Files:** new doc under `docs/evaluation/` (protocol draft only — locally implementable prep, S). **Risk:** real invoices will be messier; the first real customer is the first real test. **Required:** draft the protocol now (consent, anonymization, labelled spot-check set, recall/FAA measurement on the pilot's first N invoices); execute only at pilot time. **Tests:** the protocol itself, executed at pilot time. **Depends on:** E-02 (a pilot customer with real invoices + consent). **Blocker:** a pilot customer must supply real invoices with consent. **Next action:** §16 drafts the protocol as prep (see "Locally implementable prep items"); execution waits for the pilot. **Owner:** Engineering (protocol); First pilot customer (data + consent).
+
+# Register — Class F (not necessary for the first paying customer)
+
+## F-01 — `/health` unauthenticated + discloses internals
+- **Status:** No longer necessary for the first paying customer. **Priority:** P3. **Old class:** F (unchanged).
+- **Evidence:** Unauthenticated by design (`main.py` `/health`, unchanged on `8dcb9a9`); returns only `llm_provider: none`, `erp_adapter: mock`, `db: up/down`, schema heuristic — no secrets, PII, or tenant data. Must stay unauthenticated for Render's health check and the monitoring probe.
+- **Justification:** the disclosed values are already public knowledge (the demo's own docs say LLM none + mock ERP); restricting it would break the platform health check and the monitor. Revisit only if `/health` ever carries anything sensitive (it must not — B-04 changes the *accuracy* of the schema field, not its sensitivity). **Next action:** none. **Owner:** —.
+
+## F-02 — `netlify.toml` ignore rule (deferred future improvement)
+- **Status:** No longer necessary for the first paying customer. **Priority:** P3. **Old class:** F (unchanged).
+- **Evidence:** No `ignore` key in `apps/web/netlify.toml` on `8dcb9a9` (grep: zero hits). `[skip netlify]` already prevents *publishing*; previews are not published and cost fractions of a credit.
+- **Justification:** the cost is negligible and the risk of a wrong rule silently skipping a real app change outweighs it. The correct fix (if ever) needs a path-based rule tested against a real app change — not worth it before the first customer. **Next action:** none. **Owner:** —.
+
+## F-03 — PaddleOCR support on this VM
+- **Status:** No longer necessary for the first paying customer. **Priority:** P3. **Old class:** F (unchanged).
+- **Evidence:** P2's eval re-confirms two validated engines (RapidOCR default, recall 1.0 on the RW set; Tesseract alternative, recall 1.0, lines 206/206 on the earlier set). PaddleOCR's runtime is still broken on this VM (`NotImplementedError … onednn … PIR`); the failure probe `probe_paddleocr` fails safe ("OCR engine 'paddleocr' is configured but the paddleocr package is not installed"). The `paddleocr` engine value is retained in `extraction/ocr.py` for environments where PaddlePaddle works.
+- **Justification:** the requirement is "OCR that works", not "PaddleOCR specifically"; it is satisfied twice over. Revisit only if a deployment target supports PaddlePaddle and neither validated engine works there. **Next action:** none. **Owner:** —.
+
+## F-04 — Multi-engine OCR fallback
+- **Status:** No longer necessary for the first paying customer. **Priority:** P3. **Old class:** F (unchanged).
+- **Evidence:** No fallback implemented on `8dcb9a9` (no diff). The zero-lines trigger fires on **zero** RW cases (98-case set); P2's eval (34 cases × 2 engines) also shows 0 false auto-approvals with failures surfacing as exceptions, not silent approvals.
+- **Justification:** a fallback adds code paths, config, and failure modes for a case that never occurs in the measured data. Revisit if E-08 (real invoices) shows zero-line extractions in practice. **Next action:** none. **Owner:** —.
+
+## F-05 — Real-LLM explanation ladder (beyond template-only)
+- **Status:** No longer necessary for the first paying customer. **Priority:** P3. **Old class:** F (unchanged).
+- **Evidence:** ADR-0003 status is "Accepted as design, **not implemented**" (on PR #6 / docs candidate). `LLM_PROVIDER=none` is the live setting; template explanations are deterministic, auditable, and free.
+- **Justification:** the product's value is deterministic matching + human approval, not eloquent explanations. Real LLM explanations would add cost, PII exposure (client documents to a free-tier LLM — forbidden by AGENTS.md without approval), latency, and non-determinism. Revisit after the first paying customer, with a paid LLM, explicit PII handling, and a founder decision. **Next action:** none. **Owner:** —.
+
+## F-06 — Full 39-test E2E in CI
+- **Status:** No longer necessary for the first paying customer. **Priority:** P3. **Old class:** F (unchanged).
+- **Evidence:** `ci.yml` unchanged on both candidates; CI still runs the 9-spec smoke only. The full suite (now 46 specs on the code candidate) still runs manually per release (B-06).
+- **Justification:** none if the manual release gate (B-06) is enforced — the full suite runs before every production publish, just not on every PR. CI cost would rise ~10× per PR run (~27 min locally); November usage (705/2,000 min) has headroom, but the spend is unjustified before the first customer. Revisit when PR volume or regression history justifies it. **Next action:** none (B-06 owns the manual gate). **Owner:** —.
+
+## F-07 — Higher coverage thresholds / 100% coverage
+- **Status:** No longer necessary for the first paying customer. **Priority:** P3. **Old class:** F (unchanged).
+- **Evidence:** No gate exists at any level (B-09/C-09). The measured baseline is API 89% / web ~80% (B-09).
+- **Justification:** coverage is not a security claim; the decision guards, posting re-check, and audit chain are pinned by assertion, not by percentage. The right gate is the baseline floor (C-09), not a higher number; chasing 100% would force tests of entry points (`mcp __main__` 0%, 3 stmts), configs, and layouts with no safety value. **Next action:** none (C-09 owns the baseline floor). **Owner:** —.
+
+## F-08 — FBR transmission, payment execution, auto-posting
+- **Status:** No longer necessary for the first paying customer (out of scope — boundary, not a gap). **Old class:** F (unchanged).
+- **Evidence:** Explicitly forbidden in repo AGENTS.md. No code exists for any of them on `8dcb9a9`.
+- **Justification:** building any of these would change the product from "AI reads, deterministic code decides, humans approve" into a money-movement system with regulatory, liability, and security consequences far beyond the first customer. The product posts *drafts* to a mock ERP for human-controlled onward processing; it never moves money. **Next action:** none — would need a new product decision, not a gap closure. **Owner:** —.
+
+## F-09 — Second vector store, queue, or ORM
+- **Status:** No longer necessary for the first paying customer (out of scope — boundary, not a gap). **Old class:** F (unchanged).
+- **Evidence:** Explicitly forbidden in repo AGENTS.md. No code uses the `jobs` table (ADR-006 dropped for lack of evidence); matching is deterministic SQL; the system works with `LLM_PROVIDER=none`.
+- **Justification:** new dependencies, new failure modes, new cost — for no requirement. Revisit only if a concrete requirement (e.g. semantic search over contracts) is validated with a customer. **Next action:** none. **Owner:** —.
+
+## F-10 — Public repo / GitHub Pro for branch protection
+- **Status:** No longer necessary for the first paying customer. **Priority:** P3. **Old class:** F (unchanged).
+- **Evidence:** Founder already declined the upgrade (2026-11-21) — see D-08. The gates are procedural, not technical, but the procedure worked for RC-2 and RC-3.
+- **Justification:** making the repo public has visibility/IP consequences disproportionate to the benefit. Do not re-raise unasked. **Next action:** none. **Owner:** —.
+
+## F-11 — Staging environment
+- **Status:** No longer necessary for the first paying customer. **Priority:** P3. **Old class:** F (unchanged).
+- **Evidence:** No staging exists on any branch. A staging project would need a third Supabase project (no free slot — E-06) or Pro, plus staging env management.
+- **Justification:** the local verification already runs against the real schema with the real restricted role; the hosted smoke is read-only by design. Marginal verification gain over the current local-as-app-role + CI evidence. Revisit when a second customer or a riskier change class justifies it. **Next action:** none. **Owner:** —.
+
+# Register — Class N (new gaps found in this reconciliation)
+
+## N-01 — No genuine-correction workflow for approved invoices (created by OPEN-1 Option A)
+- **Status:** Blocked by founder permission. **Priority:** P1.
+- **Evidence:** ADR-0008 (`docs/adr/0008-approved-invoices-terminal.md` on `8dcb9a9`, "Consequences"): "A genuinely wrong approved invoice has **no correction path today**. Correcting one requires a separate un-approve / re-approval workflow, which does not exist yet and must be specified before it is built." The P0/P1 tests pin the refusal (`test_correcting_approved_invoice_is_refused_409_and_state_unchanged`, `test_patch_approved_invoice_refused_409`, `test_rematch_approved_invoice_refused_409`). Posted-invoice corrections are a separate accounting workflow (touches the customer's books; needs customer requirements + founder policy). The disputed/voided states in `FINANCIAL_POLICY_OPTIONS.md` §15 are the natural home for "this approved invoice is wrong" handling — a separate decision, not taken.
+- **Files:** new workflow spec + `services/invoices.py`, `services/exceptions.py`, exception UI (when built). **Risk:** a genuinely wrong approved invoice (wrong total, wrong vendor, wrong PO) cannot be fixed inside the product at all — the only paths are posting a wrong draft to the ERP or handling it entirely outside the system with no audit trail. This is the direct cost of Option A, accepted by the founder's ruling; the workflow is the remedy. **Required:** founder specifies the un-approve / re-approval workflow (must: explicitly invalidate the prior approval, not merely flip status; preserve full audit history — original approval, invalidation, fresh approval all readable; require fresh authorization by a human who did not shape the corrected figures, within their limit, under the same F1 fail-closed guards). Then implement + test. **Tests:** un-approve invalidates the approval row explicitly; corrected figures need fresh approval; SoD enforced; audit chain intact; the Option A pins must be updated explicitly and deliberately — never silently weakened. **Depends on:** D-03 (currency/credit-note policy is adjacent); founder workflow specification. **Blocker:** founder specifies the workflow. **Next action:** founder decides (spec first, build after). **Owner:** Founder (spec); Engineering (build).
+
+## N-02 — Code candidate + docs candidate + docs branch are unintegrated (no combined tree verified)
+- **Status:** Still missing, locally implementable. **Priority:** P0 (blocks any release claim).
+- **Evidence:** Three heads, no combined tree: code `8dcb9a9` (P0+P1+P2 + OPEN-1), docs `0b51182` (P3+DOCS), docs branch `9f695c8` (final deliverables + scorecard 76%). The docs branch does NOT contain either candidate's content (diff `23d622d..9f695c8` is `docs/project/` + `docs/testing/` only). The docs candidate's `MASTER_COMPLETION_REPORT.md` DIVERGES from the docs branch's final version (diff `0b51182..9f695c8` on `docs/project/`: 10 files, +2,862/−951, incl. the 33-section execution report + OPEN-1 updates). Overlap risk: both candidates touch `docs/project/` (code candidate: `27PCT_P0/P1/P2_LOG.md`, `RC4_CODE_CANDIDATE.md`, `FINANCIAL_POLICY_OPTIONS.md`; docs candidate: `27PCT_P3/DOCS_LOG.md`, `RC4_DOCS_CANDIDATE.md`, `GAP_MATRIX_27_PERCENT.md`, scorecard, ledger) and `docs/erp/` vs `docs/commercial/` vs `docs/operations/` are split across them — a merge needs a file-by-file conflict check, not an assumption of cleanliness. The 76% scorecard credits work on unmerged branches; `main` is still RC-3.
+- **Files:** the merge itself (all three trees). **Risk:** any release claim ("76%", "candidate green") made against one branch does not hold for the others; merging without a combined verification battery could silently drop or conflict content (e.g. the two `docs/recovery/` versions, the two master-report versions). **Required:** merge the three trees into one release candidate (order: code candidate + docs candidate + docs-branch deliverables, resolving `docs/project/` and `docs/recovery/` file-by-file); run the FULL verification battery on the combined tree (API suite, web vitest + tsc/eslint/build, full E2E, Docker build + fail-closed + role check, ruff/mypy, secret scan, pip-audit, eval re-run if C-01 lands first). **Tests:** the full battery, on the combined tree only — no per-branch number transfers. **Depends on:** D-07 (merge approvals); C-01/N-03 and the other §16 fixes should land BEFORE this, or the battery must be re-run after them. **Blocker:** none (integration is local work; the merge approvals are D-07). **Next action:** §16 capstone (rank 21), after all fixes land. **Owner:** Coordinator + Engineering.
+
+## N-03 — R1 decision race: concurrent approve + reject can end `approved` despite a rejection
+- **Status:** Still missing, locally implementable. **Priority:** P0.
+- **Evidence:** P1 log (`docs/project/27PCT_P1_LOG.md:107-133` on `8dcb9a9`): "Concurrent approve + reject on different exceptions can end `approved` despite a rejection — P0 file, NOT fixed." Mechanism: each decider counts open exceptions after its own update and flips the invoice status; two concurrent decisions can both count 0 open and the approve wins. P1's scratch decision-race probe did NOT reproduce it (concurrency timing), so it is a REPORTED finding on code reading, not a reproduced defect — but the code path is real and the consequence is a rejected invoice ending `approved`. Ownership assigned to the P0 file, not fixed by P0 or P1.
+- **Files:** `services/exceptions.py` (`decide_exception` + invoice status flip), `tests/integration/test_concurrency.py` (extend). **Risk:** a rejected invoice ends `approved` and can then be posted to the ERP — the exact outcome the rejection-final rule (P0 D-1/D-2) exists to prevent. **Required:** design + implement a fix (P1's sketch: hold the invoice-row `FOR UPDATE` lock across the open-count + status flip so both paths always see a consistent state; verify the lock ordering against the posting lock to avoid the P1 deadlock class). **Tests:** deterministic concurrency test (approve + reject racing on different exceptions of one invoice → invoice ends `rejected`, never `approved`); full API suite re-run. **Depends on:** none (engineering design decision, not founder). **Blocker:** none. **Next action:** §16 rank 2. **Owner:** Engineering.
+
+## N-04 — R3 pool starvation: 5 concurrent uploads block every other request
+- **Status:** Still missing, locally implementable. **Priority:** P1.
+- **Evidence:** P1 log (`27PCT_P1_LOG.md:143-159` on `8dcb9a9`): "Pool starvation: 5 concurrent uploads block every other request — needs a design decision, NOT fixed." DEMONSTRATED (not merely theorised) by P1. Root causes: uploads hold a pooled DB connection through extraction (C-15's buffered read is part of the same shape) and the 5-connection pool (`SimpleQueue` in `db.py`) has no reserve. This is also why P1 chose human-only retry for C-07 (no in-request backoff holding a connection).
+- **Files:** `services/invoices.py` (upload path), `db.py` (pool), `api/invoices.py` (see C-15). **Risk:** at pilot scale a burst of uploads makes the whole API unresponsive (including approvals) until extractions finish — a reliability failure in the exact flow a customer uses most. **Required:** design decision + restructure (options: stream/cap the upload read — C-15 — so connections are held briefly; reserve a connection for non-upload requests; bound concurrent extractions; async extraction). Implement the chosen option. **Tests:** load test (5 concurrent uploads + an approval request completes promptly); existing upload tests still pass. **Depends on:** engineering design decision (not founder). **Blocker:** none. **Next action:** §16 rank 10 (after C-15). **Owner:** Engineering.
+
+## N-05 — `render.yaml` validated by no gate
+- **Status:** Still missing, locally implementable. **Priority:** P2.
+- **Evidence:** P1 log (`27PCT_P1_LOG.md:179` on `8dcb9a9`): "R5. `render.yaml` is validated by no gate". The docker-smoke comment on `8dcb9a9` agrees: "`render.yaml` (the Render blueprint — Dockerfile path, health check, env vars — is applied in the dashboard, never read here)" is still NOT covered by any gate. C-12 is the content fix (stale values); this gap is the absence of any check that would have caught the staleness.
+- **Files:** `.github/workflows/` (new or extended job), `render.yaml`. **Risk:** the deploy blueprint can drift silently (wrong service name, wrong Dockerfile path, wrong health-check path) and the drift is only discovered at deploy time — or never, if the file is applied by hand. **Required:** a CI check that parses `render.yaml` and asserts the service name, Dockerfile path, health-check path, and plan/region match the live deployment record (or at minimum that the file parses and its names match the documented production service `payablefix`). **Tests:** CI run proving the check fails on a deliberately wrong value and passes on the correct one. **Depends on:** C-12 (fix the values first, or the gate will fail on the current file — do them together). **Blocker:** none. **Next action:** §16 rank 13 (with C-12). **Owner:** Engineering.
+
+## N-06 — P0 audit observations O-1 / O-2 / O-3 (not vulnerabilities, still open)
+- **Status:** Still missing, locally implementable. **Priority:** P3.
+- **Evidence:** P0 audit (`docs/security/AUDIT_27PCT.md` on `8dcb9a9`, "Observations"): **O-1** — the `Idempotency-Key` value is never stored; the decision endpoint requires the header but idempotency is enforced by the (decider, decision, reason) replay rule, so same-key different-body requests are treated as independent decisions; the key is effectively advisory. **O-2** — login timing oracle: for an unknown email the endpoint skips the PBKDF2 verify, so the response is measurably faster than for a known email with a wrong password (body does not leak — identical 401 envelope, new test exists). Fix is a dummy-hash verify on the unknown-user path; NOT implemented "because no reliable automated test exists for a timing property (TDD rule). One-line follow-up." **O-3** — production `connect-src` still lists `http://localhost:8000` (seen in the live Netlify CSP). Harmless in practice, but a dev origin in a production policy that should be dropped in a production-only CSP pass.
+- **Files:** `api/exceptions.py` (O-1, if pursued), `api/auth.py` (O-2), `apps/web/next.config.ts` (O-3). **Risk:** O-1 low (replay/409 rules already bound the damage); O-2 low (user-enumeration via timing, no body leak); O-3 negligible (a user's browser reaching their own localhost). **Required:** O-2 one-line dummy-hash verify; O-3 drop `localhost:8000` from the production CSP; O-1 is a product change (persist keys) — decide separately, do not bundle it with the two one-liners. **Tests:** O-2 — no reliable automated timing test exists (record as a manual check); O-3 — assert the production CSP contains no `localhost`. **Depends on:** none. **Blocker:** none (O-1's product decision, if pursued, is separate). **Next action:** §16 rank 14. **Owner:** Engineering.
+
+## N-07 — P2 OCR eval evidence incomplete (RapidOCR variant-2 never run; Tesseract timeout; header error)
+- **Status:** Implemented, not sufficiently tested. **Priority:** P2.
+- **Evidence:** P2's eval doc (`docs/ocr/OCR_EVAL_27PCT.md` on `8dcb9a9`) records all three honestly: (1) RapidOCR ran **17/17 variant-1 only** — "Variant-2 (faulty) cases were only run under Tesseract; no RapidOCR variant-2 comparison exists — a follow-up run would need ~6 min of quiet VM time." (2) Tesseract `layout_standard-2` TIMEOUT after 300 s, recorded as an error not a verdict (VM shared with other workstreams' pytest/Playwright, load 9.5–11.5 on 4 CPUs; the category row covers only the 1 completed case). (3) "Caveat: the RapidOCR report file's header says 'n=2 per cell' (copied template text) — RapidOCR ran n=1 per cell (variant-1 only)." The per-case report files live in `eval/reports/27pct/` (gitignored, local only) — not on any branch.
+- **Files:** `eval/run_27pct.py`, `eval/reports/27pct/` (regenerate, not committed). **Risk:** the RapidOCR numbers (fields 0.941, lines 0.815) are clean-variant only — faulty-variant behaviour under RapidOCR is unmeasured, so the "0 false auto-approvals" claim for RapidOCR rests on the clean leg + the failure probes, not a faulty-variant run. The Tesseract timeout leaves one layout cell at n=1. **Required:** (1) run RapidOCR variant-2 (~6 min quiet VM); (2) re-run Tesseract `layout_standard-2` on a quiet VM; (3) fix the report header template (n=1 vs n=2). **Tests:** the eval re-runs themselves; no fixture changes. **Depends on:** a quiet VM window (serialised test/OCR capacity). **Blocker:** none (scheduling only). **Next action:** §16 (with C-11, rank 16). **Owner:** Engineering.
+
+## N-08 — DOCS sweep S-01 / S-09 founder decisions owed
+- **Status:** Blocked by founder permission. **Priority:** P2 (S-01) / P3 (S-09).
+- **Evidence:** DOCS log (`docs/project/27PCT_DOCS_LOG.md` on `0b51182`, §7): **S-01** — "Local Postgres superuser password is a hardcoded literal in tracked `scripts/db-start.sh` + `scripts/db-migrate.sh` (same value in both). Local-only cluster, not hosted; moving it to `.env` changes every provisioning script + the Makefile + the documented recovery path, and needs the founder's call on where the value lives. Flagged in SETUP §4a; value never reproduced." **S-09** — "Fresh-cluster `initdb` procedure missing (`scripts/db-init.sh` never existed). Procedure is unverified; writing untested setup steps would violate verification-before-completion. Recorded in SETUP §4b; needs a scratch-cluster validation (founder decision)."
+- **Files:** `scripts/db-start.sh`, `scripts/db-migrate.sh`, `SETUP.md` §4a/§4b (when decided). **Risk:** S-01 — a hardcoded local superuser password in tracked scripts (local-only cluster; exposure is limited to anyone with repo access, but it is a credential in version control). S-09 — the next VM replacement / fresh-cluster recovery has no verified `initdb` procedure (the 27% program hit 3+ VM replacements; recovery currently depends on tribal knowledge). **Required:** founder calls (S-01) where the value lives and (S-09) authorises validating the fresh-cluster procedure on a scratch cluster. **Tests:** S-09 — a scratch-cluster validation run. **Depends on:** founder decisions. **Blocker:** founder decisions. **Next action:** founder decides (both are in the Founder Action Plan queue already — confirm they are listed there). **Owner:** Founder.
+
+---
+
+# Prioritised list — locally implementable engineering gaps (input for the §16 workstream)
+
+Ranked by risk × value, smallest-safe-first. Fixes land BEFORE the N-02 integration capstone, or the battery must be re-run after them. "Owner: Engineering" throughout; founder merge approvals (D-07) gate every landing.
+
+| Rank | Gap | One line |
+|---|---|---|
+| 1 | C-01 | Merge PR #8 (OCR recall 1.0) + re-run the eval on the merged tree — the largest verified quality gain still on a branch. |
+| 2 | N-03 | Fix the R1 decision race (approve + reject → must end `rejected`, never `approved`) — P0 correctness, deterministic concurrency test. |
+| 3 | C-05 | Settings tolerance range validation — close the fail-open hole in the matching contract (TDD, S). |
+| 4 | C-16 / B-08 | Add decision-time total + currency (+ limit) to the `exception_decided` audit payload — the audit trail's trust claim. |
+| 5 | C-06 | Audit logging for downloads, exports, and failed logins — close the trail exactly where an investigation would start. |
+| 6 | B-06 | Write the mandatory full-E2E release-gate rule + refresh the checklist's stale numbers (40/40 → 46, 223.7 → 192.8) — XS docs. |
+| 7 | C-07 (remainder) | Add `get_draft_status` to the adapter interface + adapter timeout config (mock-side failure recording is done). |
+| 8 | C-15 | Upload size pre-check (`Content-Length` / capped reader) — stop buffering the whole file before the check. |
+| 9 | C-08 | 422 handler that returns field names + generic messages without echoing submitted values (P1 R4). |
+| 10 | N-04 | R3 pool-starvation restructure — bound concurrent extractions / reserve a connection (design + implement, M). |
+| 11 | B-04 | `/health` exact `schema_version` from `schema_migrations` instead of the table-existence heuristic. |
+| 12 | C-04 | Merge the session-expiry regression tests (5 specs) into the next justified release — makes B-01 repeatable. |
+| 13 | N-05 | CI gate validating `render.yaml` (parse + service/Dockerfile/health-check names) — do with C-12. |
+| 14 | N-06 | P0 observations: O-2 dummy-hash verify (one line) + O-3 drop `localhost:8000` from the production CSP (O-1 key persistence is a separate product decision). |
+| 15 | C-10 | Ruff format cleanup (24 files, fresh-checked) as one format-only commit + enforce `ruff format --check` in lint/CI. |
+| 16 | C-11 + N-07 | OCR eval residuals (b)–(e) + RapidOCR variant-2 run + Tesseract `layout_standard-2` re-run + fix the n=2 header — after C-01. |
+| 17 | C-09 | Coverage gate mechanism + propose the floor (API 89% / web baseline measured) — founder sets the floor policy first. |
+| 18 | C-12 | Fix `render.yaml` (service name, Vercel mentions) + RELEASE_CHECKLIST API-first order + B-10 lag note — coordinate with C-02/C-03 merges. |
+| 19 | C-13 + C-03/#3 | Stale product docs pass (PRD/DESIGN/RULES/PLAN/PROGRESS) + merge PR #3 (assessment record, on neither candidate). |
+| 20 | B-05 (log half) | Start the 1-week monitoring schedule-adherence log (the remedy itself is D-11, founder). |
+| 21 | N-02 | CAPSTONE: integrate code + docs candidates + docs branch into one release candidate + run the FULL verification battery on the combined tree only. |
+
+## Locally implementable prep items (not gap rows — do them alongside §16)
+
+- **D-15 script (XS):** write the step-by-step hosted session-expiry check script under `docs/operations/` (sign in → record token expiry → wait/force expiry → probe protected route + API → record results). The execution stays founder-blocked.
+- **E-08 protocol (S):** draft the real-data eval protocol under `docs/evaluation/` (consent, anonymization, labelled spot-check set, recall/FAA on the pilot's first N invoices). Execution waits for the pilot.
+- **C-03/#9 coverage check (XS):** line-compare P1's rewritten `docs/recovery/` against PR #9's 16-gap register (G-01..G-16) and record which gaps the rewrite covers; the founder then closes #9 as superseded or merges the delta.
+
+---
+
+# Gaps this workstream could NOT verify (and why)
+
+1. **C-02's two number refreshes** — whether the overhaul's own pages carry Netlify 192.8/300 and the `main` @ `23d622d` head refs. The 192.8 figure appears in P3's compliance docs, not verified in the overhaul's pages line-by-line.
+2. **C-03/#7's questionnaire annotation** — whether PR #7's own questionnaire file (not P3's compliance responses) carries the corrected "CI runs pip-audit" answer.
+3. **C-03/#9 coverage** — whether P1's rewritten `docs/recovery/` covers all 16 gaps (G-01..G-16) of PR #9's register. The P1 register is 29 lines vs PR #9's 218; not line-compared.
+4. **C-03/#10's 9 doc fixes** — which of the 9 are applied on the docs candidate. `REVIEW-2026-11-18.md` (327 lines) is absent; only small diffs to three ops files were seen.
+5. **E-05's Tesseract memory figure** — P2 reports ~139–150 MB max RSS vs the old matrix's 686 MB. The per-case report files (`eval/reports/27pct/`) are gitignored and local-only, on no branch; the measurement could not be re-verified. Flagged as a discrepancy, not adopted as fact.
+6. **Hosted state** — B-01/B-02/B-03/B-11 (no hosted inspection by this workstream); Netlify balance since 00:42 PKT 2026-11-22; monitoring runs since 2026-11-21; D-12 2FA status; D-13 service still exists; D-14 notification settings. All founder-side / hosted reads, not probed here.
+7. **Suite numbers on `8dcb9a9`** — API 346/3, web 137/137, E2E 46/46 are taken from the OPEN-1 commit message and the coordinator's verification record. This workstream ran no test suite (docs-only; no test DB used) and did not re-run them.
+8. **D-02's hosted half** — the local drill passed, but no hosted backup/restore has been executed or observed by anyone in this program; the hosted gate is unverified by construction.
+9. **P1's R1 non-reproduction** — the scratch decision-race probe did not reproduce R1, so N-03 rests on code reading (P1's own characterisation), not a failing test. The fix must include a deterministic reproducing test.
+
+# Discrepancies found (for the coordinator)
+
+1. **E-05 Tesseract memory:** old matrix "Tesseract 686 MB, still over 512 MB" vs P2's measured ~139–150 MB max RSS (`docs/ocr/OCR_EVAL_27PCT.md`: "max RSS ~150 MB"; cross-engine read "~680 MB vs ~139 MB"). If P2's figure is right, Tesseract FITS the 512 MB Render free tier and the hosted-OCR decision should be revisited with corrected numbers. The 686 MB figure looks like RapidOCR's memory misattributed to Tesseract. Not re-verifiable from branch content (reports are gitignored).
+2. **C-10 file count:** old matrix "26 files would be reformatted"; fresh `ruff format --check` (ruff 0.17.5, `apps/api/src` + `apps/api/tests`) gives **24 files on both `main` and `8dcb9a9`**. The matrix likely counted a different scope.
+3. **Scorecard "39 files" (P3):** the scorecard on `9f695c8` (area 11) says "P3: 39 files (+4,184 lines: 10 ops, 18 compliance, 9 commercial, 1 demo, 1 log)". The coordinator's state file already notes this is 38 docs + 1 log. Cosmetic; no score effect claimed here.
+4. **Stale numbers inside the docs candidate:** `RELEASE_CHECKLIST.md` says "last full run: 40/40" (code candidate runs 46 E2E specs) and "223.7/300" Netlify credits (balance is 192.8/300). The checklist is the 2026-11-18 PR #10 version, not a P3 refresh — which is why B-06 was reclassified to still-missing.
+5. **RapidOCR report header:** P2's own caveat — the report file says "n=2 per cell" but RapidOCR ran n=1 (variant-1 only). Carried forward as N-07.
+6. **Two master reports:** the docs candidate's `MASTER_COMPLETION_REPORT.md` and the docs branch's final version diverge (10 files, +2,862/−951 in `docs/project/`). N-02 owns the merge.
+7. **Two recovery specs:** PR #9's `docs/recovery/` (218-line gap register) vs P1's rewritten `docs/recovery/` on the code candidate (29-line register; 309 insertions / 907 deletions vs the branch). PR #9 must not be merged over P1's rewrite without the coverage check (see prep items).
+8. **D-08's old classification:** the matrix listed it as class D ("Blocked — decided (declined)"). Under the new 7-status taxonomy it is "no longer necessary" — a reclassification, not a new decision. The founder's decline stands; do not re-raise.
+
+# Limitations of this reconciliation (honest)
+
+1. No test suites were run by this workstream (docs-only; no test DB used), except the read-only `ruff format --check` on `8dcb9a9`. Suite numbers are cited from the OPEN-1 commit message and the coordinator's verification record.
+2. No live hosted inspection beyond `git`/`gh` (open PRs verified live via `gh pr list` 2026-11-22). Hosted state is taken from the RC-3 package's 2026-11-22 00:27–00:42 PKT read-only checks and the workstream logs.
+3. The 76% scorecard on `9f695c8` is NOT re-derived here. This register reconciles gaps against it but does not recompute it; a recomputation belongs with the §16 integration (N-02), on the combined tree.
+4. Effort estimates are local engineering time, excluding founder wait time, third-party provisioning, and serialised-test-DB contention.
+5. No new functionality was invented. Where the record shows a deliberate non-decision (no retry loop, no multi-engine OCR fallback, no SSR rewrite, no price), this register records it as founder-blocked or not-necessary rather than converting it into a build item.
+6. The old matrix's "Deliberately not gaps" section (no general per-endpoint rate limit, no MFA by itself, dark-mode live render, connection-pool size, unused `jobs` table) was not re-audited item by item; N-04 (pool starvation) partially revisits the pool-size note with new demonstrated evidence from P1.
+
+# Source map (where each claim was checked)
+
+- Old matrix: `docs/project/GAP_MATRIX_27_PERCENT.md` on `9f695c8` (1,756 lines, 78 gaps).
+- Code candidate: `rc/27pct-code-candidate-a` @ `8dcb9a9` (diff vs `23d622d`: 40 files, +6,521/−86) — P0 log `docs/project/27PCT_P0_LOG.md`, P1 log `27PCT_P1_LOG.md` + `27PCT_P1_RELIABILITY_REVIEW.md`, P2 log `27PCT_P2_LOG.md`, `docs/security/AUDIT_27PCT.md`, `docs/erp/*`, `docs/recovery/*`, `docs/ocr/OCR_EVAL_27PCT.md`, `docs/project/FINANCIAL_POLICY_OPTIONS.md`, `docs/adr/0008-approved-invoices-terminal.md`, `scripts/restore-drill.sh`.
+- Docs candidate: `rc/27pct-docs-candidate` @ `0b51182` (diff vs `23d622d`: 65 files, +12,385/−249) — P3 log, DOCS log, `docs/commercial/*`, `docs/compliance/*`, `docs/operations/*`, `docs/testing/COVERAGE-2026-11-22.md`, `docs/testing/PERFORMANCE-2026-11-22.md`, core-doc rewrites, `docs/project/RC4_DOCS_CANDIDATE.md`.
+- Docs branch: `docs/master-completion-report` @ `9f695c8` — `MASTER_27_PERCENT_EXECUTION_REPORT.md` (33 sections), `COMPLETION_SCORECARD.md` (76%), `FOUNDER_ACTION_PLAN.md`, `FINAL_RELEASE_CANDIDATE_PACKAGE.md`, `EXECUTIVE_SUMMARY.md`, `EXECUTION_LEDGER.md`, `REMAINING_GATES.md`.
+- OCR branch: `ocr/eval-improvements` @ `cfa51e2` (merge-base `f2ced52`; diff vs merge-base: 7 files, +854/−33).
+- Open PRs: live `gh pr list` 2026-11-22 — 8 open drafts (#3, #6, #7, #8, #9, #10, #11, #14).
+- Fresh check: `ruff format --check apps/api/src apps/api/tests` on `8dcb9a9` (ruff 0.17.5) → 24 files would be reformatted, 55 already formatted.
