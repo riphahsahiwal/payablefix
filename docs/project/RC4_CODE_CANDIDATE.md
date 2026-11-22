@@ -159,7 +159,22 @@ id `2412a11d424b`, 561 MB.
 
 ## 5. OPEN ITEMS
 
-### OPEN-1 (BLOCKER for a green candidate): P0 vs P1 disagree on whether an approved invoice is correctable
+### OPEN-1 (RESOLVED 2026-11-22 — Option A: approved is terminal): P0 vs P1 disagree on whether an approved invoice is correctable
+
+> **Correction 2026-11-22 (Final 24% program):** this item is no longer
+> a blocker. It was resolved by **Option A** — approved is terminal
+> (keep P1's guard; P0's test updated to assert 409
+> `INVOICE_TERMINAL`). The code candidate
+> `rc/27pct-code-candidate-a` @ `8dcb9a9` carries P1's guard, and the
+> old P0 test (`test_correcting_approved_invoice_clears_approved_status_and_blocks_posting`,
+> expecting 200) was replaced by
+> `test_correcting_approved_invoice_is_refused_409_and_state_unchanged`
+> in `test_p0_adversarial.py`, which asserts the 409 and the unchanged
+> state. The 342/3/1 numbers below are the historical RC4 run's
+> record, not the current candidate's — the current numbers come from
+> the Final 24% battery. What Option A created instead is gap N-01:
+> there is still no genuine-correction workflow for an approved
+> invoice (a founder decision, not an engineering gap).
 
 - **Failing test:** `apps/api/tests/integration/test_p0_adversarial.py::test_correcting_approved_invoice_clears_approved_status_and_blocks_posting`
 - **Observed (merged tree):** `PATCH /api/v1/invoices/{id}/fields` on an
@@ -281,6 +296,11 @@ id `2412a11d424b`, 561 MB.
   `buildah rmi localhost/ap-invoice-api:rc4` if no longer needed.
 
 ## 9. Verdict
+
+> **Correction 2026-11-22:** the open blocker named here (OPEN-1) is
+> resolved — see §5. This verdict describes the RC4 candidate at the
+> time of its run (342/3/1); it does not describe the current code
+> candidate, whose verdict comes from the Final 24% battery.
 
 **Candidate branch is built and verified except for one open blocker:**
 the full battery is green everywhere (web 137/137, E2E 46/46, ruff,
