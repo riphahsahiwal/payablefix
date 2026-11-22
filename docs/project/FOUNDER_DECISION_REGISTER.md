@@ -1,9 +1,14 @@
 # PayableFix — Founder Decision Register
 
 **Date:** 2026-11-22. **Base:** `main` @ `23d622d` (RC-3, released
-2026-11-22). **Scorecard baseline:** 76% complete, 24% remaining
-(13 engineering / 7 founder / 4 customer evidence — GAP-count
-approximation, see `COMPLETION_SCORECARD.md`).
+2026-11-22). **Scorecard baseline:** 79% complete, 21% remaining
+(4 engineering / 12 founder / 3 customer evidence / 2
+infrastructure — GAP-count approximation, see
+`FINAL_COMPLETION_SCORECARD.md`). **Update (Final 24%):** 28 open
+decisions (FR-25 closed — its engineering items finished, no
+founder reply needed); FR-02 now names `d17a9c7`, FR-03 now names
+`9b80d9f`; FR-26 evidence updated (N-07 residuals resolved,
+Tesseract memory corrected).
 **Status:** the single consolidated register of every decision only
 the founder can make. It supersedes the decision lists in
 `FOUNDER_ACTION_PLAN.md`, `REMAINING_GATES.md`, and
@@ -50,9 +55,9 @@ prospect contact by the agent, no secrets in chat or documents.
 | # | ID | Decision | Why it is here |
 |---|---|---|---|
 | 1 | FR-01 (D-02/G-3) | Hosted backup + restore authorization | Single biggest step to a real customer; without it real-data readiness is effectively 0 |
-| 2 | FR-02 (D-07a/M-5) | Approve code candidate `8dcb9a9` (merge + deploy) | Ships four verified security fixes; production still runs pre-fix code |
+| 2 | FR-02 (D-07a/M-5) | Approve code candidate `d17a9c7` (merge + deploy) | Ships four verified security fixes + §16 fixes; production still runs pre-fix code |
 | 3 | FR-04 (D-16/E-06) | Supabase Pro $25/mo (or alternative scratch target) | The unblocker for FR-01's restore drill — no free slot exists |
-| 4 | FR-03 (D-07b/M-5) | Approve docs candidate `0b51182` (merge) | Makes the repo the source of truth; unblocks every later review |
+| 4 | FR-03 (D-07b/M-5) | Approve docs candidate `9b80d9f` (merge) | Makes the repo the source of truth; unblocks every later review |
 | 5 | FR-05 (D-01/G-5) | Lift the hosted financial-action hold | The final permission rung; nothing real happens until it is lifted |
 | 6 | FR-06 (D-03a/C-1) | Currency & foreign-exchange policy | Decides INV-2026-207 and whether USD-supplier customers can ever use the product |
 | 7 | FR-07 (D-03b/FD-P0-4/C-2) | Credit-note & debit-note workflow | Zero/negative totals have no path at all today, for any role including admin |
@@ -72,7 +77,7 @@ prospect contact by the agent, no secrets in chat or documents.
 | 21 | FR-20 (D-12/C-8) | GitHub 2FA by 2026-12-08 | Cheapest control on the account that can merge, deploy, and read config |
 | 22 | FR-21 (D-14/C-7) | Notification settings (Netlify / Render / Supabase) | A failed deploy or down database can go unnoticed |
 | 23 | FR-22 (D-11/C-9) | Monitoring-schedule remedy | "Monitored" stays overstated while slots keep missing |
-| 24 | FR-26 (E-05) | Hosted OCR deployment option | A scanned invoice uploaded to the pilot extracts nothing today |
+| 24 | FR-26 (E-05) | Hosted OCR deployment option (Tesseract now fits the free tier) | A scanned invoice uploaded to the pilot extracts nothing today |
 | 25 | FR-24 | Coverage-gate policy (stages 2–3) + S-01 + S-09 | Stops coverage decaying unnoticed; closes two doc/security loose ends |
 | 26 | FR-25 | P1 follow-ups: R1 ownership, R3 design, R5 gate | One real race, one demonstrated starvation, one unguarded deploy input |
 | 27 | FR-23 (D-13/C-10) | Old Render service `ap-invoice-api` fate | Stale failed service invites a misdirected redeploy |
@@ -155,7 +160,9 @@ are not re-asked.**
   7 daily + 4 weekly"), and "authorize first backup + drill".
 - **Reply with:** `FR-01: authorize backup + drill, RPO 24h / RTO 48h confirmed, retention 7+4 confirmed` (or your own figures).
 
-### FR-02 — Approve the code release: merge + deploy `rc/27pct-code-candidate-a` @ `8dcb9a9` (D-07a / M-5)
+### FR-02 — Approve the code release: merge + deploy `work/24pct-c11e-po-normalization` @ `d17a9c7` (D-07a / M-5)
+
+- **Update (Final 24%, 2026-11-22):** this decision now names Candidate A @ **`d17a9c7`** (tree `76ff91b1…`), which supersedes `8dcb9a9` (tree `7936da8c`). Since `8dcb9a9` it gained the SEC/AUTH/ERP/BACKUP/FRONT merges, the §16 engineering fixes (C-01, C-05, C-06, C-08, C-15, C-16/B-08, N-04, B-04, C-07 remainder, N-06 O-2/O-3, C-10, C-12+N-05, C-13, C-04, C-11 code parts, C-09 mechanism, C-03/#3, B-05 log half, D-15/E-08/C-03#9 prep) and the C-11(e) PO-normalization guard. Fresh battery on the combined tree `53c7d3b` (app code byte-identical to `d17a9c7`): API **463 passed / 2 skipped / 0 failed**, web 145/145, E2E **57/57** (single clean run), Docker gate green, ruff/mypy/scans clean. Do **not** approve `8dcb9a9` — it is superseded. The body below still describes `8dcb9a9`'s contents; read the head + numbers above as the current ones.
 
 - **What you must decide:** approve merging branch
   `rc/27pct-code-candidate-a`, exact head `8dcb9a9` (full
@@ -197,10 +204,12 @@ are not re-asked.**
   redeploy, verify `/health` + read-only smoke; Netlify publish;
   hosted smoke checks, read-only, with SELECT-only count
   verification before and after.
-- **Exact next step:** reply naming `8dcb9a9` and "merge + deploy".
-- **Reply with:** `FR-02: approve merge + deploy of 8dcb9a9`.
+- **Exact next step:** reply naming `d17a9c7` and "merge + deploy".
+- **Reply with:** `FR-02: approve merge + deploy of d17a9c7`.
 
-### FR-03 — Approve the documentation release: merge `rc/27pct-docs-candidate` @ `0b51182` (D-07b / M-5)
+### FR-03 — Approve the documentation release: merge `work/24pct-docs-integration` @ `9b80d9f` (D-07b / M-5)
+
+- **Update (Final 24%, 2026-11-22):** this decision now names Candidate B @ **`9b80d9f`** (tree `88fb973a…`), which supersedes `0b51182` (tree `4461c942`). Since `0b51182` it gained the precondition patch (C-1/C-2/C-4), the GAP/FOUNDER/CUSTOMER/DOCS/CI merges, and the CI gate + release sequence — 82 files, +19,871/−260, docs-only except 2 draft workflow files. The two further items in (c) below are DONE and are no longer separate approvals: PR #8's branch was merged into Candidate A (97a1983) and the session-expiry tests were merged into Candidate A (4f14287); the PRs themselves remain open drafts. Do **not** approve `0b51182` — it is superseded. The body below still describes `0b51182`'s contents; read the head above as the current one.
 
 - **What you must decide:** (a) Approve merging branch
   `rc/27pct-docs-candidate`, exact head `0b51182` (full
@@ -243,9 +252,8 @@ are not re-asked.**
   post-merge CI on the exact new `main` head + tree-equality
   check; close or supersede the affected draft PRs (#3, #6, #7,
   #9, #10, #11, #14) per the vehicle decision.
-- **Exact next step:** reply naming `0b51182`, the vehicle, and
-  whether PR #8 / session-expiry tests ride along or wait.
-- **Reply with:** `FR-03: approve merge of 0b51182; vehicle = candidate (PR #6 superseded); PR #8 and session tests later`.
+- **Exact next step:** reply naming `9b80d9f` and the vehicle.
+- **Reply with:** `FR-03: approve merge of 9b80d9f; vehicle = candidate (PR #6 superseded)`.
 
 ### FR-04 — Supabase Pro $25/month, or an alternative scratch target (D-16 / E-06)
 
@@ -1105,7 +1113,9 @@ are not re-asked.**
 - **Exact next step:** reply with one line per sub-decision.
 - **Reply with:** `FR-24: (a) adopt stages 2-3 as stated; (b) move literal to .env; (c) validate + document initdb`.
 
-### FR-25 — P1 reliability follow-ups: R1 ownership, R3 design, R5 gate
+### FR-25 — P1 reliability follow-ups: R1 ownership, R3 design, R5 gate — CLOSED (Final 24%)
+
+- **Status: CLOSED, no founder reply needed.** All three items finished as engineering in this program: (a) R1 closed as NOT REPRODUCED / likely false finding (coordinator decision, 30 attempts, pre-existing FOR UPDATE guard + posting re-check pin; test c1d8eb9); (b) R3 pool-starvation restructure done (180c713: release the DB connection + audit lock during extraction; test green); (c) R5 `render.yaml` gate done (bddb947: blueprint corrected + gate test 2 passed; `render-blueprint` job drafted on Candidate B). R2 and R4 were already agent-owned and are also done (C-15, C-08). This entry is kept as the record; do not re-ask it.
 
 - **What you must decide:** (a) R1 fix ownership: assign the
   invoice-row lock fix in `decide_exception` (P0's file,
@@ -1170,10 +1180,15 @@ are not re-asked.**
   34/34, fields 0.903; RapidOCR 17/17 variant-1, fields 0.941;
   0 false auto-approvals both engines) — but hosted OCR is
   disabled. A scanned invoice uploaded to the pilot extracts
-  nothing. The eval residuals also remain: RapidOCR variant-2
-  (faulty) never ran, Tesseract `layout_standard-2` has no result
-  (timeout), and the RapidOCR report header says n=2 but ran n=1
-  (agent follow-up, §6 — no founder decision).
+  nothing. **Update (Final 24%):** the eval residuals are now
+  RESOLVED (N-07: RapidOCR variant-2 run, Tesseract
+  `layout_standard-2` re-run, header fixed; V1 200/200 perfect,
+  RW RapidOCR recall 1.0, 0 false auto-approvals both engines +
+  variant-2), and the memory evidence is CORRECTED (E-05:
+  Tesseract ~139–150 MB — it FITS the 512 MB Render free tier,
+  so a Tesseract-on-free-tier option is now plausible and should
+  be weighed against (a)–(d); RapidOCR ~652 MB floor does not
+  fit). The decision itself — pick an option — is unchanged.
 - **Options:** (a)–(d) above.
 - **Recommended:** (a) for the first pilot (text-layer-only,
   stated honestly in the sales package) — the pilot's invoices
@@ -1202,7 +1217,7 @@ are not re-asked.**
   protocol (consent, anonymization, labelled spot-check set) to
   run on the pilot's first N invoices.
 - **Why it matters:** this is the checklist that turns "the
-  software is 76% complete" into "it may touch a real invoice".
+  software is 79% complete" into "it may touch a real invoice".
   Every quality number today is synthetic-fixture-only; real
   invoices will be messier. The ladder (from
   `COMPLETION_SCORECARD.md` "Readiness is not permission") is:
@@ -1408,5 +1423,5 @@ are not re-asked.**
    it names internal SHAs, service IDs, and draft positions that
    must not be shared outside the team.
 
-**Counts:** 29 open decisions (FR-01–FR-29) · 5 decided (§3) ·
+**Counts:** 28 open decisions (FR-01–FR-29, FR-25 closed) · 5 decided (§3) ·
 25 reconciliation rows (§4) · 9 superseded/dropped with reason (§5).
