@@ -27,7 +27,22 @@ is the steps),
 This package supersedes the 24% program's
 `FINAL_RELEASE_APPROVAL_PACKAGE.md` (which named `d17a9c7` /
 `9b80d9f` / `53c7d3b`) and the Phase 5 procedure's tree references
-(which were written against `c18a1ff6…`). Every SHA, tree, count,
+(which were written against `c18a1ff6…`).
+
+> **Wave 4 update (Preflight, 2026-11-23): THIS package supersedes
+> the Final 21% approval package (which named `ae0e757` / `9b80d9f`).
+> The release tree is now the canonical tree
+> `work/preflight-gate-g` @ `60e6e4e` (tree `d5db9edd…`) — Gate G
+> battery + Gate G2 confirmation on the exact tree, rollback PROVEN
+> (Gate D delta). The docs candidate is now this branch,
+> `work/preflight-final-docs`. The release now carries TWO migrations
+> (`20261123120000` + `20261123120001`); applying them hosted is the
+> separate decision FR-39 (D-9 channel), NOT bundled into FR-02.
+> **STATUS: FR-02/FR-03 NOT approved** (founder 2026-11-23 ~14:33
+> PKT; release HOLD). Where a section below still describes
+> `ae0e757`, the Wave 4 correction is marked inline — read the
+> correction as current. Nothing in this package merges, deploys,
+> publishes, or spends anything by itself. Every SHA, tree, count,
 and log cited below was re-verified by the final-docs worker on
 2026-11-23 (remote `ls-remote` + local `rev-parse` + log tails in
 `~/workspace/21pct-final-logs/final/`). Where this package
@@ -48,12 +63,13 @@ in the procedure's §3.3/D-9–D-12 — nothing is silently fixed.
 | P9 backup | `work/21pct-p9-backup` | `d4f2826` | — (port, see §2/§26) |
 | 24% combined tree (SUPERSEDED) | `work/24pct-final-combined` | `53c7d3b` | `c18a1ff63015a38852dc8c886245d7fe8518ee52` |
 | 21% combined tree (SUPERSEDED) | `work/21pct-final-combined` | `df333b8` | `df565822eb94beb9d3a71e38a15b04737e5f2f10` |
-| **FINAL integrated tree (the release tree)** | **`work/21pct-final-integrated`** | **`ae0e7578feff51ba3de1221680e831e5313e48db` (`ae0e757`)** | **`a61139be42238b3a5ba8f2be5ea40795fb36a775`** |
-| Deliverables (this package) | `work/24pct-final-deliverables` | (see `NEXT_SESSION_HANDOFF.md` for the final HEAD + tree) | — |
+| FINAL integrated tree (SUPERSEDED) | `work/21pct-final-integrated` | `ae0e7578feff51ba3de1221680e831e5313e48db` (`ae0e757`) | `a61139be42238b3a5ba8f2be5ea40795fb36a775` |
+| **Canonical release tree (the release tree)** | **`work/preflight-gate-g`** | **`60e6e4ec0ff4ba1f0d33fdd8caf69137f88ec5da` (`60e6e4e`)** | **`d5db9edd96dd2ac98ccca7bd9de6e90176ec7b40`** |
+| Deliverables (this package) | `work/preflight-final-docs` | (see `NEXT_SESSION_HANDOFF.md` §1 for the final HEAD + tree) | — |
 
-Do **not** approve `d17a9c7`, `53c7d3b`, or `df333b8` as the
-release — all three are superseded. The approval names
-`ae0e757` (§24). A generic "ship it" does not authorise this
+Do **not** approve `d17a9c7`, `53c7d3b`, `df333b8`, or `ae0e757`
+as the release — all four are superseded. The approval names
+`60e6e4e` (§24). A generic "ship it" does not authorise this
 release.
 
 ## §2 — The combined verified tree
@@ -91,6 +107,25 @@ fails its own docker-smoke gate (P8 finding — the merged
 `/health` returns the migration filename) and lacks the OCR,
 P6, P7, and P10 content. `df333b8` fixes the smoke assertion
 but still lacks P6/P7/P10 and the step-7 port.
+
+**Wave 4 — why `ae0e757` is NOT releasable:** `ae0e757` is the
+tree this package used to name. It is superseded by `60e6e4e`:
+`60e6e4e` = `ae0e757` + Gate B (migration `20261123120001` +
+14 tests + registration in all 4 lists) + Gate C (monitoring
+two-value allowlist + 7 tests) + the Gate G fixes in `60db429`
+(G-01 monitoring post-deploy value `20261123120000` →
+`20261123120001`, EXE001, format nit) + the Gate G record
+(`60e6e4e`). The integration (`4eab8b7`, tree `dbdb344d…`) was
+an exact B+C union with zero conflicts; Gate G ran the full
+battery on it (API 500/2/0, E2E 57/57 run 2) and Gate G2
+re-ran the full battery on `60e6e4e` itself (API 501/2/0,
+E2E 57/57 FIRST run, zero failures). The staged merge
+sequence in §15 ends at `ae0e757`; the release sequence for
+`60e6e4e` is that sequence PLUS the Gate B merge, the Gate C
+merge, the G-01 fix, and the Gate G record — all verified
+conflict-free, all re-verified by battery. The scratch
+reproduction precondition (Gate A, 10/10 stages tree-identical
+to `ae0e757`) covers the §15 prefix.
 
 ## §3 — Changed-file inventory (`main` @ `23d622d` → `ae0e757`)
 
@@ -302,11 +337,13 @@ release — full table in `21PCT_P6_SECURITY.md` §1/§5):
   on B alone (job body byte-identical to main's).
 - **Hosted CI: NOT run** (§12). Local ≠ hosted CI.
 
-## §9 — Migrations (all 8, with what each does + verification)
+## §9 — Migrations (all 9, with what each does + verification)
 
-The release adds exactly ONE migration (the 8th). The other
-seven are already on production (hosted `/health` reports
-`v1+v2-applied`, i.e. the 7-migration state).
+**Wave 4 correction:** the release adds exactly **TWO** migrations
+(the 8th and 9th). Hosted has **6 applied** (Gate B read-only check
+2026-11-23 — the local-dev auth stub is correctly not applied hosted); production `/health` still reports `v1+v2-applied` because
+it runs pre-B-04 code. The other seven files are in the repo; only
+six are applied hosted.
 
 | # | Migration | What it does | Phase 14 verification |
 |---|---|---|---|
@@ -317,12 +354,14 @@ seven are already on production (hosted `/health` reports
 | 5 | `20261114130003_explanation_source.sql` | Adds `explanation_source` to exceptions | In the drill |
 | 6 | `20261115130000_force_rls_app_role.sql` | Enforces RLS for the app role + MCP service user | In the drill |
 | 7 | `20261115130001_fix_auth_uid_empty_claims.sql` | Local auth stub `auth.uid()` tolerates empty JWT claims | In the drill; latest migration on hosted today (local `/health` read) |
-| 8 | **`20261123120000_decider_membership_lookup.sql` (NEW — P6)** | SECURITY DEFINER `membership_for_user(p_user_id, p_tenant_id)` returning exactly that pair's role + approval limit; EXECUTE revoked from PUBLIC, granted to `ap_invoice_app` only; fixes P6-01 (§4). Registered in all three hardcoded migration lists (`scripts/db-migrate.sh`, integration conftest apply + record lists) | **Applied in the Phase 14 drill** (8 migrations incl. P6; backup PASSED 11.7s, restore PASSED 8.6s, step 7 ALL PASS both drills); applied to the shared dev + test DBs by P6; **NOT yet on hosted** — applying it to hosted is part of this release (see §16; the application channel is an open operator step) |
+| 8 | **`20261123120000_decider_membership_lookup.sql` (NEW — P6)** | SECURITY DEFINER `membership_for_user(p_user_id, p_tenant_id)` returning exactly that pair's role + approval limit; EXECUTE revoked from PUBLIC, granted to `ap_invoice_app` only; fixes P6-01 (§4). Registered in all **four** migration lists (`scripts/db-migrate.sh`, `scripts/migrate-ci.py`, `scripts/validate-hosted-supabase.sh`, integration conftest apply + record lists — Wave 4 correction: Gate B G-B3 fixed the two missing registrations) | **Applied in the Gate G/G2 drills** (9 migrations; backup + restore PASSED, step 7 ALL PASS both drills, audit chain intact 137 events); **NOT yet on hosted** — applying it to hosted needs the separate FR-39 authorization (D-9 channel; see §16) | 
+| 9 | **`20261123120001_membership_lookup_revoke_anon.sql` (NEW — Gate B, G-B1 fix)** | Revokes EXECUTE on `membership_for_user` from Supabase's `anon` and `authenticated` roles. Without this file the P6-01 function would be invocable by unauthenticated callers via PostgREST RPC (a cross-tenant role/limit oracle). sha256 `7c865b016aac43cabdd3e399cc05b460efd8a784c888745d6725acd76d642294`; `20261123120000` was NOT edited (byte-identical, sha256 `3964d3cf…`). Registered in all four lists | **Applied in the Gate G/G2 drills** (9 migrations, idempotent re-run); Gate B tests 14/14; **NOT yet on hosted** — same FR-39 authorization as #8, applied AFTER #8, with a hosted proacl re-check (must be `{postgres, ap_invoice_app, service_role}`) |
 
-The migration is additive (one function + grants; no table,
+Both migrations are additive (functions + grants; no table,
 column, policy, or data change). No down-migration exists.
-Rolling the deploys back does not require removing it — it is
-inert without the new code (§22).
+Rolling the deploys back does not require removing them — they
+are inert without the new code (§22). The new backend REQUIRES
+both migrations first: without them every ERP post 500s. (Wave 4.)
 
 ## §10 — Config requirements
 
@@ -342,7 +381,23 @@ inert without the new code (§22).
   no plan change is part of this release. Any dashboard value
   change is out of scope and prohibited.
 
-## §11 — Complete local test results (final tree `ae0e757`)
+## §11 — Complete local test results (final tree `ae0e757` — SUPERSEDED; see Wave 4 note)
+
+> **Wave 4:** the Phase 14 battery below ran on `ae0e757` and is
+> superseded for the canonical tree by the Gate G battery on
+> `4eab8b7` and the Gate G2 confirmation battery on `60e6e4e`
+> (full record: `docs/project/FINAL_TEST_VERIFICATION.md` +
+> `FINAL_TEST_VERIFICATION_CONFIRMATION.md`; logs
+> `~/workspace/preflight-final-logs/gate-g/` and `gate-g2/`).
+> Headlines: Gate G API **500/2/0** (48:23), web 145/145,
+> E2E **57/57 run 2** (27.0m); Gate G2 API **501/2/0** (37:14),
+> web 145/145, E2E **57/57 FIRST run** (25.5m), Docker PASS,
+> drills PASS, **ZERO failures**. One genuine defect (G-01)
+> found on `4eab8b7`, fixed in `60db429`, verified live. npm
+> audit BLOCKED in both batteries (egress proxy 403 — not a PASS).
+> The Phase 14 numbers below are kept as the record of the
+> `ae0e757` battery; do not cite them as the canonical tree's
+> evidence.
 
 All runs on the exact tree `ae0e757` / `a61139be…`. Logs:
 `~/workspace/21pct-final-logs/final/` (log numbers below).
@@ -436,9 +491,12 @@ becomes available only AFTER a dispatch-enabled merge lands on
 to Elarigent. One stale line still says otherwise:
 `docs/recovery/PR9_COVERAGE_CHECK.md:65` ("GitHub Actions is
 billing-blocked per the…") — that file lives on the code line
-(`d17a9c7`/`df333b8`/`ae0e757`), so the wrong line ships in this
-tree; it is recorded here as a post-release follow-up to correct
-when the file is next touched (do not re-open the tree for it).
+(`d17a9c7`/`df333b8`/`ae0e757`/`60e6e4e`) and does NOT exist on
+this docs branch, so the wrong line cannot be corrected from here;
+the canonical tree `60e6e4e` still carries it. It is recorded here
+as a post-release follow-up to correct when the file is next
+touched (do not re-open the tree for it). (Wave 4: verified absent
+from this branch by `git ls-tree`.)
 
 **Local ≠ hosted CI.** Post-merge CI on the exact new `main`
 head is therefore the first hosted-CI run of this tree and is a
@@ -451,14 +509,17 @@ After the staged merges (§15) land on `main` and the tree check
 passes, wait for the push-triggered runs **on the merge SHA**
 (the final merge commit — the wiring follow-up commit if the
 founder prefers the final HEAD instead, but record which SHA was
-gated). Full procedure: `docs/project/PHASE8_CI_COVERAGE_REPORT.md`
-§8 (which supersedes `CI_GATE_24PCT.md` §6 for this release).
+gated). Full procedure: `docs/project/FINAL_CI_RELEASE_GATE.md`
+(§10, which supersedes `PHASE8_CI_COVERAGE_REPORT.md` §8 and
+`CI_GATE_24PCT.md` §6 for this release). Required jobs: 7 across
+CI + docker-smoke — all must conclude success+completed on the
+merge SHA. (Wave 4.)
 
 | Workflow | Run to check | Pass criteria |
 |---|---|---|
 | CI (`.github/workflows/ci.yml`) | The `push` run on the merge SHA: `gh run list --branch main --workflow ci.yml --limit 3`, then `gh api repos/riphahsahiwal/payablefix/actions/runs/<id>/jobs` | **All 5 jobs `success`**: API (ruff, ruff format, mypy, pytest), Web (lint, test, build), Secret scan, Dependency audit (pip-audit), E2E smoke (approve/reject + login). Any other conclusion (`failure`, `cancelled`, `skipped`) fails the gate. |
-| Docker smoke (`.github/workflows/docker-smoke.yml`) | The `push` run on the merge SHA: `gh run list --branch main --workflow docker-smoke.yml --limit 3` | **Both jobs `success`**: `docker-smoke` (real production image built, fail-closed guard proven, container started as `ap_invoice_app`, `/health` `status: ok`, `db: up`, `schema_version` matching the filename pattern `"schema_version":"[0-9]{14}_[a-z0-9_]+\.sql"` — **NOT** `v1+v2-applied`; the expected value on this tree is `20261123120000_decider_membership_lookup.sql`) and `render-blueprint` (all five `render.yaml` references OK). |
-| Monitoring (`.github/workflows/monitoring.yml`) | — | **Not a gate.** Schedule/`workflow_dispatch` only; it probes the live deployment after release. Do not wait for it before deploying. **Known post-deploy event (expected, not a surprise):** the first scheduled monitoring probe after the B-04 deploy WILL fail on `assert h['schema_version'] == 'v1+v2-applied'` because production `/health` will now return the migration filename. Flip that assertion to the filename pattern as part of the deploy, or acknowledge the probe red until the flip lands. |
+| Docker smoke (`.github/workflows/docker-smoke.yml`) | The `push` run on the merge SHA: `gh run list --branch main --workflow docker-smoke.yml --limit 3` | **Both jobs `success`**: `docker-smoke` (real production image built, fail-closed guard proven, container started as `ap_invoice_app`, `/health` `status: ok`, `db: up`, `schema_version` matching the filename pattern `"schema_version":"[0-9]{14}_[a-z0-9_]+\.sql"` — **NOT** `v1+v2-applied`; the expected value on the canonical tree is `20261123120001_membership_lookup_revoke_anon.sql` (Wave 4 correction, G-01) and `render-blueprint` (all five `render.yaml` references OK). |
+| Monitoring (`.github/workflows/monitoring.yml`) | — | **Not a gate.** Schedule/`workflow_dispatch` only; it probes the live deployment after release. Do not wait for it before deploying. **Wave 4 correction — the old "WILL fail" event is RESOLVED:** Gate C replaced the bare equality assertion with an exact two-value allowlist (`v1+v2-applied` pre-deploy, migration filename post-deploy) and G-01 corrected the post-deploy value to `20261123120001_membership_lookup_revoke_anon.sql` (`60db429`, verified live in Gate G2: ACCEPT/ACCEPT/REJECT). The first scheduled probe after the deploy should PASS on the new tree. Follow-up owed once the deploy is confirmed live: narrow the allowlist to the filename only. |
 
 **Any failure or any tree mismatch = NO-GO: stop, report, do not
 deploy.** Post-merge CI does NOT re-verify the full 57-spec E2E
@@ -877,11 +938,11 @@ Git recovery — never a force-push.
 | # | Risk | Severity | Status / mitigation |
 |---|---|---|---|
 | R-1 | Hosted CI has never run on this tree (or any candidate). A hosted-only failure (real Docker daemon, GitHub runner env) is undiscovered until post-merge. | High | Post-merge CI is a HARD gate (§13) — no deploy before it passes. Local Docker evidence uses buildah, not real Docker. |
-| R-2 | The full staged merge sequence (§15) has never been replayed from `main` in one scratch run. A stage could introduce an unproven tree. | High | Scratch reproduction is a REQUIRED pre-merge step (§15); tree gates at each stage. |
-| R-3 | The full 10-step Git revert (§22) is unproven beyond B+A. | Medium | Reverse-order rule + per-step tree verification; deploy rollback first (§21); never force-push. |
-| R-4 | The hosted P6-migration application channel is unspecified (§16 step 1). | Medium | Operator must name the channel before the deploy; verify via `/health` + migration record; migration is additive and safe to apply early. |
+| R-2 | The full staged merge sequence (§15) has never been replayed from `main` in one scratch run. A stage could introduce an unproven tree. | High (CLOSED as a risk — Wave 4) | **DONE — Gate A:** scratch reproduction from `main` replayed all 10 stages; every stage tree-identical to the recorded ref (final tree `a61139be…` = `ae0e757`); logs `~/workspace/preflight-final-logs/gate-a/`. The §15 prefix is proven; Gate B/C/G merges were verified conflict-free by integration. |
+| R-3 | The full 10-step Git revert (§22) is unproven beyond B+A. | Medium (CLOSED as a risk — Wave 4) | **PROVEN — Gate D + delta:** 13 first-parent reverts (116 commits, `4eab8b7`) and 15 first-parent reverts (118 commits, `60e6e4e`), zero conflicts, tree restored to pre-release `78316c03…` in both runs. Hosted redeploys NOT executed (preserved deploy IDs §21). Migrations persist across Git rollback; DROP documented, never executed hosted. |
+| R-4 | The hosted migration application channel is unspecified (§16 step 1). | High (release blocker — Wave 4) | **Now the separate decision FR-39 (D-9):** Option A (SQL Editor) works as written; Option B (apply-mode script) blocked by a local-dev-only stub; `db-migrate.sh` never against hosted. BOTH migrations need FR-39 authorization; without them the new backend 500s on every ERP post. Procedure: `FINAL_HOSTED_MIGRATION_PROCEDURE.md` (checksums `3964d3cf…` + `7c865b01…`). |
 | R-5 | Netlify lock last verified 2026-11-21; balance unverified (192.8/300, 2026-11-22). An unlocked publish or an insufficient balance would surface at deploy time. | Medium | FR-34 lock re-verification is a hard pre-merge step (§17); fresh balance read before publishing (§20). |
-| R-6 | The first monitoring probe after deploy WILL fail on the old `schema_version` assertion (§13). | Low (expected) | Flip the assertion as part of the deploy; do not treat the red probe as a release failure. |
+| R-6 | The first monitoring probe after deploy WILL fail on the old `schema_version` assertion (§13). | Low (RESOLVED — Wave 4) | Gate C + G-01 fixed the assertion in-tree (two-value allowlist, post-deploy `20261123120001…`, verified live in Gate G2). The probe should PASS after the deploy. Follow-up: narrow the allowlist to the filename only once the deploy is confirmed live. |
 | R-7 | `ap_token` not HttpOnly; no JWT revocation (window 1 h); S-01 password literal in scripts. | Medium (accepted) | Mitigations in §4; FR-16 / S-01 founder decisions owed. None is introduced by this release. |
 | R-8 | Admin-role scope (FR-38) undecided — admin may approve any PKR total and change matching tolerances. | Low (no admin exists hosted) | Decide before the first admin membership is created; the release does not create one. |
 | R-9 | Scan OCR accuracy far below gates (0.75 / 0.5833 vs 0.95); neither engine fits Render free honestly. | Medium (pilot scope) | Hosted OCR stays OFF; pilot is text-layer only (FR-26). The release makes no OCR-accuracy claim. |
@@ -892,6 +953,8 @@ Git recovery — never a force-push.
 | R-14 | The 55/57 first E2E run is history, but it shows the suite is load-sensitive on this VM (navigation timeouts under sibling load). | Low | Settled by the clean 57/57 rerun (§11); future runs should keep the shared test-lock discipline. |
 | R-15 | Coverage dipped (API 91.0% → 90%, web app-only 84.26% → 83.87%) as statements grew. No blocking gate exists (C-09 stage 1 is report-only). | Low | FR-24 floor policy owed; the dip is a denominator effect (covered lines grew), not lost coverage. |
 | R-16 | No real ERP, no real invoices, no price, no pilot terms, 0 interviews — the release ships fixed code, not a business. | — | FR-01/FR-03/FR-05/FR-06/FR-07/FR-10/FR-11/FR-12/FR-13 owed; see §24 and the register. |
+| R-17 | **G-B2 live oracle (NEW — Wave 4):** `auth_user_by_id` already carries `anon`+`authenticated` EXECUTE on the hosted pilot today — an unauthenticated id/email oracle (proacl verified read-only 2026-11-23). | High (live) | Separate founder-authorized corrective migration (FR-40, N-13); fix shape specified; rides a LATER release, not this one. The §11 "no HIGH" verdict is superseded for this surface. |
+| R-18 | **FR-34 Netlify lock NOT re-verified + credits NOT freshly verified (Wave 4).** Last lock observation 2026-11-21; balance 192.8/300 as of 2026-11-22. | High (pre-merge blocker) | FR-34 is a hard pre-merge step (§17); fresh balance read before publishing (§20). Neither can be verified from this environment — founder dashboard action. |
 
 **What this release does NOT authorize:** real customer data,
 real invoices, real money, real ERP posting, hosted OCR, the
@@ -911,25 +974,26 @@ FR-35 is recorded at smoke time).
 | # | Decision | Exact reply |
 |---|---|---|
 | 1 | FR-34 — Netlify lock re-verified (founder-side, pre-merge) | `FR-34: Netlify lock verified [date + time] — Auto Publishing Locked on 6b01eda00da4112d6b93b5c8` |
-| 2 | FR-02 — Approve the FINAL integrated tree (merge + deploy) | `FR-02: approve merge + deploy of ae0e757 (Phase 14 re-confirmed)` |
-| 3 | FR-03 — Approve the docs candidate (merge) | `FR-03: approve merge of 9b80d9f; vehicle = candidate (PR #6 superseded)` |
-| 4 | FR-35 — Hosted smoke-check acknowledgment (bogus-login probe) | Recorded in the execution ledger at smoke time: `bogus-login probe run, 403 as expected, log lines only, no audit event` (see §18) |
+| 2 | FR-02 — Approve the canonical tree (merge + deploy) | `FR-02: approve merge + deploy of 60e6e4e (Gate G + G2 verified, rollback proven)` |
+| 3 | FR-39 — Hosted migration authorization (BOTH migrations, D-9 channel) | `FR-39: (a) SQL Editor — authorize applying 20261123120000 + 20261123120001 hosted, in order, with proacl re-check` (or `(b) fix apply mode first, then authorize` / `defer`) |
+| 4 | FR-03 — Approve the docs branch (merge) | `FR-03: approve merge of work/preflight-final-docs (tip SHA per handoff); vehicle = this branch (PR #6 superseded)` |
+| 5 | FR-35 — Hosted smoke-check acknowledgment (bogus-login probe) | Recorded in the execution ledger at smoke time: `bogus-login probe run, 403 as expected, log lines only, no audit event` (see §18) |
 
 Notes on the wordings:
 
-- **FR-02 names `ae0e757`, not `d17a9c7`, `53c7d3b`, or
-  `df333b8`.** Approving any of those three would approve a
-  superseded tree that lacks the P6/P7/P10 fixes (and, for
-  `53c7d3b`, fails its own docker-smoke gate). FR-02's approval
-  also covers applying migration `20261123120000` to the hosted
-  project (§9/§16) — the release's only migration.
-- **FR-02 and FR-03 are separate decisions.** FR-03 merges the
-  docs candidate `9b80d9f` (docs-only except 2 draft workflow
-  files); FR-02 merges the staged code sequence ending at
-  `ae0e757`. In the staged sequence (§15) B merges first — the
-  FR-03 approval is the authority for that merge, and the FR-02
-  approval is the authority for the rest. Do not bundle them
-  into one reply.
+- **FR-02 names `60e6e4e`, not `ae0e757`, `d17a9c7`, `53c7d3b`, or
+  `df333b8`.** Approving any of those would approve a superseded
+  tree. **FR-02's approval does NOT cover applying the migrations
+  hosted** — that is the separate FR-39 (Wave 4 change: the Final
+  21% package bundled the single migration into FR-02; with TWO
+  migrations and an undecided channel, the authorization is split
+  out so it is never granted by accident).
+- **FR-02, FR-03, and FR-39 are separate decisions.** FR-03 merges
+  the docs branch `work/preflight-final-docs`; FR-02 merges the
+  staged code sequence ending at `60e6e4e`; FR-39 authorizes applying
+  BOTH migrations hosted via the chosen channel. Do not bundle them
+  into one reply — hosted migrations, money, deployment, and lifting
+  the hold are never one authorization.
 - **FR-02 does NOT lift the hold.** FR-05 (lift the hosted
   financial-action hold) is a separate decision, only after
   FR-01, FR-19, FR-06, FR-07, FR-10, FR-11 are met and
@@ -946,15 +1010,19 @@ Notes on the wordings:
   (currency), FR-07 (credit notes), FR-10 (pilot terms), FR-11
   (price), FR-12 (first ERP), FR-13 (lead the 10 + 5
   interviews), FR-16 (session security), FR-30 (idempotency
-  policy), FR-31 (retry ratification), FR-32 (vendor leg), FR-33
-  (repaired-PO signal), FR-38 (admin scope). Full text + reply
-  formats: `FOUNDER_DECISION_REGISTER.md` (37 open decisions,
-  FR-01–FR-38, FR-25 closed).
+  policy), FR-31 (retry ratification — with the "3 attempts"
+  scoping gap noted in Wave 4), FR-32 (vendor leg), FR-33
+  (repaired-PO signal), FR-38 (admin scope — §11 recommends (C)
+  interim deferral), FR-40 (G-B2 corrective migration). Full text
+  + reply formats: `FOUNDER_DECISION_REGISTER.md` (39 open
+  decisions, FR-01–FR-40, FR-25 closed).
 
 ## §25 — Deployment stays a plan only
 
 **Nothing in this package merges, deploys, publishes, spends,
-or authorizes anything by itself.** The sequences in §15–§18
+or authorizes anything by itself. (Wave 4: FR-02/FR-03 were NOT
+approved — founder 2026-11-23 ~14:33 PKT; release HOLD. This
+package is the approval ask, not an approval.)** The sequences in §15–§18
 are a plan: every step requires the founder approvals in §24
 (FR-34, then FR-02 + FR-03), the scratch-reproduction
 precondition (§15), the post-merge CI gate (§13), and the

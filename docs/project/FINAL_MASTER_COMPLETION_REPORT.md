@@ -10,11 +10,24 @@ B `work/24pct-docs-integration` @ `9b80d9f` (tree `88fb973a…`).
 `ae0e757` (tree `a61139be…`). **Nothing was merged into `main`,
 deployed, published, or spent. $0.**
 
+> **Wave 4 update (Preflight, 2026-11-23): this report is re-issued
+> for the canonical tree `work/preflight-gate-g` @ `60e6e4e` (tree
+> `d5db9edd…`). Result: 79% complete, 21% remaining — UNCHANGED
+> rounded (79.13; was 79.38 on `ae0e757`). Core 86% (86.125),
+> readiness 68% (68.22 — down from 69%), path 61% (60.67). Gaps
+> 94 (was 89; 0 of the original 89 changed status, 5 new N-12–N-16).
+> Decisions 39 open (was 37; +FR-39 hosted migration channel,
+> +FR-40 G-B2 corrective migration). FR-02/FR-03 NOT approved
+> (founder 2026-11-23 ~14:33 PKT; release HOLD). This re-issue
+> supersedes the Final 21% master report naming `ae0e757`; sections
+> below that still describe `ae0e757` carry Wave 4 corrections
+> inline. Nothing was merged, deployed, published, or spent. $0.**
+
 Companion documents (same directory unless noted):
 `FINAL_COMPLETION_SCORECARD.md` (arithmetic),
-`FINAL_REMAINING_GAPS.md` (89-gap reconciled register),
+`FINAL_REMAINING_GAPS.md` (94-gap reconciled register — Wave 4),
 `FINAL_RELEASE_APPROVAL_PACKAGE.md` (release decision),
-`FOUNDER_DECISION_REGISTER.md` (37 open decisions),
+`FOUNDER_DECISION_REGISTER.md` (39 open decisions — Wave 4),
 `FIRST_PAYING_CUSTOMER_PLAN.md`,
 `CUSTOMER_VALIDATION_TRACKER.md` (0 interviews),
 `FINAL_EXECUTION_LEDGER.md` (full history of both programs),
@@ -96,7 +109,11 @@ customer is no closer.
 
 ## 4. The final tree — what it is and what it carries
 
-- **Head:** `ae0e7578feff51ba3de1221680e831e5313e48db`, tree
+- **Head (Wave 4):** `60e6e4ec0ff4ba1f0d33fdd8caf69137f88ec5da`, tree
+  `d5db9edd96dd2ac98ccca7bd9de6e90176ec7b40` — `ae0e757` + Gate B +
+  Gate C + Gate G fixes (`60db429`) + Gate G record (`60e6e4e`).
+  The `ae0e757` head below is the superseded Final 21% tree:
+  `ae0e7578feff51ba3de1221680e831e5313e48db`, tree
   `a61139be42238b3a5ba8f2be5ea40795fb36a775`.
 - **History:** `df333b8` → P6 merge `0e6f54b` (`bb61f56`) → P7
   merge `5b32e05` (`4b1d819`) → P10 merge `aa333d8` (`ffa7da4`)
@@ -106,7 +123,7 @@ customer is no closer.
   (+7,453/−448); scripts 14; eval 5; `.github` 3; supabase 1;
   `render.yaml` 1; root docs 9. By extension: 125 Markdown, 66
   Python, 16 TS/TSX.
-- **Migrations (8):** `20261114120000_v1_core_schema`,
+- **Migrations (9 — Wave 4):** `20261114120000_v1_core_schema`,
   `20261114130000_auth_stub`, `20261114130001_tenant_settings`,
   `20261114130002_fix_memberships_rls`,
   `20261114130003_explanation_source`,
@@ -115,14 +132,37 @@ customer is no closer.
   `20261123120000_decider_membership_lookup` (NEW, P6 —
   SECURITY DEFINER `membership_for_user`, EXECUTE granted to
   `ap_invoice_app` only; additive, no down-migration; inert
-  without the new code). All 8 applied in the Phase 14 drill.
+  without the new code) **+ `20261123120001_membership_lookup_revoke_anon`
+  (NEW, Gate B — revokes anon + authenticated EXECUTE on
+  `membership_for_user`; without it the function is an unauthenticated
+  oracle)**. All 9 applied in the Gate G/G2 drills; 6 applied hosted
+  (auth stub correctly not applied hosted).
 - **Config:** two new optional settings with defaults
   (`erp_connect_timeout_seconds` 5.0, `erp_read_timeout_seconds`
   30.0); `jwt_expiry_hours` 8→1 (stub only). No new REQUIRED env
   vars. `render.yaml`: autoDeploy false, service `payablefix`,
   plan free, Oregon.
 
-## 5. Phase 14 verification battery (all on `ae0e757`)
+## 5. Phase 14 verification battery (all on `ae0e757`) — SUPERSEDED for the canonical tree; see Wave 4 note
+
+> **Wave 4:** the battery below ran on `ae0e757`. The canonical tree
+> `60e6e4e` carries the Gate G battery on `4eab8b7` (API **500/2/0**,
+> 48:23; web 145/145; E2E **57/57 run 2**, 27.0m; Docker green;
+> drills PASS on the 9-migration tree) and the Gate G2 confirmation
+> battery on `60e6e4e` itself (API **501/2/0**, 37:14; web 145/145;
+> E2E **57/57 FIRST run**, 25.5m; ruff format + mypy 0/42 + secret
+> scan + pip-audit clean; Docker PASS; monitoring live
+> ACCEPT/ACCEPT/REJECT; drills PASS; **ZERO failures**). One genuine
+> defect (G-01) found on `4eab8b7`, fixed in `60db429`, verified live.
+> npm audit BLOCKED in both batteries (egress proxy 403 — not a
+> PASS). Rollback PROVEN (Git) for `60e6e4e` (Gate D delta: 118
+> commits, 15 first-parent reverts, zero conflicts). Full records:
+> `FINAL_TEST_VERIFICATION.md`,
+> `FINAL_TEST_VERIFICATION_CONFIRMATION.md`,
+> `FINAL_ROLLBACK_REHEARSAL.md` + `FINAL_ROLLBACK_REHEARSAL_DELTA.md`.
+>
+> Logs: `~/workspace/preflight-final-logs/gate-g/` and `gate-g2/`.
+> The Phase 14 numbers below are the `ae0e757` record.
 
 Logs: `~/workspace/21pct-final-logs/final/` (logs 01–25).
 
@@ -155,28 +195,32 @@ Logs: `~/workspace/21pct-final-logs/final/` (logs 01–25).
 
 ## 6. Scorecard (summary — full arithmetic in `FINAL_COMPLETION_SCORECARD.md`)
 
-Seven areas +1 (1 Financial security 92→93; 2 Auth 75→76;
-5 ERP 81→82; 6 DB/RLS/audit 91→92; 7 Testing 88→89; 8 CI &
-DevOps 81→82; 11 Documentation 93→94); five unchanged (3
-Matching 90; 4 OCR 87; 9 Backup 40; 10 Ops 72; 12 Customer
-validation 35). **Overall 79.38 → 79% (UNCHANGED). Core 86.375
-→ 86% (UNCHANGED). Readiness 68.67 → 69% (software-only;
-effective real-data readiness stays 0). Path 61.0 → 61%
-(UNCHANGED).** Remainder 21% split 3/14/3/2 (rounded parts sum
-to 22 — rounding artifact; unrounded sum 21.0).
+Three areas −1 on preflight evidence (1 Financial security 93→92:
+Gate B HIGHs G-B1/G-B2; 8 CI & DevOps 82→81: G-B3 registration gap;
+10 Ops 72→71: N-15 monitoring defect); nine unchanged (2 Auth 76;
+3 Matching 90; 4 OCR 87; 5 ERP 82; 6 DB/RLS/audit 92; 7 Testing 89;
+9 Backup 40; 11 Documentation 94; 12 Customer validation 35).
+**Overall 79.13 → 79% (UNCHANGED rounded; was 79.38). Core 86.125
+→ 86% (UNCHANGED rounded). Readiness 68.22 → 68% (software-only;
+effective real-data readiness stays 0; was 69%). Path 60.67 → 61%
+(UNCHANGED rounded).** Remainder 21% split 4/13/2/2 (rounded parts
+sum to 21). **CORRECTION:** the printed weight column was wrong —
+the executed weights are `[15, 10, 10, 8, 8, 10, 10, 5, 10, 5, 4, 5]`
+(see `FINAL_COMPLETION_SCORECARD.md` for the full correction).
+Full arithmetic in `FINAL_COMPLETION_SCORECARD.md`.
 
 ## 7. Gaps (summary — full matrix in `FINAL_REMAINING_GAPS.md`)
 
-89 gaps total: Completed 37, Implemented-not-tested 5, Still
-missing locally 0, Founder-blocked 26, Customer-blocked 5,
-Infra/budget-blocked 4, No-longer-necessary 12. Actionable: 40.
-**0 gaps fully closed since P10** — Completed stays 37. Two
-gaps move categories (C-07, C-09: Implemented-not-tested →
-Founder-blocked — their entire local content is now verified on
-the integrated final tree; nothing remains except the founder's
-answer). New gaps N-09 (F-1 vendor leg, FR-32), N-10 (F-2
-repaired-PO signal, FR-33), N-11 (blank key on decision endpoint
-— fixed, Completed+verified).
+94 gaps total: Completed 37, Implemented-not-tested 7, Still
+missing locally 1, Founder-blocked 28, Customer-blocked 5,
+Infra/budget-blocked 4, No-longer-necessary 12. Actionable: 45.
+**0 of the original 89 gaps changed status in §15** — Completed
+stays 37. Five NEW gaps (N-12–N-16): N-12 G-B1 (fixed on Gate B,
+unmerged), N-13 G-B2 live oracle (FR-40), N-14 D-9 channel
+(FR-39), N-15 monitoring defect (fixed on Gate C + G-01,
+unmerged), N-16 admin-scope decision gap (FR-38, §11 recommends
+(C) deferral). (Wave 4; the 89-gap figures below are the Final 21%
+record.)
 
 ## 8. OCR provenance reconciliation
 
@@ -239,12 +283,14 @@ drilled tree).
 
 ## 11. Founder decisions (summary — full register in `FOUNDER_DECISION_REGISTER.md`)
 
-37 open (FR-01–FR-38, FR-25 closed), 6 decided. Top: FR-01
-(hosted backup/restore), FR-02 (app release — now `ae0e757`),
-FR-03 (docs release `9b80d9f` or replacement), FR-04 (Pro —
-corrected PITR wording), FR-05 (hold stays), FR-38 (admin-role
-scope). Exact approval wordings are in the release approval
-package §24 and the founder checklist.
+39 open (FR-01–FR-40, FR-25 closed), 6 decided. Top: FR-01
+(hosted backup/restore), FR-02 (app release — now `60e6e4e`),
+FR-39 (hosted migration channel — NEW, separate from FR-02),
+FR-40 (G-B2 corrective migration — NEW), FR-03 (docs release,
+this branch `work/preflight-final-docs`), FR-04 (Pro — corrected
+PITR wording), FR-05 (hold stays), FR-38 (admin-role scope — §11
+recommends (C) interim deferral). Exact approval wordings are in
+the release approval package §24 and the register. (Wave 4.)
 
 ## 12. Customer evidence
 
@@ -281,16 +327,23 @@ program counts as customer evidence.
   from 0.5" in a follow-up row — stale pointer; the provenance
   is now documented in the OCR report addendum. Noted, not
   silently fixed.
-- **Staged revert unproven beyond B+A** (D-10): the 10-step
-  reverse-order revert follows the proven rule but has never
-  been executed end-to-end.
-- **Hosted migration application channel unspecified** (D-9):
-  `scripts/db-migrate.sh` is local-only; the operator must name
-  the channel before the deploy.
-- **Scratch reproduction of the full staged sequence not yet
-  done:** stages 2–3 tree equality was verified on the
-  integration branches, NOT by a fresh from-main scratch
-  reproduction — a REQUIRED pre-merge step (procedure §1.0.5).
+- **Staged revert — PROVEN (Wave 4, Gate D + delta):** 13
+  first-parent reverts (116 commits, `4eab8b7`) and 15 first-parent
+  reverts (118 commits, `60e6e4e`), zero conflicts, tree restored
+  to pre-release `78316c03…` in both runs. Hosted redeploys NOT
+  executed; preserved deploy IDs in the register §3 D-06.
+- **Hosted migration application channel — now the separate
+  decision FR-39 (Wave 4, D-9 / N-14):** Option A (SQL Editor)
+  works as written; Option B (apply-mode script) blocked by a
+  local-dev-only stub; `db-migrate.sh` never against hosted.
+  BOTH migrations need FR-39 authorization; without them the new
+  backend 500s on every ERP post.
+- **Scratch reproduction of the full staged sequence — DONE
+  (Wave 4, Gate A):** all 10 stages replayed from `main`, every
+  stage tree-identical to the recorded ref (final tree `a61139be…`
+  = `ae0e757`); logs `~/workspace/preflight-final-logs/gate-a/`.
+  The §15 prefix is proven; Gate B/C/G merges were verified
+  conflict-free by integration.
 - **E2E rerun worker's first launch failed** (pnpm not in
   non-login shell PATH — fixed); a VM replacement mid-run
   SIGTERM-killed the first real rerun attempt at 8/57 (external
@@ -307,21 +360,29 @@ program counts as customer evidence.
    action, pre-merge): `FR-34: Netlify lock verified [date +
    time] — Auto Publishing Locked on 6b01eda00da4112d6b93b5c8`.
 2. **FR-02** — app release: `FR-02: approve merge + deploy of
-   ae0e757 (Phase 14 re-confirmed)`.
-3. **FR-03** — docs release: `FR-03: approve merge of 9b80d9f;
-   vehicle = candidate (PR #6 superseded)`.
-4. **FR-35** — smoke acknowledgment (recorded at smoke time):
+   60e6e4e (Gate G + G2 verified, rollback proven)`.
+3. **FR-39** — hosted migration authorization (BOTH migrations,
+   D-9 channel): `FR-39: (a) SQL Editor — authorize applying
+   20261123120000 + 20261123120001 hosted, in order, with proacl
+   re-check`.
+4. **FR-03** — docs release: `FR-03: approve merge of
+   work/preflight-final-docs (tip SHA per handoff); vehicle = this
+   branch (PR #6 superseded)`.
+5. **FR-35** — smoke acknowledgment (recorded at smoke time):
    `bogus-login probe run, 403 as expected, log lines only, no
    audit event`.
-5. **FR-01** — hosted backup/restore (the single biggest step to
+6. **FR-01** — hosted backup/restore (the single biggest step to
    a first paying customer; unlocks real-data readiness).
-6. **FR-04** — Pro $25/mo (or manual backup + local scratch
+7. **FR-04** — Pro $25/mo (or manual backup + local scratch
    only) — with the PITR correction: Pro does NOT include PITR.
-7. **FR-38** — admin-role scope: intended as-is, narrow, or
-   defer.
-8. **FR-05** — the hold stays until FR-01 passes, FR-02/FR-03
-   are approved, post-merge CI is green, and the founder lifts
-   it.
+8. **FR-38** — admin-role scope: intended as-is, narrow, or
+   defer (§11 recommends (C) interim deferral of new Admin
+   memberships).
+9. **FR-40** — G-B2 corrective migration (authorize the build;
+   rides a later release, not this one).
+10. **FR-05** — the hold stays until FR-01 passes, FR-02/FR-03
+    are approved, post-merge CI is green, and the founder lifts
+    it. (Wave 4: FR-02/FR-03 NOT approved 2026-11-23 ~14:33 PKT.)
 
 A generic "ship it" does not authorise the release. Each
 approval is a separate one-line reply naming the exact commit.
