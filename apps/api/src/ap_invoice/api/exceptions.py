@@ -79,7 +79,7 @@ def decide_exception(
     """Approve or reject an open exception (human decision only)."""
     if not body.reason.strip():
         raise ApiError("VALIDATION_ERROR", "A decision reason is required.")
-    if not idempotency_key:
+    if not idempotency_key or not idempotency_key.strip():
         raise ApiError("VALIDATION_ERROR", "Idempotency-Key header is required.", 400)
     try:
         with get_conn() as conn:
