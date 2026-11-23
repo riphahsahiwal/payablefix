@@ -17,7 +17,7 @@ pilot users' credentials and is never automated.
 | 1 | Row counts match the backup manifest, table by table | Compare per-table counts in the restored DB against the manifest's `[tables]` section (`scripts/restore-drill.sh` step 3b, `--check-manifest`); `scripts/backup-drill.sh` §4 compares against the live source DB as well | `scripts/restore-drill.sh` / `scripts/backup-drill.sh` |
 | 2 | Every invoice with a recorded `storage_path` has its file present in the restored bucket and its SHA-256 equals the recorded `file_sha256` | Hash every restored file and compare | `scripts/restore-drill.sh` §5 (also checks the backup's `storage.sha256` list) |
 | 3 | The audit hash chain verifies end to end | `verify_chain` for every tenant | `scripts/restore-drill.sh` §6 / `scripts/verify-audit-chain.py` / `POST /api/v1/audit/verify` |
-| 4 | RLS holds: FORCE RLS on, app-role grants correct, policies present | `relforcerowsecurity` on every public table; policy count matches the source; cross-tenant tests pass against the restored DB | `scripts/restore-drill.sh` §4 (FORCE RLS + policy count); full cross-tenant suite for a hosted restore |
+| 4 | RLS holds: FORCE RLS on, app-role grants correct, policies present | `relforcerowsecurity` on every public table; policy count matches the source; cross-tenant tests pass against the restored DB | `scripts/restore-drill.sh` §4 (FORCE RLS + policy count) + **§7 (Phase 9): `scripts/verify_restored_rls.py` proves it behaviourally — app-role grants gate, own-tenant visible, cross-tenant read/write denied, no-claims sees nothing**. The grants are re-applied after `pg_restore` (`scripts/db-apply-app-role-grants.sql`): without that step a restored DB has zero table ACLs and the app role cannot read it, while the superuser checks still pass — proved 2026-11-23. For a hosted restore the full cross-tenant suite still runs as well |
 | 5 | The pilot users can sign in and see only their own tenant's data | Sign in as each pilot user; list invoices/exceptions; assert tenant isolation | Manual smoke test (hosted only) |
 | 6 | The hosted smoke test passes in full | `docs/hosted-smoke-test.md` | Manual (hosted only) |
 | 7 | The restored data is *not* the seed data: pilot uploads, decisions, and postings made after seeding are present | Spot-check named pilot records (invoice numbers, decisions, `MOCK-` postings) against the pre-loss record | Manual — if they are not present, the restore recreated the seed, not the pilot's work; say so plainly |
@@ -87,5 +87,29 @@ pilot users' credentials and is never automated.
   drill verifies is the synthetic fixture. That is the honest
   boundary of a local drill on a shared dev DB; in production every
   path is under the one bucket and the check runs with `--strict`.
+- 2026-11-23 (Phase 9, Final 21%, branch `work/21pct-p9-backup`):
+  both drills **passed, exit 0**, on a branch-consistent scratch
+  source (7 migrations + seed: 22 invoices, 66 audit events, 2
+  tenants) — `backup-drill.sh` wall 19 s / restore 7 s, dump 108K,
+  storage 312 files / 7.7M, 21 tables, documents 1 (fixture), chain
+  intact 66 + 0; `restore-drill.sh` wall 13 s / restore 6 s, schema
+  7 files, FORCE RLS + 21 policies, `storage.sha256` matched, chain
+  intact 66 + 0. **New step 7 (RLS behaviour as the app role) ALL
+  PASS in both drills** (20 tables granted; no-claims 0; own-tenant
+  23 incl. fixture; cross-tenant read + INSERT denied). **Defect
+  found + fixed:** `pg_restore --no-privileges` drops all GRANTs
+  (restored DB: 0 table ACLs, app role `permission denied` on every
+  query, superuser checks still green) — grants are now re-applied
+  after `pg_restore` and step 7 fails loudly without them (verified
+  red, then green). **Failure injection, all exit 1 with a named
+  failure:** truncated dump with matching SHA; manifest missing one
+  `[tables]` line; 8-migration dev backup vs 7-migration repo
+  (P6 migration **not** covered on this branch — re-run the drill
+  after P6 integration); `pg_restore` into a DB with the P6
+  migration already applied (144 errors). Per-invoice linkage
+  coverage is the fixture only (seeded invoices have
+  `storage_path` NULL); byte-level coverage is all 312 files.
+  Logs: `~/workspace/21pct-final-logs/p9/` (`02`, `03`, `07` red,
+  `08`, `09`, `10`–`15`).
 
 None of the above is a hosted restore. The recovery gate stays OPEN.

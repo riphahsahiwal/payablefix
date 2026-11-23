@@ -224,6 +224,7 @@ any hosted test above.
 | AT-L2 | `backup-scheduled.sh` produces a cron-shaped backup | **Passed, exit 0** — dump 124K, sha `b9989783…`; storage 312 files / 7.7M; manifest with `[tables]` + `[migrations]`; kept 1 of 1, pruned 0 | `backup-scheduled-24pct.log` |
 | AT-L3 | `restore-drill.sh` on the AT-L2 backup | **Passed, exit 0** — manifest SHA matched; restore 12 s; schema matched repo (7 files); manifest check: all 21 tables matched, migrations matched (7 files); FORCE RLS + 21 policies; storage.sha256 matched; documents checked 1 (fixture), missing 0, mismatches 0, out of scope 13; audit chain intact both tenants (136 + 0 events) | `restore-drill-24pct.log` |
 | AT-L4 | Negative tests (failure handling must fail) | **Results below** — each tampered copy must fail `restore-drill.sh` with a nonzero exit and a named failure | `restore-drill-neg-*.log` |
+| AT-L5 | RLS behaviour as the app role in the restored DB (Phase 9, 2026-11-23) | **Passed, exit 0, in both drills** — new step 7 (`scripts/verify_restored_rls.py`): grants gate (app role holds SELECT on all 20 app tables), no-claims sees 0 invoices, demo-tenant claims see exactly their own invoices, other-tenant probe invoice denied, cross-tenant INSERT denied (`InsufficientPrivilege`). Before the grants fix the same step **failed, exit 1**, naming the missing grants — the red run that proved the check catches the defect (see §5 P9 notes). Standalone test: `scripts/tests/test_verify_restored_rls.sh` (3 checks, 0 failures) | `08-backup-drill-green.log`, `09-restore-drill-green.log`, `07-restore-drill-red.log`, `15-rls-test-rerun.log` |
 
 ### AT-L4 negative-test outcomes (2026-11-22, all measured)
 
@@ -239,6 +240,37 @@ All five negative runs dropped their scratch databases afterwards
 (verified: no `*drill*` / `*restore*` database remains). A negative
 test that passes is a drill-script defect, not a pass.
 
+### AT-L1–L5, Phase 9 re-run (2026-11-23, Final 21%)
+
+Branch `work/21pct-p9-backup` (from Candidate A `d17a9c7`), fresh
+branch-consistent scratch source (7 migrations + seed: 22 invoices,
+66 audit events, 2 tenants). Logs in
+`~/workspace/21pct-final-logs/p9/`.
+
+| ID | Result 2026-11-23 |
+|---|---|
+| AT-L1 | `backup-drill.sh` **passed, exit 0** — wall 19 s, restore 7 s; dump 108K, sha `4572dbe7…`; storage 312 files / 7.7M; 21 tables matched; documents checked 1 (fixture), missing 0, mismatches 0, out of scope 0; audit chain intact both tenants (66 + 0 events) |
+| AT-L3 | `restore-drill.sh` on that backup **passed, exit 0** — wall 13 s script time, restore 6 s; manifest SHA matched; schema matched repo (7 files); manifest check: all 21 tables matched, migrations matched (7 files); FORCE RLS + 21 policies; storage.sha256 matched; documents checked 1, 0 missing, 0 mismatches, 0 out of scope; audit chain intact both tenants (66 + 0 events) |
+| AT-L5 | Step 7 in both drills **passed** (see table above). The pre-fix `restore-drill.sh` run **failed, exit 1**, at step 7 with `FAIL: grants missing — re-apply scripts/db-apply-app-role-grants.sql after pg_restore` — the red run that proved the check works before the grants fix landed |
+| AT-L4 | Four fresh failure-injection cases, **all exit 1 with a named failure**: (1) truncated dump (1 KB) with the manifest SHA updated to match → `pg_restore: error: could not read from input file: end of file` + `ERROR: pg_restore reported an error restoring …`; (2) manifest missing the `invoices` `[tables]` line → `MISMATCH invoices: expected=None restored=22` + `FAIL: restored DB does not match the manifest`; (3) backup of the 8-migration dev DB vs the 7-migration repo → step 3 `FAIL: schema_migrations in the restored DB does not match supabase/migrations/` (both lists printed) — the P6 migration is **not** covered on this branch and the drill must be re-run after P6 integration; (4) `pg_restore` into a DB with the P6 migration already applied (no drop) → exit 1, 144 `pg_restore: error` lines (`schema "auth" already exists`, `function "uid" already exists`, …); recovery path is drop + re-create + restore again, never patching in place |
+
+**Defect found in this re-run (fixed in-slot):** `pg_restore
+--no-owner --no-privileges` does not restore GRANTs — the restored
+DB had 0 table ACLs and the app role got `permission denied` on
+every query (source dev DB: SELECT = true; restored: false), while
+all superuser-only checks passed. Fix: `scripts/db-apply-app-role-grants.sql`
++ `apply_app_role_grants` in `scripts/pg-tools.sh`, called by both
+drill scripts right after `pg_restore`, and the step-7 grants gate
+in `scripts/verify_restored_rls.py`. The hosted proposal now
+carries the same step (§2 step 3.2b).
+
+**Honest limits, still true:** per-invoice linkage coverage is the
+synthetic fixture only (seeded invoices have `storage_path` NULL);
+byte-level coverage is all 312 files via `storage.sha256`. No P9
+result is a hosted result — AT-B1–B3 / AT-R1–R5 / AT-T1–T2 remain
+unrun, and RPO 24 h / RTO 48 h remain planning targets, not
+achievements, on hosted infrastructure.
+
 ## 6. Resource + time estimates (local, measured; hosted, estimated)
 
 | Item | Measured (local) | Estimated (hosted) |
@@ -246,6 +278,7 @@ test that passes is a drill-script defect, not a pass.
 | `pg_dump -Fc` (dev data) | ~1 s (dump 124K) | Minutes at most at pilot scale; dominated by host, not data |
 | `pg_restore` into scratch DB | 7 s (`backup-drill.sh`), 12 s (`restore-drill.sh`) | Minutes; host provisioning dominates |
 | Full restore + verification (local) | < 1 min of script time (plus lock waits in the shared-dev environment) | Provisioning + Auth export + human checks dominate; measure in the AT-R1 drill, do not guess |
+| Phase 9 re-run (2026-11-23, branch-consistent scratch source) | `backup-drill.sh` wall 19 s / restore 7 s; `restore-drill.sh` wall 13 s script time / restore 6 s (wall-clock 1301 s including a ~21 min wait for the shared test lock held by another worker's suite — lock waits are not drill time) | Same as above; the lock wait is a local-shared-environment artefact, not a recovery cost |
 | Monthly local drill (operator) | ~1 h incl. verification + record | Same locally; the hosted drill adds founder-decision + provisioning time (AT-T2 measures it) |
 | Storage copy (312 files / 7.7M) | < 1 s local copy | Bucket copy time depends on the provider; measured in AT-R1 |
 

@@ -53,6 +53,96 @@ chain intact for the demo tenant (109 events checked). Backup
 artifacts kept at `_bootstrap-logs/backup-drill/` (112 KB dump,
 6.7 MB storage copy). Full log: `_bootstrap-logs/backup-drill2.log`.
 
+## Drill (re-verified 2026-11-23, Phase 9 — Final 21%)
+
+Re-ran fresh on branch `work/21pct-p9-backup` (from Candidate A
+`d17a9c7`, 7 migrations), against a scratch source database built
+from the branch's own migrations + seed (not the shared dev DB, so
+the drill proves this branch exactly):
+
+```
+# 1. Build a branch-consistent scratch source (migrate + seed):
+dropdb ap_invoice_p9_src; createdb ap_invoice_p9_src
+AP_INVOICE_DBS=ap_invoice_p9_src bash scripts/db-migrate.sh   # 7 files
+DATABASE_URL=<scratch superuser DSN> python scripts/seed.py    # 10.4 s
+
+# 2. Backup drill (reads the source only; restores + verifies into ap_invoice_drill):
+STORAGE_SOURCE=<main checkout>/apps/storage \
+  bash scripts/backup-drill.sh ap_invoice_p9_src <backup_dir>
+
+# 3. Restore drill (restores the backup dir as stored into ap_invoice_restore_drill):
+bash scripts/restore-drill.sh <backup_dir> ap_invoice_p9_src <work_dir>
+```
+
+Measured 2026-11-23 (logs in `~/workspace/21pct-final-logs/p9/`):
+
+- `backup-drill.sh`: **passed, exit 0** — wall 19 s, restore 7 s;
+  dump 108K (`sha256 4572dbe7…`); storage 312 files / 7.7M;
+  21 tables, counts matched; documents checked 1 (the synthetic
+  fixture — all 22 seeded invoices have `storage_path` NULL, so the
+  per-invoice linkage check covers the fixture only; the byte-level
+  check covers all 312 files via `storage.sha256` in the restore
+  drill), 0 missing, 0 mismatches, 0 out of scope; audit chain
+  intact both tenants (66 + 0 events).
+- `restore-drill.sh` on that backup: **passed, exit 0** — wall 13 s
+  of script time, restore 6 s; manifest SHA matched; schema matched
+  the repo (7 files); manifest check: all 21 tables matched,
+  migrations matched; FORCE RLS + 21 policies; `storage.sha256`
+  matched; documents checked 1, 0 missing, 0 mismatches,
+  0 out of scope; audit chain intact both tenants (66 + 0 events).
+- **Step 7 (new, Phase 9): RLS behaviour as the app role — ALL PASS
+  in both drills:** app role holds SELECT on all 20 app tables;
+  no-claims connection sees 0 invoices; demo-tenant claims see
+  exactly their own invoices (23, including the drill fixture);
+  the other tenant's probe invoice is denied; cross-tenant INSERT
+  is denied (`InsufficientPrivilege`).
+
+**Defect found and fixed in this re-run (read before any hosted
+restore):** `pg_restore --no-owner --no-privileges` does **not**
+restore the dump's GRANTs, so a restored database has zero table
+ACLs and the app role gets `permission denied` on every query —
+while every superuser-only check (counts, chain, FORCE RLS, policy
+count) still passes. Proved 2026-11-23: source dev DB app-role
+SELECT = true, restored DB = false, 0 tables with ACLs. Fix: both
+drill scripts now re-apply the grants right after `pg_restore`
+(`scripts/db-apply-app-role-grants.sql`, via
+`apply_app_role_grants` in `scripts/pg-tools.sh`), and step 7
+(`scripts/verify_restored_rls.py`) fails loudly if the grants are
+ever missing again — verified red (step 7 exit 1, naming grants)
+before the fix and green after. The hosted proposal now carries
+the same step (Phase 2 step 3.2b): provisioning the target *before*
+the restore does not survive it; grants are re-applied *after*.
+
+**P6 migration caveat (open, for the final worker):** the shared
+dev DB already carries `20261123120000_decider_membership_lookup.sql`
+(P6), but this branch — and the combined tree
+`work/21pct-final-combined` — do not contain that migration file.
+A backup of the dev DB therefore fails `restore-drill.sh` step 3
+loudly (`FAIL: schema_migrations in the restored DB does not match
+supabase/migrations/`, 8 files restored vs 7 in the repo) — the
+divergence is caught, not silently restored. The drill on this
+branch covers the 7 migrations it ships; **the drill must be
+re-run after P6 is integrated** before anyone calls the migration
+set covered.
+
+**Failure injection (all fail loudly, scratch DBs dropped after):**
+
+| Case | Result |
+|---|---|
+| Truncated dump (1 KB) with the manifest SHA updated to match | `restore-drill.sh` exit 1 — `pg_restore: error: could not read from input file: end of file` + `ERROR: pg_restore reported an error restoring …` |
+| Manifest missing one `[tables]` line (`invoices`) | exit 1 — `MISMATCH invoices: expected=None restored=22` + `FAIL: restored DB does not match the manifest` |
+| Backup of the 8-migration dev DB vs the 7-migration repo | exit 1 at step 3 — version divergence caught (see P6 caveat above) |
+| `pg_restore` into a DB that already has the P6 migration applied (no drop) | exit 1 — 144 `pg_restore: error` lines (`schema "auth" already exists`, `function "uid" already exists`, …). Recovery path: drop + re-create the target and restore again — never patch a half-restored DB in place |
+
+Object-storage verdict (honest): byte-level coverage is complete —
+`storage.sha256` verifies all 312 files in the backup. Per-invoice
+linkage coverage is the synthetic fixture only (1 document), because
+the seed writes `file_sha256` but `storage_path` NULL for every
+seeded invoice; no seeded invoice ever had a real file to link.
+That is the honest boundary of a local drill on synthetic data — in
+production every path is under the one bucket and the check runs
+with `--strict`.
+
 ## Scheduled backups (verified 2026-11-15, Phase 2 P4)
 
 Script: `scripts/backup-scheduled.sh` — the script the pilot host's
