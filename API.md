@@ -72,6 +72,7 @@ Notes on the table:
 **GET /auth/me** — returns the user with memberships (tenant ids, roles, approval limits). 401 without a valid token.
 
 ### Invoices
+**PUT `/settings` accepted ranges (C-05, server-validated; out-of-range → `400 VALIDATION_ERROR`, nothing stored):** `price_tolerance_pct` and `qty_tolerance_pct` are fractions, `0`–`1` inclusive (`1` = 100%); `amount_tolerance` is an absolute amount, `0`–`1000000` inclusive; `confidence_threshold` is `0`–`1`. Non-finite values are rejected. Defaults: price `0`, qty `0.02`, amount `0.01`, confidence `0.70`.
 
 **POST /invoices** (multipart `file`) → `202 Accepted`
 ```json
@@ -167,9 +168,9 @@ Replay semantics: the `Idempotency-Key` header is required but is **not** stored
 | 403 | `FORBIDDEN`, `SEGREGATION_OF_DUTIES`, `APPROVAL_LIMIT_EXCEEDED`, `APPROVAL_LIMIT_NOT_CONFIGURED`, `CURRENCY_NOT_SUPPORTED`, `INVOICE_TOTAL_MISSING`, `INVOICE_TOTAL_INVALID`, `APPROVAL_NOT_FOUND` (posting without an approval) |
 | 404 | `NOT_FOUND` |
 | 409 | `DUPLICATE_FILE`, `CONFLICT`, `IDEMPOTENCY_REPLAY_MISMATCH`, `INVOICE_TERMINAL` (rematch on an approved, rejected, or posted invoice; field-correction on a posted, rejected, or approved invoice) |
-| 429 | `RATE_LIMITED` (with `Retry-After`) |
+| 422 | Pydantic request-validation errors: `{"detail": [{"loc": [...], "msg": "...", "type": "..."}]}` — field names + generic messages only, submitted values are never echoed (C-08). `EXTRACTION_FAILED` does not exist: an extraction failure is an invoice `status: "failed"`, not an error response. || 429 | `RATE_LIMITED` (with `Retry-After`) |
 
-What the previous version got wrong here: `422 EXTRACTION_FAILED` does not exist in the code (extraction failure is an invoice `status: "failed"`, not an error response), and `503 DEPENDENCY_UNAVAILABLE` does not exist either (no 503 path is coded; a database failure surfaces as a 500). 422s from FastAPI's own request validation use FastAPI's default validation body, not this envelope — another known gap (Phase A §3).
+What the previous version got wrong here: `422 EXTRACTION_FAILED` does not exist in the code (extraction failure is an invoice `status: "failed"`, not an error response), and `503 DEPENDENCY_UNAVAILABLE` does not exist either (no 503 path is coded; a database failure surfaces as a 500). 422s from FastAPI's own request validation go through `validation_error_handler` (C-08): field names + generic messages in the error envelope, submitted values never echoed.
 
 ## 7. Pagination, filtering, sorting
 
