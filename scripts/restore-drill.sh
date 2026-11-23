@@ -37,6 +37,11 @@
 #      restore runs with --strict — see
 #      scripts/verify_restored_documents.py).
 #   6. the audit hash chain verifies end to end for every tenant.
+#   7. RLS behaviour as the app role (Phase 9): the app role holds
+#      SELECT on every app table (grants re-applied after pg_restore,
+#      which drops them), sees its own tenant's rows, is denied the
+#      other tenant's rows and writes, and sees nothing with no
+#      claims set (scripts/verify_restored_rls.py).
 #
 # Usage:
 #   bash scripts/restore-drill.sh <backup_dir> [source_db] [work_dir]
@@ -104,6 +109,11 @@ START=$(date +%s)
 "$PSQL_BIN" "$PGURL/postgres" -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS $SCRATCH_DB;" >/dev/null
 "$PSQL_BIN" "$PGURL/postgres" -v ON_ERROR_STOP=1 -c "CREATE DATABASE $SCRATCH_DB;" >/dev/null
 pg_restore_checked "$PGURL/$SCRATCH_DB" "$DUMP"
+# pg_restore --no-privileges does not restore GRANTs: without this
+# the restored DB has zero table ACLs and the app role cannot read
+# it, while every superuser check below still passes (Phase 9).
+# The hosted runbook does the same after its pg_restore.
+apply_app_role_grants "$PGURL/$SCRATCH_DB"
 RESTORE_SECS=$(( $(date +%s) - START ))
 echo "restore took ${RESTORE_SECS}s"
 
@@ -197,6 +207,15 @@ with psycopg.connect(
         ok = ok and result["intact"]
 sys.exit(0 if ok else 1)
 PYEOF
+
+note "7. RLS behaviour as the app role in the restored DB"
+# Step 0 of the verifier is a grants gate: pg_restore
+# --no-privileges does not restore GRANTs, so without
+# scripts/db-apply-app-role-grants.sql (applied after pg_restore in
+# step 2) this step fails loudly instead of the app failing later.
+TMPDIR="$ROOT/_bootstrap-logs/tmp" PYTHONPATH="$ROOT/apps/api/src" \
+    "$ROOT/apps/api/.venv/bin/python" "$ROOT/scripts/verify_restored_rls.py" \
+    "$SCRATCH_DB"
 
 echo "=== RESTORE DRILL PASSED: backup $BACKUP_DIR restores and verifies (restore ${RESTORE_SECS}s)"
 echo "log: $LOG"
