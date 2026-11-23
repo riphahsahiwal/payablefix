@@ -20,6 +20,7 @@ MIGRATIONS=(
   20261115130001_fix_auth_uid_empty_claims.sql
   20261123120000_decider_membership_lookup.sql
   20261123120001_membership_lookup_revoke_anon.sql
+  20261123120002_auth_user_by_id_revoke_anon.sql
 )
 for db in $DBS; do
   psql -h 127.0.0.1 -U postgres -d "$db" -q -v ON_ERROR_STOP=1 \
