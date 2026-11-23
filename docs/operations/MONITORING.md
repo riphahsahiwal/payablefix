@@ -54,15 +54,19 @@ without a paid monitor. Do not tell a pilot user — or a future customer
 ### 2. Render API health (JSON database status and schema version)
 
 - **Check:** `GET https://payablefix.onrender.com/health` returns
-  200 with `{"status":"ok","db":"up","schema_version":"v1+v2-applied",
-  "llm_provider":"none","erp_adapter":"mock"}`.
+  200 with `{"status":"ok","db":"up","schema_version":<allowlisted>,
+  "llm_provider":"none","erp_adapter":"mock"}` — allowlisted values:
+  `v1+v2-applied` (production today, pre-B-04 code) or
+  `20261123120001_membership_lookup_revoke_anon.sql` (post-deploy
+  canonical tree; Wave 4 correction — Gate C + G-01; the superseded
+  `20261123120000…` value means the Gate B migration is missing).
 - **What each field means:** `status: ok` = service up *and* database
   reachable; `degraded` = service up but database down;
   `db: up/down` = the app-role database connection;
-  `schema_version: v1+v2-applied` = both migration sets applied
-  (`v1-not-applied` or `v1-applied` after a deploy means the
-  migrations did not all apply — treat as an incident, not a
-  warning). **B-04 (candidate, `work/21pct-final-combined` @ `df333b8`):
+  `schema_version` = the latest applied migration filename (B-04;
+  see the B-04 note below). A value outside the allowlist — including
+  the legacy `v1-not-applied` / `v1-applied` — means the migrations did
+  not all apply; treat as an incident, not a warning. **B-04 (candidate, `work/21pct-final-combined` @ `df333b8`):
   `schema_version` is no longer the heuristic — it is the latest
   filename recorded in `public.schema_migrations` (e.g.
   `20261115130001_fix_auth_uid_empty_claims.sql`), with the heuristic
@@ -361,9 +365,9 @@ application, the demo, or any billing — it only stops the probes.
 1. Open the three dashboards; record Netlify credits, Render hours,
    Supabase usage in the weekly note (a line in `PLAN.md` is enough).
 2. `curl https://payablefix.onrender.com/health` — confirm `ok` /
-   `up` / `v1+v2-applied` / `mock`. (Production value today; the
-   candidate returns the latest migration filename instead — B-04,
-   see §2 item 2.)
+   `up` / allowlisted `schema_version` (`v1+v2-applied` while production
+   runs pre-B-04 code; `20261123120001_membership_lookup_revoke_anon.sql`
+   after the release deploy — Wave 4 correction, G-01) / `mock`.
 3. `curl https://payablefix.netlify.app/login` — confirm 200.
 4. Run `scripts/verify-audit-chain.py` — confirm PASS.
 5. `gh run list --branch main --limit 5` — confirm green.

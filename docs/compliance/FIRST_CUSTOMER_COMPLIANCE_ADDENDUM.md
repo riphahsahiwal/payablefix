@@ -163,7 +163,7 @@ listed below.
 | `docs/operations/KNOWN_GOOD_DEPLOYMENTS.md` | Accurate (+ B-04 note) | B-04 footnote on the `/health` check. |
 | `docs/operations/LOG_REVIEW.md` | Corrected | 401-bullet tightened: the bogus-login probe expects 403, not 401 — a 401 is not "normal" probe output. |
 | `docs/operations/MONITOR_LIMITATIONS_AND_MANUAL_DISPATCH.md` | Corrected | Miss counts replaced with the B-05 baseline (9/16 covered, 7 missed, median delay 62 min, worst gap 15h22m, 2026-11-18 → 2026-11-22); 1-week observation window runs to 2026-11-29; log file cited (`MONITORING_SCHEDULE_LOG.md`, in the release candidate). |
-| `docs/operations/RECOVERY.md` | Accurate (+ re-check note) | Re-checked 2026-11-23: no change (7 migrations on production and the candidate; no hosted backup; capability NOT VERIFIED). |
+| `docs/operations/RECOVERY.md` | Accurate (+ re-check note) | Re-checked 2026-11-23: no change (no hosted backup; capability NOT VERIFIED). [Wave 4 correction: 9 migration files in the candidate tree, 6 applied hosted — was "7 migrations on production and the candidate".] |
 | `docs/operations/NOTIFICATION_SETTINGS.md` | Accurate | No change. |
 | `docs/operations/COLD_START_AND_RESOURCE_LIMITS.md` | Accurate | No change. |
 | `docs/operations/OLD_RENDER_SERVICE_DELETION_RECOMMENDATION.md` | Accurate | No change. |
@@ -172,7 +172,7 @@ listed below.
 
 ### What was verified and did not change
 
-- **20 tenant tables, FORCE RLS on all 20** (`20261115130000_force_rls_app_role.sql` lists exactly 20 `ALTER TABLE ... FORCE RLS`; 21 `CREATE TABLE` statements in the migrations = 20 public tables + the `auth.users` stub). **7 migrations** on production and on the candidate.
+- **20 tenant tables, FORCE RLS on all 20** (`20261115130000_force_rls_app_role.sql` lists exactly 20 `ALTER TABLE ... FORCE RLS`; 21 `CREATE TABLE` statements in the migrations = 20 public tables + the `auth.users` stub). **9 migration files** in the candidate tree; **6 applied** on hosted production. [Wave 4 correction — was "7 migrations on production and on the candidate".]
 - **Rate limit 5 per 60 s per IP and per email** (`api/auth.py`, candidate code).
 - **CSV export cap 10,000 rows** (`CSV_EXPORT_MAX_ROWS = 10000`, candidate code).
 - **ERP idempotency keys already persist in `erp_postings`** (P7: no new storage needed).

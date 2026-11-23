@@ -113,17 +113,20 @@ before the fix and green after. The hosted proposal now carries
 the same step (Phase 2 step 3.2b): provisioning the target *before*
 the restore does not survive it; grants are re-applied *after*.
 
-**P6 migration caveat (open, for the final worker):** the shared
-dev DB already carries `20261123120000_decider_membership_lookup.sql`
-(P6), but this branch — and the combined tree
-`work/21pct-final-combined` — do not contain that migration file.
-A backup of the dev DB therefore fails `restore-drill.sh` step 3
-loudly (`FAIL: schema_migrations in the restored DB does not match
-supabase/migrations/`, 8 files restored vs 7 in the repo) — the
-divergence is caught, not silently restored. The drill on this
-branch covers the 7 migrations it ships; **the drill must be
-re-run after P6 is integrated** before anyone calls the migration
-set covered.
+**P6 migration caveat — CLOSED by the preflight re-run (see below,
+2026-11-23):** the shared dev DB already carries
+`20261123120000_decider_membership_lookup.sql` (P6), but this branch
+— and the combined tree `work/21pct-final-combined` — do not contain
+that migration file. A backup of the dev DB therefore fails
+`restore-drill.sh` step 3 loudly (`FAIL: schema_migrations in the
+restored DB does not match supabase/migrations/`, 8 files restored
+vs 7 in the repo) — the divergence is caught, not silently restored.
+The drill on this branch covers the 7 migrations it ships; **the
+drill must be re-run after P6 is integrated** before anyone calls
+the migration set covered. **Re-run done on the final tree
+`ae0e757` (8 migrations incl. P6) — see "Drill (re-verified
+2026-11-23, preflight — final tree)" below; the 8-vs-7 divergence
+case above no longer applies to that tree.**
 
 **Failure injection (all fail loudly, scratch DBs dropped after):**
 
@@ -142,6 +145,101 @@ seeded invoice; no seeded invoice ever had a real file to link.
 That is the honest boundary of a local drill on synthetic data — in
 production every path is under the one bucket and the check runs
 with `--strict`.
+
+## Drill (re-verified 2026-11-23, preflight — final tree)
+
+Re-ran fresh on branch `work/preflight-backup` from the final
+integrated tree `ae0e757` (tree `a61139be…`), against a
+branch-consistent scratch source built from this tree's own 8
+migrations + seed (not the shared dev DB, which has drifted to 35
+invoices / 137 audit events under sibling preflight work — the drill
+proves this tree exactly):
+
+```
+# 1. Build a branch-consistent scratch source (migrate + seed):
+dropdb ap_invoice_preflight_src; createdb ap_invoice_preflight_src
+AP_INVOICE_DBS=ap_invoice_preflight_src bash scripts/db-migrate.sh  # 8 files
+cd apps/api
+DATABASE_URL=<dev superuser DSN for ap_invoice_preflight_src> \
+  PYTHONPATH=src ../../apps/api/.venv/bin/python ../../scripts/seed.py
+cd ../..  # back to the repo root
+# seeded: 22 invoices, 66 audit events, 2 tenants, 14 exceptions
+
+# 2. Backup drill (reads the source only; restores + verifies into ap_invoice_drill):
+STORAGE_SOURCE=<main checkout>/apps/storage \
+  bash scripts/backup-drill.sh ap_invoice_preflight_src <backup_dir>
+
+# 3. Restore drill (restores the backup dir as stored into ap_invoice_restore_drill):
+bash scripts/restore-drill.sh <backup_dir> ap_invoice_preflight_src <work_dir>
+
+# 4. Scheduled-backup run (the $0 manual path's mechanism, same source):
+SRC_DB=ap_invoice_preflight_src STORAGE_SOURCE=<main checkout>/apps/storage \
+  BACKUP_ROOT=<logs>/scheduled bash scripts/backup-scheduled.sh
+```
+
+Measured 2026-11-23 (logs in `~/workspace/preflight-final-logs/backup/`):
+
+- `backup-drill.sh`: **passed, exit 0** — wall 56 s, restore 13 s;
+  dump 108K (`sha256 ebe33090…`); storage 312 files / 7.7M;
+  21 tables, counts matched; documents checked 1 (the synthetic
+  fixture — all 22 seeded invoices have `storage_path` NULL, same
+  boundary as Phase 9), 0 missing, 0 mismatches, 0 out of scope;
+  audit chain intact both tenants (66 + 0 events).
+- `restore-drill.sh` on that backup: **passed, exit 0** — wall 31 s,
+  restore 6 s; manifest SHA matched (`ebe33090…`); schema matched
+  the repo (**8 files, incl. P6 `20261123120000_decider_membership_lookup.sql`
+  — the Phase 9 caveat is closed**); manifest check: all 21 tables
+  matched, migrations matched; FORCE RLS + 21 policies;
+  `storage.sha256` matched; documents checked 1, 0 missing,
+  0 mismatches, 0 out of scope; audit chain intact both tenants
+  (66 + 0 events).
+- `backup-scheduled.sh`: **passed, exit 0** — wall 9 s; dump 108K
+  (`sha256 7771cac1…` — a second dump of the same source; each backup
+  self-describes via its own manifest SHA), storage 312 files /
+  7.7M, manifest written, retention kept 1 of 1, `LATEST` refreshed.
+- **Step 7 (RLS behaviour as the app role) — ALL PASS in both
+  drills:** app role holds SELECT on all 20 app tables; no-claims
+  connection sees 0 invoices; demo-tenant claims see exactly their
+  own invoices (23, including the drill fixture); the other tenant's
+  probe invoice is denied; cross-tenant INSERT is denied
+  (`InsufficientPrivilege`).
+- **Step-7 negative re-verified on this tree (grants gate still
+  fails loudly):** restoring the same dump into a scratch DB
+  *without* re-applying the grants, then running
+  `scripts/verify_restored_rls.py`, exits 1 with
+  `FAIL: app role holds SELECT on all public app tables (missing:
+  approvals, audit_events, contract_prices, contracts,
+  erp_postings...)` + `FAIL: grants missing — re-apply
+  scripts/db-apply-app-role-grants.sql after pg_restore`; direct
+  check confirms app-role SELECT on `invoices` is false in that
+  state. The G-15 failure mode stays caught, not silently passed.
+  Scratch DB dropped afterwards.
+
+**Timings note:** the backup drill's 13 s restore (vs 3 s on the
+FINAL-INT run of the same tree, logs 04/05 in
+`~/workspace/21pct-final-logs/final/`) and 56 s wall are slower
+than the earlier runs — the VM was under sibling preflight load
+(apt replay + other workers' test runs) at the time. Timings on
+dev-size data are measurements under load, not guarantees; a hosted
+restore is dominated by provisioning and human time, not by these
+seconds.
+
+**Environment note (2026-11-23):** a VM replacement had wiped the
+apt PostgreSQL 16 binaries and the `postgres` OS user before this
+run. The system os-intent replay reinstalled `postgresql-16`
+(16.15) and recreated `postgres` as uid 103 / gid 105, matching the
+surviving `.pgdata` (103:105) — no ownership change was needed and
+no sibling cluster was touched. The project cluster was already
+running when checked (started by a sibling worker); the drills ran
+against it without restarting it. The scratch source DB
+(`ap_invoice_preflight_src`) was dropped after the drills; the
+shared dev DB was never written to by this workstream.
+
+**What this re-run does NOT prove:** still local synthetic data
+only. No hosted backup, no hosted restore, no hosted verification
+of any kind — the hosted gate stays open (see the proposal §7/§8).
+The P6 caveat is closed for the local drill; the hosted gate is
+unchanged.
 
 ## Scheduled backups (verified 2026-11-15, Phase 2 P4)
 

@@ -15,7 +15,7 @@ There is no staging environment.
 
 ## 2. Authentication
 
-- `Authorization: Bearer <access JWT>` — a Supabase Auth JWT (hosted) or a stub JWT (local dev, 8 h).
+- `Authorization: Bearer <access JWT>` — a Supabase Auth JWT (hosted) or a stub JWT (local dev, 1 h — Wave 4 correction: P6 changed the stub expiry 8 h → 1 h; the old 8 h figure was stale).
 - `X-Tenant-ID` — must match one of the caller's memberships. Every request is tenant-scoped; the API sets the RLS context from the authenticated user before querying, and every router re-checks the tenant.
 - `X-Request-ID` (optional) — the server generates a `req_<12 hex>` ID if absent and returns it on responses and in error envelopes.
 - `Idempotency-Key` (required on `POST /exceptions/{id}/decision` and `POST /invoices/{id}/post`; missing → 400 `VALIDATION_ERROR`).
@@ -61,13 +61,13 @@ Notes on the table:
 - **Upload is the only 202.** Everything else returns 200 on success (or 400/401/403/404/409 as below).
 - **There is no `DELETE` endpoint** for any resource. Corrections replace lines; re-match drops open exceptions and the match result for one invoice. Decided exceptions are history and are kept.
 - **CSV export is capped at 10,000 rows** (`CSV_EXPORT_MAX_ROWS` in `services/invoices.py`), newest first. The whole response is built in memory, so the cap is a safety bound, not a page — callers needing the full history should page the list endpoint.
-- **`/health` has no `/api/v1` prefix** and no auth: `GET /health` returns `{"status": "ok"|"degraded", "service": "ap-invoice-api", "llm_provider": "none", "erp_adapter": "mock", "db": "up"|"down", "schema_version": "v1-not-applied"|"v1-applied"|"v1+v2-applied"}`. `schema_version` is a table-existence heuristic (presence of `invoices` → `v1-applied`; presence of `tenant_settings` → `v1+v2-applied`), not a migration ledger read.
+- **`/health` has no `/api/v1` prefix** and no auth: `GET /health` returns `{"status": "ok"|"degraded", "service": "ap-invoice-api", "llm_provider": "none", "erp_adapter": "mock", "db": "up"|"down", "schema_version": <latest applied migration filename>}`. Since B-04, `schema_version` is the latest filename in `public.schema_migrations` (e.g. `20261123120001_membership_lookup_revoke_anon.sql` on the canonical tree; production today still reports `v1+v2-applied` because it runs pre-B-04 code) — the table-existence heuristic (`v1-not-applied` / `v1-applied` / `v1+v2-applied`) is only the fallback when the tracker table is absent. (Wave 4 correction — the old heuristic-only description was stale since B-04.)
 
 ## 5. Endpoint details
 
 ### Auth
 
-**POST /auth/login** — stub only. Body: `{ "email", "password" }`. Success: `{ "access_token", "token_type": "bearer" }` (stub JWT, 8 h). Wrong credentials → 401 `UNAUTHENTICATED`. No membership → 403 `FORBIDDEN` ("User has no tenant membership"). Hosted (`AUTH_PROVIDER=supabase`) → 403 `FORBIDDEN` before any credential is checked. Rate limit: 5/min per IP **and** 5/min per email.
+**POST /auth/login** — stub only. Body: `{ "email", "password" }`. Success: `{ "access_token", "token_type": "bearer" }` (stub JWT, 1 h — Wave 4 correction: P6 changed the stub expiry 8 h → 1 h; `config.py:118`). Wrong credentials → 401 `UNAUTHENTICATED`. No membership → 403 `FORBIDDEN` ("User has no tenant membership"). Hosted (`AUTH_PROVIDER=supabase`) → 403 `FORBIDDEN` before any credential is checked. Rate limit: 5/min per IP **and** 5/min per email.
 
 **GET /auth/me** — returns the user with memberships (tenant ids, roles, approval limits). 401 without a valid token.
 

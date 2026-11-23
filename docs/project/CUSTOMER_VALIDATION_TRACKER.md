@@ -1,9 +1,10 @@
 # PayableFix — Customer Validation Tracker
 
 **Scope:** the single record of what customer evidence exists for the First
-Paying Customer program. **Status:** 2026-11-23 (Phase 12 revision).
-**Branch:** `work/21pct-p12-customer` (Phase 12, "Final 21%" program),
-from `work/24pct-final-deliverables` @ `aea7a3f`.
+Paying Customer program. **Status:** 2026-11-23 (Preflight §17 revision).
+**Branch:** `work/preflight-customer` (Preflight "FINAL PRE-RELEASE
+VERIFICATION" program, §17 first-customer preparation), from
+`work/24pct-final-deliverables` @ `0e3322a`.
 
 ## ⚠ STATUS: ZERO VERIFIED INTERVIEWS
 
@@ -151,7 +152,7 @@ have been taken on customer evidence, because no customer evidence exists.
 Founder decisions that do not rest on customer evidence belong in
 `FOUNDER_DECISION_REGISTER.md`, not here.
 
-## §5. Counts (all zero — verified 2026-11-22, re-confirmed 2026-11-23)
+## §5. Counts (all zero — verified 2026-11-22, re-confirmed 2026-11-23, re-confirmed again 2026-11-23 in Preflight §17 by reading every real-response table in this tracker — §1, §2, §6, §7, §8 — all have no rows)
 
 | Measure | Count |
 |---|---|
@@ -211,6 +212,38 @@ evidence exists.*
 |---|---|---|
 | 2026-11-22 | Tracker created (Final 24% program, workstream CUSTOMER, §18). Hypotheses H-1–H-11; counts all zero. | 24% CUSTOMER workstream |
 | 2026-11-23 | Phase 12 revision: hypothesis table corrected to kit numbering H-1–H-13 (H-9/H-10/H-11 meanings corrected; H-12/H-13 added); §6 ERP-vendor tally, §7 pricing-discovery record, §8 decisions-informed log added; status date and branch updated. No rows added — still zero interviews, zero contacts, zero commitments. | Phase 12 worker (`work/21pct-p12-customer`) |
+| 2026-11-23 | Preflight §17 revision: counts re-confirmed at 0 by reading every real-response table (§1, §2, §6, §7, §8 — no rows); interview calendar added (§10, all slots EMPTY); status date and branch updated to `work/preflight-customer` from `0e3322a`; "Related documents" corrected — the P3 commercial files are on this branch, not on `work/27pct-p3-commercial` (D-§17-10). No rows added — still zero interviews, zero contacts, zero commitments. | Preflight §17 worker (`work/preflight-customer`) |
+
+## §10. Interview calendar (EMPTY — no interview scheduled; new in Preflight §17)
+
+The founder-executable calendar from `FIRST_PAYING_CUSTOMER_PLAN.md` §3a.
+A slot is filled only when a real person has agreed a real time. The plan
+§3a holds the scheduling rules (20-minute discovery / 30-minute follow-up,
+30-minute write-up block within 24 hours, max 2 interviews per week, no
+pre-booking interviews 7–10 before the review after interview 5,
+follow-ups only with the 5 most promising discovery interviewees, one
+follow-up nudge at most). **All slots below are EMPTY.**
+
+| Slot | Wave / step | Who (segment + role) | Date + time | Channel | Status | Write-up done (within 24h)? |
+|---|---|---|---|---|---|---|
+| 1 | Wave 1 / Step 1 | Manufacturer — AP clerk | | | EMPTY | — |
+| 2 | Wave 1 / Step 1 | Manufacturer — AP clerk | | | EMPTY | — |
+| 3 | Wave 1 / Step 2 | Wholesaler — AP clerk | | | EMPTY | — |
+| 4 | Wave 1 / Step 2 | Wholesaler — AP clerk | | | EMPTY | — |
+| 5 | Wave 1 / Step 2 | Distributor — AP clerk | | | EMPTY | — |
+| — | **Review after interview 5** | Part III Step 3 (~2 hours) | | | NOT DONE | — |
+| 6 | Wave 1 / Step 2 | Distributor — AP clerk | | | EMPTY | — |
+| 7 | Wave 2 / Step 4 | Finance manager / Head of AP | | | EMPTY | — |
+| 8 | Wave 2 / Step 4 | Finance manager / Head of AP | | | EMPTY | — |
+| 9 | Wave 2 / Step 4 | Finance manager | | | EMPTY | — |
+| 10 | Wave 2 / Step 4 | CFO | | | EMPTY | — |
+| — | **Review after interview 10** | Part III Step 5 (~2 hours) | | | NOT DONE | — |
+| 11 | Follow-up / Step 6 | (most promising discovery interviewee) | | | EMPTY | — |
+| 12 | Follow-up / Step 6 | (most promising discovery interviewee) | | | EMPTY | — |
+| 13 | Follow-up / Step 6 | (most promising discovery interviewee) | | | EMPTY | — |
+| 14 | Follow-up / Step 6 | (most promising discovery interviewee) | | | EMPTY | — |
+| 15 | Follow-up / Step 6 | (most promising discovery interviewee) | | | EMPTY | — |
+| — | **Pilot go / no-go** | Part III Step 7 (per prospect) | | | NOT DONE | — |
 
 ## Related documents
 
@@ -218,8 +251,10 @@ evidence exists.*
   package (this folder).
 - `docs/commercial/DISCOVERY_INTERVIEW_GUIDE.md`,
   `RECRUITMENT_CRITERIA.md`, `QUALIFICATION_SCORECARD.md`,
-  `INTERVIEW_NOTES_TEMPLATE.md`, `EVIDENCE_TRACKER.md` (P3,
-  `work/27pct-p3-commercial` branch).
+  `INTERVIEW_NOTES_TEMPLATE.md`, `EVIDENCE_TRACKER.md` (**on this
+  branch** — corrected in Preflight §17; the Phase 12 revision cited
+  `work/27pct-p3-commercial`, but all five files are in
+  `docs/commercial/` on this branch).
 - `docs/validation/VALIDATION_SCORECARD.md` (decision framework),
   `CUSTOMER_INTERVIEW_GUIDE.md` (role question sets)
   (`docs/validation-kit` branch).

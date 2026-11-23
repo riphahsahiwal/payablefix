@@ -14,7 +14,7 @@ upload, or ERP posting) is ever performed as a health check. $0 budget.
 |---|---|---|
 | Web | https://payablefix.netlify.app | Netlify deploy `6b01eda00da4112d6b93b5c8` @ `23d622d`, published 2026-11-22 ~00:19 PKT |
 | API | https://payablefix.onrender.com | Render deploy `dep-dc0jj5m1egvs7385fp1g` @ `804e36f` (backend unchanged by RC-3) |
-| API health | https://payablefix.onrender.com/health | `{"status":"ok","db":"up","schema_version":"v1+v2-applied","llm_provider":"none","erp_adapter":"mock"}` |
+| API health | https://payablefix.onrender.com/health | `{"status":"ok","db":"up","schema_version":"v1+v2-applied","llm_provider":"none","erp_adapter":"mock"}` — production value today (pre-B-04 code); after the release deploy expect `20261123120001_membership_lookup_revoke_anon.sql` (Wave 4 correction, G-01) |
 | Database/Auth/Storage | Supabase project `ap-invoice-pilot` (`aizmwpvdherbyuznpzur`), ap-southeast-1, PostgreSQL 17.11 | `ACTIVE_HEALTHY`; Free, spend cap on |
 | Repo | https://github.com/riphahsahiwal/payablefix (private) | `main` @ `23d622d`; post-merge CI run 44939877740, all 5 jobs success |
 | Hosted data (read-only, 2026-11-22) | — | 24 invoices, 15 exceptions (9 open), 6 approvals, 2 memberships, 81 audit events; INV-2026-207 open/undecided |
@@ -44,16 +44,18 @@ take minutes to wake it. **One slow first response is a cold start, not an
 outage.**
 
 1. `curl -s --max-time 60 https://payablefix.onrender.com/health`
-2. Expect HTTP 200 and `status: ok`, `db: up`, `schema_version: v1+v2-applied`,
-   `llm_provider: none`, `erp_adapter: mock`. (Production value today; the
-   candidate returns the latest migration filename instead — B-04, see
-   `MONITORING.md` §2 item 2. Update this step when the B-04 deploy lands.)
+2. Expect HTTP 200 and `status: ok`, `db: up`, `schema_version` in the
+   allowlist (`v1+v2-applied` while production runs pre-B-04 code;
+   `20261123120001_membership_lookup_revoke_anon.sql` after the release
+   deploy — Wave 4 correction, G-01), `llm_provider: none`,
+   `erp_adapter: mock`. (See `MONITORING.md` §2.)
 3. If it times out or fails: wait 90 seconds and retry. **Bounded retries: at
    most 3 attempts, 90 seconds apart, 60-second timeout each.** Three
    consecutive failures = incident (SEV-2), not a cold start.
-4. `schema_version` other than `v1+v2-applied` = migrations did not all apply —
-   treat as an incident, not a warning. (After the B-04 deploy lands, expect
-   the latest migration filename instead — see step 2.)
+4. `schema_version` outside the allowlist in step 2 (including the
+   superseded `20261123120000_decider_membership_lookup.sql`, which means
+   the Gate B migration is missing) = migrations did not all apply —
+   treat as an incident, not a warning. (Wave 4 correction, G-01.)
 5. `llm_provider` anything other than `none`, or `erp_adapter` anything other
    than `mock`, means the service is running with the wrong environment —
    SEV-2, contain (pause the API) and tell the founder.

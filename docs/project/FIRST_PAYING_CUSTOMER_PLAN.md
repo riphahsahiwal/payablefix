@@ -1,9 +1,10 @@
 # PayableFix — First Paying Customer Plan
 
 **Scope:** the practical plan to move from synthetic demo to validated demand
-and a paid pilot. **Status:** 2026-11-23 (Phase 12 revision).
-**Branch:** `work/21pct-p12-customer` (Phase 12, "Final 21%" program),
-from `work/24pct-final-deliverables` @ `aea7a3f`.
+and a paid pilot. **Status:** 2026-11-23 (Preflight §17 revision).
+**Branch:** `work/preflight-customer` (Preflight "FINAL PRE-RELEASE
+VERIFICATION" program, §17 first-customer preparation), from
+`work/24pct-final-deliverables` @ `0e3322a`.
 **Standing rule:** the founder leads prospect conversations personally. The
 agent never conducts outreach, contacts a prospect, or interviews a customer.
 Every outreach message in this document is a **DRAFT — NOT SENT**. No
@@ -70,6 +71,58 @@ outreach has been sent under this plan.
    what to record, and which decision each interview informs. No
    additional product engineering is needed to start it.
 
+## What changed in Preflight §17 (2026-11-23) vs the Phase 12 version
+
+1. **Interview calendar added (§3a).** The plan had waves and a founder
+   action plan but no calendar to execute against. §3a is a
+   founder-executable calendar: 15 dated slots (10 discovery + 5
+   follow-up), all EMPTY, with scheduling rules and a 24-hour write-up
+   slot per interview. The tracker gains the same calendar (§10).
+2. **Pilot duration: both options now specified in full (§B-1a).**
+   Phase 12 recorded the conflict (scope doc 4 weeks fixed vs
+   preparation doc 6–8 weeks) and recommended 6–8 weeks, but only the
+   6–8-week timeline existed in the package. §B-1a now specifies the
+   4-week option week by week, what each option can and cannot measure,
+   and the recommendation reasoning grounded in implementation and
+   integration scope (fixed ~2-week pre-live work, month-end coverage,
+   read-only ERP-import fit, exception-sample size). Recommendation
+   stays 6–8 weeks; the founder still decides — the conflict is NOT
+   closed by this revision.
+3. **Pilot objectives made explicit (§B-1b).** B-1 stated the purpose;
+   the six objectives (O-P1–O-P6) are now listed so the pilot can be
+   judged against them at close.
+4. **Acceptance tests added (§B-9a).** B-9 had success measures but no
+   procedures to run. §B-9a lists the ten concrete tests (audit-chain
+   verification, SoD/limit/non-PKR/zero-total refusals, CSV export,
+   cross-tenant isolation, session expiry, M-7 completeness, measure
+   computation from audit timestamps) with when each runs and what
+   evidence is recorded.
+5. **Staged onboarding procedure added (§B-10b).** B-10a summarised the
+   runbook's Parts A–F. §B-10b is the staged procedure (Stages 0–7)
+   with entry/exit criteria per stage and the hard real-data stop: NO
+   real invoices until Stage 3 exits — security gates passed, hosted
+   backup/restore authorised and demonstrated, contracts in place, ERP
+   requirements defined, founder's explicit real-data permission, and
+   financial-action restrictions separately reviewed.
+6. **Pricing options specified (§B-13a).** B-13 had hypotheses PH-1–PH-5
+   and a candidate recommendation but no per-model option sheets. §B-13a
+   specifies each model the task requires — subscription (flat
+   per-organisation), per-invoice, per-exception, paid-pilot fixed fee,
+   setup/integration fee, tiered (future) — with structure, transparent
+   assumptions, what validates it, and the price-setting formula with
+   amounts left blank. Every model is labelled PROPOSED, not validated;
+   no amount in this document is a price and no binding offer is made.
+7. **AP workflow questionnaire referenced (§5.7, §1).**
+   `docs/commercial/CURRENT_WORKFLOW_QUESTIONNAIRE.md` (Parts A–E) is
+   on this branch and covers the structured workflow questionnaire, but
+   the Phase 12 plan never referenced it. It is now in the §1 map and
+   cited at §5.7.
+8. **Corrections (Appendix B):** compliance-kit count 20 → 21 (D-§17-1);
+   §5.14 Q19 reworded off the "four-week pilot" anchor (D-§17-3);
+   header branch updated (D-§17-4). No interviews, contacts,
+   commitments, prices, or real data added — the tracker still reads 0
+   everywhere, re-confirmed in this revision.
+
 ## 0. Evidence status — read this first
 
 - **Verified real interviews to date: 0.** No discovery interview and no
@@ -112,6 +165,7 @@ term. Nothing about a real company is KNOWN today — there are 0 interviews.
 |---|---|---|
 | Ideal customer profile (hypotheses) | `docs/validation/IDEAL_CUSTOMER_PROFILE.md` (`docs/validation-kit` branch — **not on this branch**) | §2 restates the profile in full, with KNOWN/HYPOTHESIS labels; the kit doc remains the source |
 | Role question sets (clerk / manager / CFO) | `docs/validation/CUSTOMER_INTERVIEW_GUIDE.md` (same branch — **not on this branch**) | §5 gives the working question sets for the first 15 interviews, now with timings; the kit guide remains the source |
+| AP workflow questionnaire (intake / matching today / exceptions / approval / systems) | `docs/commercial/CURRENT_WORKFLOW_QUESTIONNAIRE.md` (**on this branch**, 106 lines) | §5.7 cites it as the structured questionnaire for the current-process mapping; Parts A–E + opportunity-cost assessment + red flags. The plan's §5.7 questions are the working set; the questionnaire is the fuller instrument — use either, record in the tracker either way |
 | Outreach wording | `docs/validation/OUTREACH_MESSAGES.md` (same branch — **not on this branch**) | §4 gives the drafts for this program (first contact + pilot invitation + referral ask); the kit is the approved wording source |
 | Buyer hypotheses H-1–H-13 | `docs/commercial/BUYER_HYPOTHESES.md` (`docs/commercial-readiness` branch — **not on this branch**) | §8 maps each hypothesis to the interviews that test it, with confirm/refute tests; the kit numbering is now used exactly |
 | Qualification (must-haves / disqualifiers) | `docs/commercial/PROSPECT_QUALIFICATION_CHECKLIST.md` (same branch — **not on this branch**) | §6.4 inlines the full checklist M1–M8 / N1–N6 / D1–D10; the checklist remains the authority |
@@ -125,14 +179,16 @@ term. Nothing about a real company is KNOWN today — there are 0 interviews.
 | Pricing discovery + models | `docs/commercial/PRICING_DISCOVERY.md`, `PRICING_MODELS_COMPARED.md` (commercial-readiness / **on this branch** respectively) | §5.14 inlines pricing-discovery phases 1–5; Part II §B-13 restates the hypotheses; the discovery doc remains the process |
 | ROI template | `docs/commercial/ROI_TEMPLATE.md` (commercial-readiness branch — **not on this branch**) | Part II §B-13 reuses its formulas with a **different** synthetic example, plus a blank worksheet |
 | Demo script (20 min) | `docs/validation/DEMO_SCRIPT.md` (`docs/validation-kit` branch — **not on this branch**); `docs/demo/SALES_PACKAGE.md` | Part II §B-6 gives the condensed flow; the script remains the source |
-| Security / legal pack | `docs/compliance/*` (**on this branch**) + `docs/compliance/FIRST_CUSTOMER_COMPLIANCE_ADDENDUM.md` | Part II §B-8 summarises the prerequisites; §5.13 gives the honest answers; the compliance docs remain the source |
+| Security / legal pack | `docs/compliance/*` (**on this branch**, 21 files — corrected in Preflight §17; the Phase 12 plan said 20) + `docs/compliance/FIRST_CUSTOMER_COMPLIANCE_ADDENDUM.md` | Part II §B-8 summarises the prerequisites; §5.13 gives the honest answers; the compliance docs remain the source |
 | Onboarding runbook | `docs/commercial/ONBOARDING_CHECKLIST.md` (commercial-readiness branch — **not on this branch**) | §B-10a summarises Parts A–F with per-item status; the checklist remains the runbook |
 
 **Branch note (corrected in Phase 12):** the 24% version said the P3
 commercial and compliance files live on `work/27pct-p3-commercial` and are
 not on this branch. On this branch (`work/24pct-final-deliverables` @
-`aea7a3f`) the commercial and compliance kits **are** present
-(`docs/commercial/` has 9 files; `docs/compliance/` has 20 files). What is
+`0e3322a`) the commercial and compliance kits **are** present
+(`docs/commercial/` has 9 files; `docs/compliance/` has 21 files —
+corrected in Preflight §17 from the Phase 12 count of 20; the count is 21
+on `aea7a3f` too, so Phase 12 miscounted rather than the branch changing). What is
 still NOT on this branch is `docs/validation/` (the whole validation kit)
 and six `docs/commercial/` files
 (`BUYER_HYPOTHESES.md`, `PROSPECT_QUALIFICATION_CHECKLIST.md`,
@@ -303,6 +359,55 @@ for a friendlier interviewee.
 **Sourcing (founder only):** the founder's own network and conversations.
 No bought lists, no scraped contacts, no mass outreach. No agent outreach,
 ever.
+
+### 3a. Interview calendar — founder-executable (new in Preflight §17)
+
+**Status: EMPTY — no interview is scheduled.** Copy this table into the
+tracker (§10) when the first date is set; the tracker is the record, this
+table is the plan. A slot is filled only when a real person has agreed a
+real time. Do not fill slots with names of people who have not agreed.
+
+**Scheduling rules:**
+
+- Discovery interviews are 20 minutes (§5.0); follow-ups are 30 minutes
+  (§5.15). Book a 30-minute write-up block within 24 hours of each call —
+  the notes template, scorecard, checklist, and tracker row all happen
+  there, not "later".
+- No more than 2 interviews per week: the founder also runs the business,
+  and each interview costs ~1 hour including write-up. At that pace the
+  10 discovery interviews take ~5 weeks and the 5 follow-ups ~3 weeks.
+- Waves follow Part III: interviews 1–2 first (manufacturers, clerks),
+  then 3–6, then the review after interview 5 (Part III Step 3) before
+  booking 7–10. Do not pre-book interviews 7–10 before the review —
+  the review may change the segment or role mix.
+- Follow-ups (11–15) are booked only with the 5 most promising discovery
+  interviewees (scorecard 16+, no disqualifier) — never pre-booked with
+  someone who has not been interviewed.
+- One follow-up nudge at most (§4.5); never a second. A "no" or a
+  non-reply is recorded as such; the slot stays empty and the next
+  prospect is approached.
+- If a call runs over, the severity block (§5.6) must not be cut (§5.0).
+
+| Slot | Wave / step | Who (segment + role) | Date + time | Channel | Status | Write-up done (within 24h)? |
+|---|---|---|---|---|---|---|
+| 1 | Wave 1 / Step 1 | Manufacturer — AP clerk | | | EMPTY | — |
+| 2 | Wave 1 / Step 1 | Manufacturer — AP clerk | | | EMPTY | — |
+| 3 | Wave 1 / Step 2 | Wholesaler — AP clerk | | | EMPTY | — |
+| 4 | Wave 1 / Step 2 | Wholesaler — AP clerk | | | EMPTY | — |
+| 5 | Wave 1 / Step 2 | Distributor — AP clerk | | | EMPTY | — |
+| — | **Review after interview 5** | Part III Step 3 (~2 hours) | | | NOT DONE | — |
+| 6 | Wave 1 / Step 2 | Distributor — AP clerk | | | EMPTY | — |
+| 7 | Wave 2 / Step 4 | Finance manager / Head of AP | | | EMPTY | — |
+| 8 | Wave 2 / Step 4 | Finance manager / Head of AP | | | EMPTY | — |
+| 9 | Wave 2 / Step 4 | Finance manager | | | EMPTY | — |
+| 10 | Wave 2 / Step 4 | CFO | | | EMPTY | — |
+| — | **Review after interview 10** | Part III Step 5 (~2 hours) | | | NOT DONE | — |
+| 11 | Follow-up / Step 6 | (most promising discovery interviewee) | | | EMPTY | — |
+| 12 | Follow-up / Step 6 | (most promising discovery interviewee) | | | EMPTY | — |
+| 13 | Follow-up / Step 6 | (most promising discovery interviewee) | | | EMPTY | — |
+| 14 | Follow-up / Step 6 | (most promising discovery interviewee) | | | EMPTY | — |
+| 15 | Follow-up / Step 6 | (most promising discovery interviewee) | | | EMPTY | — |
+| — | **Pilot go / no-go** | Part III Step 7 (per prospect) | | | NOT DONE | — |
 
 ## 4. Outreach messages — DRAFTS, NOT SENT
 
@@ -503,6 +608,16 @@ A named incident with a named cost is the strongest single piece of
 evidence in the whole program.
 
 ### 5.7 Current-process mapping + AP workflow questions (expanded in Phase 12)
+
+**Structured instrument (on this branch):**
+`docs/commercial/CURRENT_WORKFLOW_QUESTIONNAIRE.md` — Parts A–E (intake,
+matching today, exceptions, approval and payment today, systems and data)
+plus an opportunity-cost assessment (filled in after the interview, from
+Parts A–D) and a red-flags list. Use the questionnaire when the interviewee
+will walk through the workflow in order; use the question set below when
+the conversation is freer. Either way, record the same fields in the
+tracker (§10 / tracker §2a): arrival channels, exception types and
+frequency, who decides, what tools, what the ERP does and does not do.
 
 1. "Map the journey of one invoice for me: arrival → check → exception →
    decision → payment. Who touches it at each step?"
@@ -707,8 +822,11 @@ any mention of money for PayableFix.
 prospect has named a problem cost, a buyer exists, and they have asked
 about a pilot).**
 
-19. "What would a four-week pilot have to prove for the fee to feel fair
-    to you?"
+19. "What would a pilot have to prove for the fee to feel fair
+    to you?" (Do not anchor a duration in the question — the pilot
+    duration is agreed with the prospect from §B-1a; the Phase 12
+    wording asked about "a four-week pilot" while this plan recommends
+    6–8 weeks. Corrected in Preflight §17, D-§17-3.)
 20. "If the pilot proved what you asked for, what would you expect the
     ongoing cost to look like — the same as the pilot, more, less?"
     (Shape, not amount.)
@@ -1085,6 +1203,135 @@ the decision and the reason; do not leave two durations in the package.
 **Recommended shape (DRAFT):** synthetic data first, then the customer's real
 invoices **only** once every gate in §9 is met. No real data before the gates.
 
+### B-1a. Pilot duration — the two options in full (new in Preflight §17)
+
+**The conflict, restated:** `PAID_PILOT_SCOPE.md` (off-branch, scope doc)
+proposes "4 weeks, fixed — long enough to see a month-end, short enough to
+stay cheap", while `PAID_PILOT_PREPARATION.md` §3 (on this branch) lists
+Short 4 weeks / Standard 6–8 weeks (recommended) / Extended 12 weeks and
+calls 4 weeks "too short to see month-end". Both options below are specified
+in full so the founder chooses between real packages, not slogans. The
+12-week extended option is NOT specified here — it is in the preparation
+doc (§3) and is only relevant if a prospect's monthly cycle needs two
+month-ends to judge; nothing in the interviews so far (0 interviews) says
+that.
+
+**Fixed pre-live work — the same under either option.** Before the pilot
+clock starts, the same work happens and takes the same time: proposal
+agreed; §9 gates verified; DPA/terms agreed; tenant created and RLS
+isolation verified by a cross-tenant check; users created with agreed
+roles and limits; reference data (POs, GRNs, contract prices) loaded and
+verified complete enough to match against; training delivered (clerk +
+approver separately). In practice that is ~2 weeks of elapsed time
+(B-10, weeks −2 to 0), because it waits on the customer (data export,
+sign-off, diaries) as much as on us. That fixed cost is the heart of the
+recommendation: it is 50% overhead on a 4-week live window and 25–33% on
+a 6–8-week one.
+
+**Option A — 4-week pilot (DRAFT).**
+
+| Week | Activity |
+|---|---|
+| −2 to 0 | Pre-live work (above). The pilot clock has not started. |
+| 1 | Go-live on pilot data; first weekly check-in; training follow-up Q&A. |
+| 2–3 | Live operation; weekly check-ins (measures reviewed each week); audit-chain verification weekly. |
+| 4 | Close-out week: measures judged against B-9; conversion or exit executed (§B-14, §B-15). |
+
+What Option A can measure: M-1 (exception handling time, on ~1 month of
+exceptions), M-3 (audit completeness — 100% is checkable in any window),
+M-4 (false flags, on a small sample), M-5 (adoption), M-7 (reference-data
+completeness). What it CANNOT reliably measure: **M-6 (month-end effect)
+— only if the 4 weeks happen to straddle a month-end**, and even then the
+"before" baseline is the prospect's memory, not a measured month; and
+**M-2 (exceptions caught that the old process missed)** — at the ICP sweet
+spot of 50–500 invoices/month, 4 weeks yields roughly 50–500 invoices and
+only the exceptions among them; a low exception month proves nothing about
+catch rate, and the false-flag rate (M-4) is judged on a handful of cases.
+What else is lost: no buffer week — if reference data turns out patchy in
+week 1 (M-7 below threshold), the fix eats the measurement window instead
+of a buffer week; a read-only ERP import, if agreed, has no safe fit
+(scope it, build it, verify it, then measure — that alone is most of 4
+weeks); and the conversion decision is taken under time pressure in week
+4, with 3 weekly check-ins of evidence. **Use Option A only if** the
+prospect has a clear, narrow scope AND a fast decision path AND agrees in
+writing that M-6 is waived (not measured) unless the window straddles a
+month-end — record that waiver in the agreement, do not discover it at
+close-out.
+
+**Option B — 6–8-week pilot (DRAFT, RECOMMENDED).**
+
+| Week | Activity |
+|---|---|
+| −2 to 0 | Pre-live work (above). The pilot clock has not started. |
+| 1 | Go-live on pilot data; first weekly check-in; training follow-up Q&A. |
+| 2–5 | Live operation; weekly check-ins (measures reviewed each week); audit-chain verification weekly. Reference-data gaps found in week 1–2 are fixed in a buffer week without losing the measurement window. |
+| 6 | First month-end inside the pilot (standard 6–8 week pilot); month-end effect measured (M-6) against the baseline the prospect named in discovery (§5.7 Q8, §5.6). |
+| 7–8 | Close-out: measures judged against the agreed criteria; conversion meeting (§B-14a, week 7–8); conversion or exit executed (§B-14, §B-15). A read-only ERP import, if agreed, is scoped in weeks −2–0, built and verified in weeks 1–2, and measured in weeks 3–6. |
+
+What Option B measures that A cannot: M-6 at a real month-end (the pain
+point H-3 claims is the whole problem — a pilot that never sees a
+month-end cannot test the central hypothesis); M-2 on 6–8 weeks of
+exceptions (a usable sample at 50–500 invoices/month); M-4 on enough
+flagged cases to judge a rate rather than a handful; and a trend across
+6–8 weekly check-ins instead of 3. What it costs: the prospect's sustained
+attention for two months, and two more weeks of founder support time
+(weekly check-ins, weekly audit verification) — both real costs, stated
+here rather than hidden.
+
+**Recommendation (DRAFT — founder decides): 6–8 weeks (Option B), for
+five reasons grounded in implementation and integration scope:**
+
+1. **Fixed pre-live work dominates a short pilot.** ~2 weeks of
+   tenant/reference-data/training/DPA work precedes either option. On a
+   4-week live window that is half the engagement spent before any
+   measurement; on 6–8 weeks it is a quarter to a third.
+2. **The core hypothesis needs a month-end.** H-3 says month-end is the
+   pain point. A 4-week pilot sees a month-end only by luck of timing;
+   Option B guarantees one. A pilot that cannot test H-3 cannot answer
+   the eight questions (§6.5).
+3. **Integration scope does not fit in 4 weeks.** If the customer
+   requires even a read-only import of POs/GRNs/contract prices, that
+   needs scoping, build, and verification before measurement can start.
+   Option A forces a choice between measuring and integrating; Option B
+   fits both (weeks 1–2 build/verify, weeks 3–6 measure). If no
+   integration is agreed, this reason falls away — but it cannot be
+   known until the interviews (gate C-6).
+4. **Sample size.** M-2 and M-4 are rates. At the ICP sweet spot, 4 weeks
+   of exceptions is a small denominator; 6–8 weeks roughly doubles it.
+   A conversion decision taken on a handful of flagged cases is a guess
+   with a signature on it.
+5. **Buffer.** Reference data is patchy in the real world (scorecard
+   dimension 5 exists because of it). Option B absorbs a week of
+   reference-data repair; Option A spends its measurement window on it.
+
+**What would change the recommendation:** if the prospect's scope is
+genuinely narrow (one supplier set, complete reference data already
+exported, fast decision path) AND they accept the M-6 waiver in writing,
+Option A is a legitimate cheaper pilot — say so in the proposal and price
+it accordingly (§B-13a). If the prospect needs two month-ends to judge,
+the 12-week extended option (preparation doc §3) applies instead. **The
+founder decides and records the decision and the reason; do not leave two
+durations in the package.** The duration question in pricing discovery
+(§5.14 Q19) is worded without a duration anchor for exactly this reason.
+
+### B-1b. Pilot objectives (DRAFT — new in Preflight §17)
+
+The pilot exists to answer these six objectives. The close-out (§B-14a)
+judges each one, in writing, from the B-9 measures — not from how the
+pilot "felt".
+
+| # | Objective | Judged by |
+|---|---|---|
+| O-P1 | Confirm the problem is frequent and costly in this customer's own operation (not in our hypothesis) | M-1, M-2, M-6 + the discovery baseline (§5.6–§5.8) |
+| O-P2 | Show a time saving on exception handling that the customer agrees is real | M-1 (audit timestamps, not memory) |
+| O-P3 | Show the audit trail is complete and verifiable for every decision | M-3 (100%) + acceptance test T-1 (§B-9a) |
+| O-P4 | Show the customer's team actually uses the product for the work (not around it) | M-5 + weekly check-in record |
+| O-P5 | Establish the conversion terms (fee model, users, limits) on evidence, not on a guess | §B-14 + §B-13a pricing model chosen from discovery evidence |
+| O-P6 | Produce the evidence the founder needs to set the price (D-04/C-3) and choose the first ERP (C-6) | Tracker §7 pricing-discovery record + §6 ERP-vendor tally |
+
+A pilot that meets O-P1–O-P4 but leaves O-P5/O-P6 unanswered has not
+finished — the conversion meeting (§B-14a) is where those two close.
+
 ## B-2. Buyer problem statement (DRAFT — fill in with their words)
 
 > "We check supplier invoices against purchase orders, goods-received notes
@@ -1298,7 +1545,38 @@ meet the agreed thresholds. A pilot that "felt good" but measured nothing is
 not accepted. A pilot that misses its measures is a finding — record it, do
 not redefine the measures afterwards.
 
+### B-9a. Acceptance tests — procedures, not just measures (new in Preflight §17)
+
+The B-9 measures say *what* is judged; these tests say *how* it is checked.
+Run them as written, record the result (pass/fail + evidence) in the pilot
+record, and attach the record to the conversion meeting (§B-14a). A test
+that fails is a finding, not a reason to skip the test. Tests T-2–T-5 are
+refusal tests: they prove the fail-closed guards by attempting the refused
+action on synthetic data in the pilot tenant — never on the customer's real
+invoices, and never by bypassing the UI.
+
+| # | Test | When | Procedure (in the pilot tenant) | Expected result | Evidence recorded |
+|---|---|---|---|---|---|
+| T-1 | Audit-chain verification | Weekly + at close | Run the audit verification script against the pilot tenant's events | PASS, 100% of decisions with actor + reason + chained event (M-3) | Script output + event count |
+| T-2 | SoD refusal | Go-live | Approver attempts to decide an exception on an invoice they uploaded themselves | Refused (segregation of duties; Appendix A V-3) | Refusal message + audit event showing the attempt was refused, not decided |
+| T-3 | Limit refusal | Go-live | Approver attempts to approve an exception above their agreed limit | Refused (limit enforced; the demo limit PKR 500,000 is NOT the pilot limit — the pilot limit is agreed per pilot, §B-8) | Refusal message + the agreed limit as written in the agreement |
+| T-4 | Non-PKR refusal | Go-live | Attempt approval of a non-PKR invoice | Refused (PKR-only approval; Appendix A V-2) | Refusal message |
+| T-5 | Zero/negative-total refusal | Go-live | Attempt approval of a zero- or negative-total invoice | Refused | Refusal message |
+| T-6 | Data return | Close-out | CSV export of the pilot tenant's data | Export completes within the 10,000-row cap (Appendix A V-6); contents reconcile to the loaded counts | Row counts, loaded vs exported |
+| T-7 | Cross-tenant isolation | Before real data loads | From the pilot tenant, attempt to read the demo tenant's (or any other tenant's) data | No rows visible (RLS + restricted app role; Appendix A V-8) | The check as run + result |
+| T-8 | Session expiry | Before real data loads (once gate G-4 is verified) | Use a token older than 1 hour | Rejected; sign-in required (JWT 1h expiry; Appendix A V-9) | Result of the check; if G-4 is unverified, record "not run — gate G-4 open" rather than assuming it passes |
+| T-9 | Reference-data completeness | Before go-live + weekly | Compute M-7: share of pilot invoices with a PO, GRN, and contract price available | At or above the agreed threshold; below it, M-2/M-4 cannot be read honestly — record the gap as a pilot finding | M-7 value per week |
+| T-10 | Measure computation from evidence | At close | Recompute M-1 from audit-trail timestamps (not from anyone's memory) and M-2 from the flagged-exception list the prospect confirmed | Values match the weekly check-in record; any mismatch is explained in writing | Recomputed values + the weekly record |
+
+**What these tests do not prove:** that the matching is right on the
+customer's real invoices (that is what M-2/M-4 measure during the pilot),
+or that the product is secure in general (no pen test exists — §B-5).
+They prove the agreed guards behave as agreed, in this tenant, before the
+customer relies on them.
+
 ## B-10. Timeline proposal (DRAFT)
+
+**Standard timeline (6–8-week pilot, Option B — recommended, §B-1a):**
 
 | Week | Activity |
 |---|---|
@@ -1307,6 +1585,11 @@ not redefine the measures afterwards.
 | 2–5 | Live operation; weekly check-ins (measures reviewed each week); audit-chain verification weekly |
 | 6 | First month-end inside the pilot (standard 6–8 week pilot); month-end effect measured (M-6) |
 | 7–8 | Close-out: measures judged against the agreed criteria; conversion or exit executed (§B-14, §B-15) |
+
+**4-week variant (Option A, §B-1a):** weeks −2 to 0 as above; week 1
+go-live; weeks 2–3 live operation; week 4 close-out. No month-end week is
+scheduled — M-6 is measured only if the window straddles a month-end, and
+the M-6 waiver (§B-1a) is recorded in the agreement if it does not.
 
 Onboarding runbook: `docs/commercial/ONBOARDING_CHECKLIST.md` (Parts A–F).
 Security slice: `docs/compliance/CUSTOMER_ONBOARDING_SECURITY_CHECKLIST.md`.
@@ -1326,6 +1609,32 @@ or approve it. **A pilot must not start with any Part A item Blocked.**
 | D — Training and go-live | Clerk training (one session: find an invoice, work an exception, check PO/GRN/contract evidence, hand over to the approver); approver training (one session: approvals queue, total vs limit, SoD block, reject with a reason, audit trail); weekly 30-minute review scheduled; support route agreed (no SLA promised); go-live date recorded | Training material ready (usability test plan tasks); sessions not held |
 | E — Weekly during the pilot | Weekly 30-minute review (measures reviewed); audit-chain verification weekly; defects that block the agreed scope fixed; new features NOT built during the pilot | Process defined; not started |
 | F — Pilot close | Measures judged against B-9; go / no-go decision in writing; conversion or exit executed (§B-14, §B-16); data returned/deleted per agreed terms; exit recorded | Process defined; not started |
+
+### B-10b. Staged onboarding procedure (new in Preflight §17)
+
+The runbook summary above (B-10a) says what each part covers; this
+procedure says in what order, with what entry and exit criteria, and who
+signs each stage off. **The hard rule: NO real invoices enter the system
+until Stage 3 exits.** Synthetic data is used for every stage before that.
+A stage exits only when its exit criteria are met and the evidence is
+recorded — "nearly ready" is not an exit.
+
+| Stage | What happens | Entry criteria | Exit criteria (all required) | Owner + evidence |
+|---|---|---|---|---|
+| 0 — Agreement | Pilot agreement signed: scope (§B-3a), duration (§B-1a), fee (§B-13a, set by the founder), success measures + thresholds (B-9), acceptance tests (B-9a), exit + data terms (B-16), support (B-17), liability/governing law (B-15, on professional advice) | Prospect qualified (§B-7); §9 gates met or the specific unmet gate explicitly accepted by the founder, recorded, and disclosed to the prospect | Signed agreement on file; every §B-18 checklist item ticked | Founder; signed agreement + completed §B-18 checklist |
+| 1 — Tenant + users | Customer tenant created (never the demo tenant); RLS isolation verified by cross-tenant check (T-7); accounts founder-created (one approver, up to two clerks per the proposal); approver limit set explicitly in PKR; SoD confirmed; login tested per user; password-reset procedure agreed in writing (manual — no reset flow exists in code, §B-5) | Stage 0 exited | T-7 passed; every pilot user has logged in; limits as agreed; reset procedure written down | Founder; T-7 result + login confirmations |
+| 2 — Synthetic rehearsal | Synthetic invoices + reference data loaded into the customer tenant; matching run; exceptions reviewed with the customer; acceptance tests T-2–T-5 run (refusals); training delivered — clerk session and approver session separately (§B-10a Part D); weekly check-in time agreed | Stage 1 exited | Matching + exceptions reviewed and understood by the customer; T-2–T-5 passed; both training sessions held; check-in scheduled | Founder; rehearsal record + T-2–T-5 results + training record |
+| 3 — Real-data gate check (**hard stop**) | Every precondition for real data is checked, in writing, before any real invoice is loaded: (a) hosted backup/restore authorised AND demonstrated (gate G-3 — a restore drilled on a scratch target, not just a backup taken); (b) hosted session expiry verified (gate G-4, test T-8); (c) DPA / privacy / retention / deletion terms agreed (gate C-4); (d) currency policy (C-1) and credit-note workflow (C-2) specified; (e) ERP requirements defined — which ERP, which version, read-only import or posting, who owns the connection (gate C-6); (f) **founder grants explicit real-data permission** (a named decision, not implied by signing the pilot); (g) financial-action restrictions separately reviewed — the hold (G-5) position stated for this pilot, approver limits set, and what may NOT be approved or posted named | Stages 0–2 exited | All of (a)–(g) evidenced in writing; any item not met is explicitly accepted by the founder, recorded, and disclosed to the prospect — never hidden | Founder; gate checklist with one evidence line per item (a)–(g) |
+| 4 — Real-data load | Historical invoices, POs, GRNs, contract prices received; validated before loading (totals present and positive, currency stated, invoice numbers unique); loaded into the customer's tenant only, counts reconciled; matching run and exceptions reviewed with the customer before the pilot clock starts | Stage 3 exited | Loaded counts reconcile to received counts; M-7 computed; gaps recorded as pilot risks, not hidden | Founder; load reconciliation + M-7 value |
+| 5 — Go-live | Pilot clock starts (week 1, §B-10); training follow-up Q&A; first weekly check-in | Stage 4 exited | Go-live date recorded; users working in the product | Founder + customer pilot owner; go-live record |
+| 6 — Weekly operation | Weekly 30-minute reviews (measures reviewed, §B-17); audit-chain verification weekly (T-1); defects blocking the agreed scope fixed; new features NOT built during the pilot; M-7 recomputed weekly | Stage 5 exited | Weekly records filed; T-1 passed each week | Founder; weekly records |
+| 7 — Close-out | Measures judged against B-9; acceptance tests T-1, T-6, T-9, T-10 run; conversion meeting (§B-14a, week 7–8); conversion or exit executed (§B-14, §B-16); data returned (CSV, 10,000-row cap) and/or deleted per agreed terms; customer told what was deleted, when, and what was kept (and why); exit recorded in the tracker | Pilot term reached, or early stop with the agreed notice | Go / no-go decision in writing; exit executed; tracker updated | Founder with the prospect; close-out record |
+
+**If Stage 3 fails:** the pilot does not proceed to real data. The options
+are (i) run the pilot on synthetic data only, with that limitation written
+into the agreement, or (ii) pause until the failed item is closed. There
+is no third option in which real data is loaded "temporarily" while a gate
+is open.
 
 ## B-11. Roles and responsibilities (DRAFT)
 
@@ -1473,6 +1782,52 @@ checking time" vs "if it removed half"), and record which share THEY
 agreed, not the larger one. A return built on an unagreed share is not a
 return.
 
+### B-13a. Pricing options — structures with transparent assumptions (new in Preflight §17)
+
+**Status of every option below: PROPOSED, not validated.** No price
+exists (gate C-3 / D-04 open; §0). No amount in this section is a price,
+no rate card exists, and nothing here is a binding offer — every fee is
+agreed per pilot, by the founder, after pricing discovery (§5.14
+phases 1–4). The models are compared in
+`docs/commercial/PRICING_MODELS_COMPARED.md` (on this branch); this
+section turns that comparison into per-model option sheets the founder
+can decide between. **Amounts are deliberately left blank:** the
+price-setting formula for each model names its inputs, and the inputs
+are filled from discovery evidence (problem cost named, current spend
+named, approval threshold, pilot-fee anchor) — not from this document.
+
+**Assumptions shared by all models (transparent, and the reason they are
+stated):** hosting costs $0 today (Netlify / Render / Supabase free
+tiers — no uptime SLA can be promised on them, §B-5); support time is the
+founder's time (no support desk, §B-17); the first customer's volume is
+the ICP sweet spot 50–500 invoices/month (§2.1) until pilot data says
+otherwise; the product's cost of serving a pilot is therefore dominated
+by founder hours (onboarding, weekly check-ins, data loading), not by
+infrastructure; no payment provider is connected yet, so invoicing and
+collection are manual until the founder chooses one.
+
+| Model | Structure (PROPOSED) | Transparent assumptions | What validates it (discovery test) | Recommendation status |
+|---|---|---|---|---|
+| **Subscription — per-organisation flat fee (monthly / annual)** | One fee per customer organisation, regardless of volume; same fee for every user in the tenant. Annual option (if offered) is the monthly fee × 12 less any discount the founder agrees — no discount is assumed here. | Predictability is what a small finance team budgets for (PH-2). Volume does not drive our cost at pilot scale (hosting $0; founder time is roughly flat per customer). A very small customer (20–49/month) overpays relative to volume; a very large one (>500/month) underpays and may overload free-tier hosting — both are recorded, not solved, by this model. | §5.14 Q16 (flat vs per-invoice vs per-user shape); Phase 3 approval threshold; the prospect's current subscription habits (Phase 2). | **Best candidate for conversion after the pilot** (`PRICING_MODELS_COMPARED.md`). Price-setting formula: flat fee = (founder hours per customer-month × agreed hourly value) + hosting ($0 today) + margin, checked against the problem cost (C, §B-13) — the fee must be a small fraction of C or the prospect will not renew. Amounts: TO BE SET by the founder. |
+| **Per-invoice pricing** | Fee per invoice uploaded/matched in the month. | Scales with usage and feels fair at low volume — but the buyer pays for invoices that matched cleanly (no work saved), which is the model's known weakness; it incentivises the customer to upload less; and counts are contestable unless metering and counting are proven and agreed. | Metering exists and is agreed (count definition, what counts as "processed", how disputes are settled); prospect prefers per-unit budgeting (§5.14 Q16). | **Weak for now — do not use** until metering/counting are proven and agreed. Revisit when pilot data shows the real volume distribution. Price-setting formula: per-invoice fee = flat-fee equivalent ÷ expected monthly volume — i.e. derived from the flat fee, not set independently. Amounts: TO BE SET by the founder. |
+| **Per-exception pricing** | Fee per exception raised (or per exception resolved). | The buyer pays for the work the product does — but the product then earns more when the customer has more problems (PH-4): misaligned incentives, structural, not fixable by wording; penalises the customer for bad supplier data; exception counts are contestable (what counts as an exception, who judges a false flag — M-4). | Ask whether they would prefer to pay for exceptions found or resolved (§5.12, PH-4 test) — record the answer, do not assume it. | **Not recommended — do not use.** Listed here so the founder can see it was considered and rejected, not because it is on offer. No price-setting formula is given for a model that is not offered. |
+| **Paid-pilot pricing (fixed fee, fixed term)** | One fee for the bounded pilot: fixed duration (§B-1a), fixed users, fixed volume, success measures (B-9), acceptance tests (B-9a), exit criteria (§B-16). Payable as agreed in the pilot agreement (timing + refund position set before the pilot, §B-15). | The fee is for learning, not for a promise — it de-risks the first sale for both sides and is the only honest signal of willingness to pay (a free pilot removes that signal). It is not a recurring model: the pilot must convert to a subscription (or the customer churns at the end). Cost base is the founder's onboarding + support hours for the pilot term plus $0 hosting. | §5.14 Phase 5 (Q19–Q21) — only after phases 1–4, and only when the prospect has named a problem cost, a buyer exists, and they have asked about a pilot. | **Recommended for the first customer.** Price-setting formula: pilot fee = (onboarding hours + weekly check-in hours × pilot weeks) × agreed hourly value, checked against the problem cost (C) and the pilot-fee anchor the prospect named (Q19) — the fee must feel fair against what the pilot has to prove, not against our hours alone. Amounts: TO BE SET by the founder. |
+| **Setup / integration pricing (one-off)** | One-off fee for onboarding work, itemised: data loading, PO/GRN/contract setup, training, and — if agreed — a read-only ERP import. Each item priced separately so the customer sees what they pay for. | Acceptable only if the onboarding work is real and visible (PH-5). Easily perceived as paying for the privilege of being the first customer; if onboarding is light, the fee is unjustifiable. Never a hidden fee, never bundled silently into the pilot fee. | Discovery: ask what onboarding they expect and what they would pay for (§5.12 / `PRICING_MODELS_COMPARED.md` Q5) — do not assume a setup fee is welcome. | **Only as an itemised part of the pilot, if the onboarding work justifies it** — decided per pilot, by the founder. Price-setting formula: setup fee = Σ (itemised hours × agreed hourly value) per item; an item with no hours behind it is not charged. Amounts: TO BE SET by the founder. |
+| **Tiered pricing (volume bands, future)** | Flat fee per band (e.g. up to N invoices/month, then the next band). | Predictable within a band and scales with growth — but band edges create disputes ("we were 3 invoices over"), and bands need volume data to set. No volume data exists yet (0 interviews). | Pilot data: the real volume distribution across pilot customers. | **Candidate for after the first pilot only.** Bands must be set from pilot data, not guessed. No formula until the data exists. |
+
+**How the founder chooses (after discovery, not before):** (1) the pricing
+shape the prospect prefers (§5.14 Phase 4, Q16); (2) the problem cost they
+named (Phase 1 — the fee must be a small fraction of C); (3) what they
+already pay for adjacent tools (Phase 2); (4) their approval threshold
+(Phase 3); (5) the pilot-fee anchor they named (Phase 5, Q19). The chosen
+model and the set amounts are recorded in exactly one place once set — the
+founder decides where (the discovery doc suggests the pilot-criteria doc);
+until then, every figure in a proposal is blank. **What not to do** (from
+`PRICING_MODELS_COMPARED.md`): do not publish a price list, a rate card,
+or a "starting at" figure; do not make a binding offer; do not anchor on
+the ROI template's illustrative example; do not offer a free pilot to
+overcome an objection; do not set tiers or bands from guessed volumes.
+
 ## B-14. Trial-to-paid conversion criteria (DRAFT)
 
 Conversion terms (fee, term, what is included) are written into the pilot
@@ -1594,8 +1949,27 @@ cost.
   decisions-informed log; still empty — zero interviews).
 - No other files created. No code changed. No deploy, no merge.
 
+**Preflight §17 (branch `work/preflight-customer`, 2026-11-23) — this
+revision:**
+
+- `docs/project/FIRST_PAYING_CUSTOMER_PLAN.md` — revised in place (see
+  "What changed in Preflight §17" at the top; no duplicate created):
+  interview calendar (§3a), both pilot-duration options in full with
+  scope-grounded recommendation (§B-1a), pilot objectives (§B-1b),
+  acceptance tests (§B-9a), 4-week timeline variant (§B-10), staged
+  onboarding procedure with hard real-data stop (§B-10b), pricing
+  options (§B-13a), questionnaire reference (§1, §5.7), corrections
+  (Appendix B).
+- `docs/project/CUSTOMER_VALIDATION_TRACKER.md` — revised in place:
+  counts re-confirmed at 0, interview calendar added (§10), change log
+  updated; still empty — zero interviews, zero contacts, zero
+  commitments.
+- No other files created. No code changed. No deploy, no merge, no
+  outreach, no customer contact, no real data.
+
 **Reused, not duplicated:** commercial kit (9 files on this branch) and
-compliance kit (20 files on this branch); validation kit on
+compliance kit (21 files on this branch — corrected in Preflight §17 from
+the Phase 12 count of 20); validation kit on
 `docs/validation-kit`; six commercial files on
 `docs/commercial-readiness` whose load-bearing content is now inlined here
 (§1). See §1 for the map.
@@ -1612,7 +1986,17 @@ compliance kit (20 files on this branch); validation kit on
 - Review and approve this plan and the pilot package terms before any
   prospect sees them.
 - **New in Phase 12 — decide:** pilot duration, 6–8 weeks (this plan's
-  recommendation) or 4 weeks (the scope doc) — see §B-1.
+  recommendation) or 4 weeks (the scope doc) — see §B-1a. **Preflight
+  §17 adds:** both options are now specified in full with scope-grounded
+  reasoning; the recommendation is unchanged (6–8 weeks) and the
+  decision is still owed — this revision does not close it.
+- **New in Preflight §17 — decide:** pricing model + amounts (D-04/C-3),
+  from pricing-discovery evidence (§B-13a) — which of subscription /
+  per-invoice / paid-pilot / setup applies to the first customer, and the
+  set amounts. Per-exception is NOT on offer (rejected, §B-13a).
+- **New in Preflight §17 — approve:** the acceptance tests (§B-9a) and
+  the staged onboarding procedure with its hard real-data stop (§B-10b)
+  before either is used with a prospect.
 - **New in Phase 12 — confirm:** support response expectations in §B-17
   (one business day / same-day for blocking problems, as expectations not
   an SLA) and the named fallback contact for when the founder is
@@ -1812,3 +2196,39 @@ events, 2026-11-18)"; "Render sleeps after ~15 minutes idle"; "Supabase
 ap-southeast-1 / Render Oregon"; "demo's PKR 500,000 limit verified live".
 If the coordinator needs any of these re-checked live, that is a separate
 live-verification task, not a docs task.
+
+---
+
+# APPENDIX B — Preflight §17 verification log (2026-11-23)
+
+**Worker:** §17 first-customer preparation, branch
+`work/preflight-customer` from `work/24pct-final-deliverables` @ `0e3322a`
+(tree `e7062b3f…`, verified before editing; the assigned worktree did not
+exist and was created with `git worktree add -b work/preflight-customer
+0e3322a`). Method: read the plan (1,814 lines) and tracker (228 lines) in
+full; checked every on-branch file claim with `ls` / `git ls-tree`; read
+`docs/commercial/PAID_PILOT_PREPARATION.md` (§3 duration options),
+`PRICING_MODELS_COMPARED.md` (models + recommendations), and
+`CURRENT_WORKFLOW_QUESTIONNAIRE.md` (Parts A–E) on this branch. No code
+was run, no hosted state was re-verified, no customer was contacted, no
+interview was conducted, no price was set, no commitment was made.
+
+| # | Discrepancy / gap found | Evidence | Action in this revision |
+|---|---|---|---|
+| D-§17-1 | Compliance-kit count wrong: plan said 20 files | `ls docs/compliance/` = 21 files; `git ls-tree` on both `aea7a3f` and `0e3322a` = 21 — Phase 12 miscounted, the branch did not change | Corrected to 21 in §1, the branch note, and §11 |
+| D-§17-2 | AP workflow questionnaire on-branch but unreferenced | `docs/commercial/CURRENT_WORKFLOW_QUESTIONNAIRE.md` (106 lines, Parts A–E + opportunity-cost + red flags) exists on this branch; the plan's §1 map and §5.7 never mentioned it | Added to the §1 map and cited at §5.7 |
+| D-§17-3 | §5.14 Q19 anchored "a four-week pilot" while the plan recommends 6–8 weeks | Plan §5.14 Q19 vs §B-1 recommendation | Reworded without a duration anchor; the duration is agreed from §B-1a |
+| D-§17-4 | Header branch stale | Header named `work/21pct-p12-customer` from `aea7a3f` | Updated to `work/preflight-customer` from `0e3322a` |
+| D-§17-5 | Pilot-duration conflict recorded but only one option specified | §B-1 recommended 6–8 weeks; the 4-week option had no week-by-week spec, no statement of what it cannot measure, and no scope-grounded reasoning | §B-1a specifies both options in full + recommendation reasoning (fixed ~2-week pre-live work, month-end coverage, ERP-import fit, sample size, buffer). **Conflict NOT closed: the founder still decides.** |
+| D-§17-6 | Pricing: hypotheses only, no per-model option sheets | §B-13 had PH-1–PH-5 + candidate recommendation; the required models (subscription, per-invoice, per-exception, paid-pilot, setup/integration) had no structure/assumption/validation sheets | §B-13a added; every model PROPOSED, not validated; amounts blank (TO BE SET by the founder) |
+| D-§17-7 | Acceptance: measures only, no test procedures | §B-9 listed M-1–M-7 with thresholds; nothing said how acceptance is checked | §B-9a added (tests T-1–T-10, when each runs, expected result, evidence recorded) |
+| D-§17-8 | Onboarding: summary only, no staged procedure with a hard real-data stop | §B-10a summarised runbook Parts A–F; no entry/exit criteria per stage, no explicit real-data gate check | §B-10b added (Stages 0–7; Stage 3 hard stop: backup demonstrated, session expiry verified, contracts in place, ERP defined, explicit founder real-data permission, financial-action restrictions reviewed) |
+| D-§17-9 | No founder-executable interview calendar | Part III had steps but no dated calendar to execute against | §3a added (15 slots, all EMPTY) + tracker §10 |
+| D-§17-10 | Tracker "Related documents" cited P3 files as on `work/27pct-p3-commercial` | `DISCOVERY_INTERVIEW_GUIDE.md`, `RECRUITMENT_CRITERIA.md`, `QUALIFICATION_SCORECARD.md`, `INTERVIEW_NOTES_TEMPLATE.md`, `EVIDENCE_TRACKER.md` all exist in `docs/commercial/` on this branch (verified by `ls`) | Corrected in the tracker to "on this branch" |
+
+**Verified unchanged in this revision (re-checked, not assumed):** tracker
+0 interviews / 0 contacts / 0 commitments — every real-response table
+(§1, §2, §6, §7, §8) has no rows; hypothesis table H-1–H-13 all 0 tested;
+counts §5 all zero; no price exists; financial-action hold ACTIVE;
+real-data permission CLOSED; no ERP vendor assumed; no binding commercial
+commitment anywhere in the package.

@@ -1,8 +1,23 @@
 # PayableFix — Release checklist
 
 **Scope:** any release to the restricted, synthetic-data-only demo.
-**Status:** 2026-11-23 (reconciled Phase 13). A release is a founder-approved event, not a
+**Status:** 2026-11-23 (reconciled Phase 13; Wave 4 update 2026-11-23). A release is a founder-approved event, not a
 routine push. Do not merge or deploy automatically.
+
+**Latest tested tree (Wave 4):** `work/preflight-gate-g` @ `60e6e4e`, tree
+`d5db9edd96dd2ac98ccca7bd9de6e90176ec7b40` — Gate G battery on `4eab8b7`
+(API 500/2/0, web 145/145, E2E 57/57 run 2) + Gate G2 confirmation
+battery on `60e6e4e` itself (API 501/2/0, web 145/145, E2E 57/57 FIRST
+run, Docker + drills PASS, zero failures). This checklist names that
+tree; do not release any other tree without re-running the battery on
+it. **Deployment requirements:** separate founder approvals FR-34
+(Netlify lock re-verification) → FR-02 (merge + deploy `60e6e4e`) →
+FR-39 (hosted migration authorization — BOTH migrations, D-9 channel)
+→ post-merge CI green on the merge SHA → Render redeploy, then
+Netlify publish (15 credits; balance NOT freshly verified — re-read
+the dashboard first), then the §7 smoke. FR-03 approves the docs
+branch `work/preflight-final-docs` separately. Nothing here authorizes
+the FR-05 hold lift, real data, or any spend beyond the 15 credits.
 
 ## Before you start
 
@@ -29,12 +44,13 @@ routine push. Do not merge or deploy automatically.
       before every production publish — no exceptions, not only when
       the change touches the UI.** CI runs only the smoke specs; a green
       CI badge does not prove the journeys work.
-      Last full run: **57/57** on the final integrated tree
-      `work/21pct-final-integrated` @ `ae0e757` (single clean rerun,
-      28.9m, exit 0, 2026-11-23 — the first full run on that tree was
-      55/57 on two navigation timeouts; both specs pass in the rerun,
-      which is the settled verdict). The suite is 57 specs. A red full
-      run blocks the release — fix it, do not merge around it.
+      Last full run: **57/57 FIRST run, 25.5m, exit 0** on the canonical
+      tree `work/preflight-gate-g` @ `60e6e4e` (Gate G2 confirmation,
+      2026-11-23). Prior: 57/57 run 2 on `4eab8b7` (Gate G; run 1
+      interrupted by a runtime restart). History: 57/57 clean rerun on
+      `ae0e757` (Phase 14; first run 55/57 on two navigation timeouts).
+      The suite is 57 specs. A red full run blocks the release — fix it,
+      do not merge around it. (Wave 4 update.)
       (History: pre-RC-3, a CSP defect broke 33/39 journeys while
       smoke was the only CI E2E — exactly what this gate prevents.)
 - [ ] If the change renames any UI control, grep `apps/web/e2e/`
@@ -138,10 +154,10 @@ log lines from the bogus-login probe (the probe writes no hosted audit
 event — P5 §3.1):
 
 - [ ] `GET /health` returns `ok` / `db: up` /
-      `schema_version: v1+v2-applied` / `llm_provider: none` /
-      `erp_adapter: mock`. (Production value today; after the B-04 deploy
-      lands, expect the latest migration filename instead — see
-      `MONITORING.md` §2 item 2.)
+      `schema_version` in the allowlist (`v1+v2-applied` while production
+      runs pre-B-04 code; `20261123120001_membership_lookup_revoke_anon.sql`
+      after the release deploy — Wave 4 correction, G-01) /
+      `llm_provider: none` / `erp_adapter: mock`. (See `MONITORING.md` §2.)
 - [ ] Production login page loads (wordmark + tagline), and
       protected routes redirect to `/login` when signed out.
 - [ ] Approver signs in: role Approver, limit PKR 500,000. Clerk

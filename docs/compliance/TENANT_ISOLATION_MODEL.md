@@ -19,7 +19,7 @@ but the API must still reject the request.
 
 | Layer | Control | Evidence |
 |---|---|---|
-| Database — RLS policies | Per-table policies restricting rows to the caller's tenant | `supabase/migrations/` (7 migrations); `FORCE RLS` on all 20 tenant tables |
+| Database — RLS policies | Per-table policies restricting rows to the caller's tenant | `supabase/migrations/` (9 migration files — Wave 4 correction, was 7); `FORCE RLS` on all 20 tenant tables |
 | Database — role | API connects as `ap_invoice_app`, a restricted role with only the grants it needs | `scripts/db-create-app-role.sql`; `/health` `db: up` proves the app role can connect and query |
 | Application — tenant scoping | Every repo query is tenant-scoped; every new table ships with RLS and a test (repo rule) | Integration tests `test_rls.py`, `test_rls_app_role.py` — pass in the full suite |
 | Application — API enforcement | Decision, posting, and file endpoints check tenant + role + SoD + limit server-side | SoD/limit tests; E2E SoD case (approver blocked on his own upload) |
