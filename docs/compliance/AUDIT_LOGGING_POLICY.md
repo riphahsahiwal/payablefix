@@ -1,7 +1,9 @@
 # PayableFix — Audit Logging Policy
 
-**Scope:** the product as built (production `main` @ `23d622d`, RC-3).
-**Status:** 2026-11-22.
+**Scope:** the product as built (production `main` @ `23d622d`, RC-3;
+candidate `work/21pct-final-combined` @ `df333b8` where noted).
+**Status:** 2026-11-23 (reconciled Phase 13 — see
+`docs/compliance/FIRST_CUSTOMER_COMPLIANCE_ADDENDUM.md` §21).
 
 ## Policy
 
@@ -33,15 +35,32 @@
 Every invoice upload, match/exception creation, decision (approve/reject,
 including replays — a replay writes no second event), ERP posting (one
 `invoice_posted` event with `draft_id` + `adapter: "mock"`; a replay writes
-no second event), rematch refusal, and membership-relevant change. Failed
-posts have **no** `invoice_post_failed` event (the event does not exist —
-recorded as a gap in the ERP contract tests, not hidden).
+no second event), rematch refusal, and membership-relevant change.
+
+**Candidate only (C-06, in `work/21pct-final-combined` @ `df333b8`, NOT in
+production `23d622d`):** the candidate also writes an audit event for
+each file download (`invoice_downloaded`), each CSV export
+(`invoices_exported`), each failed login against a **known** account
+(`login_failed` — payload is the SHA-256 of the email + client IP, never
+the password or the raw email), and each failed posting attempt
+(`invoice_posting_failed` — exact name; an earlier version of this
+document said no failed-posting event exists, which was true of
+production and is no longer true of the candidate). A failed login
+against an **unknown** email writes no event (there is no tenant to scope
+it to). **The monitoring bogus-login probe therefore writes no hosted
+audit event:** it uses a nonexistent email, so its only hosted side
+effects are two ephemeral Render log lines (P5,
+`docs/project/RELEASE_PROCEDURE_21PCT.md` §3.1, on
+`work/21pct-p5-release`).
 
 ## What is NOT in the audit log
 
-- Read access is not audited per-row (reads are tenant-scoped and enforced
-  by RLS, but there is no per-read audit event). Do not tell a customer that
-  every view is logged — it is not.
+- Ordinary list/detail reads are not audited per-row (reads are
+  tenant-scoped and enforced by RLS, but there is no per-read audit event).
+  Do not tell a customer that every view is logged — it is not. **The
+  exception is downloads and exports:** in the candidate (C-06) each file
+  download writes `invoice_downloaded` and each CSV export writes
+  `invoices_exported`. In production `23d622d` neither event exists.
 - Monitoring probes write no audit events (they perform no state change).
 - The MCP server's tool calls are audited through the same chain (fixed
   formula above).

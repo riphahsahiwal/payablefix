@@ -45,12 +45,15 @@ outage.**
 
 1. `curl -s --max-time 60 https://payablefix.onrender.com/health`
 2. Expect HTTP 200 and `status: ok`, `db: up`, `schema_version: v1+v2-applied`,
-   `llm_provider: none`, `erp_adapter: mock`.
+   `llm_provider: none`, `erp_adapter: mock`. (Production value today; the
+   candidate returns the latest migration filename instead — B-04, see
+   `MONITORING.md` §2 item 2. Update this step when the B-04 deploy lands.)
 3. If it times out or fails: wait 90 seconds and retry. **Bounded retries: at
    most 3 attempts, 90 seconds apart, 60-second timeout each.** Three
    consecutive failures = incident (SEV-2), not a cold start.
 4. `schema_version` other than `v1+v2-applied` = migrations did not all apply —
-   treat as an incident, not a warning.
+   treat as an incident, not a warning. (After the B-04 deploy lands, expect
+   the latest migration filename instead — see step 2.)
 5. `llm_provider` anything other than `none`, or `erp_adapter` anything other
    than `mock`, means the service is running with the wrong environment —
    SEV-2, contain (pause the API) and tell the founder.
@@ -89,7 +92,11 @@ Auth."
 4. Never probe with a pilot user's real email or password, and never automate
    a successful login. The login rate limit is 5 attempts per 60 s per IP and
    per email; one bogus login per check is far below it.
-5. Whether the two pilot users can sign in is **not** covered by this probe —
+5. **This probe writes no hosted audit event** (nonexistent email; P5,
+   `docs/project/RELEASE_PROCEDURE_21PCT.md` §3.1). Its only hosted side
+   effects are two ephemeral Render log lines. Do not look for it in
+   `audit_events`.
+6. Whether the two pilot users can sign in is **not** covered by this probe —
    only they (or the founder, with their cooperation) can test that, as part
    of the post-release smoke test.
 

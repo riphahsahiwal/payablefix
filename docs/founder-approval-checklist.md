@@ -5,6 +5,65 @@ Nothing in it deploys, pays for, or connects anything by itself —
 each step names who does it and what decision it needs. The pilot
 runs on synthetic data only, with the mock ERP adapter and no LLM.
 
+## Final 21% release approval (added 2026-11-23 — read this first)
+
+The release candidate is the final integrated tree
+`work/21pct-final-integrated` @ `ae0e757` (tree `a61139be…`),
+verified green by the full Phase 14 battery (API 479/2/0, web
+vitest 145/145, **clean full E2E rerun 57/57**, Docker green,
+8-migration backup/restore drills PASS with step 7). Full
+evidence: `docs/project/FINAL_RELEASE_APPROVAL_PACKAGE.md`
+(§§1–26). The staged merge procedure is
+`docs/project/RELEASE_PROCEDURE_21PCT.md` (re-pointed at
+`ae0e757`). **Nothing below merges, deploys, or spends anything
+until the founder gives the exact one-line replies.**
+
+Preconditions (all must hold before any merge):
+
+- `origin/main` is still `23d622d` (RC-3). If main has moved, STOP.
+- Scratch-reproduce the staged merge sequence from `main` @
+  `23d622d` and require tree equality at each stage gate
+  (`c18a1ff6…` → `df565822…` → `a61139be…`) — procedure §1.0.5.
+- No PR is created for this release (a PR would build an
+  unapproved Netlify deploy preview).
+- Netlify credits NOT freshly verified (192.8/300 as of 2026-11-22
+  00:42 PKT); one publish = 15 credits, projected ~177.8.
+  Re-read the dashboard before publishing.
+
+Required founder approvals — one separate one-line reply each
+(a generic "ship it" does not authorise the release):
+
+1. **FR-34 (founder dashboard action, pre-merge)** — Netlify lock
+   re-verification. Reply with:
+   `FR-34: Netlify lock verified [date + time] — Auto Publishing Locked on 6b01eda00da4112d6b93b5c8`
+   (`[skip netlify]` is NOT a substitute for the lock.)
+2. **FR-02 (app release)** — merge + deploy of the final tree.
+   Reply with:
+   `FR-02: approve merge + deploy of ae0e757 (Phase 14 re-confirmed)`
+3. **FR-03 (docs release)** — merge of Candidate B. Reply with:
+   `FR-03: approve merge of 9b80d9f; vehicle = candidate (PR #6 superseded)`
+4. **FR-35 (recorded at smoke time)** — bogus-login probe
+   acknowledgment. Record:
+   `bogus-login probe run, 403 as expected, log lines only, no audit event`
+   (The probe writes exactly two ephemeral Render log lines and NO
+   hosted audit record — disclosed side effect.)
+
+After the approvals: operator merges per the procedure, runs
+post-merge CI (hard gate — P8 §8), names the hosted migration
+channel for `20261123120000_decider_membership_lookup.sql`
+(open operator step D-9 — the channel is still unspecified),
+applies migration-first, then Render, then Netlify, and runs the
+release smoke. Rollback targets are the RC-3 production deploys
+(Netlify `6b01eda00da4112d6b93b5c8` @ `23d622d`, Render
+`dep-dc0jj5m1egvs7385fp1g` @ `804e36f` — coordinator ruling D-8).
+
+Other decisions owed (separate, not part of this release):
+FR-01 (hosted backup/restore — the single biggest step to a first
+paying customer), FR-04 (Pro $25/mo — with the correction that
+Pro does NOT include PITR, a $100/mo add-on), FR-05 (hold stays),
+FR-38 (admin-role scope: intended as-is, narrow, or defer). Full
+register: `docs/project/FOUNDER_DECISION_REGISTER.md` (37 open).
+
 ## What Phase 3 already closed (verified, committed locally, no push)
 
 1. **Web login wired to Supabase Auth** — sign-in/out through

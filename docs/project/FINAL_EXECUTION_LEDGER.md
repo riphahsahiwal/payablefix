@@ -392,3 +392,77 @@ one 15-credit publish (arithmetic, not a verified balance).
 - No fix was needed by the FINAL battery — nothing failed, so
   the TDD path was not invoked; the `test-driven-development`
   skill was not used (no fix required).
+
+---
+
+# Final 21% program history (2026-11-22 → 2026-11-23, appended Phases 15–16)
+
+**Program:** close the final 21% from the 2026-11-22 79% scorecard.
+**Result: 79% complete, 21% remaining — UNCHANGED** (core 86%,
+readiness 68% → 69% software-only, path 61%). **Final integrated
+tree:** `work/21pct-final-integrated` @ `ae0e757`, tree
+`a61139be…`. **Nothing merged into `main`, deployed, published,
+or spent. $0.**
+
+## Timeline
+
+| When (PKT) | What |
+|---|---|
+| 2026-11-22 13:48 | Founder directive: Final 21% program authorized (local only; OCR workstream authorized to resume in worktree `24pct-ocr`). |
+| 2026-11-22 → 23 | P5–P13 run on isolated branches (see per-workstream table below). |
+| 2026-11-23 | INT merges OCR (`b365b73`) + docker-smoke fix → `df333b8` (tree `df565822…`). |
+| 2026-11-23 | FINAL-INT merges P6 → P7 → P10-code, ports P9 step 7, wiring follow-up → `ae0e757` (tree `a61139be…`). |
+| 2026-11-23 | Phase 14 battery on `ae0e757` (logs `~/workspace/21pct-final-logs/final/` 01–25): API 479/2/0, vitest 145/145, tsc + ESLint clean, build 11/11, E2E first run 55/57 (two navigation timeouts), Docker green, backup/restore drills PASS with step 7. |
+| 2026-11-23 | E2E clean full rerun on `ae0e757`: **57/57, 0 failed, 0 retries, 28.9m, EXIT=0** (log 25) — settled verdict. |
+| 2026-11-23 ~11:25 | FINAL-DOCS dispatched (Phases 15–17): release approval package, 14-doc deliverables set, final scorecard. |
+| 2026-11-23 | FINAL-DOCS completes on `work/24pct-final-deliverables` (from `aea7a3f`): package §§1–26, re-pointed procedure, scorecard 79%/21%/86%/69%/61%, register 37 open (FR-02 → `ae0e757`, FR-38 added), gap matrix 89 gaps (C-07/C-09 → Founder-blocked). |
+
+## Per-workstream entries
+
+| Workstream | Branch / head | Result |
+|---|---|---|
+| P5 release procedure | `work/21pct-p5-release` @ `8bd163a` | Merge reproducibility proven (B clean, A six conflicts, ADR fix → `c18a1ff6…`); single-revert PROVEN wrong; two-revert restores pre-release tree; invalid-login check creates no hosted audit record; Netlify lock last verified 2026-11-21. Re-pointed at `ae0e757` in Phases 15–16. |
+| P6 security | `work/21pct-p6-security` @ `bb61f56` | Stub JWT 8h→1h; RateLimiter pruning; P6-01 HIGH fixed (SECURITY DEFINER + migration `20261123120000`); `_repair_ocr_po_number` six-check PASS; `ap_token` not HttpOnly NOT fixed (FR-16); S-01 documented only. Merged into the final tree. |
+| P7 ERP | `work/21pct-p7-erp` @ `4b1d819` | Divergent-replay fix; blank idempotency key 400. Policy only remains (FR-30). Merged into the final tree. |
+| P8 CI / coverage | `work/21pct-p8-ci` @ `f789ef2` | P0 docker-smoke fix (filename regex); coverage floors staged, no blocking gate; post-merge CI procedure (§8). Fix in the final tree. |
+| P9 backup | `work/21pct-p9-backup` @ `d4f2826` | Local drills passed; grants defect found + fixed (step-7 verifier); PITR pricing CORRECTION ($100/mo add-on, NOT in Pro $25/mo). Step 7 ported into the final tree; hosted gate still unmet (FR-01). |
+| P10 gaps | docs `a365d19`; code `ffa7da4` | 89-gap matrix; N-09/N-10/N-11; C-09 Stage 1 report-only CI coverage; PR inventory (#3/#8 close as merged, #9 SUPERSEDED do-not-merge, #6/#7/#11/#14 per FR-02/FR-03, #10 partial). Code merged into the final tree. |
+| P11 register | `work/21pct-p11-register` @ `a984c74` | 36 open decisions (FR-01–FR-37, FR-25 closed), 8 new (FR-30–FR-37). FR-02 updated to `ae0e757` + FR-38 added in Phases 15–16. Now 37 open. |
+| P12 customer | `work/21pct-p12-customer` @ `4c5927f` | Plan 1,814 lines, tracker 228 lines; 0 verified interviews, 0 contacts, 0 commitments. V-9 + all 8h references updated to 1h in Phases 15–16. |
+| P13 legal | `work/21pct-p13-legal` @ `a611363` | 27 files. Admin role corrected (not "review-only"); NEW founder decision FR-38; OCR recall 1.0 → 0.75/0.5833; RapidOCR peak 783 MB; failed-posting events exist; CI runs pip-audit + secret scan. |
+| INT | `work/21pct-final-combined` @ `df333b8` | OCR merge (one conflict, both sides preserved) + docker-smoke fix → tree `df565822…`. API 464/2/0, vitest 145/145, E2E 20/20. |
+| FINAL-INT | `work/21pct-final-integrated` @ `ae0e757` | P6 → P7 → P10 merges; P9 step-7 port (`db595c5`: 3 new files); wiring follow-up (`ae0e757`: 3 drill scripts, 55 lines). Full Phase 14 battery green. |
+| E2E rerun | logs `~/workspace/21pct-final-logs/final/25-*` | Clean full rerun 57/57, 0 failed, 0 retries, 28.9m, EXIT=0. First launch failed (pnpm not in non-login shell PATH — fixed); VM replacement SIGTERM-killed the first real attempt at 8/57 (external kill, not a test failure). |
+| FINAL-DOCS | `work/24pct-final-deliverables` | Release approval package (§§1–26), 14-doc deliverables set, final scorecard. Docs only. |
+
+## Incidents (Final 21% program)
+
+| Incident | What happened | Resolution |
+|---|---|---|
+| E2E rerun first launch | pnpm not in non-login shell PATH — instant failure (exit 127). | pnpm reinstalled / PATH fixed; re-ran. Environment failure, not a test failure. |
+| VM replacement mid-rerun | SIGTERM-killed the first real rerun attempt at 8/57. | Restarted from scratch; does not count as a run or retry. External kill, not a test failure. |
+| P9 port staging miss | Wiring edits left unstaged in `db595c5`. | Fixed by `ae0e757` (55 lines, no content change vs the drilled tree). Disclosed in the package §26 and the tree-equivalence addendum. |
+| `PR9_COVERAGE_CHECK.md` billing-block line | Line 65 says "GitHub Actions is billing-blocked" — wrong (CI run 45000173314 succeeded 2026-11-22). File exists only on the code line. | Recorded as a post-release follow-up (correct when next touched); do not re-open the tree for it. |
+| Monitoring-log merge note | Brief/P10 said the file is "added in both — take the docs-branch version (strict superset)", but it does NOT exist on `aea7a3f` at all. | P10's version taken (it extends the code-line file). Premise recorded as wrong. |
+| Brief vs register numbering | Brief says F-1/F-2 are "FR-31/FR-32"; register has FR-31 = ERP retry ratification, FR-32 = F-1, FR-33 = F-2. | Register is the authority; OCR addendum uses FR-32/FR-33. |
+
+## Spend (Final 21% program)
+
+**$0.** Nothing merged, nothing deployed, nothing published, no
+paid tier, no payment method added anywhere. Netlify credits:
+192.8/300 last verified 2026-11-22 00:42 PKT — NOT re-verified
+in this program (no Netlify CLI in env); projected ~177.8 after
+one 15-credit publish (arithmetic, not a verified balance).
+
+## What was NOT done (Final 21% program)
+
+- No merge into `main`.
+- No deploy, publish, PR, or hosted action of any kind.
+- No hosted CI run on any candidate (no safe pre-merge route
+  exists — a PR would create an unapproved Netlify preview).
+- No hosted backup/restore (founder authorization owed, FR-01).
+- No customer contact, interviews, real invoices, real ERP, or
+  charges.
+- No fix was needed by the Phase 14 battery beyond the
+  already-integrated P6/P7/P10 work — the E2E rerun settled the
+  two first-run timeouts as non-defects.

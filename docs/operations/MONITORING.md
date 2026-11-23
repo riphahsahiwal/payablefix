@@ -1,6 +1,8 @@
 # PayableFix — Monitoring
 
-**Scope:** the restricted, synthetic-data-only demo. **Status:** 2026-11-18.
+**Scope:** the restricted, synthetic-data-only demo. **Status:** 2026-11-23
+(reconciled Phase 13 — see
+`docs/compliance/FIRST_CUSTOMER_COMPLIANCE_ADDENDUM.md` §21).
 Most of what follows is a *design* plus manual checks. The automated
 piece — a 6-hourly GitHub Actions check — is **enabled since
 2026-11-18** (see §3). Nothing here claims 24/7 coverage.
@@ -60,7 +62,15 @@ without a paid monitor. Do not tell a pilot user — or a future customer
   `schema_version: v1+v2-applied` = both migration sets applied
   (`v1-not-applied` or `v1-applied` after a deploy means the
   migrations did not all apply — treat as an incident, not a
-  warning). `llm_provider: none` and `erp_adapter: mock` confirm the
+  warning). **B-04 (candidate, `work/21pct-final-combined` @ `df333b8`):
+  `schema_version` is no longer the heuristic — it is the latest
+  filename recorded in `public.schema_migrations` (e.g.
+  `20261115130001_fix_auth_uid_empty_claims.sql`), with the heuristic
+  only as a fallback when the tracker table is absent. The production
+  value today is still `v1+v2-applied` (old code, `804e36f`); the
+  monitoring probe's assertion keeps the old value UNTIL the B-04 deploy
+  lands, then it must be updated to the filename pattern (the probe
+  carries that comment).** `llm_provider: none` and `erp_adapter: mock` confirm the
   demo is in its approved configuration; any other value means the
   service is running with the wrong environment.
 - **Cold starts:** the free service sleeps after ~15 minutes idle.
@@ -129,6 +139,13 @@ without a paid monitor. Do not tell a pilot user — or a future customer
   is touched and no real password is tried. Never probe with a
   pilot user's real email or password, and never automate a
   successful login.
+- **What the probe does NOT do:** it writes **no hosted audit event**.
+  The email is nonexistent, so C-06's `login_failed` event (candidate
+  only, known accounts only) does not fire. Its only hosted side effects
+  are two ephemeral Render log lines (P5,
+  `docs/project/RELEASE_PROCEDURE_21PCT.md` §3.1, on
+  `work/21pct-p5-release`). Do not look for the probe in `audit_events` —
+  it is not there, and its absence is not a gap.
 - **What is NOT monitored automatically:** whether the two pilot
   users can sign in. Only they (or the founder, with their
   cooperation) can test that, and it is part of the post-release
@@ -211,12 +228,15 @@ without a paid monitor. Do not tell a pilot user — or a future customer
   API-based quota check in the automated workflow — billing APIs
   need tokens the workflow does not have, and a weekly human look
   is proportionate for a demo that changes slowly.
-  - **Netlify:** Billing → General. Current: 223.7/300 credits
-    (period Nov 15 – Dec 14, 2026). Each production publish costs
-    a flat 15 credits. Watch the balance before any release
-    (`RELEASE_CHECKLIST.md`). At 0, all sites pause until the
-    next cycle.
-  - **Render:** service usage. Current: 4.33/750 free hours.
+  - **Netlify:** Billing → General. Current: **192.8/300 credits
+    remaining** (verified 2026-11-22 00:42 PKT: 7 production deploys /
+    105 credits, 107.2 consumed, period Nov 15 – Dec 14, 2026). Each
+    production publish costs a flat 15 credits. Watch the balance
+    before any release (`RELEASE_CHECKLIST.md`). At 0, all sites pause
+    until the next cycle.
+  - **Render:** service usage. Current: **4.33/750 free hours, as of
+    Nov 17 — not re-checked since; confirm in the dashboard at the
+    weekly check** (see `COLD_START_AND_RESOURCE_LIMITS.md`).
     Watch instance-hours (a second always-on service would not
     fit) and 5 GB bandwidth.
   - **Supabase:** project usage. Database is kilobytes against a
@@ -238,12 +258,13 @@ without a paid monitor. Do not tell a pilot user — or a future customer
   workflow is itself a GitHub Actions workflow, so its failures
   surface through the same channel.
 - **Manual check:** `gh run list --branch main --limit 5` shows
-  the last runs; the last 3 runs on `main` are green (2026-11-18).
-  A red run on `main` blocks the next release until it is fixed
-  (`RELEASE_CHECKLIST.md`).
+  the last runs; the post-merge CI run on the RC-3 release
+  (44939877740, 2026-11-22) is all 5 jobs success. A red run on `main`
+  blocks the next release until it is fixed (`RELEASE_CHECKLIST.md`).
 - **Deploy status:** Netlify deploys page (latest published deploy
-  must be the known-good `6afc2e54`); Render deploys page (latest
-  live deploy must be `dep-dbtscvh42hec73ascn9g` @ `5a32504`).
+  must be the known-good `6b01eda00da4112d6b93b5c8` @ `23d622d`);
+  Render deploys page (latest live deploy must be
+  `dep-dc0jj5m1egvs7385fp1g` @ `804e36f`).
   Any other live deploy means something published that was not
   the approved release.
 
@@ -340,7 +361,9 @@ application, the demo, or any billing — it only stops the probes.
 1. Open the three dashboards; record Netlify credits, Render hours,
    Supabase usage in the weekly note (a line in `PLAN.md` is enough).
 2. `curl https://payablefix.onrender.com/health` — confirm `ok` /
-   `up` / `v1+v2-applied` / `mock`.
+   `up` / `v1+v2-applied` / `mock`. (Production value today; the
+   candidate returns the latest migration filename instead — B-04,
+   see §2 item 2.)
 3. `curl https://payablefix.netlify.app/login` — confirm 200.
 4. Run `scripts/verify-audit-chain.py` — confirm PASS.
 5. `gh run list --branch main --limit 5` — confirm green.

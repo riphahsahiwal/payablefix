@@ -1,14 +1,38 @@
 # PayableFix — Founder Decision Register
 
-**Date:** 2026-11-22. **Base:** `main` @ `23d622d` (RC-3, released
+**Date:** 2026-11-23. **Base:** `main` @ `23d622d` (RC-3, released
 2026-11-22). **Scorecard baseline:** 79% complete, 21% remaining
-(4 engineering / 12 founder / 3 customer evidence / 2
-infrastructure — GAP-count approximation, see
-`FINAL_COMPLETION_SCORECARD.md`). **Update (Final 24%):** 28 open
-decisions (FR-25 closed — its engineering items finished, no
-founder reply needed); FR-02 now names `d17a9c7`, FR-03 now names
-`9b80d9f`; FR-26 evidence updated (N-07 residuals resolved,
-Tesseract memory corrected).
+(3 engineering / 14 founder / 3 customer evidence / 2
+infrastructure — GAP-count approximation over 40 actionable
+gaps, see `FINAL_COMPLETION_SCORECARD.md`; was 4 / 12 / 3 / 2
+in the 24% program — C-07 and C-09 advanced to founder-blocked
+in the Final 21% program because their local content is now
+verified on the integrated final tree). **Update (Final 21%, Phase 11,
+2026-11-23):** 36 open decisions (FR-01–FR-37, FR-25 closed);
+FR-02 now names the re-resolved combined tree `df333b8`
+(pending Phase 14 re-confirmation — see FR-02); FR-24 coverage
+floors replaced by the Phase 8 staged proposal; FR-26 memory
+evidence corrected again (see the flagged contradiction);
+new decisions FR-30–FR-37 (idempotency, retry ratification,
+F-1/F-2, Netlify lock, smoke acknowledgment, discounts, rotated
+documents); D-06 added to §3 (coordinator ruling on rollback
+targets — not a founder ruling, do not re-open it); P6-01 and the
+P7 fixes recorded as implemented in §6 (they are NOT in the
+`df333b8` tree — see FR-02).
+**Update (Final 21%, Phases 15–16, 2026-11-23):** 37 open
+decisions (FR-01–FR-38, FR-25 closed). FR-02 now names the FINAL
+integrated tree `work/21pct-final-integrated` @ `ae0e757`
+(tree `a61139be…`) — Phase 14 re-confirmation is DONE (full
+battery green on that exact tree, incl. clean 57/57 E2E rerun
+and the 8-migration backup/restore drill with step 7); `df333b8`
+is superseded as the approval target. FR-04 corrected: PITR is a
+$100/mo add-on, NOT included in Pro $25/mo. FR-26 corrected
+again: Tesseract exceeds 512 MB on oversized 600-DPI scans
+(452–590 MB) — see FR-26. New decision FR-38 (admin-role scope:
+intended policy or over-permissive, from the Phase 13 legal
+review). FR-02's approval now also covers applying migration
+`20261123120000_decider_membership_lookup.sql` to the hosted
+project (the release's only migration; see FR-02).
 **Status:** the single consolidated register of every decision only
 the founder can make. It supersedes the decision lists in
 `FOUNDER_ACTION_PLAN.md`, `REMAINING_GATES.md`, and
@@ -46,7 +70,18 @@ prospect contact by the agent, no secrets in chat or documents.
 `docs/operations/GITHUB_2FA_CHECKLIST.md`,
 `NOTIFICATION_SETTINGS.md`,
 `OLD_RENDER_SERVICE_DELETION_RECOMMENDATION.md`,
-`MONITOR_LIMITATIONS_AND_MANUAL_DISPATCH.md`.
+`MONITOR_LIMITATIONS_AND_MANUAL_DISPATCH.md`. **Final 21%
+sources added (Phase 11):** Phase 5
+`docs/project/RELEASE_PROCEDURE_21PCT.md` (Netlify lock, smoke
+safety audit, rollback D-8); Phase 6
+`docs/project/21PCT_P6_SECURITY.md` (S-01, P6-01, F-1/F-2);
+Phase 7 `docs/erp/PHASE7_ERP_VERIFICATION.md` (idempotency,
+retry, C-07); Phase 8 `docs/project/PHASE8_CI_COVERAGE_REPORT.md`
+(coverage floors, docker-smoke re-resolution); OCR
+`docs/ocr/OCR_DEPLOYMENT_PLAN.md` §2 (memory-figure
+contradiction resolution) and `docs/ocr/OCR_EVAL_27PCT.md`
+(skew cells); `docs/project/FINANCIAL_POLICY_OPTIONS.md` §8
+(discounts).
 
 ---
 
@@ -55,9 +90,9 @@ prospect contact by the agent, no secrets in chat or documents.
 | # | ID | Decision | Why it is here |
 |---|---|---|---|
 | 1 | FR-01 (D-02/G-3) | Hosted backup + restore authorization | Single biggest step to a real customer; without it real-data readiness is effectively 0 |
-| 2 | FR-02 (D-07a/M-5) | Approve code candidate `d17a9c7` (merge + deploy) | Ships four verified security fixes + §16 fixes; production still runs pre-fix code |
-| 3 | FR-04 (D-16/E-06) | Supabase Pro $25/mo (or alternative scratch target) | The unblocker for FR-01's restore drill — no free slot exists |
-| 4 | FR-03 (D-07b/M-5) | Approve docs candidate `9b80d9f` (merge) | Makes the repo the source of truth; unblocks every later review |
+| 2 | FR-02 (D-07a/M-5) | Approve the FINAL integrated tree `ae0e757` (merge + deploy) — Phase 14 re-confirmed | Ships P6-01 admin-post fix, P7 ERP fixes, P10 N-11 fix, OCR F-1 fix, docker-smoke re-resolution + one new migration; production still runs pre-fix code |
+| 3 | FR-03 (D-07b/M-5) | Approve docs candidate `9b80d9f` (merge) | Makes the repo the source of truth; unblocks every later review |
+| 4 | FR-04 (D-16/E-06) | Supabase Pro $25/mo (or alternative scratch target) | The unblocker for FR-01's restore drill — no free slot exists |
 | 5 | FR-05 (D-01/G-5) | Lift the hosted financial-action hold | The final permission rung; nothing real happens until it is lifted |
 | 6 | FR-06 (D-03a/C-1) | Currency & foreign-exchange policy | Decides INV-2026-207 and whether USD-supplier customers can ever use the product |
 | 7 | FR-07 (D-03b/FD-P0-4/C-2) | Credit-note & debit-note workflow | Zero/negative totals have no path at all today, for any role including admin |
@@ -69,20 +104,28 @@ prospect contact by the agent, no secrets in chat or documents.
 | 13 | FR-15 (FD-P0-1) | "Rejection is final" semantics | Ships on the next merge either way; the stricter alternative strands open exceptions |
 | 14 | FR-08 (D-03c) | Pilot financial-policy bundle (5 decisions) | Multi-tax, approval levels, disputed/voided, reopening, retry, limits |
 | 15 | FR-09 (OPEN-1 future) | Future approved-invoice correction / supersession workflow | Option A is decided; the future workflow still needs design + reauthorization |
-| 16 | FR-19 (D-15/G-4) | Hosted session-expiry check | Sessions may never effectively expire on hosted |
-| 17 | FR-18 (D-09) | Password-reset + MFA scope | A pilot user who forgets a password has no self-service recovery |
-| 18 | FR-17 (FD-P0-3) | Nonce-CSP spike vs keep interim CSP | Interim CSP keeps `'unsafe-inline'`; no nonce protection |
-| 19 | FR-27 | Real-data onboarding criteria + real-invoice validation protocol | The checklist that gates the first real invoice |
-| 20 | FR-14 (D-06) | INV-2026-207 disposition | Untidy, not dangerous — but every open-exception audit must explain it |
-| 21 | FR-20 (D-12/C-8) | GitHub 2FA by 2026-12-08 | Cheapest control on the account that can merge, deploy, and read config |
-| 22 | FR-21 (D-14/C-7) | Notification settings (Netlify / Render / Supabase) | A failed deploy or down database can go unnoticed |
-| 23 | FR-22 (D-11/C-9) | Monitoring-schedule remedy | "Monitored" stays overstated while slots keep missing |
-| 24 | FR-26 (E-05) | Hosted OCR deployment option (Tesseract now fits the free tier) | A scanned invoice uploaded to the pilot extracts nothing today |
-| 25 | FR-24 | Coverage-gate policy (stages 2–3) + S-01 + S-09 | Stops coverage decaying unnoticed; closes two doc/security loose ends |
-| 26 | FR-25 | P1 follow-ups: R1 ownership, R3 design, R5 gate | One real race, one demonstrated starvation, one unguarded deploy input |
-| 27 | FR-23 (D-13/C-10) | Old Render service `ap-invoice-api` fate | Stale failed service invites a misdirected redeploy |
-| 28 | FR-28 | Security-disclosure contact route (approve before publishing) | The draft process cannot be published without it |
-| 29 | FR-29 (C-14) | Explainer checkpoint: fix the doc or build the review step | The architecture doc and the product disagree about explanations |
+| 16 | FR-30 (P7/N-06/O-1) | Idempotency-key policy: retention + UI retry | Keys are kept indefinitely with no expiry rule; a UI retry today mints a fresh key |
+| 17 | FR-31 (P7/C-07) | Ratify the ERP retry policy | Retry semantics verified in code; the policy itself is unratified |
+| 18 | FR-19 (D-15/G-4) | Hosted session-expiry check | Sessions may never effectively expire on hosted |
+| 19 | FR-18 (D-09) | Password-reset + MFA scope | A pilot user who forgets a password has no self-service recovery |
+| 20 | FR-17 (FD-P0-3) | Nonce-CSP spike vs keep interim CSP | Interim CSP keeps `'unsafe-inline'`; no nonce protection |
+| 21 | FR-27 | Real-data onboarding criteria + real-invoice validation protocol | The checklist that gates the first real invoice |
+| 22 | FR-14 (D-06) | INV-2026-207 disposition | Untidy, not dangerous — but every open-exception audit must explain it |
+| 23 | FR-32 (P6/F-1) | Vendor-consistency leg in matching (PO vendor vs invoice vendor) | A wrong-PO clear currently needs no vendor agreement at all |
+| 24 | FR-33 (P6/F-2) | Consume the repaired-PO signal in match evidence | A repaired-PO clear is indistinguishable from a verbatim-PO clear |
+| 25 | FR-20 (D-12/C-8) | GitHub 2FA by 2026-12-08 | Cheapest control on the account that can merge, deploy, and read config |
+| 26 | FR-21 (D-14/C-7) | Notification settings (Netlify / Render / Supabase) | A failed deploy or down database can go unnoticed |
+| 27 | FR-22 (D-11/C-9) | Monitoring-schedule remedy | "Monitored" stays overstated while slots keep missing |
+| 28 | FR-26 (E-05) | Hosted OCR deployment option | A scanned invoice uploaded to the pilot extracts nothing today |
+| 29 | FR-24 | Coverage-gate policy (staged) + S-01 + S-09 | Stops coverage decaying unnoticed; closes two doc/security loose ends |
+| 30 | FR-34 (P5) | Netlify lock re-verification (founder-side, pre-merge) | The lock — not `[skip netlify]` — is what prevents an unapproved publish |
+| 31 | FR-35 (P5) | Hosted smoke-check acknowledgment (bogus-login probe) | The only non-purely-read operation in release smoke; needs a recorded acknowledgment |
+| 32 | FR-36 | Discount support: discount line type vs negative-amount line | A discounted invoice fails the total check today with `TOTAL_MISMATCH` |
+| 33 | FR-37 | Rotated/skewed documents: reject vs deskew pre-pass | Both OCR engines fail closed on skewed pages; no deskew exists |
+| 37 | FR-38 (P13) | Admin-role scope: intended policy or over-permissive? | Admin may approve any PKR total, reject any exception, post, and change matching tolerances — no admin membership exists hosted yet |
+| 34 | FR-23 (D-13/C-10) | Old Render service `ap-invoice-api` fate | Stale failed service invites a misdirected redeploy |
+| 35 | FR-28 | Security-disclosure contact route (approve before publishing) | The draft process cannot be published without it |
+| 36 | FR-29 (C-14) | Explainer checkpoint: fix the doc or build the review step | The architecture doc and the product disagree about explanations |
 
 **Decided items (§3) are not in this order — they are closed and
 are not re-asked.**
@@ -127,7 +170,9 @@ are not re-asked.**
   today and blocks everything real tomorrow.
 - **Cost:** $0 for the backup itself. The drill target is FR-04
   ($25/mo Pro, or the manual/local alternative with its honest
-  limitation recorded).
+  limitation recorded). **PITR is not in that $25** — see FR-04's
+  correction: PITR is a separate $100/mo add-on; Pro + 7-day
+  PITR ≈ $125–130/mo.
 - **Product impact:** none on the running product — backup is
   read-only; the drill runs only against the scratch target,
   never the live pilot project. After a passed drill, the
@@ -160,16 +205,59 @@ are not re-asked.**
   7 daily + 4 weekly"), and "authorize first backup + drill".
 - **Reply with:** `FR-01: authorize backup + drill, RPO 24h / RTO 48h confirmed, retention 7+4 confirmed` (or your own figures).
 
-### FR-02 — Approve the code release: merge + deploy `work/24pct-c11e-po-normalization` @ `d17a9c7` (D-07a / M-5)
+### FR-02 — Approve the code release: merge + deploy the FINAL integrated tree `work/21pct-final-integrated` @ `ae0e757` (D-07a / M-5) — Phase 14 RE-CONFIRMED
 
-- **Update (Final 24%, 2026-11-22):** this decision now names Candidate A @ **`d17a9c7`** (tree `76ff91b1…`), which supersedes `8dcb9a9` (tree `7936da8c`). Since `8dcb9a9` it gained the SEC/AUTH/ERP/BACKUP/FRONT merges, the §16 engineering fixes (C-01, C-05, C-06, C-08, C-15, C-16/B-08, N-04, B-04, C-07 remainder, N-06 O-2/O-3, C-10, C-12+N-05, C-13, C-04, C-11 code parts, C-09 mechanism, C-03/#3, B-05 log half, D-15/E-08/C-03#9 prep) and the C-11(e) PO-normalization guard. Fresh battery on the combined tree `53c7d3b` (app code byte-identical to `d17a9c7`): API **463 passed / 2 skipped / 0 failed**, web 145/145, E2E **57/57** (single clean run), Docker gate green, ruff/mypy/scans clean. Do **not** approve `8dcb9a9` — it is superseded. The body below still describes `8dcb9a9`'s contents; read the head + numbers above as the current ones.
+- **Update (Final 21%, Phases 15–16, 2026-11-23):** this decision
+  now names the FINAL integrated tree @ **`ae0e757`** (full
+  `ae0e7578feff51ba3de1221680e831e5313e48db`, tree `a61139be…`),
+  which supersedes `df333b8` (tree `df565822…`), Candidate A
+  `d17a9c7` (tree `76ff91b1…`), and the earlier combined tree
+  `53c7d3b` (tree `c18a1ff6…`). Do **not** approve `df333b8`,
+  `d17a9c7`, or `53c7d3b` — all three are superseded as release
+  candidates. **Phase 14 re-confirmation is DONE:** the full
+  battery ran fresh on this exact tree (logs
+  `~/workspace/21pct-final-logs/final/`): API **479 passed / 2
+  skipped / 0 failed** (21m09s), web vitest **145/145**, tsc /
+  ESLint clean, production build 11/11 pages, E2E **57/57 in a
+  single clean rerun** (28.9m, exit 0 — the first full run was
+  55/57 on two navigation timeouts, both passing in isolation
+  and in the rerun; the rerun is the settled verdict), ruff /
+  mypy / secret scan / pip-audit clean, Docker gate green
+  (buildah image `ba94c2beb9f7`, fail-closed PASS, healthy start
+  PASS, `/health` returns the P6 migration filename), backup +
+  restore drills PASSED on the 8-migration tree with step 7 ALL
+  PASS and the audit chain intact (66 + 0). Coverage re-measured
+  on this tree: API 90%, web 83.87% stmts app-only.
+  **SCOPE NOTE (resolved):** the Phase 6 (P6-01 admin-post fix +
+  migration `20261123120000`, `work/21pct-p6-security` @
+  `bb61f56`), Phase 7 (`work/21pct-p7-erp` @ `4b1d819`), and
+  Phase 10 code (`work/21pct-p10-code` @ `ffa7da4`) fixes ARE in
+  this tree — merged in order P6 → P7 → P10 on top of
+  `df333b8`, plus the P9 step-7 drill-script port (see
+  `FINAL_RELEASE_APPROVAL_PACKAGE.md` §26 for the port
+  disclosure). Approving `ae0e757` ships all of them.
+  **MIGRATION NOTE:** this release adds ONE migration,
+  `20261123120000_decider_membership_lookup.sql` (SECURITY
+  DEFINER `membership_for_user`, EXECUTE granted to
+  `ap_invoice_app` only). Approving this entry authorizes
+  applying that migration to the hosted project as part of the
+  release (see the release package §9/§16 — the application
+  channel is an open operator step: `scripts/db-migrate.sh` is
+  local-only). The migration is additive; rolling the deploys
+  back does not require removing it (it is inert without the new
+  code, and no down-migration exists). The body below still
+  describes `8dcb9a9`'s contents; read the head + numbers above
+  as the current ones.
 
-- **What you must decide:** approve merging branch
-  `rc/27pct-code-candidate-a`, exact head `8dcb9a9` (full
-  `8dcb9a9cd210f3d0b760b20c09ec69ace02152c1`, tree `7936da8c`),
-  and deploying it (Render redeploy first, then Netlify publish),
-  as one decision naming that exact commit. Do **not** approve
-  the parent `031c68d` — it is superseded and NOT GREEN.
+- **What you must decide:** approve merging the staged release
+  sequence (docs candidate B `9b80d9f` first, then code candidate
+  A `d17a9c7`, then the OCR integration, then P6 `bb61f56`, P7
+  `4b1d819`, P10-code `ffa7da4`, then the P9 step-7 port — full
+  sequence in `docs/project/RELEASE_PROCEDURE_21PCT.md` §1,
+  ending at tree `a61139be…`), and deploying it (Render redeploy
+  first, then Netlify publish), as one decision naming the exact
+  final commit `ae0e757`. Do **not** approve `d17a9c7`,
+  `53c7d3b`, or `df333b8` — all superseded.
 - **Why it matters:** production still runs pre-fix code
   (`804e36f`). The candidate contains four verified security
   fixes: a rejected invoice could be resurrected to approved
@@ -179,11 +267,12 @@ are not re-asked.**
   409). Plus failed-posting recording and retry, five frontend
   fixes, the new OCR evaluation, and the demo walkthrough.
   OPEN-1 is decided (Option A, §3) and the full battery is green
-  on this exact head: API **346 passed / 3 skipped / 0 failed**,
-  web 137/137, E2E **46/46** (single clean run), Docker gate
-  green, ruff/mypy/scans clean. No migrations are added, so
-  there is no schema rollback.
-- **Options:** (a) Approve merge + deploy naming `8dcb9a9`.
+  on this exact head: API **479 passed / 2 skipped / 0 failed**,
+  web 145/145, E2E **57/57** (single clean rerun, 28.9m), Docker gate
+  green, ruff/mypy/scans clean. One migration is added
+  (`20261123120000_decider_membership_lookup.sql`, see the
+  MIGRATION NOTE above) — it is additive, with no down-migration.
+- **Options:** (a) Approve merge + deploy naming `ae0e757`.
   (b) Approve merge only, deploy later (a separate decision).
   (c) Decline / defer — the fixes stay on the branch.
 - **Recommended:** (a). The battery is green on the exact head;
@@ -203,9 +292,12 @@ are not re-asked.**
   + tree-equality check (merged tree == candidate tree); Render
   redeploy, verify `/health` + read-only smoke; Netlify publish;
   hosted smoke checks, read-only, with SELECT-only count
-  verification before and after.
-- **Exact next step:** reply naming `d17a9c7` and "merge + deploy".
-- **Reply with:** `FR-02: approve merge + deploy of d17a9c7`.
+  verification before and after. **Preconditions:** the FR-34
+  Netlify lock re-verification must pass before any merge, and
+  the FR-35 smoke acknowledgment is recorded at smoke time —
+  both are separate entries, not folded into this approval.
+- **Exact next step:** reply naming `ae0e757` and "merge + deploy".
+- **Reply with:** `FR-02: approve merge + deploy of ae0e757 (Phase 14 re-confirmed)`.
 
 ### FR-03 — Approve the documentation release: merge `work/24pct-docs-integration` @ `9b80d9f` (D-07b / M-5)
 
@@ -267,7 +359,16 @@ are not re-asked.**
   Supabase Free has no automatic backups and no point-in-time
   recovery. Without Pro (or another slot), the FR-01 restore
   drill has nowhere to run and automatic backups do not exist.
-  Pro also gives automatic backups.
+  Pro also gives automatic backups (daily, 7-day retention).
+- **CORRECTION (Final 21%, Phase 9, verified against Supabase's
+  own docs):** point-in-time recovery (PITR) is a **separate
+  $100/mo/project add-on** (7-day window; $200/14-day,
+  $400/28-day) and is **NOT included in Pro $25/mo**. Pro
+  includes daily backups (7-day retention) only. Pro + 7-day
+  PITR ≈ **$125–130/mo**. Any earlier wording that implied PITR
+  comes with Pro was wrong — do not decide this entry on that
+  basis. If the drill target needs PITR, that is a second,
+  separate spend decision.
 - **Options:** (a) Approve Pro $25/mo (scratch project + automatic
   backups). (b) Manual backup + local scratch only (no hosted
   drill; limitation recorded). (c) Free a slot by pausing or
@@ -376,6 +477,20 @@ are not re-asked.**
 
 ### FR-07 — Credit-note and debit-note workflow (D-03b / FD-P0-4 / C-2)
 
+- **Update (Final 21%, 2026-11-23):** the *matching* half of this
+  decision is now verified as already implemented by design — the
+  matcher matches credit notes on absolute values for per-line
+  price/quantity checks and recomputes totals with signed
+  arithmetic, so a consistent credit note still needs its
+  arithmetic to balance (`domain/matching.py:12-14`), and an
+  invoice is auto-clearable only with zero findings. What is
+  still open — and is this decision — is the *approval* half:
+  zero/negative totals are still refused at decision time
+  (`services/exceptions.py:230`) and at posting time
+  (`services/erp_posting.py:120`), for every role including admin.
+  Approving the matcher behaviour needs no founder action; do not
+  re-ask it. Answer only the workflow below.
+
 - **What you must decide:** specify the workflow for zero/negative
   totals (credit notes, adjustments, zero-value documents) and
   for debit notes: (a) a credit note is its own document type with
@@ -438,6 +553,15 @@ are not re-asked.**
   Automatic reposting risks double-posting into the customer's
   ERP. These are small individually; together they are the
   pilot's financial rulebook.
+- **Update (Final 21%, 2026-11-23):** sub-decision (5) ERP posting
+  retry now has verified semantics (Phase 7): transient failures
+  retry with the same idempotency key, permanent failures are never
+  re-called by the adapter, there is no automatic in-request retry,
+  and a failed post leaves the invoice `approved` with a durable
+  `failed` row (`docs/erp/PHASE7_ERP_VERIFICATION.md` §1 items 5–6).
+  The *ratification* of that policy is the separate decision FR-31
+  — answer it there, not here. The proposal below (manual retry
+  only) is unchanged by the verification.
 - **Options & proposals:** single level; add minimal
   disputed/voided states; keep decisions final; manual retry
   only. (Options paper proposals.)
@@ -636,6 +760,15 @@ are not re-asked.**
 - **Product impact:** none until built. The mock adapter stays
   until the real one is scoped, built, and contract-tested
   (replay, mismatch, timeout, reconcile).
+- **Update (Final 21%, 2026-11-23):** adapter selection now has a
+  concrete criterion from Phase 7: the chosen provider's adapter
+  must implement `get_draft_status` against the provider, and the
+  service must call it before re-sending an unknown outcome
+  (`docs/erp/PHASE7_ERP_VERIFICATION.md` §2.3; `ADAPTER_CONTRACT.md`
+  §5, checklist §4). For the mock this is deliberately left unwired
+  (the mock's store IS the draft record) — a real adapter must not
+  assume the service already reconciles. The choice itself is still
+  evidence-led and still open; this only adds a selection test.
 - **Engineering follow-up:** after your choice: provider sandbox
   access; adapter behind the existing interface; sandbox contract
   tests; reconciliation procedure; no automatic reposting.
@@ -880,9 +1013,10 @@ are not re-asked.**
 - **Why it matters:** sessions may never effectively expire on
   hosted (B-01, P0). Verified in a real browser before any
   real-data use. Local regression tests exist
-  (`chore/session-expiry-test`, C-04, unmerged — see FR-03), but
-  no hosted check has ever run. The cookie check and the CORS
-  check (B-02, B-11) can ride in the same session.
+  (`chore/session-expiry-test`, C-04 — merged into Candidate A at
+  `4f14287` per the FR-03 update, so they now ride the FR-02
+  candidate), but no hosted check has ever run. The cookie check
+  and the CORS check (B-02, B-11) can ride in the same session.
 - **Options:** (a) You run it: sign in → record token expiry →
   wait/force expiry → probe a protected route + the API → record
   results with timestamps. (b) You authorize an agent session to
@@ -1069,49 +1203,84 @@ are not re-asked.**
   outage with no backup to restore from).
 - **Reply with:** `FR-23: delete ap-invoice-api after checks 1+2 confirmed` (or `FR-23: keep, reason [reason], review [date]`).
 
-### FR-24 — Coverage-gate policy (stages 2–3) + DOCS S-01 + DOCS S-09
+### FR-24 — Coverage-gate policy (staged enforcement) + DOCS S-01 + DOCS S-09
 
+- **Update (Final 21%, 2026-11-23):** sub-decision (a) is REPLACED
+  by the Phase 8 staged proposal — the old floors (API ≥ 85%, web
+  app/lib/components ≥ 80%, per-module floors) are withdrawn as
+  unmeasured. Fresh measurement on Candidate A `d17a9c7` (Phase 8
+  §9): API **91.0%** statements (3,037/3,338; 463 passed / 2 skipped
+  / 0 failed), web **84.3%** app-only (145/145 vitest; 79.9%
+  all-files). Five HIGH uncovered branches, all in the
+  idempotent-replay and approval-validity posting paths (Phase 8
+  §9.3) — P7 has since added tests for the replay paths on its own
+  branch (7 new tests, full API 470/2/0), but that branch is not in
+  the FR-02 tree. **No blocking percentage is in force today** —
+  CI runs pytest/vitest with no coverage flags at all.
 - **What you must decide:** three sub-decisions. (a) Coverage
-  floor policy: Stage 2 warn-only (API ≥ 85%, web app/lib/
-  components statements ≥ 80%, per-module floors on
-  `exceptions.py` / `invoices.py` / `audit_log.py`) and Stage 3
-  fail CI — adopt, change the floors, or decline. (b) S-01:
-  authorize moving the hardcoded superuser password literal out
-  of the tracked repo into `.env` (touches `db-start.sh`,
-  `db-migrate.sh`, Makefile, recovery docs), or accept it as
-  local-only. (c) S-09: authorize validating the fresh-cluster
-  `initdb` scratch procedure and writing it into `SETUP.md`, or
-  accept the gap.
-- **Why it matters:** (a) coverage is 89% API (3,039 stmts, 275
-  missed) and 79.88/73.38/65.61 web — but flat across the program
-  (suite grew 274 → 317 tests, total flat at 89%) with no gate,
-  so it decays unnoticed and the figures go stale; the lowest
-  module is `integrations/erp` at 61%. (b) A credential literal
-  sits in the tracked repo (local-only cluster) — the only
-  credential-shaped value in the repo. (c) A new developer cannot
-  set up from the docs alone on a fresh machine.
-- **Options:** (a) adopt the floors as stated / change them /
-  decline. (b) Move the literal to `.env` / accept local-only.
-  (c) Validate + document / accept the gap.
-- **Recommended:** (a) adopt Stage 2 warn-only now, Stage 3 fail
-  CI once a CI run proves it fails below the floor and passes at
-  it; (b) move the literal to `.env` (cheap, removes the only
-  tracked credential); (c) validate + document (a new developer's
-  first hour is worth the effort).
-- **Tradeoffs:** a failing gate blocks merges that drop coverage
-  — that is the point, but it needs the proving CI run first.
-  Moving the literal touches startup scripts and needs the
-  recovery path re-verified.
+  floor policy, staged: Stage 1 report-only immediately (every
+  release report states API + web coverage from a full run on the
+  exact candidate tree, with the security-branch list refreshed;
+  no run is blocked by the numbers — no approval needed, reporting
+  only); Stage 2 warn (CI prints coverage; the release checklist
+  flags a drop: API statements < 90%, web app-only statements
+  < 80%, or any security-critical file dropping vs the previous
+  release — warning only, the gate still passes on test results);
+  Stage 3 block (API statements < 90% **or** web app-only
+  statements < 80% **or** any HIGH §9.3 item still open **fails
+  the release gate**). Stage 3 needs this approval; Stages 1–2 do
+  not. (b) S-01: authorize moving the hardcoded superuser password
+  literal out of the tracked repo into `.env` (touches
+  `db-start.sh`, `db-migrate.sh`, Makefile, recovery docs), or
+  accept it as local-only. (c) S-09: authorize validating the
+  fresh-cluster `initdb` scratch procedure and writing it into
+  `SETUP.md`, or accept the gap.
+- **Why it matters:** (a) coverage has no gate, so it decays
+  unnoticed and the figures go stale; the staged floors are
+  calibrated to the measured values with headroom (API 90% vs
+  measured 91.0%; web app-only 80% vs measured 84.3%). Per-file
+  floors are NOT proposed: `supabase_auth.py` (76.7%) and
+  `integrations/erp.py` (70.0%) would fail any uniform per-file bar
+  today — the right fix is the targeted tests, not a bar the tree
+  cannot meet. (b) A credential literal sits in the tracked repo
+  (local-only cluster) — the only credential-shaped value in the
+  repo. **Evidence updated (Phase 6): the literal is verified
+  present in `scripts/db-start.sh:8` and `scripts/db-migrate.sh:8`
+  (same value in both); the value is deliberately NOT reproduced
+  here or in the Phase 6 report.** (c) A new developer cannot set
+  up from the docs alone on a fresh machine.
+- **Options:** (a) approve Stages 1–3 as stated / approve Stages
+  1–2 only (Stage 3 later) / change the floors / decline. (b) Move
+  the literal to `.env` / accept local-only. (c) Validate +
+  document / accept the gap. Separately: approve or defer the
+  targeted tests for the HIGH uncovered branches (Phase 8 §9.3) —
+  the highest-value tests regardless of the floor decision.
+- **Recommended:** (a) approve Stages 1–3 as stated (Stage 3 is the
+  only part that needs you — Stages 1–2 proceed as reporting);
+  (b) move the literal to `.env` (cheap, removes the only tracked
+  credential); (c) validate + document (a new developer's first
+  hour is worth the effort).
+- **Tradeoffs:** a blocking gate fails releases that drop coverage
+  — that is the point, but a Stage 3 block on a HIGH item can hold
+  a release for a test, not a bug. Moving the literal touches
+  startup scripts and needs the recovery path re-verified. The
+  coverage-reporting changes (CI `--cov` + artifact upload) roughly
+  double pytest wall time on the runner — report-only, no
+  `--cov-fail-under` until Stage 3 is approved.
 - **Cost:** $0.
 - **Product impact:** none on the running product (CI + docs +
   local scripts only).
-- **Engineering follow-up:** implement `fail_under` + CI step +
-  narrowed web include; prove fail-below / pass-at in CI; move
-  the literal + update scripts/docs + re-verify recovery;
+- **Engineering follow-up:** implement coverage reporting in CI
+  (report-only) + Stage 2 warnings; add `--cov-fail-under` only
+  after a Stage 3 approval; write the targeted HIGH-branch tests;
+  move the literal + update scripts/docs + re-verify recovery;
   validate the `initdb` procedure and write it into `SETUP.md`
-  (or record the accepted gap).
+  (or record the accepted gap). **Do NOT do:** `--cov-fail-under`,
+  `fail_ci_if_error`, or any coverage threshold in a workflow file
+  without this approval; do not add coverage to `docker-smoke.yml`;
+  do not exclude files from coverage to flatter the number.
 - **Exact next step:** reply with one line per sub-decision.
-- **Reply with:** `FR-24: (a) adopt stages 2-3 as stated; (b) move literal to .env; (c) validate + document initdb`.
+- **Reply with:** `FR-24: (a) approve stages 1-3 as stated; (b) move literal to .env; (c) validate + document initdb`.
 
 ### FR-25 — P1 reliability follow-ups: R1 ownership, R3 design, R5 gate — CLOSED (Final 24%)
 
@@ -1189,13 +1358,48 @@ are not re-asked.**
   so a Tesseract-on-free-tier option is now plausible and should
   be weighed against (a)–(d); RapidOCR ~652 MB floor does not
   fit). The decision itself — pick an option — is unchanged.
-- **Options:** (a)–(d) above.
+- **Update (Final 21%, 2026-11-23) — EVIDENCE CORRECTION,
+  FLAGged to the coordinator:** the deployment plan
+  (`docs/ocr/OCR_DEPLOYMENT_PLAN.md` §2, C11E re-run 2026-11-22)
+  measures Tesseract's **isolated** peak at **135–163 MB**
+  (app + Tesseract ≈ 350 MB, plausibly fits the 512 MB Render
+  free tier — needs a hosted smoke test first, not verified) and
+  RapidOCR at **652 MB bare / ~850 MB combined** (does not fit).
+  A "~600 MB Tesseract" figure also circulates, but it is the
+  **whole harness-process peak** for a 98-case run (686 MB in
+  `docs/evaluation/FINAL.md`), not the engine's own memory — the
+  plan's §2 contradiction note resolves it explicitly, and reading
+  it as "Tesseract needs ~600 MB" is wrong. **Do not decide this
+  entry on the ~600 MB figure.** What is honest today: Tesseract
+  on Render free is *plausible but unverified*; RapidOCR on Render
+  free is *not viable*; any hosted OCR needs a founder-authorized
+  hosted smoke test first (it touches the hosted service).
+- **Update (Final 21%, Phases 15–16, 2026-11-23) — SECOND
+  CORRECTION, both numbers kept with their conditions:** the
+  Phase 3 OCR report (§6) ALSO measured oversized 600-DPI
+  single-extraction peaks — Tesseract **452.1 MB** (single page)
+  / **589.5 MB** (multipage), rasterisation-dominated. So the
+  honest synthesis is: Tesseract plausibly fits 512 MB for
+  NORMAL pages (~350 MB combined) but EXCEEDS it on oversized
+  600-DPI scans. Neither "fits" nor "doesn't fit" is
+  unconditionally true; the hosted smoke test in option (e) must
+  include an oversized-scan case, not just normal pages.
+  RapidOCR measured peak **783 MB** (growing over sequential
+  extractions), budget ≥ 1 GB — unchanged.
+- **Options:** (a)–(d) above, plus (e) a hosted Tesseract smoke
+  test on a staging copy (install `tesseract-ocr`, set
+  `OCR_ENGINE=tesseract`, upload 3–5 scanned synthetic invoices,
+  record RSS/latency/quality; pass bar: RSS under 512 MB with
+  headroom, no extraction regression vs local Tesseract) — a
+  separate step that needs its own authorization before any
+  enablement decision.
 - **Recommended:** (a) for the first pilot (text-layer-only,
   stated honestly in the sales package) — the pilot's invoices
-  can be required to be text PDFs; revisit (b)/(c)/(d) when a
+  can be required to be text PDFs; revisit (b)/(c)/(d)/(e) when a
   prospect's scans demand it. Do not pick (c)/(d) without a
   price, which needs your approval (FR-04 pattern — no spend by
-  deciding).
+  deciding). (e) is recommended as the *next* step only when a
+  prospect's scans demand it, not now.
 - **Tradeoffs:** (a) is free and honest but narrows the pilot.
   (b) is engineering effort without a new bill. (c)/(d) cost
   money or a new dependency, and need scoping before any number
@@ -1206,8 +1410,8 @@ are not re-asked.**
 - **Engineering follow-up:** acceptance — hosted OCR smoke: one
   scanned synthetic invoice, recall spot-check — once the chosen
   option is implemented.
-- **Exact next step:** reply "(a)", "(b)", "(c)", or "(d)".
-- **Reply with:** `FR-26: (a) text-layer-only hosted for the first pilot`.
+- **Exact next step:** reply "(a)", "(b)", "(c)", or "(d)". Option (e) is a separate reply when scans demand it.
+- **Reply with:** `FR-26: (a) text-layer-only hosted for the first pilot` (or, later, `FR-26: (e) authorize hosted Tesseract smoke test on staging only`).
 
 ### FR-27 — Real-data onboarding criteria + real-invoice validation protocol (E-08)
 
@@ -1320,6 +1524,411 @@ are not re-asked.**
 - **Exact next step:** reply "(a)" or "(b)".
 - **Reply with:** `FR-29: (a) correct the architecture doc`.
 
+### FR-30 — Idempotency-key policy: retention, expiry, and UI retry (P7 / N-06 / O-1)
+
+- **What you must decide:** (a) How long an idempotency key stays
+  replayable, and what happens when a real provider's key expires
+  while ours does not. (b) Whether to add a "Retry posting" UI
+  action that reuses the stored key. (c) Key storage: keep keys in
+  `erp_postings` (status quo) or build a dedicated
+  `idempotency_keys` table.
+- **Why it matters:** keys are ALREADY persisted — `erp_postings`
+  has a unique `(tenant_id, idempotency_key)` and stores the full
+  result payload, so a replay returns the stored draft and never
+  double-posts (verified Phase 7, `docs/erp/PHASE7_ERP_VERIFICATION.md`
+  §3). What is missing is policy, not storage: there is NO
+  retention or expiry rule (posting rows, and therefore keys, are
+  kept indefinitely), and the web UI mints a fresh random UUID per
+  click with no "Retry posting" action — so a UI retry today is a
+  fresh key (safe, but the failed row is not reused). A provider
+  that expires keys earlier than we do could accept a "fresh" post
+  we believe is a replay.
+- **Options:** (1) **(Recommended) Keep keys in `erp_postings`,
+  add policy only:** keys replayable indefinitely until a retention
+  rule is set; no new table; add the UI "Retry posting" action
+  reusing the stored key. Cost $0. (2) Dedicated
+  `idempotency_keys` table with `expires_at`: keys replayable for
+  a fixed window (e.g. 30/90 days, to be named in the decision),
+  then expired; a replay after expiry is refused and the operator
+  posts with a fresh key after reconciling via `get_draft_status`.
+  Needs a migration, RLS, tests, and an expiry/retention job.
+  Cost $0 (local work). (3) Client-held keys only (no server
+  persistence): **rejected** — a lost key cannot be replayed and
+  the ambiguous provider-committed/local-not-committed case can
+  double-post.
+- **Recommended:** Option 1 now; revisit Option 2 when a specific
+  customer + provider is selected, with the window set from that
+  provider's documented key lifetime.
+- **Tradeoffs:** Option 1 is the smallest safe step and keeps the
+  verified guarantee (one row per key, replay never double-posts),
+  but retention is unbounded and a provider-side expiry has no
+  local answer yet. Option 2 bounds retention and gives a clean
+  rule, but adds a second source of truth that can diverge from
+  the posting row, and its window cannot be chosen sensibly until
+  a provider is selected.
+- **Cost:** $0 for the decision; Option 1 is no migration, no code
+  beyond the UI action; Option 2 is a migration + RLS + tests +
+  expiry handling.
+- **Product impact:** none until implemented. After Option 1, a
+  failed posting can be retried from the UI with the same key.
+- **Engineering follow-up:** Option 1: add the UI "Retry posting"
+  action (reuses the stored key) and record the retention question
+  as open for the first real provider; no migration. Option 2:
+  build the table + migration + RLS + expiry handling before any
+  real posting. Deciding neither leaves the UI retry gap and
+  indefinite retention open — recorded as known gaps, not blockers
+  for the mock.
+- **Exact next step:** reply with the option number.
+- **Reply with:** `FR-P7-01: approve Option 1 — keys stay in erp_postings, no new table; add UI Retry-posting action reusing the stored key; retention window decided at first real provider selection.`
+
+### FR-31 — Ratify the ERP posting retry policy (P7 / C-07)
+
+- **What you must decide:** ratify the retry semantics Phase 7
+  verified in code — transient failures retry with the same
+  idempotency key (approval re-check re-run); permanent failures
+  are never re-called by the adapter; no automatic in-request
+  retry; a failed post leaves the invoice `approved` with a durable
+  `failed` row and an `invoice_posted` audit event sequence that
+  stays correct. This is the ratification of FR-08 sub-decision (5)
+  ("manual retry only") with the verified semantics attached.
+- **Why it matters:** the semantics are implemented and tested
+  (Phase 7 §1 items 5–6: `test_retry_after_transient_failure_posts_with_same_key`,
+  `test_permanent_failure_is_not_retried`,
+  `test_repeated_transient_failures_increment_attempts_and_sequence_audit`;
+  full API 470/2/0 on the P7 branch), but no founder has ever
+  ratified them as policy. An unratified retry policy is a
+  financial rule the code enforces without a recorded decision —
+  exactly the gap the register exists to close. The related
+  `get_draft_status` (C-07) is exercised by tests but deliberately
+  NOT wired into the mock service path (the mock's store IS the
+  draft record); for a real adapter it must be implemented against
+  the provider and called before re-sending an unknown outcome —
+  that wiring is a selection criterion (FR-12), not part of this
+  ratification.
+- **Options:** (a) Ratify as verified (manual retry only, same-key
+  transient retry, permanent never re-called, no automatic retry).
+  (b) Ratify with a change (name it — e.g. automatic retry with a
+  named backoff, or a retry worker). (c) Decline — the implemented
+  semantics stay unratified and the policy gap stays open.
+- **Recommended:** (a). It matches the implemented, tested
+  behaviour and the FR-08 proposal; (b) would need design (holding
+  the invoice row lock + a pooled connection through backoff
+  sleeps starves the 5-connection pool — a worker is a separate,
+  unauthorized piece of work).
+- **Tradeoffs:** (a) costs nothing and closes the policy gap. (b)
+  buys hands-free recovery at the cost of a worker design and a
+  double-posting risk analysis. (c) costs nothing and leaves the
+  gap.
+- **Cost:** $0.
+- **Product impact:** none — the behaviour already ships in the
+  P7 branch (not in the FR-02 tree; see FR-02 scope note).
+- **Engineering follow-up:** record the ratification in `PLAN.md`
+  and in `ADAPTER_CONTRACT.md` §4; no code change for (a).
+- **Exact next step:** reply "(a) ratify as verified" or name the
+  change.
+- **Reply with:** `FR-31: (a) ratify retry policy as verified — manual retry only, same-key transient retry, permanent never re-called, no automatic retry`.
+
+### FR-32 — Vendor-consistency leg in matching: compare the matched PO's vendor to the invoice's vendor (P6 / F-1)
+
+- **What you must decide:** add a vendor-consistency leg to the
+  four-leg match — the matched PO's `vendor_id` must equal the
+  invoice's `vendor_id` — or leave matching as it is.
+- **Why it matters:** the matcher has NO vendor-vs-PO check
+  (`domain/matching.py` mentions `vendor_id` only at `:70`, `:97`,
+  `:223` — the matched PO's `vendor_id` is never compared to the
+  invoice's). This is a pre-existing gap, and it amplifies any
+  PO-number confusion — including the repaired-PO case (FR-33): a
+  wrong-PO clear currently needs only the PO number, SKUs, prices,
+  quantities/GRN receipts, and contract prices to agree; vendor
+  agreement is never required. A wrongly-matched invoice also
+  reserves quantity on the wrong PO's lines (cumulative GRN
+  accounting counts `matched` invoices). No correction was made in
+  Phase 6: the repair is safe as designed (a wrong-PO clear still
+  cannot move money without a human approval — there is no
+  auto-approval anywhere, and posting requires status `approved`
+  AND an approval record), and adding a vendor leg is a
+  matching-behaviour change with eval implications.
+- **Options:** (a) Add the leg: a PO whose vendor differs from the
+  invoice's vendor does not match (new reason code or
+  `PO_NOT_FOUND` treatment — design to specify), with an eval
+  re-run. (b) Defer until a real wrong-vendor case exists.
+  (c) Decline — record that vendor agreement is not a match
+  requirement.
+- **Recommended:** (a) as a scoped follow-up with an eval re-run —
+  it is the cheapest structural narrowing of the wrong-PO
+  conjunction — sequenced after the FR-02 release, not inside it.
+- **Tradeoffs:** (a) needs a design decision on the failure mode
+  (new reason code vs `PO_NOT_FOUND`), matching tests, and a full
+  eval re-run (the leg changes match outcomes on the synthetic
+  sets). (b)/(c) cost nothing and leave the gap; (c) also forecloses
+  the fix without new evidence.
+- **Cost:** $0 for the decision; (a) is a scoped engineering change
+  + eval re-run.
+- **Product impact:** none until implemented. After (a), invoices
+  whose PO belongs to another vendor cannot clear on that PO.
+- **Engineering follow-up:** if (a), design note (failure mode +
+  reason code) + implementation + matching tests + eval re-run
+  (V1 + RW sets) before merge.
+- **Exact next step:** reply "(a)", "(b)", or "(c)".
+- **Reply with:** `FR-32: (a) add vendor-consistency leg to matching, with eval re-run`.
+
+### FR-33 — Consume the repaired-PO signal in match evidence (P6 / F-2)
+
+- **What you must decide:** surface the repaired-PO signal so a
+  reviewer can tell a repaired-PO clear from a verbatim-PO clear —
+  e.g. a `po_number_repaired` flag in the match evidence, or
+  surfacing `field_confidence["po_number"] == 0.85` — or leave the
+  signal unconsumed.
+- **Why it matters:** the OCR PO repair (`_repair_ocr_po_number`,
+  `P0-` → `PO-`, OCR path only) records the repaired value at
+  FALLBACK confidence 0.85, not EXACT 0.99 — but nothing consumes
+  that signal: `_check_confidence` does not gate on `po_number`,
+  0.85 is above the 0.70 threshold anyway, `confidence_min` is
+  write-only, and `apply_ocr_confidence` cannot cap the repaired
+  value (it looks up the repaired token among the OCR words, finds
+  no match, and keeps the parse confidence). Net: the 0.85 is
+  informational only — a repaired-PO clear and a verbatim-PO clear
+  are indistinguishable in the match outcome. That is the design
+  (the repair exists so these invoices match rather than failing
+  safe), and it is safe — but the reviewer cannot see which kind
+  of clear they are approving. The raw evidence IS preserved
+  (`field_bbox["po_number"]` points at the printed misread token;
+  the full extraction dict including `raw_text` is stored in
+  `extraction_runs.raw_output` and surfaced on the invoice detail),
+  so nothing is hidden — it is just not flagged.
+- **Options:** (a) Surface a `po_number_repaired` flag (or the
+  0.85 confidence) in the match evidence / invoice detail, so
+  reviewers see it. (b) Defer — the raw evidence is recoverable
+  and the repair is safe as designed. (c) Decline — record the
+  signal as intentionally unconsumed.
+- **Recommended:** (a) as a small follow-up — it is a display +
+  evidence change, not a matching change, and it makes the
+  repaired path auditable at a glance.
+- **Tradeoffs:** (a) is small (evidence flag + UI line + tests)
+  but touches the match-evidence contract; (b)/(c) cost nothing
+  and leave reviewers to dig into `raw_output` to spot a repair.
+- **Cost:** $0 for the decision; (a) is a small engineering change.
+- **Product impact:** none on match outcomes — display/evidence
+  only. A repaired-PO clear still clears; the reviewer just sees
+  that it was repaired.
+- **Engineering follow-up:** if (a), add the flag to the match
+  evidence + invoice detail + tests; record the flag's meaning in
+  `API.md` / `DATABASE.md`.
+- **Exact next step:** reply "(a)", "(b)", or "(c)".
+- **Reply with:** `FR-33: (a) surface a po_number_repaired flag in match evidence`.
+
+### FR-34 — Netlify lock re-verification (founder-side, pre-merge) (P5)
+
+- **What you must decide:** re-verify the Netlify auto-publishing
+  lock yourself in the dashboard before any merge of the FR-02
+  release — this is a founder-side step, not an agent assertion —
+  and record the check.
+- **Why it matters:** the lock — not `[skip netlify]` — is what
+  prevents an unapproved publish. With the lock ON, no push
+  auto-publishes regardless of the marker. With the lock OFF, an
+  unmarked push (the FR-02 code merge) would auto-publish
+  immediately. The last **verified** read-only observation is
+  **2026-11-21 ~01:41–01:43 PKT** (badge present, "Publishing is
+  locked to this deploy", published deploy `6aff0d15` @ `e79a952`);
+  the RC-3 package's "auto-publishing stays LOCKED" wording is
+  carried forward from that observation, NOT a fresh verification.
+  It **cannot** be re-verified read-only from this environment: no
+  Netlify CLI, no Netlify connector, no dashboard access here.
+  That is why this is your step.
+- **Options:** (a) Verify now: Netlify dashboard → site
+  `payablefix` → Deploys — the published deploy
+  `6b01eda00da4112d6b93b5c8` must show the **"Auto Publishing
+  Locked"** badge and the text **"Publishing is locked to this
+  deploy"**; record the badge state + time in the execution ledger.
+  (b) If the badge is absent, or publishing is locked to a
+  different deploy: **STOP — do not merge**; fix the lock first
+  and re-verify.
+- **Recommended:** (a) immediately before the FR-02 merges; (b) is
+  the stop condition, not an option to waive.
+- **Tradeoffs:** a few minutes in the dashboard. Skipping it risks
+  an unapproved publish of the release build — the one failure
+  mode the whole release procedure is built to prevent.
+- **Cost:** $0; your time.
+- **Product impact:** none — a dashboard check only. No merge
+  happens until it passes (FR-02 precondition).
+- **Engineering follow-up:** none by the team — record the badge
+  state + time in the execution ledger; if the check fails, the
+  release stops and the coordinator is told.
+- **Exact next step:** check the dashboard, then reply with the
+  badge state and time.
+- **Reply with:** `FR-34: Netlify lock verified [date + time] — Auto Publishing Locked on 6b01eda00da4112d6b93b5c8`.
+
+### FR-35 — Hosted smoke-check acknowledgment: the bogus-login probe (P5)
+
+- **What you must decide:** acknowledge the disclosed side effect
+  of the one non-purely-read operation in release smoke — the
+  deliberately invalid login check — and confirm it stays in the
+  smoke procedure. This is a founder acknowledgment, recorded in
+  the execution ledger, not a code approval.
+- **Why it matters:** the check (`POST /api/v1/auth/login` with a
+  nonexistent email) is the ONLY probe that proves the hosted auth
+  configuration (password login disabled) has not drifted. A 200,
+  401, 500, or timeout for a bogus login means password login was
+  re-enabled or the auth path is down — a configuration-drift
+  incident. It does **not** create a hosted `audit_events` row: in
+  hosted mode the 403 fires before the rate limiter, before any
+  SQL, and before any call into Supabase Auth (verified in code,
+  Phase 5 §3.1; no `write_audit` call exists anywhere in the auth
+  path). Its only hosted side effects are **two ephemeral Render
+  log lines** (`http_request` INFO + `api_error` WARNING, code +
+  status only — no email, no password, no token, no invoice data).
+  The probe email never appears in any log or record. The same two
+  lines are already produced every 6 hours by the monitoring probe,
+  so keeping the check adds no new class of side effect. Two
+  corrections to old reasoning: `MONITORING.md` §5 justified the
+  probe by the rate limit — wrong mechanism (the probe never
+  reaches the limiter); `docs/hosted-smoke-test.md` §B2 expects a
+  wrong-password login to return 401 — stale for hosted mode, where
+  the correct expectation is **403 FORBIDDEN "Password login is
+  disabled"**.
+- **Options:** (a) KEEP the check in hosted smoke, with the
+  disclosed side-effect note and a recorded acknowledgment (one
+  ledger line: "bogus-login probe run, 403 as expected, log lines
+  only, no audit event"). (b) DROP the check from release smoke
+  and accept the drift-detection gap until a real user tries it.
+- **Recommended:** (a). The drift signal is worth two log lines.
+- **Tradeoffs:** a purist "zero side effects" smoke would drop the
+  check; the cost is an undetected auth-drift window. Keeping it
+  keeps a disclosed, PII-free side effect that monitoring already
+  produces.
+- **Cost:** $0.
+- **Product impact:** none — the probe writes no audit event, no
+  session, no database row. Never probe with a pilot user's real
+  email or password.
+- **Engineering follow-up:** none — the acknowledgment is recorded
+  in the execution ledger at smoke time (release smoke step 9).
+- **Exact next step:** reply "(a) keep" or "(b) drop".
+- **Reply with:** `FR-35: (a) keep the bogus-login check in hosted smoke; side effect acknowledged (two log lines only, no audit event)`.
+
+### FR-36 — Discount support: discount line type vs negative-amount line
+
+- **What you must decide:** how a discounted invoice is
+  represented — (a) a discount line type with its own evidence,
+  or (b) treat the discount as a line with a negative amount —
+  or defer until a real customer invoice shows how discounts are
+  printed.
+- **Why it matters:** no discount field exists today. A discounted
+  invoice's totals do not reconcile under the current arithmetic,
+  so it fails the total check with `TOTAL_MISMATCH`
+  (`docs/project/FINANCIAL_POLICY_OPTIONS.md` §8). This is a
+  customer-dependent gap: it needs a real customer invoice showing
+  how discounts are printed before the right representation can be
+  chosen. Option (b) interacts with the negative-line rules
+  (line quantities and unit prices cannot be negative today —
+  `services/invoices.py:915/919`) and with the credit-note
+  discussion (FR-07), so it is not a free choice.
+- **Options:** (a) Discount line type with its own evidence.
+  (b) Discount as a negative-amount line. (c) Defer until a real
+  customer invoice is in hand.
+- **Recommended:** (c) — defer. Choosing (a) or (b) without a real
+  invoice to model would invent a representation no customer uses.
+- **Tradeoffs:** (c) costs nothing and leaves discounted invoices
+  failing safe with `TOTAL_MISMATCH` (an exception a human
+  reviews, not a silent approval). (a) is the cleaner model but
+  needs extraction + matching + UI work; (b) is smaller but bends
+  the negative-line rules and risks confusion with credit notes.
+- **Cost:** $0 for the decision; (a)/(b) are engineering effort
+  after the decision.
+- **Product impact:** none until implemented; discounted invoices
+  keep failing safe to exceptions.
+- **Engineering follow-up:** only after your approval (or a real
+  invoice): implement the chosen representation with extraction,
+  matching, and decision-guard tests.
+- **Exact next step:** reply "(a)", "(b)", or "(c) defer".
+- **Reply with:** `FR-36: (c) defer discount support until a real customer invoice shows how discounts are printed`.
+
+### FR-37 — Rotated / skewed documents: reject vs deskew pre-pass
+
+- **What you must decide:** for rotated or skewed scanned
+  documents — (a) keep rejecting them (fail-closed to an exception
+  for manual entry), or (b) build a deskew/upscale pre-pass so the
+  OCR engines can read them.
+- **Why it matters:** both OCR engines fail closed on skewed pages
+  today: the `skew` eval cell scores line recall 0.000 (0/3) for
+  both Tesseract and RapidOCR, and `poor_scan` scores 0.000 on
+  fields and lines — with **0 false auto-approvals**; the failures
+  surface as exceptions, not silent approvals
+  (`docs/ocr/OCR_EVAL_27PCT.md`). Neither engine is usable as-is
+  on 100-DPI blurred scans or skewed pages without a deskew/upscale
+  pre-pass. The current behaviour is safe but narrow: a prospect
+  whose scans are skewed gets no extraction at all, and the pilot
+  stays text-layer-only on hosted in any case (FR-26).
+- **Options:** (a) Keep rejecting (fail-closed, manual entry) —
+  the safe status quo. (b) Build a deskew/upscale pre-pass
+  (image preprocessing before OCR) with an eval re-run on the skew
+  / poor-scan cells. (c) Defer until a prospect's scans demand it.
+- **Recommended:** (c) — defer. The failure mode is safe, hosted
+  OCR is off anyway (FR-26), and a pre-pass is real image-processing
+  work with its own eval burden; build it when a prospect's scans
+  demand it, not speculatively.
+- **Tradeoffs:** (b) widens the readable set but adds a preprocessing
+  step whose own failure modes (over-rotation, upscaling artefacts)
+  need eval coverage; (a)/(c) cost nothing and keep skewed scans
+  as manual-entry exceptions.
+- **Cost:** $0 for the decision; (b) is a scoped engineering change
+  + eval re-run.
+
+### FR-38 — Admin-role scope: intended policy or over-permissive? (P13 legal review)
+
+- **What you must decide:** is the admin role's current scope
+  the intended policy, or is it over-permissive and in need of
+  narrowing? The API truth (verified in candidate code,
+  `services/exceptions.py:147-148, :214`): an admin may approve
+  any PKR total (the approval-limit check is `role != "admin"`),
+  reject any exception (the guards gate APPROVE only), upload /
+  correct / rematch / read / download / export, post an invoice,
+  and change matching tolerances (admin-only `PUT /settings`).
+  The one limit that DOES bind admin: an admin cannot approve a
+  foreign-currency invoice. Earlier docs overstated admin as
+  "review-only" — that was wrong and is corrected in the Phase 13
+  legal review.
+- **Why it matters:** if the breadth is intended, nothing changes
+  and the docs now state it honestly. If it is over-permissive,
+  the next admin membership created inherits the full scope —
+  including approving any PKR total and changing the matching
+  tolerances that decide what counts as a match. No admin
+  membership exists on hosted today, so nothing is exercised
+  there yet; the decision is about the scope that will apply
+  when the first admin is created.
+- **Options:** (a) Intended policy — admin keeps the current
+  scope; docs state it. (b) Narrow it — say which powers to
+  remove (e.g. approval above a limit, tolerance changes, or
+  posting), and whether narrowing applies to all admins or a
+  new restricted admin role is needed. (c) Defer — keep the
+  scope, revisit before the first admin membership is created.
+- **Recommended:** (a) or (c) — the scope is coherent for a
+  two-person pilot (the founder is the admin), and narrowing
+  before any admin exists is speculative. Do not pick (b)
+  without naming the powers to remove.
+- **Tradeoffs:** (a) accepts that one role holds every power
+  except foreign-currency approval; (b) is a code + test change
+  with its own verification gate.
+- **Cost:** $0 for the decision; (b) is a scoped engineering
+  change + full-suite re-run.
+- **Product impact:** none until the first admin membership is
+  created; then the decided scope applies.
+- **Engineering follow-up:** if (a)/(c), record the decision in
+  `PLAN.md` and keep the corrected docs. If (b), implement the
+  narrowing with tests on a branch — it rides a later release,
+  not this one.
+- **Exact next step:** reply "(a) intended", "(b) narrow: <powers
+  to remove>", or "(c) defer until first admin".
+- **Reply with:** `FR-38: (a) admin scope intended as-is` (or
+  `FR-38: (b) narrow admin: <powers>` / `FR-38: (c) defer until
+  first admin`).
+- **Product impact:** none until implemented; skewed scans keep
+  failing safe to exceptions.
+- **Engineering follow-up:** only after your approval: implement the
+  pre-pass + re-run the skew/poor-scan eval cells + record the new
+  recall figures.
+- **Exact next step:** reply "(a)", "(b)", or "(c) defer".
+- **Reply with:** `FR-37: (c) defer deskew pre-pass until a prospect's scans demand it`.
+
 ---
 
 ## §3 — Decided (do not re-ask)
@@ -1331,6 +1940,7 @@ are not re-asked.**
 | D-03 | GitHub upgrade for branch protection (D-08) | **DECIDED 2026-11-21 — upgrade DECLINED** (in the release approval). Branch protection / blocking required checks are unavailable on a free private repo (403). The procedural substitute is in force and worked for RC-2/RC-3: every release package must cite its check results. Revisit only if you re-open it (public repo vs Pro upgrade). | `REMAINING_GATES.md` M-6; `GAP_MATRIX_27_PERCENT.md` D-08; `FOUNDER_ACTION_PLAN.md` §11 |
 | D-04 | Hosted financial-action hold | **DECIDED — hold is IN FORCE.** It is lifted only by your explicit statement, after verification (FR-05) — not by any percentage, battery, or merge. G-1 passed 2026-11-19; the hold did not lift with it. | `REMAINING_GATES.md` G-5; `FOUNDER_ACTION_PLAN.md` §11 |
 | D-05 | `docs/validation-kit` branch | **DECIDED — stays unmerged.** The kit is used from its branch. Not a release candidate; do not merge it as part of FR-03. | `REMAINING_GATES.md` ("What is NOT a gate") |
+| D-06 | Rollback targets for the Final 21% release | **DECIDED 2026-11-23 — COORDINATOR RULING (not a founder ruling).** Rollback targets are the RC-3 production deploys: Netlify `6b01eda00da4112d6b93b5c8` @ `23d622d`, Render `dep-dc0jj5m1egvs7385fp1g` @ `804e36f`. The pre-RC-3 deploys named in the Phase 5 brief (Netlify `6aff0d1555d969c8b6281fa1` @ `e79a952`, Render `dep-dbvgqaks728c73e54bb0` @ `e79a952`) are RC-3's own rollback targets; rolling this release back to them would also undo RC-3. Do NOT re-open this. | Phase 5 `docs/project/RELEASE_PROCEDURE_21PCT.md` §2.3/§2.4 (D-8); `FINAL_RELEASE_APPROVAL_PACKAGE.md` rollback table; `RELEASE_CHECKLIST.md` §5 |
 
 ---
 
@@ -1349,7 +1959,7 @@ are not re-asked.**
 | D-05 (GAP) = C-4 (gates) | FR-10 (DPA/privacy/retention/deletion/counsel/subprocessors/notification terms in one entry) | One pilot-terms gate with four documents + three cross-cutting choices |
 | D-04 (GAP) = C-3 (gates) | FR-11 (price + paid-pilot commercial terms together) | Price and pilot terms are decided in the same conversation; the pricing comparison and the pilot preparation doc overlap |
 | D-06 (GAP) = G-2 disposition half | FR-14 (disposition only — the probe half is decided, §3 D-02) | The GAP item conflated the probe (decided) with the disposition (open); split |
-| D-07 (GAP) = M-5 (gates) | FR-02 (code `8dcb9a9`) + FR-03 (docs `0b51182` + vehicle + C-01 + C-04) | One approval item per candidate — never a bundled approval |
+| D-07 (GAP) = M-5 (gates) | FR-02 (code `df333b8`, pending Phase 14 re-confirmation) + FR-03 (docs `9b80d9f` + vehicle + C-01 + C-04) | One approval item per candidate — never a bundled approval; FR-02's head moved from `d17a9c7` to `df333b8` in this update, FR-03 unchanged |
 | D-01 (GAP) = G-5 (gates) | FR-05 (lift decision; the in-force status is decided, §3 D-04) | Same hold, two aspects (current state vs lift) |
 | D-15 (GAP) = G-4 (gates) | FR-19 | Same hosted check |
 | D-09 (GAP) | FR-18 | No duplicate found; carried over whole |
@@ -1362,6 +1972,13 @@ are not re-asked.**
 | Security-disclosure route (P3 log) | FR-28 | No prior register owner; added so it is not lost |
 | C-14 explainer checkpoint | FR-29 | No prior register owner; added so it is not lost |
 | P1 F1 follow-up | Closed with OPEN-1 (§3 D-01) | The follow-up was the OPEN-1 conflict itself |
+| P7 idempotency-key policy (N-06 / O-1) | FR-30 (FR-P7-01) | Storage verified already in `erp_postings`; the open part is policy (retention + UI retry), not storage |
+| P7 retry semantics (C-07) | FR-31 | Semantics verified in code; the ratification is the decision — split from FR-08(5) so it is answerable on its own |
+| P6 repaired-PO follow-ups (F-1, F-2) | FR-32 (vendor leg); FR-33 (repaired-PO signal) | Two follow-ups from one six-check verdict, split by answerability (matching change vs evidence change) |
+| P5 Netlify lock re-verification | FR-34 | Was a pre-merge step inside FR-02; split out so the founder-side check is answerable and recordable on its own |
+| P5 hosted smoke acknowledgment | FR-35 | Was a step inside the FR-02 smoke procedure; split out so the disclosed side effect gets its own acknowledgment |
+| Discount support (policy paper §8) | FR-36 | Previously unowned in the register — the policy paper's discount section had no FR number |
+| Rotated/skewed documents (OCR eval skew cell) | FR-37 | Previously unowned in the register — the eval finding had no FR number |
 | `rc/27pct-code-candidate` @ `031c68d` | Superseded by `8dcb9a9` — do not merge | Listed in §5 |
 
 ---
@@ -1371,13 +1988,15 @@ are not re-asked.**
 | Item | Status | Reason |
 |---|---|---|
 | Code candidate `rc/27pct-code-candidate` @ `031c68d` | **Superseded — do not merge** | OPEN-1 was resolved on the child branch `8dcb9a9`; merge that instead (FR-02) |
+| Code candidate `work/24pct-c11e-po-normalization` @ `d17a9c7` | **Superseded as the release candidate — do not approve** | Superseded by the re-resolved combined tree `df333b8` (FR-02); the docker-smoke assertion in the earlier combined tree `53c7d3b` was wrong |
+| Combined tree `53c7d3b` (tree `c18a1ff6…`) | **Superseded — do not approve** | Its merged `docker-smoke.yml` asserted `'v1+v2-applied'` while its `/health` returns a migration filename (P8 finding 1); re-resolved as `df333b8` |
+| P2 OCR eval residuals (RapidOCR variant-2, Tesseract `layout_standard-2`, header n=2→n=1) | **RESOLVED (Final 24%)** — no longer an open follow-up | N-07: variant-2 run, `layout_standard-2` re-run, header fixed (see FR-26) |
 | OPEN-1 option (b): approved correctable with re-approval | **Rejected alternative** | Founder ruled (a) 2026-11-22; recorded in ADR-0008 |
 | D-08 branch protection via GitHub upgrade | **Decided — declined** (§3 D-03) | Founder declined 2026-11-21; procedural substitute in force |
 | `docs/validation-kit` merge | **Decided — stays unmerged** (§3 D-05) | Prior decision; used from its branch |
 | `netlify.toml` ignore rule | Deferred as a future improvement | Must never suppress real app changes; not a founder decision |
 | PR #3 (project assessment) | Stays open and separate | A record, not a release |
 | "Re-save the monitoring workflow" as an agent action | Not dropped — moved to FR-22 | Needs founder merge approval (PR) or the founder's toggle |
-| P2 OCR eval residuals (RapidOCR variant-2, Tesseract `layout_standard-2`, header n=2→n=1) | Agent follow-up (§6), not a founder decision | No founder call needed; the header mislabel is a doc fix |
 | R2 upload buffering, R4 422 envelope | Agent follow-ups (§6), not founder decisions | Owners are named in the gates table; no founder call needed |
 
 ---
@@ -1397,8 +2016,11 @@ are not re-asked.**
 | C-15 upload size check ordering (with R2) | Agent; Content-Length pre-check / capped streaming reader |
 | C-16 audit-payload completeness (with B-08) | Agent; add total + currency (+ limit) to `exception_decided` payloads; record that backfill is impossible for past events |
 | C-17 `docker-smoke` trigger (web-only) | Agent; (a) run on every push to `main` regardless of paths, or (b) an image-identity check job; record the choice; a web-only test push/merge proves the job runs + CI green |
-| P2 OCR residuals | Agent; run RapidOCR variant-2 (~6 min quiet VM); re-run Tesseract `layout_standard-2`; fix the RapidOCR report header ("n=2" → n=1) |
-| O-1 `Idempotency-Key` never stored; O-2 login timing oracle (dummy-hash verify); O-3 production `connect-src` lists `http://localhost:8000` | Observations, not vulnerabilities; O-3 folds into FR-17's pass |
+| P2 OCR residuals | **RESOLVED (Final 24%)** — see §5 | RapidOCR variant-2 run, Tesseract `layout_standard-2` re-run, header fixed (N-07) |
+| O-1 `Idempotency-Key` never stored; O-2 login timing oracle (dummy-hash verify); O-3 production `connect-src` lists `http://localhost:8000` | Observations, not vulnerabilities; O-3 folds into FR-17's pass. **Update (Final 21%):** O-1 is RESOLVED as a storage question — keys ARE stored in `erp_postings` (P7 §3); the open part is policy, FR-30. O-2 stays fixed (P6 re-verified). |
+| P6-01 admin-post fix (Phase 6) | **IMPLEMENTED — no founder decision.** Migration `20261123120000_decider_membership_lookup.sql` (`membership_for_user` SECURITY DEFINER fn) + `repo.get_membership_for_user()`; admin posting an approver-approved invoice now returns 200 (was 403). 3 new integration tests; full API 469/2/0, web 145/145, E2E security 17/17 on `work/21pct-p6-security` @ `bb61f56`. **Not in the FR-02 tree `df333b8`** — rides a later merge (coordinator call). |
+| P7 divergent-replay reconcile + blank-key 400 (Phase 7) | **IMPLEMENTED — no founder decision.** Replay of a stored `posted` row with the invoice still `approved` now flips the invoice + writes the `invoice_posted` event (`"reconciled": true`); whitespace-only `Idempotency-Key` now 400. 7 new tests; full API 470/2/0 on `work/21pct-p7-erp` @ `4b1d819`. **Not in the FR-02 tree `df333b8`** — rides a later merge (coordinator call). Policy halves are FR-30/FR-31. |
+| P8 coverage reporting (Phase 8) | **REPORT-ONLY — no founder decision for Stage 1.** Coverage re-measured on `d17a9c7` (API 91.0%, web 84.3% app-only); staged floors proposed, Stage 3 needs FR-24. No workflow file was edited; no blocking gate exists. |
 | C-01 / C-04 merges | Founder approvals, but filed under FR-03 (not separate register entries) |
 
 ---
@@ -1417,11 +2039,15 @@ are not re-asked.**
 4. Anything you decline is recorded as declined with the date —
    not silently dropped, and not re-asked without new evidence.
 5. This register lives at `docs/project/FOUNDER_DECISION_REGISTER.md`
-   on branch `work/24pct-founder-register` (from
-   `docs/master-completion-report` @ `9f695c8`). It is a
-   coordinator-facing consolidation, not a customer document:
+   on branch `work/21pct-p11-register` (from
+   `work/24pct-final-deliverables` @ `aea7a3f`; Final 21% Phase 11
+   consolidation, 2026-11-23). It is a coordinator-facing
+   consolidation, not a customer document:
    it names internal SHAs, service IDs, and draft positions that
    must not be shared outside the team.
 
-**Counts:** 28 open decisions (FR-01–FR-29, FR-25 closed) · 5 decided (§3) ·
-25 reconciliation rows (§4) · 9 superseded/dropped with reason (§5).
+**Counts:** 36 open decisions (FR-01–FR-37, FR-25 closed) · 6 decided (§3) ·
+32 reconciliation rows (§4) · 11 superseded/dropped with reason (§5).
+(Correction: the previous counts line said "25 reconciliation rows";
+a fresh count of the §4 table finds 32 — 24 pre-existing + 8 added in
+this update. The old figure undercounted; nothing was silently added.)
