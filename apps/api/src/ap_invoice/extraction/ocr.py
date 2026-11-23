@@ -527,9 +527,9 @@ def apply_ocr_confidence(
         "total",
     ):
         cap(field, getattr(extraction, field, None))
-    for i, line in enumerate(extraction.lines or []):
+    for line in extraction.lines or []:
         for field in ("sku", "description", "qty", "unit_price", "amount"):
-            cap(f"lines.{i}.{field}", getattr(line, field, None))
+            cap(f"lines.{line.line_no}.{field}", getattr(line, field, None))
     return extraction
 
 
