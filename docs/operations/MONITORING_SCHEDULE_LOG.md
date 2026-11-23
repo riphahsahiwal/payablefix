@@ -70,11 +70,19 @@ date/time here and split the window into before/after.
 |---|---|---|---|
 | 2026-11-22 12:17 | — | — | **MISSED** |
 | 2026-11-22 18:17 | 19:43 | +86 min | success |
-| 2026-11-23 00:17 | — | — | _no run yet at 2026-11-23 ~02:30 UTC check — lateness has reached 343 min before, so do not call this missed until the window fills_ |
+| 2026-11-23 00:17 | — | — | **MISSED** (FR-40 GAPS, 2026-11-23 ~15:32 UTC check: no `schedule` run between 00:17 and 06:17 — previous run 2026-11-22 19:43, next run 2026-11-23 07:42 belongs to the 06:17 slot) |
+| 2026-11-23 06:17 | 07:42 | +85 min | success (run 45133053915) |
+| 2026-11-23 12:17 | — | — | _no run yet at 2026-11-23 ~15:32 UTC check — lateness has reached 343 min before, so do not call this missed until the window fills_ |
 
 **Interim (Final 21% — P10, 2026-11-23 ~07:30 PKT): 2 of 3 window
 slots covered so far (the 12:17 slot missed, the 18:17 slot 86 min
 late). Window completes 2026-11-29; verdict still owed.**
+
+**Interim (FR-40 GAPS initial pass, 2026-11-23 ~20:35 PKT): 2 of 4
+decided slots covered (11-22 12:17 missed, 11-22 18:17 +86 min,
+11-23 00:17 missed, 11-23 06:17 +85 min); the 11-23 12:17 slot is
+still pending at the 15:32 UTC check. Window completes 2026-11-29;
+verdict still owed.**
 
 ## How to update this log
 

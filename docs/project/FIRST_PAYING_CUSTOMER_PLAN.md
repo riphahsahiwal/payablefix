@@ -123,6 +123,49 @@ outreach has been sent under this plan.
    commitments, prices, or real data added — the tracker still reads 0
    everywhere, re-confirmed in this revision.
 
+## What changed in FR-40 GAPS initial pass (2026-11-23) vs the Preflight §17 version
+
+No substance change — this is a re-verification pass, not a rewrite.
+Re-checked against the canonical tree `work/preflight-gate-g` @
+`60e6e4e` (tree `d5db9edd…`) and the Gate G2 confirmation battery:
+
+1. **Zero interviews re-confirmed.** The tracker
+   (`CUSTOMER_VALIDATION_TRACKER.md`) was read in full again: every
+   real-response table (§1, §2, §6, §7, §8) has no rows; §5 counts all
+   zero; §10 calendar all slots EMPTY. Still 0 verified interviews,
+   0 contacts, 0 commitments, 0 paying customers, no selected first
+   real ERP, no approved pricing.
+2. **Plan sections verified present (finalized for this pass):** ideal
+   customer profile (§2, hypotheses labelled, not facts); buyer
+   qualification (§6 + scorecard); recruitment templates (§4, DRAFTS
+   NOT SENT); interview questions (§5, incl. AP invoice-volume,
+   exception-handling time, ERP discovery, competitive alternatives,
+   security concerns, budget ownership); pain measurement (§6
+   problem-severity scores); ROI calculator (§B-13, their numbers
+   never ours, worked example labelled invented); pilot success
+   metrics (§B-9 M-1–M-7 + §B-9a tests T-1–T-10); pilot duration
+   (§B-1a + §B-10: 6–8 weeks recommended vs 4 weeks — founder
+   decides, conflict NOT closed); pricing hypotheses (§B-13 PH-1–PH-5
+   + §B-13a per-model sheets, every model PROPOSED, amounts blank /
+   TO BE SET by the founder — no price exists); paid-pilot proposal
+   (§B-1–§B-18 + §B-18 assembly checklist); conversion-to-paid
+   checklist (§B-14 + §B-14a); founder action list (Part III Steps
+   0–7 + "What the founder does NOT need to wait for" — executable
+   before real-data authorization).
+3. **One stale reference corrected (Appendix A V-9):** the JWT-expiry
+   row cited "the final integrated tree `ae0e757`" — superseded. The
+   1-hour expiry was re-verified on the canonical tree `60e6e4e`
+   (`apps/api/src/ap_invoice/config.py:118`, `jwt_expiry_hours: int
+   = 1`) and the row now names `60e6e4e`. No other Appendix A claim
+   needed a correction in this pass (Appendix A was verified against
+   Candidate A `d17a9c7` by method; the Gate G/G2 batteries are the
+   evidence for the canonical tree).
+4. **No outreach, no interviews, no accounts, no promises.** Nothing
+   in this pass contacts a customer or prospect, fabricates an
+   interview, creates a real customer account, or promises an
+   unverified integration or OCR capability. The full verification
+   log is Appendix C.
+
 ## 0. Evidence status — read this first
 
 - **Verified real interviews to date: 0.** No discovery interview and no
@@ -2179,7 +2222,7 @@ carried from the program record and labelled as such.
 | V-6 | CSV export cap 10,000 rows | `apps/api/src/ap_invoice/services/invoices.py:56` (`CSV_EXPORT_MAX_ROWS = 10000`) | VERIFIED |
 | V-7 | Demo approver limit PKR 500,000 (demo membership data, not a product price or a customer limit) | `apps/web/lib/membership.ts:52`; `docs/FOUNDER-LAUNCH-PLAN.md:153`; live demo "Approval limit: 500000.0000" (program record) | VERIFIED — demo limit only |
 | V-8 | RLS enabled on all tables with policies; restricted app role | `supabase/migrations/20261114120000_v1_core_schema.sql:304–315` (`enable row level security`); 22 policy matches in that migration; `apps/api/tests/integration/test_rls*.py` | VERIFIED |
-| V-9 | JWTs expire after 1 hour; no MFA / SSO / token revocation in the code | `apps/api/src/ap_invoice/config.py` (`jwt_expiry_hours = 1`, P6 stub change 8h → 1h; Supabase access tokens are also 1h with rotating refresh); grep for `revok|mfa|sso|totp` in `apps/api/src` returned no matches | VERIFIED (absence by grep + expiry by code) — **CORRECTED Final 21% Phases 15–16: was "8 hours" in the P12 draft, verified against `d17a9c7`; P6 changed the stub to 1h and the final integrated tree `ae0e757` carries 1h** |
+| V-9 | JWTs expire after 1 hour; no MFA / SSO / token revocation in the code | `apps/api/src/ap_invoice/config.py` (`jwt_expiry_hours = 1`, P6 stub change 8h → 1h; Supabase access tokens are also 1h with rotating refresh); grep for `revok|mfa|sso|totp` in `apps/api/src` returned no matches | VERIFIED (absence by grep + expiry by code) — **CORRECTED Final 21% Phases 15–16: was "8 hours" in the P12 draft, verified against `d17a9c7`; P6 changed the stub to 1h and the final integrated tree `ae0e757` carries 1h** — **CORRECTED FR-40 GAPS 2026-11-23: `ae0e757` is superseded; 1h re-verified on the canonical tree `60e6e4e` (`config.py:118`)** |
 | V-10 | Text-layer extraction V1 200/200: all field F1 1.0, line accuracy 1.0, overbilling recall 1.0, false auto-approval 0.0 | `docs/evaluation/FINAL.md` (`v1-final`); `docs/ocr/OCR_EVAL_24PCT.md:26,46–47` | VERIFIED |
 | V-11 | Scan OCR overbilling recall 0.583–0.75 pre-guard (miss 25–42%) | `docs/evaluation/FINAL.md:20` (overbilling recall 0.5833 / 0.75 across runs) | VERIFIED |
 | V-12 | RapidOCR post-guard overbilling recall 1.0 on RW 98-case set, BUT C11E re-run PRICE_ABOVE_PO recall 0.5 | `docs/ocr/OCR_EVAL_24PCT.md:28,97–98` (po_number F1 0.8469; PRICE_ABOVE_PO recall 0.5 in the C11E re-run column) | VERIFIED — scan OCR NOT proven; both numbers are in the same table |
@@ -2232,3 +2275,41 @@ interview was conducted, no price was set, no commitment was made.
 counts §5 all zero; no price exists; financial-action hold ACTIVE;
 real-data permission CLOSED; no ERP vendor assumed; no binding commercial
 commitment anywhere in the package.
+
+---
+
+# APPENDIX C — FR-40 GAPS initial-pass verification log (2026-11-23)
+
+**Worker:** GAPS workstream, branch `work/fr40-gaps` (from
+`work/preflight-final-docs` @ `134c619`). Method: read the plan and the
+tracker in full; checked the named sections exist and say what the task
+requires; re-verified the one stale tree reference (V-9) against the
+canonical tree `60e6e4e` by `git show`. No code was run, no hosted state
+was re-verified, no customer was contacted, no interview was conducted,
+no price was set, no commitment was made.
+
+| # | Check | Result |
+|---|---|---|
+| C-1 | Tracker real-response tables (§1, §2, §6, §7, §8) | All EMPTY — no rows. 0 interviews, 0 contacts, 0 commitments re-confirmed |
+| C-2 | Tracker §5 counts | All zero (discovery 0, follow-up 0, contacted 0, qualified 0, buyers 0, budget signals 0, agreements 0, fees paid 0, "no problem" 0) |
+| C-3 | Tracker §10 interview calendar | All 15 slots EMPTY; both reviews NOT DONE; pilot go/no-go NOT DONE |
+| C-4 | Ideal customer profile (§2) | Present; hypotheses labelled, KNOWN-vs-HYPOTHESIS separated (§0a) |
+| C-5 | Buyer qualification (§6 + scorecard) | Present (problem-severity /9, qualification /30, disqualifiers) |
+| C-6 | Recruitment templates (§4) | Present; marked DRAFTS, NOT SENT |
+| C-7 | Interview questions (§5) | Present, incl. invoice-volume, exception-handling time, ERP discovery (§5.9b), competitive alternatives, security concerns, budget ownership |
+| C-8 | Pain measurement (§6) | Present (severity scores + cost-naming questions) |
+| C-9 | ROI calculator (§B-13) | Present; "their numbers, never ours"; worked example labelled invented, do-not-quote |
+| C-10 | Pilot success metrics (§B-9 + §B-9a) | Present (M-1–M-7 measures + T-1–T-10 acceptance tests) |
+| C-11 | Pilot duration (§B-1a + §B-10) | Both options specified; 6–8 weeks recommended, 4-week variant specified; founder decides — conflict NOT closed |
+| C-12 | Pricing hypotheses (§B-13 + §B-13a) | Present; PH-1–PH-5 + per-model sheets, every model PROPOSED, amounts blank / TO BE SET by the founder; no price exists |
+| C-13 | Paid-pilot proposal (§B-1–§B-18) | Present; assembly checklist §B-18 per prospect |
+| C-14 | Conversion-to-paid checklist (§B-14 + §B-14a) | Present |
+| C-15 | Founder action list executable before real-data authorization (Part III + "What the founder does NOT need to wait for") | Present (Steps 0–7; interviews NOT blocked by §9 gates) |
+| C-16 | Appendix A V-9 stale tree reference (`ae0e757`) | CORRECTED — 1h re-verified on `60e6e4e` (`config.py:118`); row updated |
+| C-17 | §9 gates before any pilot is proposed | All 9 NOT MET (backup, session expiry, hold, currency, credit-note, price, pilot terms, ERP, qualified prospect) — unchanged |
+
+**Verified unchanged in this revision (re-checked, not assumed):** 0
+interviews / 0 contacts / 0 commitments; no price exists;
+financial-action hold ACTIVE; real-data permission CLOSED; no ERP
+vendor assumed; no binding commercial commitment anywhere in the
+package; pilot duration conflict still open (founder decides).

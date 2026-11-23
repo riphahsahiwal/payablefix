@@ -121,16 +121,18 @@ closer.
 ## Remaining work — 21% split
 
 94 gaps total (§15 register, `docs/project/FINAL_REMAINING_GAPS.md`):
-Completed 37, Implemented-not-tested 7, Still missing locally 1,
-Founder-blocked 28, Customer-blocked 5, Infra/budget-blocked 4,
-No-longer-necessary 12. **Actionable: 45** (7 + 1 + 28 + 5 + 4).
-0 of the original 89 gaps changed status in §15; 5 NEW gaps
-(N-12–N-16) were found by the preflight evidence.
+Completed 37, Implemented-not-tested 5, Still missing locally 1,
+Founder-blocked 30, Customer-blocked 5, Infra/budget-blocked 4,
+No-longer-necessary 12. **Actionable: 45** (5 + 1 + 30 + 5 + 4).
+Two gaps moved in the FR-40 GAPS initial pass (N-12, N-15:
+implemented-not-tested → founder-blocked — verified on the integrated
+tree `60e6e4e`, nothing left except founder/hosted steps); 0 gaps fully
+closed since the Final 21% program.
 
 | Bucket | Gaps | Share of 45 actionable | 21% split (unrounded) | Rounded | What blocks it |
 |---|---|---|---|---|---|
-| Engineering | 8 (7 implemented-not-tested + 1 still missing: N-13) | 8/45 | 8/45 × 21 = 3.73 | 4 | N-13 (G-B2 corrective migration — needs founder authorization to build, FR-40), N-12 + N-15 (fixes exist on Gate B/C branches, unmerged), B-05 (window verdict owed 2026-11-29), B-07/C-17 (hosted CI run), C-02/C-03 (post-merge verification/closure) |
-| Founder | 28 | 28/45 | 28/45 × 21 = 13.07 | 13 | 28 Founder-blocked gaps incl. FR-01 (hosted backup/restore), FR-02 (release `60e6e4e`), FR-03 (docs, this branch), FR-39 (hosted migration channel, D-9), FR-40 (G-B2 corrective migration), FR-04 (Pro + PITR), FR-05 (hold), FR-16 (`ap_token` HttpOnly), FR-30 (ERP retry policy), FR-32/FR-33 (F-1/F-2), FR-38 (admin-role scope) |
+| Engineering | 6 (5 implemented-not-tested + 1 still missing: N-13) | 6/45 | 6/45 × 21 = 2.80 | 3 | N-13 (G-B2 corrective migration — prepare locally APPROVED 2026-11-23, FR-40; hosted application needs new FR-41 + FR-39 channel), B-05 (window verdict owed 2026-11-29), B-07/C-17 (hosted CI run), C-02/C-03 (post-merge verification/closure) |
+| Founder | 30 | 30/45 | 30/45 × 21 = 14.00 | 14 | 30 Founder-blocked gaps incl. FR-01 (hosted backup/restore), FR-02 (release `60e6e4e`), FR-03 (docs, this branch), FR-39 (hosted migration channel, D-9), FR-40/FR-41 (G-B2 hotfix prepare/apply), FR-04 (Pro + PITR), FR-05 (hold), FR-16 (`ap_token` HttpOnly), FR-30 (ERP retry policy), FR-32/FR-33 (F-1/F-2), FR-38 (admin-role scope) |
 | Customer | 5 | 5/45 | 5/45 × 21 = 2.33 | 2 | 5 Customer-blocked gaps — 0 verified interviews; §17 plan ready, tracker empty |
 | Infra / budget | 4 | 4/45 | 4/45 × 21 = 1.87 | 2 | 4 Infra/budget-blocked gaps — hosted backup/Pro/PITR cost, hosted CI, Render free-tier limits |
 | **Total** | **45** | — | **21.0** | **21** | **Rounded parts sum to 21 — no rounding artifact this time.** |
@@ -161,6 +163,27 @@ because areas measure the *verified state of the tree*, and the
 verification found the tree weaker than credited in exactly these
 three places — while also proving the rollback, the monitoring fix,
 and the full battery on the exact canonical tree.
+
+## Re-verification — FR-40 GAPS initial pass (2026-11-23, no score change)
+
+The sums were re-run in Python with the executed weights
+`[15, 10, 10, 8, 8, 10, 10, 5, 10, 5, 4, 5]` and the unchanged area
+scores `[92, 76, 90, 87, 82, 92, 89, 81, 40, 71, 94, 35]`:
+overall 7,913 / 100 = **79.13 → 79%**; core 689 / 8 = **86.125 →
+86%**; readiness 3,070 / 45 = **68.22 → 68%**; path (79 + 35 + 68) / 3
+= 182 / 3 = **60.67 → 61%**. No area score moves in this pass:
+- Area 1 stays 92 — N-12's fix is verified on the integrated tree,
+  but G-B2 (N-13) is still a live hosted oracle and the fix is still
+  unmerged.
+- Area 8 stays 81 — the G-B3 registration fix is verified, but hosted
+  CI has still never run on any candidate tree.
+- Area 10 stays 71 — the N-15 monitoring fix is verified on the
+  integrated tree, but it is still unmerged, and the B-05 window
+  verdict is still owed (2026-11-29).
+
+The remainder split moves only because two gaps changed buckets
+(N-12, N-15 → founder-blocked): engineering 4 → **3**, founder 13 →
+**14**, customer 2, infra 2. No score was raised for documents alone.
 
 ## Readiness is not permission
 

@@ -158,6 +158,64 @@ the starting point for this branch, and it must be carried by the
 Wave 4 rebase onto the canonical tree — it does not exist in this
 form on `ae0e757`.
 
+**Update — FR-40 GAPS initial pass (2026-11-23, this workstream):** every
+one of the 45 actionable gaps was re-opened against the canonical tree
+`work/preflight-gate-g` @ `60e6e4e` (tree `d5db9edd…`, verified by SHA)
+plus the Gate G2 confirmation battery on that tree
+(`work/preflight-gate-g2` @ `31f1381`: API 501 passed / 2 skipped / 0
+failed, web 145/145, E2E 57/57 FIRST run). **Two gaps change status:**
+N-12 and N-15 move from implemented-not-tested to founder-blocked, by
+the rule Phases 15–16 applied to C-07/C-09 — their entire local content
+is now verified on the integrated final tree and nothing remains except
+a founder answer / a merge / a hosted step. Evidence: on `60e6e4e` the
+N-12 fix is present (migration `20261123120001` + Gate B test file) and
+the Gate B tests ran 14/14 with 0 failures inside the 501-passed Gate G2
+suite (JUnit counts re-parsed from `02a-api-full-junit.xml`); the N-15
+fix is present (`monitoring.yml` two-value allowlist, post-deploy value
+`20261123120001…`) and the monitoring tests ran 8/8 with 0 failures,
+plus the Gate G2 live check ACCEPT/ACCEPT/ACCEPT/REJECT
+(`07e-monitoring-live-check.log`). What remains for N-12 is merge
+approval + the FR-39 channel + hosted application + post-application
+proacl re-check; for N-15, merge approval + narrowing the allowlist to
+the filename only once the deploy is confirmed live. **N-13 does NOT
+change status** — no revoke migration for `auth_user_by_id` exists on
+`60e6e4e` (verified by `git ls-tree`); it is owned by the FR-40 hotfix
+workstream (`work/fr40-hotfix`) and is recorded here as such, not
+duplicated. **B-05 advanced in evidence only:** three window rows added
+from live `gh` data (11-23 00:17 MISSED, 11-23 06:17 started 07:42
++85 min success run 45133053915, 11-23 12:17 still pending at the 15:32
+UTC check); the window completes 2026-11-29 and the verdict is still
+owed. **B-06's stale-number refresh is DONE** (Wave 4: the checklist
+now cites 57/57 FIRST run, 25.5m — the §15 "still owed" note is closed
+by this pass, not by a status change, since B-06 was already Completed).
+**C-03's three "Could not verify" items are CLOSED** (see
+`docs/project/C03_PR9_COVERAGE_CHECK.md`): the PR #9 coverage check
+already existed (commit `21bdfc3`, on the code line — it was missing
+from the docs line and is carried onto this branch verbatim as
+`docs/recovery/PR9_COVERAGE_CHECK.md`); this pass independently
+re-verified it — 12/16 in the P1 register rows plus the 4 remaining
+gaps (G-10–G-13) fixed in place by `21bdfc3`, each fix re-verified on
+`60e6e4e`, for 16/16 covered/tracked; PR #7's own
+questionnaire still answers Q32 "No" on dependency scanning — STALE,
+must be corrected at the PR #7 merge; PR #10's 9 fixes dispositioned
+(1 applied, 4 superseded by newer values, 4 completed in this pass in
+`docs/operations/`). **No code or test fix was made by this workstream**
+(this branch is the docs line; code fixes belong to the owning
+workstream — N-13 to `work/fr40-hotfix`). **No gap fully closed** —
+Completed stays 37. Counts are now: Completed + verified 37,
+Implemented-not-tested 5, Still missing locally 1, Founder-blocked 30,
+Customer-blocked 5, Infra/budget-blocked 4, No longer necessary 12.
+**Total 94 (unchanged).** The actionable set stays 45. The remainder
+split moves with the two reclassifications (see the arithmetic below):
+engineering 4 → **3**, founder 13 → **14**, customer 2, infra 2.
+**Scores UNCHANGED** (recomputed with the executed weights — see the
+arithmetic note): overall 79.13 → 79%, core 86.125 → 86%, readiness
+68.22 → 68%, path 60.67 → 61%. No area score moves: area 1 stays 92
+(G-B2/N-13 is still live hosted), area 8 stays 81 (hosted CI still
+never run), area 10 stays 71 (the N-15 fix is still unmerged). The
+acceptance criteria for all 45 actionable gaps are in the new
+"Acceptance criteria (FR-40 GAPS initial pass)" section below.
+
 **Scores:** this register does NOT raise any score and does NOT claim completion for
 documentation alone. The 76% scorecard on `9f695c8` credits work on unmerged branches;
 `main` is still RC-3 `23d622d`. The gap count GREW from 78 to 86 (8 new gaps found),
@@ -180,14 +238,14 @@ P2 blocks a smooth first-customer experience; P3 hygiene.
 **Effort:** XS < 0.5 day · S 0.5–2 days · M 3–5 days · L 1–2 weeks · XL > 2 weeks
 (local engineering time only).
 
-## Summary — counts by status (94 gaps; updated Preflight §15)
+## Summary — counts by status (94 gaps; updated FR-40 GAPS initial pass 2026-11-23)
 
 | Status | Count | IDs |
 |---|---|---|
 | Completed + verified | 37 | A-01–A-15 (15), B-04, B-06, B-08, B-09, B-10, C-01, C-04, C-05, C-06, C-08, C-10, C-11, C-12, C-13, C-15, C-16, N-02, N-03, N-04, N-05, N-07, N-11 |
-| Implemented, not sufficiently tested | 7 | B-05, B-07, C-02, C-03, C-17, N-12, N-15 |
+| Implemented, not sufficiently tested | 5 | B-05, B-07, C-02, C-03, C-17 |
 | Still missing, locally implementable | 1 | N-13 |
-| Blocked by founder permission | 28 | B-01, B-02, B-03, B-11, C-07, C-09, C-14, D-01, D-02, D-03, D-04, D-05, D-06, D-07, D-09, D-10, D-11, D-12, D-13, D-14, D-15, N-01, N-06, N-08, N-09, N-10, N-14, N-16 |
+| Blocked by founder permission | 30 | B-01, B-02, B-03, B-11, C-07, C-09, C-14, D-01, D-02, D-03, D-04, D-05, D-06, D-07, D-09, D-10, D-11, D-12, D-13, D-14, D-15, N-01, N-06, N-08, N-09, N-10, N-12, N-14, N-15, N-16 |
 | Blocked by external customer evidence | 5 | E-01, E-02, E-03, E-04, E-08 |
 | Blocked by infrastructure or budget | 4 | D-16, E-05, E-06, E-07 |
 | No longer necessary for first paying customer | 12 | D-08, F-01–F-11 |
@@ -203,26 +261,24 @@ P2 blocks a smooth first-customer experience; P3 hygiene.
 | D — founder approval | 16 | 0 | 0 | 0 | 14 | 0 | 1 | 1 |
 | E — customer / third party | 8 | 0 | 0 | 0 | 0 | 5 | 3 | 0 |
 | F — not needed for first customer | 11 | 0 | 0 | 0 | 0 | 0 | 0 | 11 |
-| N — new in this reconciliation + P10 + §15 | 16 | 6 | 2 | 1 | 7 | 0 | 0 | 0 |
-| **Total** | **94** | **37** | **7** | **1** | **28** | **5** | **4** | **12** |
+| N — new in this reconciliation + P10 + §15 | 16 | 6 | 0 | 1 | 9 | 0 | 0 | 0 |
+| **Total** | **94** | **37** | **5** | **1** | **30** | **5** | **4** | **12** |
 
-**Remainder arithmetic (Preflight §15):** the overall completion
-stays **79%** (rounded). No gap of the original 89 fully closed
-and none changed status; five new gaps were found, so the
-actionable set grows 40 → 45. The remainder stays **21%**
-(100 − 79.13 unrounded = 20.87, rounded 21), split over the 45
-actionable gaps by the scorecard's gap-count method (same method
-as Phases 15–16, which used the rounded remainder 21):
-implementable engineering (7 implemented-not-tested + 1 still
-missing) 8/45 × 21 = **3.7 ≈ 4 points**; founder authorization
-(28 gaps) 28/45 × 21 = **13.1 ≈ 13 points**; real customer
+**Remainder arithmetic (FR-40 GAPS initial pass):** the overall completion
+stays **79%** (rounded). No gap fully closed; two gaps moved from
+implemented-not-tested to founder-blocked (N-12, N-15 — verified on the
+integrated tree, nothing left except founder/hosted steps). The remainder
+stays **21%** (100 − 79.13 unrounded = 20.87, rounded 21), split over the
+45 actionable gaps by the scorecard's gap-count method:
+implementable engineering (5 implemented-not-tested + 1 still
+missing) 6/45 × 21 = **2.8 ≈ 3 points**; founder authorization
+(30 gaps) 30/45 × 21 = **14.0 ≈ 14 points**; real customer
 evidence (5 gaps) 5/45 × 21 = **2.3 ≈ 2 points**;
 infrastructure/budget (4 gaps) 4/45 × 21 = **1.9 ≈ 2 points**.
 The rounded parts sum to 21; the unrounded parts sum to 20.87.
 Same approximation as the scorecard, stated as such: it counts
-gaps, not points. (Was 3 / 14 / 3 / 2 at Phases 15–16; the shift
-is the five new gaps — two engineering, two founder, one
-still-missing — spread over a larger actionable set.)
+gaps, not points. (Was 4 / 13 / 2 / 2 in §15; the shift is the two
+reclassifications.)
 
 **Score arithmetic note (§15 — read before reusing the
 scorecard's weights):** the `FINAL_COMPLETION_SCORECARD.md`
@@ -252,6 +308,19 @@ scorecard's printed weight column to the executed weights (or
 re-run the sums under the new weights and re-issue the headline)
 — the two must not go on disagreeing.
 
+**Re-verification (FR-40 GAPS initial pass, 2026-11-23):** the sums were
+re-run in Python with the executed weights `[15,10,10,8,8,10,10,5,10,5,4,5]`
+and the unchanged area scores `[92, 76, 90, 87, 82, 92, 89, 81, 40, 71, 94, 35]`:
+overall (92×15 + 76×10 + 90×10 + 87×8 + 82×8 + 92×10 + 89×10 + 81×5 + 40×10 +
+71×5 + 94×4 + 35×5) / 100 = 7,913 / 100 = **79.13 → 79%**; core (92+76+90+87+82+92+89+81)/8
+= 689/8 = **86.125 → 86%**; readiness (92×15 + 76×10 + 40×10 + 71×5 + 35×5) / 45
+= 3,070 / 45 = **68.22 → 68%**; path (79 + 35 + 68) / 3 = 182/3 = **60.67 → 61%**.
+No area score moves in this pass (see the preamble: N-12/N-15 are verified
+on the integrated tree but still unmerged, and G-B2 is still live hosted),
+so every headline figure is unchanged. The printed-weight column in
+`FINAL_COMPLETION_SCORECARD.md` was corrected by Wave 4; the executed
+weights above are the authoritative ones.
+
 ## What changed vs the old matrix (10 reclassifications)
 
 | Gap | Old → New | Reason (evidence) |
@@ -276,6 +345,90 @@ re-run the sums under the new weights and re-issue the headline)
 | N-09 | NEW — Blocked by founder permission | Phase 6 follow-up F-1: matcher has no vendor-vs-PO check. Decision FR-31. |
 | N-10 | NEW — Blocked by founder permission | Phase 6 follow-up F-2: repaired-PO signal unconsumed in match evidence. Decision FR-32. |
 | N-11 | NEW — Completed + verified | Blank Idempotency-Key on the decision endpoint (flagged by P7); fixed by P10 with a TDD test. |
+
+## What changed in FR-40 GAPS initial pass (2 reclassifications, 0 closures, 3 verifications closed)
+
+| Gap | Old → New | Reason (evidence) |
+|---|---|---|
+| N-12 | Implemented, not sufficiently tested → Blocked by founder permission | Fix verified on the integrated final tree `60e6e4e`: migration `20261123120001` + Gate B test file present (`git ls-tree`); Gate B tests 14/14, 0 failures, inside the Gate G2 full suite 501/2/0 (JUnit re-parsed). Nothing local remains: merge approval (FR-02) + FR-39 channel + hosted application + post-application proacl re-check are all founder/hosted steps. Same rule as C-07/C-09 in Phases 15–16. |
+| N-15 | Implemented, not sufficiently tested → Blocked by founder permission | Fix verified on the integrated final tree `60e6e4e`: `monitoring.yml` two-value allowlist with post-deploy value `20261123120001…`; monitoring tests 8/8, 0 failures, inside the Gate G2 full suite; live check ACCEPT/ACCEPT/ACCEPT/REJECT (`07e-monitoring-live-check.log`). Nothing local remains except merge approval + narrowing the allowlist once the deploy is confirmed live. Same rule as C-07/C-09. |
+| B-05 | Evidence extended, no status change | 3 window rows added from live `gh` data (11-23 00:17 MISSED, 11-23 06:17 +85 min success run 45133053915, 11-23 12:17 pending at 15:32 UTC). Window completes 2026-11-29; verdict still owed. |
+| B-06 | Note closed, no status change | The §15 "57/57 refresh still owed" note is closed: Wave 4 refreshed the checklist (`RELEASE_CHECKLIST.md:47` cites 57/57 FIRST run, 25.5m). B-06 was already Completed. |
+| C-03 | "Could not verify" items closed, no status change | #9 coverage check done (12/16 covered; see `docs/project/C03_PR9_COVERAGE_CHECK.md`); #7 questionnaire finding (PR #7 Q32 still answers "No" — stale, correct at merge); #10 fixes dispositioned (1 applied, 4 superseded, 4 completed in this pass). PRs still unmerged, so C-03 stays Implemented, not sufficiently tested. |
+| N-13 | No status change — ownership recorded | Verified still missing on `60e6e4e` (no revoke migration for `auth_user_by_id` in `git ls-tree`). Owned by the FR-40 hotfix workstream (`work/fr40-hotfix`); this workstream does not duplicate it. Founder's 2026-11-23 20:28 ruling: prepare locally APPROVED, apply hosted NOT yet authorized (FR-40 / new FR-41). |
+
+## Acceptance criteria (FR-40 GAPS initial pass, 2026-11-23)
+
+Objective, testable close-out criteria for every one of the 45 actionable
+gaps. A gap closes only when the stated evidence exists — not when a
+document says it should. "Evidence required" names the artifact that must
+be producible on demand. Founder-blocked rows close when the founder's
+answer is recorded AND the named follow-up is executed and evidenced.
+
+### Engineering — 6 gaps (5 implemented-not-tested + 1 still missing)
+
+| Gap | Acceptance criterion | Evidence required to close | Blocker / owner |
+|---|---|---|---|
+| B-05 | 1-week observation window (28 slots, 2026-11-22 12:17 → 2026-11-29 12:17 UTC) complete with a verdict: coverage rate, miss count, delay median/max | `MONITORING_SCHEDULE_LOG.md` window table fully filled from `gh` data + verdict line | Window completes 2026-11-29; remedy is FR-22 |
+| B-07 | `docker-smoke` demonstrably runs on a web-only push/merge (or a `workflow_dispatch` dry run) and concludes success | CI run ID + conclusion on the merged tree | Merge (FR-02/FR-03) + post-merge CI |
+| C-02 | PR #6 merged (merge commit, `[skip netlify]`); post-merge check confirms no app code moved; secret scan clean | Merge SHA + post-merge check record | Founder approval FR-03 |
+| C-03 | Every open draft PR (#3, #6, #7, #8, #9, #10, #11, #14) merged or closed as superseded with the reason recorded; #9 closed as superseded per 21bdfc3; #7 Q32 corrected at merge; #10 fixes 6–9 applied (done in this pass) | PR states + merge SHAs + closure reasons | Founder approvals FR-03 / D-07 |
+| C-17 | Same as B-07 (option (a) every-push trigger or (b) image-identity job, implemented + proven by a CI run) | CI run ID + conclusion | Merge + post-merge CI |
+| N-13 | Corrective migration built on `work/fr40-hotfix`, registered in all 4 lists, regression test green with red/green demonstrated, hosted proacl re-checked as `{postgres, ap_invoice_app, service_role}` | Branch SHA + test log + hosted proacl read-back | Build: FR-40 prepare APPROVED 2026-11-23. Hosted application: new FR-41 + FR-39 channel. Owner: `work/fr40-hotfix` |
+
+### Founder — 30 gaps
+
+| Gap | Acceptance criterion | Evidence required to close | Founder decision |
+|---|---|---|---|
+| B-01 | Hosted session-expiry check executed in a real browser and recorded (sign in → force/past expiry → protected routes redirect, API rejects stale token) | Dated check record with timestamps | FR-19 (execution is founder-side) |
+| B-02 | Secure cookie flag inspected live in DevTools on the production site and recorded | Dated DevTools read-back | FR-19 (rides the B-01 session) |
+| B-03 | Hosted bucket `public` flag read back + one unauthenticated access probe recorded | Read-back + probe result | Founder authorizes the hosted read |
+| B-11 | Render CORS setting read back + one cross-origin probe from a non-allowed origin expecting rejection | Read-back + probe result | Founder authorizes the hosted read |
+| C-07 | ERP retry policy ratified, with the "3 attempts" wording scoped (manual retries uncapped vs adapter attempts capped) | Founder's FR-31 reply recorded in the register | FR-31 |
+| C-09 | Coverage floors decided (staged report-only → warn → block; API / web thresholds) and stages 2–3 enforced or explicitly declined | Founder's FR-24 reply recorded | FR-24 |
+| C-14 | Founder chooses (a) correct the explainer doc or (b) build a real explanation-review step; the chosen half is executed | Founder's FR-29 reply + executed fix | FR-29 |
+| D-01 | Hold lifted by the founder's explicit statement, after verification — not by any percentage, battery, or merge | Dated lift statement in the register | FR-05 (final rung; prohibited until gates pass) |
+| D-02 | First hosted backup taken AND restored on a hosted scratch target, audit chain verified | Drill record: backup ID, restore target, verification output | FR-01 (needs FR-04's slot/cost first) |
+| D-03 | Currency/FX policy, credit-note workflow, and the pilot financial-policy bundle all specified | Founder's replies recorded; policies written into the product docs | FR-06, FR-07, FR-08 |
+| D-04 | Price + paid-pilot commercial terms decided | Founder's FR-11 reply; price recorded (no price exists today) | FR-11 |
+| D-05 | Pilot terms (DPA / privacy / retention / deletion) agreed; counsel review decided | Signed/agreed terms or a recorded decision to proceed without counsel | FR-10 |
+| D-06 | INV-2026-207 disposition decided (decide under a D-03 policy, close as won't-fix, or leave as a permanent guard-test artifact) | Founder's FR-14 reply recorded | FR-14 |
+| D-07 | Merge + deployment approvals naming the exact SHAs (FR-02 `60e6e4e`, FR-03 docs branch) | One-line approvals recorded; merges executed on those SHAs only | FR-02, FR-03 |
+| D-09 | Password-reset flow + MFA scope decided | Founder's FR-18 reply recorded | FR-18 |
+| D-10 | Session architecture decided: SSR HttpOnly cookies vs revocation list vs accept the 1-hour window | Founder's FR-16 reply recorded; build only after the decision | FR-16 |
+| D-11 | Monitoring-schedule remedy chosen (PR re-save or Actions toggle) and applied; post-remedy observation window (next 6–12 slots) recorded | Remedy applied + window data | FR-22 |
+| D-12 | GitHub 2FA enabled on the founder's account before 2026-12-08 | 2FA confirmation (date recorded) | FR-20 |
+| D-13 | Fate of the old failed Render service decided (delete / keep / rename) and executed | Service state after the decision | FR-23 |
+| D-14 | Netlify / Render / Supabase notification settings confirmed | Dated confirmation record | FR-21 |
+| D-15 | Hosted session-expiry verification executed (same as B-01) | Dated check record | FR-19 |
+| N-01 | Genuine-correction workflow for approved invoices designed + reauthorized (or explicitly deferred) | Founder's FR-09 reply + design | FR-09 |
+| N-06 | Idempotency-key policy decided (retention, expiry, UI retry reusing the stored key) | Founder's FR-30 reply recorded | FR-30 |
+| N-08 | S-01 (superuser password literal in tracked scripts) and S-09 (fresh-cluster `initdb` procedure) decided | Founder's replies recorded in FR-24 | FR-24 |
+| N-09 | Vendor-consistency leg decided (add the PO-vendor vs invoice-vendor check, or explicitly decline it) | Founder's FR-32 reply recorded | FR-32 |
+| N-10 | Repaired-PO signal decided (consume it in match evidence, or explicitly decline) | Founder's FR-33 reply recorded | FR-33 |
+| N-12 | Both release migrations applied hosted via the FR-39 channel, in order, with the hosted proacl re-checked as `{postgres, ap_invoice_app, service_role}` | Application record (date, channel, proacl, `/health` read) | FR-02 + FR-39 |
+| N-14 | Hosted migration channel picked (Option A SQL Editor or Option B fixed apply mode) and authorized | Founder's FR-39 reply naming the channel | FR-39 |
+| N-15 | Release deployed; monitoring allowlist narrowed to the filename only; first post-deploy scheduled run passes | Post-deploy monitoring run success + narrowed workflow file | FR-02, then the narrowing follow-up |
+| N-16 | Admin-role scope decided: (a) intended as-is, (b) narrow naming the powers, or (c) defer until the first admin; no new Admin membership until decided | Founder's FR-38 reply recorded | FR-38 |
+
+### Customer — 5 gaps
+
+| Gap | Acceptance criterion | Evidence required to close | Blocker / owner |
+|---|---|---|---|
+| E-01 | 10 discovery + 5 follow-up interviews conducted founder-led, noted within 24 h, scored | Tracker rows (§1/§2) + notes templates + scorecards; counts > 0 | Founder leads; 0 interviews today |
+| E-02 | At least one qualified prospect (24–30, no disqualifier) with a named buyer, a named budget signal, and a signed paid-pilot agreement | Signed agreement + tracker §5 counts | Interviews first (E-01) |
+| E-03 | First target ERP chosen from interview evidence (ERP-vendor tally, not assumed) | Tracker §6 tally with ≥1 vendor named by prospects | Interviews first (E-01) |
+| E-04 | Real adapter for the chosen ERP built, contract-tested against the vendor, and verified on synthetic data first | Contract test results + integration record | ERP chosen (E-03) + founder approval |
+| E-08 | Real-invoice validation run per the protocol (consent, anonymization, labelled spot-check set; matching/OCR recall + FAA measured on real invoices) | Validation report with measured recall/FAA | Real-data permission (FR-01 + FR-05) + a pilot customer |
+
+### Infrastructure / budget — 4 gaps
+
+| Gap | Acceptance criterion | Evidence required to close | Blocker / owner |
+|---|---|---|---|
+| D-16 | Supabase Pro $25/mo approved, or an alternative scratch restore target secured at $0 | Founder's FR-04 reply + the slot/target existing | Spending decision (not authorized today) |
+| E-05 | Hosted OCR deployment decided with corrected memory figures, and a hosted smoke test run on real-size scans | Founder's FR-26 reply + smoke-test result | Founder decision + Render free-tier memory ceiling |
+| E-06 | A free Supabase slot exists for a scratch restore target (pause / delete / pay decided) | Slot exists or FR-04 decided | Same as D-16 (FR-04) |
+| E-07 | GitHub Actions schedule reliability addressed (remedy applied or accepted as best-effort with the manual-dispatch fallback formalized) | Remedy record + observation window (see B-05) | Third-party platform behaviour; founder remedy choice (FR-22) |
 
 Progress WITHOUT a status change in §15 (recorded so the next workstream does not redo it):
 B-05 (window still open — completes 2026-11-29; the 2 window rows live only on the deliverables branch `0e3322a`, not on `ae0e757` — the integration must carry `docs/operations/MONITORING_SCHEDULE_LOG.md`); B-06 (checklist still cites 46/46 — the 57/57 refresh is still owed at the next checklist edit, final-docs worker); B-07/C-17 (§10 CI gate is procedure-only, no CI run — the Gate C monitoring fix does not touch the docker-smoke trigger); C-02/C-03/D-07 (same 8 open draft PRs verified live 2026-11-23 — #3, #6, #7, #8, #9, #10, #11, #14; the unmerged set grew by the Wave 1 preflight branches); C-09 (stage-1 report-only coverage re-verified present on `ae0e757` — `ci.yml` runs `--cov` with an explicit "NO `--cov-fail-under`" comment; floors still FR-24); D-02/D-16/E-06 (§14 re-verified the pricing — Pro $25/mo, PITR $100/mo add-on, Pro+PITR $125–130/mo — and the local drills exit 0; the hosted gate is still open); D-12 (deadline 2026-12-08 still future); D-13 (`render.yaml` on `ae0e757` already names `payablefix`, C-12 fix present); E-01–E-08 (§17 re-confirmed 0 interviews, 0 contacts, 0 commitments; interview calendar added, all slots EMPTY).
@@ -413,6 +566,7 @@ B-07 (trigger extended, see C-17); C-01 (OCR branch head advanced `ef86cbf` → 
 - **Update (Final 24%):** Log half started (3e52cbe: `MONITORING_SCHEDULE_LOG.md`); no 1-week adherence log yet; the remedy itself is still D-11 (founder).
 - **Update (Final 21% — P10):** evidence EXTENDED 2026-11-23 (live gh data): 1-week window (2026-11-22 12:17 → 2026-11-29 12:17 UTC, 28 slots) now has 2 rows filled — 11-22 12:17 MISSED, 11-22 18:17 started 19:43 (+86 min, success); 11-23 00:17 no run yet at the ~02:30 UTC check. Baseline stands (16 slots, 9/16 covered, 56%). Window completes 2026-11-29; the remedy itself is still D-11 (founder).
 - **Update (Preflight §15):** window still open (completes 2026-11-29; no verdict possible on 2026-11-23). BRANCH DIVERGENCE NOTED: the 2 window rows above live only on the deliverables branch `0e3322a` — the `MONITORING_SCHEDULE_LOG.md` on `ae0e757` still has an EMPTY window table ("to be filled as runs arrive"). The Wave 4 integration must carry the deliverables-branch log file, or the window evidence is lost from the canonical tree. The monitoring-assertion defect found in §15 is the separate new gap N-15 (Gate C fix on its branch); this gap's status is unchanged.
+- **Update (FR-40 GAPS — initial pass):** 3 window rows added from live `gh` data (see `docs/operations/MONITORING_SCHEDULE_LOG.md`): 11-23 00:17 MISSED, 11-23 06:17 started 07:42 (+85 min, success, run 45133053915), 11-23 12:17 pending at the 15:32 UTC check. Decided slots now 2 of 4 covered. Window completes 2026-11-29; verdict still owed. No status change.
 - **Evidence:** `monitoring.yml` unchanged on both candidates (no diff). `docs/operations/MONITOR_LIMITATIONS_AND_MANUAL_DISPATCH.md` on the docs candidate documents the lateness honestly (misses + multi-hour delays, manual-dispatch fallback, GitHub failure-mail only). **No 1-week schedule-adherence log was produced** by any 27% stream — the evidence half is still missing.
 - **Files:** `.github/workflows/monitoring.yml` (re-save only), `docs/operations/MONITOR_LIMITATIONS_AND_MANUAL_DISPATCH.md`. **Risk:** the pilot can be down for hours with no alert; "monitored" is overstated. **Required:** (1) a 1-week run log (scheduled vs actual start times); (2) apply the D-11 remedy. **Tests:** post-remedy observation window (next 6–12 slots). **Depends on:** D-11 (remedy choice). **Blocker:** founder chooses the remedy (PR re-save or Actions toggle); the platform limit itself cannot be fixed by code. **Next action:** start the 1-week log now (locally implementable); founder picks the remedy. **Owner:** Engineering (log); Founder (remedy).
 
@@ -421,6 +575,7 @@ B-07 (trigger extended, see C-17); C-01 (OCR branch head advanced `ef86cbf` → 
 - **Update (Final 24%):** 7472e29: mandatory full-E2E release-gate rule written into `RELEASE_CHECKLIST.md` (46/46, 192.8/300). NOTE: the full suite is now 57/57 on the combined tree, so the cited run count needs a refresh at the next checklist edit; the rule itself is in force.
 - **Update (Final 21% — P10):** confirmed on the combined tree df333b8 (7472e29: mandatory gate, 46/46 cited). BRANCH DIVERGENCE NOTED: the deliverables branch aea7a3f still carries the stale checklist (40/40, conditional) — the rule lives on the combined tree, so the closure stands; the 46/46 → 57/57 refresh is still owed at the next checklist edit (final worker). P5's release procedure (8bd163a) did not touch this line.
 - **Update (Preflight §15):** re-checked on `ae0e757`: the checklist still cites "Last full run: **46/46**" (`RELEASE_CHECKLIST.md:29`) — the 57/57 refresh is still owed, final-docs worker. Closure stands; no status change.
+- **Update (FR-40 GAPS — initial pass):** the 57/57 refresh is DONE (Wave 4): `RELEASE_CHECKLIST.md:47` cites "Last full run: **57/57 FIRST run, 25.5m, exit 0**" on the canonical tree `60e6e4e`. The §15 note above is closed. No status change.
 - **Evidence:** The written rule does not exist. The checklist on the docs candidate is the stale PR #10 version: full E2E is conditional ("If the change touches the UI", `RELEASE_CHECKLIST.md:24`), cites "last full run: 40/40" (the code candidate now runs 46 specs) and Netlify "223.7/300" (balance is 192.8/300). CI smoke (9/9) still green; full suite still manual. `ci.yml` unchanged on both candidates.
 - **Files:** `docs/operations/RELEASE_CHECKLIST.md` (rule text only). **Risk:** a release can pass CI while a non-smoke journey (corrections, audit view, a11y) is broken — as happened pre-RC-3 when the CSP defect broke 33/39 while smoke was the only CI E2E. **Required:** write the rule (full E2E mandatory before every production publish, with the log filed) and refresh the checklist's stale numbers. **Tests:** none new; enforce the existing manual gate by procedure. **Depends on:** none. **Blocker:** none. **Next action:** implement in §16 (rank 6, XS docs). **Owner:** Engineering.
 
@@ -429,6 +584,7 @@ B-07 (trigger extended, see C-17); C-01 (OCR branch head advanced `ef86cbf` → 
 - **Update (Final 24%):** Trigger fixed in draft on Candidate B: `paths` filter dropped, `workflow_dispatch` added, `render-blueprint` job added. No CI run exists for it yet (branch pushes trigger nothing).
 - **Update (Final 21% — P10):** trigger facts VERIFIED by Phase 8 (docs/project/PHASE8_CI_COVERAGE_REPORT.md §1.2/§5.2): Candidate B's docker-smoke has the path filter removed, workflow_dispatch added, and a render-blueprint job; the combined tree df333b8 carries the corrected file (incl. the §5.3 health-assertion fix). Still NO CI RUN proving it — branch pushes trigger nothing and dispatch needs the workflow on main. Evidence half closed, verification half open.
 - **Update (Preflight §15):** §10 CI gate (`work/preflight-ci` @ `ba8e4a0`) is procedure-only — no CI run, no workflow file edited. Status unchanged; the CI-run proof still needs the merge + post-merge CI.
+- **Update (FR-40 GAPS — initial pass):** re-verified on `60e6e4e`: the `paths` filter is gone — the workflow runs on every PR + every push to `main` + `workflow_dispatch`. Still no CI run proving it (hosted CI never run; `gh workflow run --ref` 404s until the workflow is on the default branch). No status change.
 - **Evidence:** Trigger extended on `8dcb9a9` (see C-17): migrations/scripts/deps paths added, with a comment recording the remaining gap. Still `paths:`-filtered; web-only releases still produce no Docker evidence; the change is parse-validated only (no CI run exists). Scorecard area 8 on `9f695c8` agrees (+1, capped).
 - **Files:** `.github/workflows/docker-smoke.yml`. **Risk:** a release ships with startup evidence by image-identity argument only; if that argument is ever wrong, the regression ships. **Required:** C-17 (option (a) every-push trigger or (b) image-identity check job) + a CI run proving it. **Tests:** a web-only test push/merge proving the job runs (or a `workflow_dispatch` dry run). **Depends on:** C-17; D-08 for the blocking-check variant (declined — do not re-raise). **Blocker:** none for the trigger variant. **Next action:** implement in §16 (with C-17). **Owner:** Engineering.
 
@@ -468,6 +624,7 @@ B-07 (trigger extended, see C-17); C-01 (OCR branch head advanced `ef86cbf` → 
 - **Status:** Implemented, not sufficiently tested. **Priority:** P2. **Old class:** C → CHANGED.
 - **Update (Final 24%):** The overhaul is on Candidate B @ `9b80d9f`; the vehicle decision is now FR-03 naming `9b80d9f` (supersedes `0b51182`). PR #6 fate still undecided.
 - **Update (Final 21% — P10):** open verification item CLOSED: SETUP.md on 9b80d9f carries Netlify 192.8/300 (line 113) and README/API.md/ARCHITECTURE.md carry main @ 23d622d — the two number refreshes ARE in the overhaul's pages. Still needs founder merge approval (FR-03).
+- **Update (FR-40 GAPS — initial pass):** re-verified — nothing local remains; only founder merge approval (FR-03). No status change.
 - **Evidence:** Overhaul merged into the verified docs candidate `0b51182`: README/ARCHITECTURE/API.md/DATABASE.md/SETUP.md/TESTING.md rewritten (README now states Netlify, not Vercel); ADRs 0001–0004 restored + 0007 new; docs-only guard PASS; battery green (API 314/3/0 = `main` baseline, vitest 129/129, E2E 39/39). PR #6 still open (draft). The two number refreshes (Netlify 192.8/300; `main` head refs) were NOT verified line-by-line in the overhaul's own pages — see "Could not verify".
 - **Files:** the 14 files in the PR #6 diff. **Risk:** until merged, `main`'s docs still say Vercel/PaddleOCR and mislead operators (risk R15). **Required:** merge PR #6 (merge commit, `[skip netlify]`); verify the two refreshed numbers; post-merge check that no app code moved. **Tests:** none (docs); secret scan over the merged tree. **Depends on:** D-07. **Blocker:** founder merge approval. **Next action:** founder approves; coordinator merges + verifies. **Owner:** Founder (approval); Coordinator (merge).
 
@@ -475,6 +632,7 @@ B-07 (trigger extended, see C-17); C-01 (OCR branch head advanced `ef86cbf` → 
 - **Status:** Implemented, not sufficiently tested (partial — see per-PR). **Priority:** P2 (P1 for #9's paperwork). **Old class:** C → CHANGED.
 - **Update (Final 24%):** #3 merged (3d305ae, `docs/completion/project-assessment.md`); #9 coverage check done (21bdfc3, `docs/recovery/PR9_COVERAGE_CHECK.md`); #7/#11/#14 on Candidate B; #10 still partial. The PRs themselves are still open drafts.
 - **Update (Final 21% — P10):** PR inventory reconciled live 2026-11-23 (gh pr list): the same 8 open drafts (#3, #6, #7, #8, #9, #10, #11, #14). #3's merge (3d305ae) IS in the combined tree df333b8; #9 coverage check (21bdfc3, docs/recovery/PR9_COVERAGE_CHECK.md) verdict: close #9 as SUPERSEDED, do NOT merge (all 16 G-gaps covered/tracked after fixes; merging would overwrite 897 lines of newer material). #7/#11/#14 on Candidate B; #10 partial. No PR closed or merged by P10.
+- **Update (FR-40 GAPS — initial pass):** PR inventory re-verified live 2026-11-23 ~20:35 PKT (`gh pr list`): the same 8 open drafts, unchanged. The three "Could not verify" items are closed — see `docs/project/C03_PR9_COVERAGE_CHECK.md`: (a) the #9 coverage check (21bdfc3) was independently re-verified — 16/16 covered/tracked on `60e6e4e`, and the check file (missing from the docs line) is carried onto this branch verbatim; (b) PR #7's own questionnaire still answers Q32 "No" on dependency scanning — STALE, correct at the PR #7 merge; (c) PR #10's 9 fixes dispositioned (1 applied, 4 superseded by newer values, 4 completed in this pass). No PR closed or merged by this workstream. No status change.
 - **Evidence per PR (all still open drafts, `gh pr list` 2026-11-22):**
   - **#3 assessment record** — STILL MISSING: `docs/completion/project-assessment.md` exists on NEITHER candidate. Locally implementable merge.
   - **#7 commercial kit** — ON the docs candidate: `docs/commercial/` 9 files (questionnaire, interview guide, pricing models compared, pilot preparation, evidence tracker, etc.). The "no dependency scanning in CI" answer is corrected in `docs/compliance/SECURITY_QUESTIONNAIRE_RESPONSES.md:170` ("CI runs pip-audit and a secret scan"); whether PR #7's own questionnaire file carries the correction was not separately verified.
@@ -575,6 +733,7 @@ B-07 (trigger extended, see C-17); C-01 (OCR branch head advanced `ef86cbf` → 
 - **Update (Final 24%):** Same as B-07: draft trigger on Candidate B (paths dropped, `workflow_dispatch`, `render-blueprint` job). No CI run yet.
 - **Update (Final 21% — P10):** same as B-07: trigger facts verified by Phase 8; the CI-run proof is still missing (needs merge + post-merge CI).
 - **Update (Preflight §15):** §10 CI gate is procedure-only (see B-07). Status unchanged.
+- **Update (FR-40 GAPS — initial pass):** re-verified on `60e6e4e` — same as B-07: trigger fixed, CI-run proof still missing. No status change.
 - **Evidence:** On `8dcb9a9`, `.github/workflows/docker-smoke.yml` gained 5 trigger paths (migrations, `db-migrate.sh`, `db-create-app-role.sql`, `pyproject.toml`, `uv.lock`) with a comment recording what is still NOT covered (`render.yaml`; branch pushes — "push trigger is main only; a branch push runs no workflow at all"). It is NOT option (a) (run on every push to `main` regardless of paths) and NOT option (b) (image-identity check job). The edit is parse-validated only — no CI run exists for it.
 - **Files:** `.github/workflows/docker-smoke.yml`, release-package template. **Risk:** as B-07. **Required:** implement option (a) (simpler, stronger; ~2 min/run) or (b) (lightweight tree-hash job); record the choice in the release-package template. **Tests:** a web-only test push/merge proving the job runs (or a `workflow_dispatch` dry run) + CI green. **Depends on:** none. **Blocker:** none. **Next action:** §16 with B-07. **Owner:** Engineering.
 
@@ -860,7 +1019,8 @@ B-07 (trigger extended, see C-17); C-01 (OCR branch head advanced `ef86cbf` → 
 - **Files:** `apps/api/src/ap_invoice/api/exceptions.py`, `apps/api/tests/integration/test_p0_adversarial.py`. **Risk if left:** a whitespace key is a valid-looking but meaningless idempotency key — replays under `"   "` collide across unrelated decisions (same key, different exceptions), and the replay/mismatch accounting becomes nonsense. Bounded: the (decider, decision, reason) replay rule still applied, so no double-decision was possible — but the key carried no identity. **Required:** done (one-line fix + test). **Tests:** the new test above; full API suite green. **Depends on:** none. **Blocker:** none (merge approval only, D-07). **Next action:** merge with the P10 code branch (final worker). **Owner:** Engineering.
 
 ## N-12 — `membership_for_user` invocable by `anon`/`authenticated` hosted + its migration unregistered in two lists (Gate B G-B1 + G-B3, Preflight §15)
-- **Status:** Implemented, not sufficiently tested. **Priority:** P0.
+- **Status:** Blocked by founder permission. **Priority:** P0. **(Changed FR-40 GAPS initial pass; was "Implemented, not sufficiently tested".)**
+- **Update (FR-40 GAPS — initial pass):** fix verified on the integrated final tree `60e6e4e` — migration `20261123120001` + Gate B test file present (`git ls-tree`); Gate B tests 14/14, 0 failures, inside the Gate G2 full suite 501 passed / 2 skipped / 0 failed (JUnit `02a-api-full-junit.xml` re-parsed). Nothing local remains: merge approval (FR-02) + FR-39 channel + hosted application + post-application proacl re-check are all founder/hosted steps. Same reclassification rule as C-07/C-09 in Phases 15–16.
 - **Evidence:** Gate B audit (`docs/project/FINAL_MIGRATION_SECURITY_REVIEW.md` §4.3/§5, branch `work/preflight-gate-b` @ `9f45da1`): migration `20261123120000_decider_membership_lookup.sql` (the P6-01 fix, on `ae0e757`) does `REVOKE ALL … FROM PUBLIC` only (file `:37`) and grants EXECUTE only to `ap_invoice_app` — but on hosted Supabase, new `public` functions also carry per-role EXECUTE grants for `anon`, `authenticated`, `service_role` (platform default privileges), and `REVOKE … FROM PUBLIC` does not remove per-role grants. Proof is the sibling: hosted `auth_user_by_id` proacl (Management API, read-only, 2026-11-23) is `{postgres=X, anon=X, authenticated=X, service_role=X, ap_invoice_app=X}`, while locally it is `{postgres=X, ap_invoice_app=X}`. No repo file grants EXECUTE to those roles; a live anon RPC probe was NOT performed (the only anon key in the checkout belongs to the local stub). Impact if `20261123120000` were applied hosted as written: any unauthenticated internet caller could `POST /rest/v1/rpc/membership_for_user` with arbitrary `(p_user_id, p_tenant_id)` and learn that pair's `role` + `approval_limit`, bypassing RLS through SECURITY DEFINER — an oracle (exact pairs only, no dump), but approval limits are authorization data and UUIDs leak through the product itself (audit `actor_id`, approval `decided_by`). Severity High. NOTE: not yet exploitable hosted — Gate B verified `membership_for_user` does NOT exist hosted yet (the migration was never applied there). G-B3 (same workstream): P6 registered `20261123120000` in only 2 of the 4 hardcoded lists — `scripts/migrate-ci.py` and `scripts/validate-hosted-supabase.sh` were missing it (verified on `ae0e757`: present in `db-migrate.sh:21` and conftest `:120`/`:139`, absent from both scripts). Consequence: the CI E2E smoke job would fail on a DB without the function (`function public.membership_for_user does not exist`, 42883), and the hosted validator's drift guard refused to run (diff exit 1).
 - **Fix on branch (not on `ae0e757`):** `work/preflight-gate-b` @ `9f45da1` adds corrective migration `20261123120001_membership_lookup_revoke_anon.sql` (guarded DO blocks revoking EXECUTE from `anon`/`authenticated` where they exist; `service_role` deliberately NOT revoked — it bypasses RLS by design and already has direct SELECT; `ap_invoice_app` keeps EXECUTE; idempotent), registers BOTH migrations in all four lists, and adds `tests/integration/test_gateb_membership_lookup.py` (14 tests, 14/14 green on re-run, log `13-gateb-rerun2.log`; combined run 27/1 with the single failure test-only — schema-USAGE layer, fixed in the test). Red/green verified on a scratch DB with simulated Supabase defaults (logs `03`/`04`/`08`/`11`).
 - **Files:** `supabase/migrations/20261123120001_membership_lookup_revoke_anon.sql`, `scripts/migrate-ci.py`, `scripts/validate-hosted-supabase.sh`, `scripts/db-migrate.sh`, `apps/api/tests/integration/conftest.py`, `apps/api/tests/integration/test_gateb_membership_lookup.py`. **Risk:** as Evidence — an unauthenticated authorization-data oracle the moment the P6-01 migration reaches hosted without the corrective file; plus a CI smoke failure on the release candidate. **Required:** merge the Gate B branch (or carry its two files + registration + tests into the canonical tree); apply BOTH migrations hosted in order (file 2 never before file 1) via the D-9 channel (N-14); re-check the hosted proacl after application (must be `{postgres, ap_invoice_app, service_role}`). **Tests:** the 14 Gate B tests (already green on the branch); post-application hosted proacl read-back. **Depends on:** N-14 (hosted channel) for the hosted half; D-07 (merge approval). **Blocker:** founder merge approval + D-9 channel decision + founder-authorized hosted application. **Next action:** integration worker carries the Gate B files into the canonical tree; founder decides the channel (N-14), then authorizes the hosted application. **Owner:** Engineering (integration); Founder (channel + hosted application).
@@ -870,6 +1030,7 @@ B-07 (trigger extended, see C-17); C-01 (OCR branch head advanced `ef86cbf` → 
 - **Evidence:** Gate B audit (`FINAL_MIGRATION_SECURITY_REVIEW.md` §6): the sibling SECURITY DEFINER function `auth_user_by_id` (migration `20261115130000`, on `main` since 2026-11-15) ALREADY carries `anon` + `authenticated` EXECUTE on the hosted pilot today — proacl verified read-only 2026-11-23: `{postgres=X, anon=X, authenticated=X, service_role=X, ap_invoice_app=X}`. Its file revokes only from PUBLIC (`:119`) and grants only to `ap_invoice_app` (`:151`) — the same pattern as N-12. Through PostgREST RPC, an unauthenticated caller can pass any user UUID and receive that user's `(id, email)` — an id/email oracle over `auth.users`, bypassing the deliberate "no SELECT on `auth.users` for the app role" design. (`auth_user_credential`, which returns `password_hash`, does NOT exist hosted — its creation is guarded on the stub-only `password_hash` column — so no credential oracle exists.) This function is NOT mentioned anywhere in the prior 89-gap register — the finding is new to this register, though the exposure predates it. The §11 security/financial review's "no HIGH-confidence vulnerability" verdict does NOT cover this surface: its F-14 row took the revoke-from-PUBLIC at face value and never checked the hosted proacl.
 - **Fix shape (specified, NOT implemented here):** a new migration revoking EXECUTE on `auth_user_by_id` from `anon` and `authenticated` (same guarded pattern as `20261123120001`), registered in all four lists, with a regression test and a post-application proacl re-check. The API's own use (`api/deps.py:71`, as `ap_invoice_app`) is unaffected by that revoke. Gate B designated this a separate founder-authorized step, so this workstream documents it rather than writing the migration — the coordinator/founder authorizes the step, then it is small, safe, local, and testable.
 - **Files (when built):** new `supabase/migrations/2026…_auth_user_by_id_revoke_anon.sql`, the four registration lists, a regression test mirroring Gate B test 10. **Risk:** a live unauthenticated id/email oracle on the hosted pilot today; user UUIDs + emails are the keys to targeted phishing and to the N-12 oracle's pair inputs. **Required:** authorize + build the corrective migration (as above) + register + test; apply hosted via the D-9 channel (N-14); re-check the hosted proacl. **Tests:** regression test (simulated hosted grants → migration → ACL `{postgres, ap_invoice_app, service_role}`); hosted proacl read-back. **Depends on:** N-14 (hosted channel) for the hosted half; founder authorization for the step itself. **Blocker:** founder authorizes the corrective step (per Gate B) + the hosted application. **Next action:** founder authorizes; engineering builds the migration + test on a branch. **Owner:** Founder (authorization); Engineering (build).
+- **Update (FR-40 GAPS — initial pass):** verified STILL MISSING on `60e6e4e` — no revoke migration for `auth_user_by_id` exists (`git ls-tree` on the canonical tree: no matching file; migration log shows no such commit). Owned by the FR-40 hotfix workstream (`work/fr40-hotfix`, worktree `fr40-hotfix`); this workstream does not duplicate it. Founder's ruling 2026-11-23 20:28 PKT: prepare the security correction locally = APPROVED; apply to hosted = NOT yet authorized (recorded in the Founder Decision Register as FR-40, with the hosted-application half as new decision FR-41). No status change.
 
 ## N-14 — Hosted migration application channel undecided (Gate B D-9, Preflight §15)
 - **Status:** Blocked by founder permission. **Priority:** P0.
@@ -877,7 +1038,8 @@ B-07 (trigger extended, see C-17); C-01 (OCR branch head advanced `ef86cbf` → 
 - **Files:** `docs/project/FINAL_HOSTED_MIGRATION_PROCEDURE.md` (procedure only — the migration has NOT been executed hosted; no hosted change is authorized by that document alone). **Risk:** the release cannot land its two pending migrations hosted at all; every further migration queues behind the same undecided channel. **Required:** founder picks Option A or Option B explicitly (and, for B, authorizes fixing the stub first). **Tests:** the procedure's §6 post-application checks (proacl re-check for both functions) after the first application. **Depends on:** founder's choice; the applying session must run as `postgres` (founder holds the dashboard/credentials; agents do not). **Blocker:** founder channel decision. **Next action:** founder decides (suggested approval wording is in the procedure §11). **Owner:** Founder.
 
 ## N-15 — `monitoring.yml` asserts the pre-B-04 `schema_version`, fails every run after the deploy (Gate C, Preflight §15)
-- **Status:** Implemented, not sufficiently tested. **Priority:** P1.
+- **Status:** Blocked by founder permission. **Priority:** P1. **(Changed FR-40 GAPS initial pass; was "Implemented, not sufficiently tested".)**
+- **Update (FR-40 GAPS — initial pass):** fix verified on the integrated final tree `60e6e4e` — `monitoring.yml` two-value allowlist with post-deploy value `20261123120001_membership_lookup_revoke_anon.sql`; monitoring tests 8/8, 0 failures, inside the Gate G2 full suite; live check ACCEPT/ACCEPT/ACCEPT/REJECT (`07e-monitoring-live-check.log`). Nothing local remains except merge approval + narrowing the allowlist to the filename only once the deploy is confirmed live. Same reclassification rule as C-07/C-09.
 - **Evidence:** Gate C report (`docs/project/FINAL_MONITORING_COMPATIBILITY_REPORT.md` §2, branch `work/preflight-gate-c` @ `816bf8c`): `.github/workflows/monitoring.yml:64` on `ae0e757` asserts `h['schema_version'] == 'v1+v2-applied'` — but B-04 changed `/health` to report the exact applied migration filename (`SELECT max(filename) …`), so the moment the release deploys, `/health` reports `20261123120000_decider_membership_lookup.sql` and the workflow's bare equality assertion fails every scheduled run (4×/day) until someone edits the workflow. The workflow's own comment acknowledged this ("then update it to the filename pattern") but no update had been made. Production still runs pre-B-04 code, so the probe passes TODAY — the defect bites only post-deploy. The docker-smoke assertion (`docker-smoke.yml:127-133`) was already fixed in `ae0e757` (generic filename regex) and is consistent in direction; monitoring is deliberately stricter (exact allowlist) because it is the standing production probe.
 - **Fix on branch (not on `ae0e757`):** `work/preflight-gate-c` @ `816bf8c` replaces the equality with an exact two-value allowlist — `v1+v2-applied` (pre-deploy) and `20261123120000_decider_membership_lookup.sql` (post-deploy) — nothing else accepted, plus `tests/unit/test_monitoring_workflow.py` (7 tests: old/new accepted, missing/unknown/status-failure/db-down rejected) and B-04 re-run 2/2 (logs `03-green-run.log`, `05-health-b04.log`). Follow-up owed once the deploy is confirmed live: narrow the allowlist to the filename only.
 - **Files:** `.github/workflows/monitoring.yml`, `apps/api/tests/unit/test_monitoring_workflow.py`. **Risk:** shipping `ae0e757` as-is ships a failing monitoring check — the pilot's only standing probe goes red 4×/day on the release that is supposed to be the verified one, and a real outage during that window is indistinguishable from the known-false failure. **Required:** merge the Gate C branch (or carry its workflow change + tests into the canonical tree); after the deploy is confirmed live, narrow to the filename only. **Tests:** the 7 unit tests (already green on the branch); the first post-deploy scheduled monitoring run passing. **Depends on:** D-07 (merge approval); the deploy itself for the narrowing follow-up. **Blocker:** founder merge approval. **Next action:** integration worker carries the Gate C change into the canonical tree. **Owner:** Engineering (integration); Founder (approval).

@@ -90,8 +90,10 @@ the FR-05 hold lift, real data, or any spend beyond the 15 credits.
 - [ ] Confirm this release is worth a publish. Docs-only changes do
       **not** get a publish: put `[skip netlify]` in the commit
       message (Netlify-documented; skips that push's build, changes
-      ride on the next unmarked deploy). Never publish solely to
-      ship documentation or tests.
+      ride on the next unmarked deploy). Note: the marker does **not**
+      suppress deploy previews when the push contains application
+      code — PR #4 built previews despite it. It only skips the build
+      for that push. Never publish solely to ship documentation or tests.
 - [ ] Render and Supabase have no per-deploy charge; the check is
       Netlify credits only.
 

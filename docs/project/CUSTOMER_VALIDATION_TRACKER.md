@@ -1,7 +1,8 @@
 # PayableFix — Customer Validation Tracker
 
 **Scope:** the single record of what customer evidence exists for the First
-Paying Customer program. **Status:** 2026-11-23 (Preflight §17 revision).
+Paying Customer program. **Status:** 2026-11-23 (Preflight §17 revision;
+re-confirmed FR-40 GAPS initial pass, same day — still zero everywhere).
 **Branch:** `work/preflight-customer` (Preflight "FINAL PRE-RELEASE
 VERIFICATION" program, §17 first-customer preparation), from
 `work/24pct-final-deliverables` @ `0e3322a`.
@@ -152,7 +153,7 @@ have been taken on customer evidence, because no customer evidence exists.
 Founder decisions that do not rest on customer evidence belong in
 `FOUNDER_DECISION_REGISTER.md`, not here.
 
-## §5. Counts (all zero — verified 2026-11-22, re-confirmed 2026-11-23, re-confirmed again 2026-11-23 in Preflight §17 by reading every real-response table in this tracker — §1, §2, §6, §7, §8 — all have no rows)
+## §5. Counts (all zero — verified 2026-11-22, re-confirmed 2026-11-23, re-confirmed again 2026-11-23 in Preflight §17 by reading every real-response table in this tracker — §1, §2, §6, §7, §8 — all have no rows, re-confirmed again 2026-11-23 in the FR-40 GAPS initial pass)
 
 | Measure | Count |
 |---|---|
@@ -213,6 +214,7 @@ evidence exists.*
 | 2026-11-22 | Tracker created (Final 24% program, workstream CUSTOMER, §18). Hypotheses H-1–H-11; counts all zero. | 24% CUSTOMER workstream |
 | 2026-11-23 | Phase 12 revision: hypothesis table corrected to kit numbering H-1–H-13 (H-9/H-10/H-11 meanings corrected; H-12/H-13 added); §6 ERP-vendor tally, §7 pricing-discovery record, §8 decisions-informed log added; status date and branch updated. No rows added — still zero interviews, zero contacts, zero commitments. | Phase 12 worker (`work/21pct-p12-customer`) |
 | 2026-11-23 | Preflight §17 revision: counts re-confirmed at 0 by reading every real-response table (§1, §2, §6, §7, §8 — no rows); interview calendar added (§10, all slots EMPTY); status date and branch updated to `work/preflight-customer` from `0e3322a`; "Related documents" corrected — the P3 commercial files are on this branch, not on `work/27pct-p3-commercial` (D-§17-10). No rows added — still zero interviews, zero contacts, zero commitments. | Preflight §17 worker (`work/preflight-customer`) |
+| 2026-11-23 | FR-40 GAPS initial-pass re-verification: counts re-confirmed at 0 by reading every real-response table (§1, §2, §6, §7, §8 — no rows) and the §10 calendar (all slots EMPTY); status date updated. No rows added — still zero interviews, zero contacts, zero commitments. | GAPS worker (`work/fr40-gaps`) |
 
 ## §10. Interview calendar (EMPTY — no interview scheduled; new in Preflight §17)
 
