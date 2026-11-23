@@ -83,6 +83,9 @@ prospect contact by the agent, no secrets in chat or documents.
 | 27 | FR-23 (D-13/C-10) | Old Render service `ap-invoice-api` fate | Stale failed service invites a misdirected redeploy |
 | 28 | FR-28 | Security-disclosure contact route (approve before publishing) | The draft process cannot be published without it |
 | 29 | FR-29 (C-14) | Explainer checkpoint: fix the doc or build the review step | The architecture doc and the product disagree about explanations |
+| 30 | FR-30 (N-06/O-1) | Idempotency-key retention & retry policy for ERP posting | Keys persist indefinitely with no rule; UI retry mints fresh keys instead of reusing the stored one |
+| 31 | FR-31 (N-09) | Vendor-consistency leg in matching | The matcher never compares the invoice vendor to the PO vendor; the wrong-PO residual is bounded but unclosed |
+| 32 | FR-32 (N-10) | Surface the repaired-PO signal in match evidence | A repaired-PO clear is indistinguishable from a verbatim-PO clear in the match outcome |
 
 **Decided items (§3) are not in this order — they are closed and
 are not re-asked.**
@@ -459,6 +462,8 @@ are not re-asked.**
 - **Exact next step:** reply with one line per sub-decision, or
   "accept all four proposals".
 - **Reply with:** `FR-08: accept all four proposals (single level; add minimal disputed/voided; decisions final; manual retry only)`.
+
+- **Update (Final 21% — P10, 2026-11-23): the retry leg (5) is VERIFIED as implemented** by Phase 7 (`docs/erp/PHASE7_ERP_VERIFICATION.md` §1 rows 5–6, full API suite 470 passed / 2 skipped on `work/21pct-p7-erp`): failed posts are recorded durably with a `failed` row + `invoice_posting_failed` event, transient failures retry with the same key (approval re-check re-run), permanent failures never re-call the adapter, and there is NO automatic in-request retry (deliberate — holding the invoice row lock + a pooled connection through backoff sleeps would starve the 5-connection pool). What is still owed is the RATIFICATION: this decision's "manual retry only" proposal is the policy the code already implements, but no founder ruling has adopted it. Answering FR-08 ratifies it. No new decision is needed for retry.
 
 ### FR-09 — Future approved-invoice correction / supersession workflow: design + reauthorization (OPEN-1 future)
 
@@ -1113,6 +1118,8 @@ are not re-asked.**
 - **Exact next step:** reply with one line per sub-decision.
 - **Reply with:** `FR-24: (a) adopt stages 2-3 as stated; (b) move literal to .env; (c) validate + document initdb`.
 
+- **Update (Final 21% — P10, 2026-11-23): (a) floors RE-CALIBRATED by Phase 8** (`docs/project/PHASE8_CI_COVERAGE_REPORT.md` §9.4–§9.5, fresh measurement on Candidate A `d17a9c7`: API 91.0% statements, web 84.3% app-only). The floors stated above (API ≥ 85%, per-module floors on `exceptions.py` / `invoices.py` / `audit_log.py`) are superseded as a proposal: Stage 2 warn when API statements < 90%, web app-only statements < 80%, or any security-critical file drops vs the previous release; Stage 3 block when API statements < 90% or web app-only statements < 80%. Per-file floors are NOT recommended — `supabase_auth.py` (76.7%) and `integrations/erp.py` (70.0%) would fail any uniform per-file bar today, and the fix is targeted tests, not a bar the tree cannot meet. **Stage 1 (report-only) is IMPLEMENTED** on `work/21pct-p10-code`: CI `api` job runs `pytest --cov` and uploads `coverage.xml`, CI `web` job runs `vitest --coverage` and uploads `coverage-final.json` (7-day retention), `permissions: contents: read` added to `ci.yml`, `pytest-cov` added to dev dependencies. No `--cov-fail-under` anywhere — the numbers cannot fail a run. Stages 2–3 still need this decision; until then Stage 1 applies. (b) and (c) unchanged — S-01 literal still present (re-verified by Phase 6: `scripts/db-start.sh:8`, `scripts/db-migrate.sh:8`), S-09 procedure still unvalidated.
+
 ### FR-25 — P1 reliability follow-ups: R1 ownership, R3 design, R5 gate — CLOSED (Final 24%)
 
 - **Status: CLOSED, no founder reply needed.** All three items finished as engineering in this program: (a) R1 closed as NOT REPRODUCED / likely false finding (coordinator decision, 30 attempts, pre-existing FOR UPDATE guard + posting re-check pin; test c1d8eb9); (b) R3 pool-starvation restructure done (180c713: release the DB connection + audit lock during extraction; test green); (c) R5 `render.yaml` gate done (bddb947: blueprint corrected + gate test 2 passed; `render-blueprint` job drafted on Candidate B). R2 and R4 were already agent-owned and are also done (C-15, C-08). This entry is kept as the record; do not re-ask it.
@@ -1319,6 +1326,45 @@ are not re-asked.**
   the review step with tests (pending-explanation state tested).
 - **Exact next step:** reply "(a)" or "(b)".
 - **Reply with:** `FR-29: (a) correct the architecture doc`.
+
+### FR-30 — Idempotency-key retention & retry policy for ERP posting (N-06 / O-1)
+
+- **What you must decide:** how long an idempotency key stays replayable, what happens when a real provider's key expires while ours does not, and how a retry reuses the stored key — for ERP posting (and, by extension, any future idempotent operation).
+- **Why it matters:** keys are ALREADY persisted in `erp_postings` (unique `(tenant_id, idempotency_key)` + stored result payload; verified by Phase 7 — a replay returns the stored draft and never double-posts). No retention or expiry rule exists: posting rows (and therefore keys) are kept indefinitely. The web UI mints a fresh random UUID per click and has no "Retry posting" action that reuses the stored key, so a UI retry today is a fresh key (safe, but the failed row is not reused).
+- **Options:** (1) **(Recommended) Keep keys in `erp_postings`, add policy only:** keys replayable indefinitely until a retention rule is set; no new table. Add a "Retry posting" UI action that reuses the stored key. Cost $0. (2) Dedicated `idempotency_keys` table with `expires_at`: keys replayable for a fixed window (e.g. 30/90 days, to be named in the decision), then expired; a replay after expiry is refused and the operator posts with a fresh key after reconciling via `get_draft_status`. Needs a migration, RLS, tests, and an expiry/retention job. Cost $0 (local work). (3) Client-held keys only (no server persistence): REJECTED — a lost key cannot be replayed and the ambiguous provider-committed/local-not-committed case can double-post.
+- **Recommended:** Option 1 now; revisit Option 2 when a specific customer + provider is selected, with the window set from that provider's documented key lifetime.
+- **Tradeoffs:** Option 1 keeps the verified guarantee (one row per key, replay never double-posts) and defers the expiry question until a real provider is chosen. Its risk is unbounded retention, and a provider that expires keys earlier than we do could accept a "fresh" post we believe is a replay. Option 2 bounds retention and gives the operator a clean rule, but adds a second source of truth that can diverge from the posting row, and its window cannot be chosen sensibly until a provider is selected.
+- **Cost:** $0 for the decision; Option 1's UI action is engineering effort after the decision.
+- **Product impact:** none until implemented; the current behaviour (keys persist indefinitely, UI mints fresh keys) stays.
+- **Engineering follow-up:** Option 1: add the UI "Retry posting" action (reuses the stored key); record the retention question as open for the first real provider; no migration. Option 2: build the table + migration + RLS + expiry handling before any real posting. Deciding neither leaves the UI retry gap and indefinite retention open — both recorded as known gaps, not blockers for the mock.
+- **Exact next step:** reply with one line.
+- **Reply with:** `FR-P7-01: approve Option 1 — keys stay in erp_postings, no new table; add UI Retry-posting action reusing the stored key; retention window decided at first real provider selection.`
+
+### FR-31 — Vendor-consistency leg in matching: compare the invoice's vendor to the PO's vendor (N-09)
+
+- **What you must decide:** whether the deterministic matcher gains a fifth leg — a vendor-consistency check comparing `invoice.vendor_id` to the matched PO's `vendor_id` (new reason code, e.g. `VENDOR_MISMATCH`, raised when both are known and differ) — or whether the current four legs stand.
+- **Why it matters:** Phase 6's six-check review of the OCR PO-number repair (`docs/project/21PCT_P6_SECURITY.md` §6) found the matcher has NO vendor-vs-PO check (`domain/matching.py` mentions `vendor_id` only where it records the invoice vendor and the PO vendor; the two are never compared). That widens the wrong-PO conjunction slightly: a PO number repaired from `P0-` to `PO-` that happens to match a real PO of a different vendor can clear if the other four legs agree, and the invoice then reserves quantity on the wrong PO's lines.
+- **Options:** (a) Add the leg: both-known-and-differ raises a mismatch finding (invoice goes to exception review, never `clear`). (b) Decline: keep four legs; the residual is bounded by the repair's exact-lookup + all-legs-agree conjunction and by the absence of auto-approval (a wrong-PO clear alone cannot post a draft — posting needs human approval).
+- **Recommended:** (b) for now — decline the leg for the first pilot; revisit if real-invoice validation (E-08) shows vendor/PO mismatches in practice. The wrong-PO scenario the leg guards requires a genuine external `P0-YYYY-NNNN` PO reference on a real document PLUS a `PO-YYYY-NNNN` PO with the same year+sequence in the tenant PLUS all four legs agreeing — and in the pilot, POs are system-issued `PO-…` only, so the first condition cannot arise from system data.
+- **Tradeoffs:** (a) is a matching-behaviour change: it needs a full eval re-run (RW + V1) because every measured number (overbilling recall 1.0, 0 false auto-approvals) was measured WITHOUT a vendor leg, and it can newly flag invoices whose vendor is legitimately different from the PO vendor (e.g. group purchasing, vendor renames) — the false-exception rate is unmeasured. (b) accepts the bounded residual above.
+- **Cost:** $0 for the decision; (a) is engineering + eval effort after the decision.
+- **Product impact:** (b) none. (a) changes match outcomes — some invoices that clear today would go to exception review.
+- **Engineering follow-up:** (a) implement the leg + reason code + tests, then re-run the full eval (RW + V1) and record the deltas before any release claim.
+- **Exact next step:** reply "(a)" or "(b)".
+- **Reply with:** `FR-31: (b) decline the vendor leg for the first pilot; revisit on real-invoice evidence`.
+
+### FR-32 — Surface the repaired-PO signal in match evidence (N-10)
+
+- **What you must decide:** whether a repaired PO number is surfaced in the match evidence (e.g. a `po_number_repaired` flag, or the `po_number` field confidence, on the exception/invoice detail) so a reviewer can tell a repaired-PO clear from a verbatim-PO clear — or whether the signal stays in the extraction record only.
+- **Why it matters:** the OCR repair (`P0-YYYY-NNNN` → `PO-YYYY-NNNN`, extraction only, FALLBACK confidence 0.85) is recorded, but nothing in the match outcome distinguishes a repaired-PO clear from a verbatim one: `po_number` is NOT in the confidence gate's required set (`domain/matching.py` `_check_confidence`), 0.85 is above the 0.70 threshold anyway, and `confidence_min` is write-only. A reviewer looking at a `clear` invoice cannot see that its PO link was repaired.
+- **Options:** (a) Surface it: plumb a repaired flag (or the PO field confidence) from extraction through match inputs into the match evidence shown on the invoice detail. Display-only — no decision changes. (b) Leave it: the signal stays recoverable in `extraction_runs.raw_output` (`field_confidence["po_number"] == 0.85`, `field_bbox["po_number"]` points at the printed misread token), surfaced on the invoice detail already.
+- **Recommended:** (b) for now — the signal is already preserved and recoverable where a reviewer looks (the extraction record on the invoice detail); a match-evidence flag is reviewer-visibility polish, not a safety gap.
+- **Tradeoffs:** (a) touches extraction → services → matching evidence → web display + tests, for visibility only. (b) costs nothing but leaves the match evidence silent about the repair.
+- **Cost:** $0 for the decision; (a) is engineering effort after the decision.
+- **Product impact:** (b) none. (a) display-only.
+- **Engineering follow-up:** (a) implement the flag + tests (no match-outcome change; the flag must never affect a decision).
+- **Exact next step:** reply "(a)" or "(b)".
+- **Reply with:** `FR-32: (b) leave the repaired-PO signal in the extraction record only`.
 
 ---
 
