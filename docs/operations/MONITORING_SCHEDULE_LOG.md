@@ -68,7 +68,23 @@ date/time here and split the window into before/after.
 
 | Slot (UTC) | Started (UTC) | Delay | Outcome |
 |---|---|---|---|
-| _to be filled as runs arrive_ | | | |
+| 2026-11-22 12:17 | — | — | **MISSED** |
+| 2026-11-22 18:17 | 19:43 | +86 min | success (run 45062408101) |
+| 2026-11-23 00:17 | — | — | **MISSED** |
+| 2026-11-23 06:17 | 07:42 | +85 min | success (run 45133053915) |
+| 2026-11-23 12:17 | — | — | **MISSED** (GAPS2, 2026-11-23 ~19:06 UTC check: no `schedule` run by then — 409 min elapsed, exceeding the maximum observed lateness of 343 min) |
+| 2026-11-23 18:17 | — | — | _no run yet at the 2026-11-23 ~19:06 UTC check (49 min elapsed — lateness has reached 343 min before, so do not call this missed until the window fills)_ |
+
+**Interim (FR-40 GAPS2, 2026-11-23 ~19:06 UTC): 2 of 5 decided slots
+covered (11-22 12:17 missed, 11-22 18:17 +86 min, 11-23 00:17 missed,
+11-23 06:17 +85 min, 11-23 12:17 missed); the 11-23 18:17 slot is
+still pending. Window completes 2026-11-29; verdict still owed.**
+(Rows re-derived from live `gh run list` on this workstream, and
+cross-checked against the FR-40 GAPS initial-pass rows on
+`work/fr40-gaps` — the first five agree; the 12:17 verdict and the
+18:17 pending row are new from this check. The empty window table on
+the code line is the §15 discrepancy #13 pattern: the rows lived
+only on the deliverables/docs line.)
 
 ## How to update this log
 
