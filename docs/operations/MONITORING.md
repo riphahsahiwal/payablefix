@@ -38,7 +38,9 @@ without a paid monitor. Do not tell a pilot user — or a future customer
 - **Check:** `GET https://payablefix.netlify.app/` returns 200;
   `GET /login` returns 200 and contains the PayableFix wordmark and
   the tagline "AI reads and explains. Deterministic code decides.
-  Humans approve."
+  Humans approve." The automated check greps the tagline only; the
+  wordmark is verified by the manual browser check after a web
+  release (see below).
 - **Redirects, honestly:** the protected-route redirect (`/invoices`
   → `/login` when signed out) happens *client-side* in JavaScript,
   so a plain HTTP check cannot see it — `GET /invoices` without a
