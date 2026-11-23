@@ -105,8 +105,8 @@ Web app is online-only for MVP. Cache: TanStack Query for lists; LLM response ca
 ## 11. Auth (Supabase Auth)
 - **Methods (MVP):** email + password; magic link optional. Google sign-in v2. No biometrics (web).
 - **Flows:** sign-up (invite-only for demo) → email verify → login → logout (revoke refresh token).
-- **Tokens:** short-lived access JWT + refresh token (rotation on, managed by Supabase). Frontend uses secure, `HttpOnly`, `SameSite=Lax` cookies via the Supabase SSR helpers; never `localStorage` for tokens.
-- **Session persistence:** refresh via middleware; auto-logout on refresh failure.
+- **Tokens:** short-lived access JWT + refresh token (rotation on, managed by Supabase). **Token storage (corrected 2026-11-23, Phase 6): the frontend does NOT use HttpOnly SSR cookies today.** The access token lives in a JavaScript-readable `SameSite=Lax`, session-lifetime cookie named `ap_token` (`apps/web/lib/api.ts`), and the Supabase session JSON (access + refresh tokens) lives in a second JavaScript-readable cookie (`sb-ap-invoice-auth-token`, `apps/web/lib/supabase.ts`); tokens are never in `localStorage`. That means any XSS that executes in the app origin can read a live token — the mitigation is the strict CSP, React output encoding, and the fact that every API call re-checks memberships server-side (see `docs/project/21PCT_P6_SECURITY.md`). Moving to HttpOnly SSR cookies is a documented architectural migration (same doc, §2), not yet implemented; it needs a founder decision.
+- **Session persistence:** refresh via supabase-js auto-refresh (Supabase mode) or re-login after the 1 h stub-token expiry (stub mode); auto-logout on refresh failure.
 - **Roles:** `admin`, `ap_clerk`, `approver`, `viewer` stored in `memberships`; claims enforced in API **and** RLS.
 - **Permissions matrix:**
 | Action | clerk | approver | admin | viewer |

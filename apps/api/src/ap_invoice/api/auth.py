@@ -81,7 +81,7 @@ def _record_login_failure(user_id: UUID, email: str, request: Request) -> None:
 
 @router.post("/login", response_model=LoginResponse)
 def login(body: LoginRequest, request: Request) -> LoginResponse:
-    """Authenticate with email/password; returns a JWT (8 h).
+    """Authenticate with email/password; returns a JWT (1 h).
 
     Stub provider only. In hosted environments (auth_provider
     ``supabase``) password login is Supabase Auth's job and this
