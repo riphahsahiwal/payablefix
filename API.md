@@ -61,7 +61,7 @@ Notes on the table:
 - **Upload is the only 202.** Everything else returns 200 on success (or 400/401/403/404/409 as below).
 - **There is no `DELETE` endpoint** for any resource. Corrections replace lines; re-match drops open exceptions and the match result for one invoice. Decided exceptions are history and are kept.
 - **CSV export is capped at 10,000 rows** (`CSV_EXPORT_MAX_ROWS` in `services/invoices.py`), newest first. The whole response is built in memory, so the cap is a safety bound, not a page — callers needing the full history should page the list endpoint.
-- **`/health` has no `/api/v1` prefix** and no auth: `GET /health` returns `{"status": "ok"|"degraded", "service": "ap-invoice-api", "llm_provider": "none", "erp_adapter": "mock", "db": "up"|"down", "schema_version": "v1-not-applied"|"v1-applied"|"v1+v2-applied"}`. `schema_version` is a table-existence heuristic (presence of `invoices` → `v1-applied`; presence of `tenant_settings` → `v1+v2-applied`), not a migration ledger read.
+- **`/health` has no `/api/v1` prefix** and no auth: `GET /health` returns `{"status": "ok"|"degraded", "service": "ap-invoice-api", "llm_provider": "none", "erp_adapter": "mock", "db": "up"|"down", "schema_version": "<latest migration filename>"}`. `schema_version` is the exact latest filename recorded in `public.schema_migrations` (B-04); the legacy heuristic values (`v1-not-applied` / `v1-applied` / `v1+v2-applied`) appear only when the migration tracker itself is absent.
 
 ## 5. Endpoint details
 

@@ -69,11 +69,16 @@ jobs:
           # 20261123120001, which is now the newest migration — a live
           # /health on this tree reports it, and the old value would
           # mean the Gate B security migration is missing, so it must
-          # now FAIL the probe. Follow-up once the deploy is confirmed
-          # live: narrow this to the filename only.
+          # now FAIL the probe. GAPS2 correction (same defect class,
+          # FR-40): the FR-40 hotfix added 20261123120002, which is
+          # now the newest migration — a live /health on this tree
+          # reports it, and the Gate B value would mean the FR-40
+          # security migration is missing, so it must now FAIL the
+          # probe. Follow-up once the deploy is confirmed live:
+          # narrow this to the filename only.
           accepted_schema_versions = {
               "v1+v2-applied",  # pre-deploy (current production)
-              "20261123120001_membership_lookup_revoke_anon.sql",  # post-deploy
+              "20261123120002_auth_user_by_id_revoke_anon.sql",  # post-deploy
           }
           assert h.get("schema_version") in accepted_schema_versions, h
           assert h['llm_provider'] == 'none', h
