@@ -57,11 +57,20 @@ jobs:
           h = json.load(open('/tmp/health.json'))
           assert h['status'] == 'ok', h
           assert h['db'] == 'up', h
-          # B-04 changed /health to report the exact migration
-          # filename; production still runs the pre-B-04 code, so
-          # this probe keeps the old value UNTIL the B-04 deploy
-          # lands — then update it to the filename pattern.
-          assert h['schema_version'] == 'v1+v2-applied', h
+          # Transitional (Gate C, preflight): /health reports the exact
+          # applied migration filename since B-04, so the post-deploy
+          # value is the new migration filename while pre-deploy
+          # production still reports the old heuristic value. Accept
+          # EXACTLY these two known states — nothing else — so the
+          # probe passes both before and after the deploy but still
+          # fails on any unexpected, missing, or malformed schema
+          # value. Follow-up once the deploy is confirmed live:
+          # narrow this to the filename only.
+          accepted_schema_versions = {
+              "v1+v2-applied",  # pre-deploy (current production)
+              "20261123120000_decider_membership_lookup.sql",  # post-deploy
+          }
+          assert h.get("schema_version") in accepted_schema_versions, h
           assert h['llm_provider'] == 'none', h
           assert h['erp_adapter'] == 'mock', h
           print('health OK:', h)
