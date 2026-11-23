@@ -49,6 +49,16 @@ and log cited below was re-verified by the final-docs worker on
 corrects an earlier document, the correction is named in §23 and
 in the procedure's §3.3/D-9–D-12 — nothing is silently fixed.
 
+> **Wave 3 FINAL reconciliation (2026-11-24, `work/fr40-final`): Path H now
+> points at `work/fr40-final` @ `5c57797` (tree `3c07117b…`) — the carriage
+> commit carrying the docs-line files from `work/fr40-runbook` @ `d30157b`
+> (chain `60e6e4e` → `533d318` → `3295b14` → `5c57797`). The scratch
+> cherry-pick tree `d0df86b9…` is SUPERSEDED by this real commit chain.
+> MIG4-01 is RESOLVED on the hotfix tree (GAPS2 allowlist fix). FR-03 must
+> name the Wave 4 docs branch tip SHA — TBD-pending-Wave-4 (branch not yet
+> built). Both verdicts stay NO-GO. The single executable source remains
+> `docs/project/FINAL_CANONICAL_RELEASE_RUNBOOK.md`.**
+
 > **Runbook update (2026-11-23, `work/fr40-runbook`): this package now contains
 > TWO approval packages. §0 defines them; §1–§26 below are Package R (the broader
 > release, as re-pointed by Wave 4); §27 is Package H (the standalone FR-40
@@ -67,7 +77,7 @@ not stages of one release and must never be bundled into one reply.
 | | **Package H — standalone FR-40 hotfix** | **Package R — broader release** |
 |---|---|---|
 | Defined in | §27 (complete) + runbook Path H | §1–§26 below + runbook Path R |
-| Candidate | `work/fr40-hotfix` @ `533d318`, tree `77d565a6…` (file source — NOT a merge source) | `work/preflight-gate-g` @ `60e6e4e`, tree `d5db9edd…` |
+| Candidate | `work/fr40-final` @ `5c57797`, tree `3c07117b…` (file source — NOT a merge source) | `work/preflight-gate-g` @ `60e6e4e`, tree `d5db9edd…` |
 | Migrations hosted | `20261123120002` ONLY | `20261123120000` + `20261123120001`, in order |
 | `/health` after | `v1+v2-applied` (UNCHANGED — no code ships) | `20261123120001_membership_lookup_revoke_anon.sql` |
 | Deploy / publish | NONE (no Render redeploy, no Netlify publish, 0 credits) | Render redeploy + Netlify publish (15 credits) |
@@ -989,8 +999,8 @@ Git recovery — never a force-push.
 | R-11 | B-05 monitoring adherence: window completes 2026-11-29; verdict owed. Baseline 56% coverage. | Low | Log lives on the code line + this branch (`docs/operations/MONITORING_SCHEDULE_LOG.md`); verdict due 2026-11-29. |
 | R-12 | GitHub 2FA by 2026-12-08 (founder-side) + GitHub notification-email re-confirmation. | Low | FR-20; flagged in §5. |
 | R-13 | Stale wrong line ships in this tree: `docs/recovery/PR9_COVERAGE_CHECK.md:65` says GitHub Actions is billing-blocked (false — run 45000173314 succeeded). | Low (docs) | Correct when the file is next touched on the code line; do not re-open the tree for it. **Runbook update:** the file now exists on this docs branch (GAPS verbatim carry) with a dated correction footer appended; lines 1–71 untouched. |
-| R-19 | **Path H repo/hosted drift (NEW — Runbook):** if the hotfix is applied hosted but never merged to `main`, hosted records `20261123120002` while the repo does not contain the file. A later validator run or release would see the drift. | Medium (process) | Reconciliation is a named, separately-authorized step (runbook §H6): cherry-pick onto `main` (resolved tree `d0df86b9…`, 10/10 verified) or defer to a new FR-02 tree (`60e6e4e` + `02`). Never leave it unrecorded. |
-| R-20 | **NEVER merge `work/fr40-hotfix` (NEW — Runbook):** `533d318`'s parent is `60e6e4e`; merging the branch would merge the entire broader release (~118 commits) onto `main` under the guise of a hotfix. | High (process) | Hard rule in runbook §H7 + strategy §2.3. The correct repo form is a cherry-pick of the single commit onto `main` (resolved tree `d0df86b9…`). |
+| R-19 | **Path H repo/hosted drift (NEW — Runbook):** if the hotfix is applied hosted but never merged to `main`, hosted records `20261123120002` while the repo does not contain the file. A later validator run or release would see the drift. | Medium (process) | Reconciliation is a named, separately-authorized step (runbook §H6): cherry-pick onto `main` (Wave 3 FINAL: the scratch tree `d0df86b9…` is SUPERSEDED by the real chain `work/fr40-final` @ `5c57797`; reconciliation is the real branch, not the scratch tree) or defer to a new FR-02 tree (`60e6e4e` + `02`). Never leave it unrecorded. |
+| R-20 | **NEVER merge `work/fr40-hotfix` or `work/fr40-final` (NEW — Runbook):** `533d318`'s parent is `60e6e4e`; merging either branch would merge the entire broader release (~118 commits) onto `main` under the guise of a hotfix. | High (process) | Hard rule in runbook §H7 + strategy §2.3. The correct repo form is a cherry-pick of the single commit onto `main` (now `5c57797` on `work/fr40-final`; the old resolved tree `d0df86b9…` is SUPERSEDED). |
 | R-14 | The 55/57 first E2E run is history, but it shows the suite is load-sensitive on this VM (navigation timeouts under sibling load). | Low | Settled by the clean 57/57 rerun (§11); future runs should keep the shared test-lock discipline. |
 | R-15 | Coverage dipped (API 91.0% → 90%, web app-only 84.26% → 83.87%) as statements grew. No blocking gate exists (C-09 stage 1 is report-only). | Low | FR-24 floor policy owed; the dip is a denominator effect (covered lines grew), not lost coverage. |
 | R-16 | No real ERP, no real invoices, no price, no pilot terms, 0 interviews — the release ships fixed code, not a business. | — | FR-01/FR-03/FR-05/FR-06/FR-07/FR-10/FR-11/FR-12/FR-13 owed; see §24 and the register. |
@@ -1019,7 +1029,7 @@ FR-35 is recorded at smoke time).
 | 1 | FR-34 — Netlify lock re-verified (founder-side, pre-merge) | `FR-34: Netlify lock verified [date + time] — Auto Publishing Locked on 6b01eda00da4112d6b93b5c8` |
 | 2 | FR-02 — Approve the canonical tree (merge + deploy) | `FR-02: approve merge + deploy of 60e6e4e (Gate G + G2 verified, rollback proven)` |
 | 3 | FR-39 — Hosted migration authorization (BOTH migrations, D-9 channel) | `FR-39: (a) SQL Editor — authorize applying 20261123120000 + 20261123120001 hosted, in order, with proacl re-check` (or `(b) fix apply mode first, then authorize` / `defer`) |
-| 4 | FR-03 — Approve the docs branch (merge) | `FR-03: approve merge of work/fr40-runbook (tip SHA per coordinator handoff)` |
+| 4 | FR-03 — Approve the docs branch (merge) | **TBD-pending-Wave-4.** `FR-03: approve merge of <wave-4-docs-branch> @ <tip-SHA>` — the Wave 4 docs branch is NOT YET BUILT; name its branch and tip SHA verbatim when it exists. A reply naming any other branch/SHA authorizes nothing. |
 | 5 | FR-35 — Hosted smoke-check acknowledgment (bogus-login probe) | Recorded in the execution ledger at smoke time: `bogus-login probe run, 403 as expected, log lines only, no audit event` (see §18) |
 
 Notes on the wordings:
@@ -1144,14 +1154,14 @@ reported to the coordinator.
 
 | Item | Value |
 |---|---|
-| Candidate branch (file source) | `work/fr40-hotfix` @ `533d318bc124287fa0b43eeb7ff39c716a5db65a` (`533d318`), tree `77d565a68d9a6672162e5da9fad90124761fb1be` |
-| Parent | `60e6e4e` (broader release tree — the hotfix is one commit on top of it; this does NOT make the hotfix a merge of the broader release) |
+| Candidate branch (file source) | `work/fr40-final` @ `5c5779746b55c82b63b19f0c9ab8eccc609773f1` (`5c57797`), tree `3c07117b089ec99ddc58fbe88ed01441419420d4` |
+| Parent chain | `60e6e4e` → `533d318` (hotfix commit) → `3295b14` (GAPS2) → `5c57797` (this carriage). The hotfix content descends from the broader release tree — this does NOT make the hotfix a merge of the broader release. |
 | Migration file | `supabase/migrations/20261123120002_auth_user_by_id_revoke_anon.sql` (54 lines) |
 | Migration sha256 | `f92eceea45c54d69517af1084d652b7a2e775e2423883a8699c02507c4567481` |
 | Registration (all four lists, hotfix branch) | `scripts/db-migrate.sh:23`, `scripts/migrate-ci.py:36`, `scripts/validate-hosted-supabase.sh:73`, `apps/api/tests/integration/conftest.py:122` (apply) + `:143` (record) |
-| Standalone repo tree (scratch, uncommitted) | `d0df86b99aaf96ac22c43ae8033b75c51ef26256` — cherry-pick of `533d318` onto `main` @ `23d622d`, conflicts resolved (runbook §H6). NOT a branch, NOT merged. The earlier hash `e272e342…` is VOID (buggy first resolution) — never cite it. |
+| Standalone repo tree (scratch, uncommitted) | `d0df86b99aaf96ac22c43ae8033b75c51ef26256` — SUPERSEDED (Wave 3 FINAL): the hotfix content now lives on the real branch `work/fr40-final` @ `5c57797` (chain `60e6e4e` → `533d318` → `3295b14` → `5c57797`). Do NOT use the scratch tree. The earlier hash `e272e342…` is VOID (buggy first resolution) — never cite it. |
 | Base production | `main` @ `23d622d`; Netlify `6b01eda00da4112d6b93b5c8`; Render `dep-dc0jj5m1egvs7385fp1g` @ `804e36f`; hold ACTIVE |
-| Full hotfix package | `docs/project/FR40_SECURITY_HOTFIX_PACKAGE.md` (479 lines, on `work/fr40-hotfix`) + `FR40_FUNCTION_PRIVILEGE_AUDIT.md` + `FR40_MIGRATION_TEST_REPORT.md` |
+| Full hotfix package | `docs/project/FR40_SECURITY_HOTFIX_PACKAGE.md` (479 lines, on `work/fr40-hotfix`, carried to `work/fr40-final` @ `5c57797`) + `FR40_FUNCTION_PRIVILEGE_AUDIT.md` + `FR40_MIGRATION_TEST_REPORT.md` |
 
 ### §27.2 — The finding (HIGH confidence, G-B2)
 
@@ -1200,7 +1210,9 @@ grant itself is the verified HIGH-confidence finding. Full evidence:
 - **Test evidence:** full API suite **510 passed / 3 skipped / 0 failed** on
   `533d318` (23:43); FR-40 suite **10/10** (RED→GREEN proacl, idempotent); E2E
   auth specs **17/17** (clean re-run); **10/10** on the resolved standalone tree
-  `d0df86b9…` (runbook log `03`). Full 57/57 E2E was NOT re-run on `533d318`
+  `d0df86b9…` (runbook log `03` — that tree is SUPERSEDED, Wave 3 FINAL; the
+  mandatory final battery on the exact final tree is in
+  `FINAL_INTEGRATION_RECORD.md`). Full 57/57 E2E was NOT re-run on `533d318`
   (only the 3 auth specs) — immaterial for this package (no code ships);
   material for any future FR-02 tree that includes the fix (runbook §H6).
 - **Backout is one statement** (§27.6). No data is modified, so no backup/restore
@@ -1268,9 +1280,10 @@ the accepted risk with a date if (c)), the hold stays in force, $0 is spent.
 
 Applying the migration hosted without merging it leaves repo/hosted drift.
 Reconciliation options (coordinator decides; neither is authorized by FR-41):
-(a) cherry-pick `533d318` onto `main` (resolved tree `d0df86b9…`, 10/10
-verified; commit with `[skip netlify]`; post-merge CI on the merge SHA is a hard
+(a) cherry-pick `5c57797` onto `main` (the old resolved tree `d0df86b9…` is
+SUPERSEDED, Wave 3 FINAL — recompute the expected tree at execution time;
+commit with `[skip netlify]`; post-merge CI on the merge SHA is a hard
 gate); or (b) defer to a new FR-02 tree (`60e6e4e` + `02`, full-battery
 confirmation required — full 57/57 E2E has NOT been run on any `60e6e4e`+`02`
-tree). **NEVER `git merge work/fr40-hotfix` into `main`** — it would merge the
+tree). **NEVER `git merge work/fr40-hotfix` or `work/fr40-final` into `main`** — it would merge the
 entire broader release (~118 commits) under the guise of a hotfix.

@@ -330,3 +330,73 @@ rehearsal — re-run it on the new head); a hosted migration applied by a
 different path than the two files listed in §7.2; or a Netlify credit
 balance of zero at rollback time (the Git rollback would still hold, but
 the web redeploy step would be impossible until Dec 15).
+
+---
+
+## 10. Wave 4 addendum (FINALDOCS, 2026-11-24) — broader proof stands + Phase 16 hotfix RED→GREEN→RED→GREEN
+
+**Branch:** `work/fr40-finaldocs`. §§1–9 are the Gate D record
+(`4eab8b7`), unchanged. This section adds the two rollback proofs
+that postdate it. No rollback was re-executed in Wave 4 (Rule B).
+
+### 10.1 Broader-release Git proof `3e508b4` — STANDS
+
+The Gate D delta proof for the broader release (`60e6e4e`) stands:
+**15 first-parent reverts, zero conflicts, tree restored to
+`78316c03…`** (proof HEAD `3e508b4`, `git diff 23d622d` empty;
+`3e508b4`'s own tree IS `78316c03…`, re-verified in Wave 4).
+The `60e6e4e` tree is unchanged, so the proof was not redone.
+Hosted redeploys were NOT executed (deploy IDs preserved: Netlify
+`6b01eda00da4112d6b93b5c8` @ `23d622d`, Render
+`dep-dc0jj5m1egvs7385fp1g` @ `804e36f`). Migrations persist across
+Git rollback; the DROP procedure is documented, never executed
+hosted. The A-15 correction stands: the `60db429` tree is
+`bbbbcceb…` (`bbbbccebe4cc50f91dae8bbf04141a3bd7dd33ab`), not
+`bbbbccbe…` as transposed in the carried delta doc — the delta
+doc itself is a carried verification record and is not edited;
+its revert sequence uses commit SHAs and its proof is unaffected.
+
+### 10.2 Hotfix rollback, Phase 16 — PASS (RED → GREEN → RED → GREEN)
+
+Log `~/workspace/fr40-final-logs/final/09-phase16-rollback.log`;
+full table in `FINAL_INTEGRATION_RECORD.md` §6. Scratch DB
+`ap_invoice_fr40_rollback`, built from the **6 hosted migrations**
+(v1, tenant_settings, fix_memberships_rls, explanation_source,
+force_rls_app_role, fix_auth_uid_empty_claims) — the local-only auth
+stub was applied as scaffolding only (v1 references `auth.users`)
+and was NOT recorded in `schema_migrations`. Supabase platform
+roles (`anon`, `authenticated`, `service_role`, NOLOGIN) were
+created and EXECUTE on `auth_user_by_id` was granted to them to
+simulate the hosted platform default privileges; a synthetic user
+(`aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa`,
+`rollback-synthetic@example.test`) was inserted into `auth.users`
+so the oracle call had data to return. The function is owner
+`postgres`, SECURITY DEFINER, `search_path=auth, public` — as
+recorded hosted.
+
+| Step | proacl (`auth_user_by_id`) | anon oracle call |
+|---|---|---|
+| **RED baseline** (pre-hotfix hosted state) | `{postgres=X/postgres,ap_invoice_app=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}` — the exact 5-grantee set | **SUCCEEDS** — returns the synthetic email (vulnerability reproduced on synthetic data) |
+| **Apply `20261123120002`** | `{postgres=X/postgres,ap_invoice_app=X/postgres,service_role=X/postgres}` — the exact 3-grantee set; `schema_migrations` = 7 rows | **REFUSED** — `ERROR: permission denied for function auth_user_by_id`, exit 1. Intended caller `ap_invoice_app` still succeeds (returns the synthetic email). |
+| **Backout** = `DROP FUNCTION public.auth_user_by_id(uuid)` + `DELETE FROM schema_migrations WHERE filename = '20261123120002…'` (function count 0, `schema_migrations` back to 6), then re-create from the creating migration (`20261115130000`, MIG4-02: restore must re-apply the creating migration first) + re-grant the platform defaults | `{postgres=X/postgres,ap_invoice_app=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}` — the exact 5-grantee set again | **SUCCEEDS again** — returns the synthetic email. RED restored. |
+| **Re-apply `20261123120002`** | `{postgres=X/postgres,ap_invoice_app=X/postgres,service_role=X/postgres}`; `schema_migrations` = 7 rows | **REFUSED again** — `permission denied`, exit 1. |
+
+**Verdict: PASS — RED → GREEN → RED → GREEN, every proacl exact,
+anon refused in both GREEN states, intended caller unaffected.**
+
+Note: the runbook's operational backout (§H5) is the one-statement
+re-grant (`GRANT EXECUTE … TO anon, authenticated` + DELETE row) and
+reaches the same RED end state without dropping the function; the
+DROP-function backout verified here is the Phase 16 procedure from
+the task brief. Scratch DB and the three simulated platform roles
+were dropped afterwards (nothing left behind).
+
+### 10.3 What Wave 4 does not change
+
+- The §9 verdict (ROLLBACK PROVEN (Git) for `4eab8b7`) stands and
+  is extended by §10.1 to `60e6e4e` — the two proofs are for
+  different trees; do not cite one as proof for the other.
+- No hosted rollback was executed. A hosted rollback, if ever
+  needed, follows the runbook (§H5 for Path H, §R9 for Path R):
+  deploys first, then Git history — never the reverse when a
+  release is already deployed.

@@ -1748,7 +1748,7 @@ are not re-asked.**
   (Phase 7 §1 items 5–6: `test_retry_after_transient_failure_posts_with_same_key`,
   `test_permanent_failure_is_not_retried`,
   `test_repeated_transient_failures_increment_attempts_and_sequence_audit`;
-  full API 470/2/0 on the P7 branch), but no founder has ever
+  full API 501 passed / 2 skipped / 0 failed on the canonical tree 60e6e4e (Gate G2 confirmation battery; 510/3/0 on the FR-40 hotfix tree 533d318)), but no founder has ever
   ratified them as policy. An unratified retry policy is a
   financial rule the code enforces without a recorded decision —
   exactly the gap the register exists to close. The related

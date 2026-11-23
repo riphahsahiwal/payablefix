@@ -528,3 +528,52 @@ integration phase. None was applied in this workstream.
 4. **No execution-risk notice fired** during this workstream. No workflow
    file was edited, no merge, no deploy, no hosted change, no spend.
    One file added: this document, on branch `work/preflight-ci`.
+
+---
+
+## 12. Wave 4 addendum (FINALDOCS, 2026-11-24) — still procedure only
+
+**Branch:** `work/fr40-finaldocs`. This section is the only Wave 4
+change to this gate. §§0–11 are the `work/preflight-ci` record,
+unchanged.
+
+- **Hosted CI has still NEVER run on any candidate tree** — not on
+  `60e6e4e`, not on `4d21cad`, not on any other tree in this program.
+  No CI run is claimed here, and none was run in Wave 4 (no
+  authorization exists for a merge or a PR, and a PR would create an
+  unapproved Netlify preview). **Do not report CI as green.**
+- **Branch protection is still a procedural substitute, not a gate:**
+  GitHub returns 403 when setting required checks on this free
+  private repo, so required checks are unenforceable — the
+  post-merge CI gate in §2 is an operator procedure (watch the two
+  push-triggered runs on the merge SHA; all 7 jobs
+  success+completed), not an enforced block. The operator must check
+  it by hand; nothing stops a merge on a red run except the operator.
+- **The gate procedure itself is unchanged and still applies:** after
+  the separately authorized merge lands, all 7 required jobs (CI 5 +
+  docker-smoke 2) must conclude success+completed on the merge SHA
+  before ANY deploy. Any failure or tree mismatch = NO-GO: stop,
+  report, do not deploy. The gate does NOT re-verify the full 57-spec
+  E2E suite (CI runs only the approve/reject/login smoke specs) or
+  `render.yaml` dashboard values; local Docker evidence uses buildah
+  while hosted CI uses the real Docker daemon — post-merge CI is the
+  first real-Docker run of the tree, which is precisely why it must
+  pass before any deploy.
+- **Re-pointing trigger (§11 item 1) fires again:** this gate was
+  written against `ae0e757`'s workflow files. Before the merge, the
+  operator must re-inspect the gate against the MERGED tree's
+  workflow files (`60e6e4e` for Path R) — do not carry the SHAs in
+  §§0–1 over blindly. The 7-job shape is the same on `60e6e4e`
+  (verified in the Gate G record: CI 5 + docker-smoke 2), but the
+  file-level assertions (§1.4 schema-version regex) must be checked
+  against the merged tree, where the post-deploy value is
+  `20261123120001…` (G-01), not `v1+v2-applied`.
+- **CI-CHANGE-01/02/03/04 (§8) remain proposed, not applied.**
+  CI-CHANGE-01 is release-blocking if the stale docs are followed
+  literally.
+- **No execution-risk notice fired in this Wave 4 docs workstream
+  on the CI gate file.** (One notice fired in this workstream on
+  the baseline-verification exec — see `FINAL_EXECUTION_LEDGER.md`
+  Wave 4 incident and
+  `~/workspace/fr40-final-logs/finaldocs/01-baseline-verification.log`
+  §5; it did not touch this file.)

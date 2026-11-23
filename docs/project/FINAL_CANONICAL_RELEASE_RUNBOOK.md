@@ -1,8 +1,9 @@
 # PayableFix — Canonical Release Runbook (FINAL)
 
 **Status:** EXECUTABLE RUNBOOK — the single current source for release execution.
-**Date:** 2026-11-23. **Branch:** `work/fr40-runbook` (from `work/preflight-final-docs`
-@ `134c619`, with `work/fr40-gaps` @ `8f4ca03` merged in as `b7d2332`).
+**Date:** 2026-11-23 (Wave 3 FINAL reconciliation 2026-11-24). **Branch:** `work/fr40-final` (from `work/fr40-gaps2`
+@ `3295b14`, carriage commit `5c57797`; the docs line was carried from `work/fr40-runbook`
+@ `d30157b`, which merged `work/fr40-gaps` @ `8f4ca03` as `b7d2332`).
 **Supersedes as the operator's source:** every earlier release procedure, sequence,
 and approval package section that describes a different SHA, tree, migration set,
 health expectation, merge sequence, CI gate, publish step, or rollback — including
@@ -10,6 +11,18 @@ health expectation, merge sequence, CI gate, publish step, or rollback — inclu
 sections of `FINAL_RELEASE_APPROVAL_PACKAGE.md` (which remains the approval record;
 this runbook is the execution record). Old reports remain for history; **do not
 execute from them**.
+
+> **Wave 3 FINAL reconciliation (2026-11-24, `work/fr40-final`):** Path H now
+> points at the final hotfix commit `5c57797` (tree `3c07117b…`) — the carriage
+> commit that carries the docs-line files from `work/fr40-runbook` @ `d30157b`
+> (chain `60e6e4e` → `533d318` → `3295b14` → `5c57797`). The scratch
+> cherry-pick tree `d0df86b9…` is SUPERSEDED by this real commit chain — do
+> not use it. MIG4-01 is RESOLVED on the hotfix tree (GAPS2 allowlist fix:
+> `02` accepted, `01` rejected). FR-03 must name the Wave 4 docs branch tip
+> SHA — that branch is NOT YET BUILT (TBD-pending-Wave-4). Both verdicts stay
+> NO-GO. The battery-verified final candidate tip SHA/tree is recorded in
+> `FINAL_INTEGRATION_RECORD.md` (this runbook cannot name its own future tip
+> SHA; the record is the authority for the tip).
 
 **Nothing in this runbook merges, deploys, publishes, spends, or authorizes anything
 by itself.** Every step requires the founder approvals named in its own path
@@ -35,7 +48,7 @@ never be mixed in one session.
 | | **Path H — standalone FR-40 security hotfix** | **Path R — broader release** |
 |---|---|---|
 | What it ships | One SQL migration only. No code, no deploy, no publish. | The full release tree (code + 2 migrations + deploy + publish). |
-| Candidate | `work/fr40-hotfix` @ `533d318`, tree `77d565a6…` (file source — **NOT a merge source**, §H7) | `work/preflight-gate-g` @ `60e6e4e`, tree `d5db9edd…` |
+| Candidate | `work/fr40-final` @ `5c57797`, tree `3c07117b…` (file source — **NOT a merge source**, §H7) | `work/preflight-gate-g` @ `60e6e4e`, tree `d5db9edd…` |
 | Migrations applied hosted | `20261123120002_auth_user_by_id_revoke_anon.sql` ONLY | `20261123120000_decider_membership_lookup.sql` + `20261123120001_membership_lookup_revoke_anon.sql`, in that order |
 | Hosted migration count after | 7 applied (6 + `02`) | 8 applied (6 + `00` + `01`) |
 | `/health` `schema_version` after | **`v1+v2-applied` — UNCHANGED** (no code ships) | **`20261123120001_membership_lookup_revoke_anon.sql`** |
@@ -79,7 +92,7 @@ verified first (see §R1 note).
 |---|---|---|
 | `main` @ `23d622d` | 7 | 6 of them (the local-dev auth stub `20261114130000_auth_stub.sql` is correctly NOT applied hosted; hosted uses real Supabase Auth) |
 | `work/preflight-gate-g` @ `60e6e4e` (Path R tree) | 9 (7 + `20261123120000` + `20261123120001`) | 6 (the 2 new ones are NOT applied hosted) |
-| `work/fr40-hotfix` @ `533d318` (Path H file source) | 10 (9 + `20261123120002`) | 6 (the 3 new ones are NOT applied hosted) |
+| `work/fr40-final` @ `5c57797` (Path H file source) | 10 (9 + `20261123120002`) | 6 (the 3 new ones are NOT applied hosted) |
 | Hosted, after Path H | — | 7 (6 + `02`) |
 | Hosted, after Path R | — | 8 (6 + `00` + `01`) |
 | Hosted, after Path H then Path R | — | 9 (6 + `00` + `01` + `02`) |
@@ -121,14 +134,14 @@ The 6 hosted-applied files (verified read-only 2026-11-23): `20261114120000_v1_c
 
 | Item | Value |
 |---|---|
-| Candidate branch (file source) | `work/fr40-hotfix` @ `533d318bc124287fa0b43eeb7ff39c716a5db65a` (`533d318`), tree `77d565a68d9a6672162e5da9fad90124761fb1be` |
-| Parent (broader release tree) | `60e6e4e` — the hotfix is one commit on top of it. **This does NOT make the hotfix a merge of the broader release.** |
+| Candidate branch (file source) | `work/fr40-final` @ `5c5779746b55c82b63b19f0c9ab8eccc609773f1` (`5c57797`), tree `3c07117b089ec99ddc58fbe88ed01441419420d4` |
+| Parent chain | `60e6e4e` → `533d318` (hotfix commit) → `3295b14` (GAPS2) → `5c57797` (this carriage). The hotfix content descends from the broader release tree — **this does NOT make the hotfix a merge of the broader release.** |
 | Migration file | `supabase/migrations/20261123120002_auth_user_by_id_revoke_anon.sql` (54 lines) |
 | Migration sha256 | `f92eceea45c54d69517af1084d652b7a2e775e2423883a8699c02507c4567481` |
 | Registration | All four lists on the hotfix branch: `scripts/db-migrate.sh:23`, `scripts/migrate-ci.py:36`, `scripts/validate-hosted-supabase.sh:73`, `apps/api/tests/integration/conftest.py:122` (apply) + `:143` (record) |
-| Standalone repo tree (scratch, uncommitted) | `d0df86b99aaf96ac22c43ae8033b75c51ef26256` — cherry-pick of `533d318` onto `main` @ `23d622d`, conflicts resolved per §H6. NOT a branch, NOT merged. (The earlier hash `e272e342…` from a buggy first resolution is VOID — never cite it.) |
+| Standalone repo tree (scratch, uncommitted) | `d0df86b99aaf96ac22c43ae8033b75c51ef26256` — SUPERSEDED (Wave 3 FINAL): the hotfix content now lives on the real branch `work/fr40-final` @ `5c57797` (chain `60e6e4e` → `533d318` → `3295b14` → `5c57797`). Do NOT use the scratch tree. (The earlier hash `e272e342…` from a buggy first resolution is VOID — never cite it.) |
 | Evidence on `533d318` | Full API **510 passed / 3 skipped / 0 failed** (23:43); FR-40 suite **10/10**; E2E auth specs **17/17** (clean re-run); hosted-state demo on the exact 6-migration hosted state (log `06b-hosted-state-demo.log`). Full 57/57 E2E was NOT re-run on `533d318` — immaterial here (no code ships). |
-| Evidence on the resolved tree `d0df86b9…` | FR-40 suite **10/10** (47.42 s; log `~/workspace/fr40-final-logs/runbook/03-fr40-tests-resolved-tree-clean.log`). |
+| Evidence on the final tree | Mandatory final battery on the exact final tree — see `FINAL_INTEGRATION_RECORD.md` (logs `~/workspace/fr40-final-logs/final/`). The old resolved-tree evidence (FR-40 suite **10/10**, 47.42 s; log `~/workspace/fr40-final-logs/runbook/03-fr40-tests-resolved-tree-clean.log`) was on the superseded scratch tree `d0df86b9…` and is retained for history only. |
 | Expected proacl after | `{postgres=X/postgres, ap_invoice_app=X/postgres, service_role=X/postgres}` — no `anon`, no `authenticated`, no PUBLIC. |
 | Expected `/health` after | **`v1+v2-applied` (UNCHANGED).** See §H4 step 4 — this is the most likely operator error on this path. |
 | Expected `schema_migrations` after | 7 rows: the 6 in §1.2 + `20261123120002_auth_user_by_id_revoke_anon.sql`. |
@@ -145,7 +158,7 @@ The 6 hosted-applied files (verified read-only 2026-11-23): `20261114120000_v1_c
    written; do not use it until fixed.)
 3. **File identity check (operator, local):**
    ```bash
-   git rev-parse work/fr40-hotfix  # must be 533d318bc124287fa0b43eeb7ff39c716a5db65a
+   git rev-parse work/fr40-final  # must be 5c5779746b55c82b63b19f0c9ab8eccc609773f1
    sha256sum supabase/migrations/20261123120002_auth_user_by_id_revoke_anon.sql
    # must be f92eceea45c54d69517af1084d652b7a2e775e2423883a8699c02507c4567481
    ```
@@ -164,7 +177,7 @@ The 6 hosted-applied files (verified read-only 2026-11-23): `20261114120000_v1_c
 ## §H3 — Path H application (SQL Editor, Option A)
 
 The applying session runs as `postgres` (SQL Editor default). Paste the file
-**exactly as it is on `533d318`** — verify the sha256 in §H2 step 3 first. The
+**exactly as it is on `5c57797`** — verify the sha256 in §H2 step 3 first. The
 file is pure SQL (no `psql` meta-commands), so it runs unchanged in the editor.
 The file's header comment says it "applies cleanly after 20261123120001" — that
 is a sequencing note from its branch of origin, **not a dependency and not a
@@ -251,28 +264,33 @@ not an afterthought — but it is **not** authorized by FR-41, and it must not b
 folded silently into Path H execution. Two options, coordinator decides:
 
 - **Option H6-a (cherry-pick onto `main`):** `git cherry-pick --no-commit
-  533d318` onto `main` @ `23d622d`. Expect conflicts in exactly the 4
+  5c57797` onto `main` @ `23d622d`. Expect conflicts in exactly the 4
   registration files; resolve by keeping `main`'s 7-entry lists and adding
   **only** the `20261123120002` line (`20261123120000/01` must NOT leak in).
-  Verify: `bash -n` on both shell files, `py_compile` on both Python files, no
-  conflict markers anywhere, migration sha256 still `f92eceea…`, drift guard
-  (validator list == `db-migrate.sh` list). Expected tree:
-  `d0df86b99aaf96ac22c43ae8033b75c51ef26256` (9 files, +1239 vs `main`). Run the
-  FR-40 suite on that tree (10/10 expected — verified once already in scratch,
-  log `03-fr40-tests-resolved-tree-clean.log`). Commit with `[skip netlify]`,
+  The 3 carried docs-line files in `5c57797` are new files (no conflicts);
+  they ride along as documentation. Verify: `bash -n` on both shell files,
+  `py_compile` on both Python files, no conflict markers anywhere, migration
+  sha256 still `f92eceea…`, drift guard (validator list == `db-migrate.sh`
+  list). Expected tree: RECOMPUTE at execution time — the old expected tree
+  `d0df86b99aaf96ac22c43ae8033b75c51ef26256` is SUPERSEDED (Wave 3 FINAL; it
+  was a scratch cherry-pick of `533d318`, now replaced by the real chain
+  `60e6e4e` → `533d318` → `3295b14` → `5c57797`). Run the FR-40 suite on the
+  recomputed tree (10/10 expected). Commit with `[skip netlify]`,
   push branch-only, then merge under its own approval; post-merge CI on the
   merge SHA is a hard gate (7 jobs, §R4) — if it fails, revert the cherry-pick.
 - **Option H6-b (defer to the broader release):** leave `main` unchanged. The
   next FR-02 tree must then be a **new** canonical tree (`60e6e4e` + `02`), not
   `60e6e4e` — and that tree needs a full-battery confirmation on the exact tree
   (full 57/57 E2E has NOT been run on any `60e6e4e`+`02` tree; only API 510/3/0
-  on `533d318` + auth E2E 17/17 exist). If H6-b is chosen and FR-02 still names
-  `60e6e4e`, G-B2 stays open hosted after the broader release until a later
-  `02` application.
+  on `533d318` + auth E2E 17/17 exist — the Wave 3 FINAL mandatory battery ran
+  on the `work/fr40-final` tip tree, which is the hotfix line, not a
+  `60e6e4e`+`02` tree, so it does not close this). If H6-b is chosen and FR-02
+  still names `60e6e4e`, G-B2 stays open hosted after the broader release until
+  a later `02` application.
 
 ## §H7 — Path H prohibitions (read before acting)
 
-- **NEVER `git merge work/fr40-hotfix` into `main`.** `533d318`'s parent is
+- **NEVER `git merge work/fr40-hotfix` or `work/fr40-final` into `main`.** `533d318`'s parent is
   `60e6e4e`; merging the branch would merge the entire broader release (~118
   commits) under the guise of a hotfix.
 - **NEVER apply `20261123120000` or `20261123120001` as part of Path H.** They
@@ -297,7 +315,7 @@ folded silently into Path H execution. Two options, coordinator decides:
 |---|---|
 | Candidate branch | `work/preflight-gate-g` @ `60e6e4ec0ff4ba1f0d33fdd8caf69137f88ec5da` (`60e6e4e`), tree `d5db9edd96dd2ac98ccca7bd9de6e90176ec7b40` |
 | Base | `main` @ `23d622d`, tree `78316c03…` |
-| Docs branch | `work/fr40-runbook` (this branch). FR-03 must name **its tip SHA as recorded in the coordinator handoff at approval time** — not `134c619`, not `work/preflight-final-docs`. |
+| Docs branch | **TBD-pending-Wave-4.** FR-03 must name the **Wave 4 docs branch tip SHA** — that branch is NOT YET BUILT. Exact instruction: when the Wave 4 docs branch exists, FR-03's reply must name its branch name and its tip SHA verbatim (`FR-03: approve merge of <wave-4-docs-branch> @ <tip-SHA>`); a reply naming any other branch or SHA authorizes nothing. Do NOT name `134c619`, `work/preflight-final-docs`, `work/fr40-runbook`, or `work/fr40-final` — none of them is the FR-03 vehicle. The current docs work lives on `work/fr40-final`; it is a reconciliation carrier, not the merge vehicle. |
 | Superseded (do NOT approve) | `ae0e757` / `a61139be…`, `d17a9c7`, `53c7d3b` / `c18a1ff6…`, `df333b8` / `df565822…`, `8dcb9a9`, `9b80d9f`. A generic "ship it" authorizes nothing. |
 | Migrations (2, in order) | 1. `20261123120000_decider_membership_lookup.sql` (44 lines, sha256 `3964d3cfdc0bca141e98ec7f550d9cc15e027deb23f67bfb149f861766ccfc8a`) — SECURITY DEFINER `membership_for_user`, fixes P6-01. 2. `20261123120001_membership_lookup_revoke_anon.sql` (sha256 `7c865b016aac43cabdd3e399cc05b460efd8a784c888745d6725acd76d642294`) — revokes EXECUTE on it from `anon`/`authenticated` (G-B1 fix). |
 | Expected proacl after (`membership_for_user`) | `{postgres, ap_invoice_app, service_role}` — no `anon`, no `authenticated`, no PUBLIC. |
@@ -633,34 +651,36 @@ NOT edited — the old claim was true when written.
 | A-1 | Approval package §11:422 + §16:681: post-deploy `/health` `schema_version` = `20261123120000_decider_membership_lookup.sql` | Path R post-deploy value is `20261123120001_membership_lookup_revoke_anon.sql` (G-01, `60db429`). `20261123120000` is the superseded value and is now REJECTED by the monitoring allowlist. Corrected in place in the approval package (§11, §16). |
 | A-2 | Approval package §12 + GO/NO-GO §7 item 1: `docs/recovery/PR9_COVERAGE_CHECK.md` "exists only on the code line … does NOT exist on this docs branch" | The file now EXISTS on this branch — carried verbatim from `60e6e4e` (71 lines, byte-identical) by the GAPS merge (`8f4ca03`). Its line 65 still says GitHub Actions is billing-blocked (false — CI run 45000173314 succeeded 2026-11-22, re-verified live 2026-11-23). Lines 1–71 are NOT edited (verbatim carry); a dated correction footer is appended to the file, and the correction is recorded here and in GO/NO-GO §7. |
 | A-3 | Approval package §2/§3/§11/§14/§15/§16/§22 written against `ae0e757` with inline Wave-4 correction notes ("read the correction as current") | Dangerous for an operator under pressure. This runbook is now the operator's source: each path states its own SHA/tree/migration sequence/health value/merge sequence/CI gate/publish step/rollback with no inline supersession. The approval package is retained as the approval record, with a §0 two-package header + §27 Package H added. |
-| A-4 | "All nine migrations are live" (Wave-4 correction of `DEPLOYMENT.md:24`) | Now TEN files in the repo on the hotfix line (`60e6e4e`: 9; `533d318`: 10); SIX applied hosted (unchanged). Per-branch counts: §1.2. Never state one migration count for all branches. |
-| A-5 | Obsolete release-candidate names as current (`ae0e757`, `8dcb9a9`, `d17a9c7`) | Superseded. Current: Path R `60e6e4e` / `d5db9edd…`; Path H `533d318` / `77d565a6…` (file source) + resolved tree `d0df86b9…` (scratch). |
-| A-6 | GO/NO-GO B-6: "FR-40 fix not built — authorize FR-40; engineering builds the corrective migration" | BUILT: `work/fr40-hotfix` @ `533d318` (full API 510/3/0, FR-40 suite 10/10, E2E auth 17/17). The blocker is now authorization (FR-41 + FR-39), not construction. B-6 reworded in the updated GO/NO-GO. |
+| A-4 | "All nine migrations are live" (Wave-4 correction of `DEPLOYMENT.md:24`) | Now TEN files in the repo on the hotfix line (`60e6e4e`: 9; `533d318`: 10; `5c57797`: 10); SIX applied hosted (unchanged). Per-branch counts: §1.2. Never state one migration count for all branches. |
+| A-5 | Obsolete release-candidate names as current (`ae0e757`, `8dcb9a9`, `d17a9c7`) | Superseded. Current: Path R `60e6e4e` / `d5db9edd…`; Path H `5c57797` / `3c07117b…` (file source, `work/fr40-final`; built on `533d318` / `77d565a6…`). Resolved tree `d0df86b9…` (scratch) is SUPERSEDED by the real chain (Wave 3 FINAL) — never cite it as current. |
+| A-6 | GO/NO-GO B-6: "FR-40 fix not built — authorize FR-40; engineering builds the corrective migration" | BUILT: `work/fr40-final` @ `5c57797` (carried from `work/fr40-hotfix` @ `533d318`: full API 510/3/0, FR-40 suite 10/10, E2E auth 17/17; mandatory final battery on the final tree in `FINAL_INTEGRATION_RECORD.md`). The blocker is now authorization (FR-41 + FR-39), not construction. B-6 reworded in the updated GO/NO-GO. |
 | A-7 | GO/NO-GO §6: "39 open decisions (FR-01–FR-40, FR-25 closed)" | **40 open** (FR-01–FR-41, FR-25 closed) after the GAPS merge (FR-41 created on `work/fr40-gaps`). |
-| A-8 | Register FR-40 tradeoffs: "adding it to `60e6e4e` would invalidate the Gate D rollback proof and the Gate G confirmation battery" (stated without the follow-on) | Still true — and now precise: the FR-40 content exists on `533d318` with its own API evidence (510/3/0) but WITHOUT a full 57/57 E2E confirmation. Any future FR-02 tree including `02` needs that confirmation on the exact tree. Recorded in `FR40_RELEASE_STRATEGY.md` §6.5 and runbook §H6. |
+| A-8 | Register FR-40 tradeoffs: "adding it to `60e6e4e` would invalidate the Gate D rollback proof and the Gate G confirmation battery" (stated without the follow-on) | Still true — and now precise: the FR-40 content exists on `work/fr40-final` @ `5c57797` (carried from `533d318`) with its own API evidence (510/3/0) and the Wave 3 FINAL mandatory battery on the final tree (see `FINAL_INTEGRATION_RECORD.md`). Any future FR-02 tree including `02` needs that confirmation on the exact tree. Recorded in `FR40_RELEASE_STRATEGY.md` §6.5 and runbook §H6. |
 | A-9 | Migration `20261123120002` header comment: "applies cleanly after 20261123120001" | Sequencing note, NOT a dependency or precondition. Applicability on the current 6-migration hosted state is proven (hosted-state demo, log `06b`). The file is never edited (sha256 is its identity). |
 | A-10 | Hotfix package §11.3 "NOT required for this fix: no merge" (read as "the file never needs to reach `main`") | No contradiction once stated plainly: Path H *execution* needs no merge; repo *reconciliation* is a separate, separately-authorized step (§H6). The runbook states both. |
-| A-11 | This workstream's own first scratch tree hash `e272e342a7b6722a38e1158e26f3e2ddd491c476` | **VOID** — produced by a buggy first regex resolution (unanchored `<<< HEAD` left a `<<<<` prefix; `bash -n` failed). Fixed and re-verified; the correct resolved tree is `d0df86b99aaf96ac22c43ae8033b75c51ef26256`. Never cite the void hash. |
+| A-11 | This workstream's own first scratch tree hash `e272e342a7b6722a38e1158e26f3e2ddd491c476` | **VOID** — produced by a buggy first regex resolution (unanchored `<<< HEAD` left a `<<<<` prefix; `bash -n` failed). Fixed and re-verified; the correct resolved tree was `d0df86b99aaf96ac22c43ae8033b75c51ef26256`. **Wave 3 FINAL: that resolved tree is now SUPERSEDED by the real commit chain (`60e6e4e` → `533d318` → `3295b14` → `5c57797`) — never cite it as current.** Never cite the void hash. |
 | A-12 | Test-slot protocol assumed one lock file serializes all runs | **False in practice:** MIG4 runs pytest under `~/workspace/fr40-test-lock`; the program protocol is `~/workspace/preflight-test-lock`. Two different lock files do not serialize against each other — this caused two failed verification runs in this workstream (9/10 teardown collision, then 10/10 setup errors) before a clean 10/10 re-run. Future verification runs must check `ps` for sibling pytest AND use the program lock. |
 | A-13 | "7 migrations" / "8 migrations" counts scattered through historical docs | Per GO/NO-GO §7 (Wave 4): historical reports labelled, not edited. Current per-path counts are §1.2 of this runbook. |
 | A-14 | CI run 45000173314 / GitHub Actions billing status (PR9 line 65, approval package R-13) | Re-verified live via `gh run list` 2026-11-23: completed/success, workflow CI, 2026-11-22T07:52:14Z. Actions is NOT billing-blocked for this repo. The billing-block note belongs to Elarigent. |
+| A-16 | MIG4-01 (monitoring allowlist rejects `20261123120002`) | **RESOLVED on the hotfix tree** (Wave 3 FINAL / GAPS2 `3295b14`): the allowlist fix accepts `{v1+v2-applied, 20261123120002…}` and rejects `20261123120001…` (monitoring tests 8→9, RED 3/6 → GREEN 9/9). The fix lives on the hotfix tree, NOT on `60e6e4e`. Any future fold-in of `02` into the broader release MUST carry the allowlist fix with it, or the broader tree re-introduces MIG4-01. |
+| A-17 | FR-03 docs-branch SHA | **TBD-pending-Wave-4.** FR-03 must name the Wave 4 docs branch tip SHA; that branch is not yet built (§R1). No existing branch SHA satisfies FR-03. |
 | A-15 | **`60db429` tree abbreviation transposed in the carried records** — `FINAL_ROLLBACK_REHEARSAL_DELTA.md:107, :127` and the coordinator state both write `bbbbccbe…` | Correct value (verified by `git rev-parse 60db429^{tree}`): `bbbbccebe4cc50f91dae8bbf04141a3bd7dd33ab` — first 8 chars `bbbbcceb…` (positions 7–8 transposed in the records). The runbook cites the corrected form. The delta doc itself is a carried verification record and is NOT edited here; the revert sequence in it uses commit SHAs (unaffected) and its proof (HEAD `3e508b4`, tree `78316c03…`) is unaffected. |
 
 ## Appendix B — Evidence index (where every number in this runbook comes from)
 
 | Claim | Evidence |
 |---|---|
-| `main` `23d622d` / tree `78316c03…`; `60e6e4e` / `d5db9edd…`; `134c619` / `6ea59bcf…`; `533d318` / `77d565a6…`; `8f4ca03` | `git ls-remote` + `git rev-parse` (this workstream, 2026-11-23) |
+| `main` `23d622d` / tree `78316c03…`; `60e6e4e` / `d5db9edd…`; `134c619` / `6ea59bcf…`; `533d318` / `77d565a6…`; `8f4ca03`; `5c57797` / `3c07117b…` (Wave 3 FINAL carriage) | `git ls-remote` + `git rev-parse` (this workstream, 2026-11-23; Wave 3 FINAL 2026-11-24) |
 | Migration `02` sha256 `f92eceea…` | `sha256sum` on `533d318` + on the resolved scratch tree (identical) |
 | Migrations `00` sha256 `3964d3cf…`, `01` sha256 `7c865b01…` | Gate B record, carried in the approval package §9 |
 | Hosted 6 applied, proacl 5-grantee set, project ref | Gate B read-only checks 2026-11-23 + FR-40 hotfix package §1.1 (Management API read-only metadata) |
 | Hosted app never calls `auth_user_by_id` | `git grep` on `23d622d`/`60e6e4e`/`533d318` + `render.yaml` AUTH_PROVIDER=supabase (this workstream) |
 | Migration `02` independent of `00`/`01` | `grep -c membership_for_user` = 0; hosted-state demo log `06b` (hotfix package §6) |
-| Full API 510/3/0 on `533d318`; E2E auth 17/17 | FR-40 hotfix package §6 (logs `~/workspace/fr40-final-logs/fr40/`) |
+| Full API 510/3/0 on `533d318`; E2E auth 17/17 | FR-40 hotfix package §6 (logs `~/workspace/fr40-final-logs/fr40/`); mandatory final battery on the exact final tree in `FINAL_INTEGRATION_RECORD.md` (logs `~/workspace/fr40-final-logs/final/`) |
 | Gate G2 battery on `60e6e4e` (501/2/0, E2E 57/57) | `FINAL_TEST_VERIFICATION_CONFIRMATION.md` |
 | Gate D rollback proof (15 reverts, zero conflicts) | `FINAL_ROLLBACK_REHEARSAL_DELTA.md` (proof HEAD `3e508b4`) |
 | Gate A reproduction (10/10 stages) | `FINAL_STAGED_MERGE_REPRODUCTION.md` |
-| Resolved standalone tree `d0df86b9…`, 10/10 | Scratch worktree + logs `~/workspace/fr40-final-logs/runbook/01-scratch-cherrypick-resolution.log`, `03-fr40-tests-resolved-tree-clean.log` |
+| Resolved standalone tree `d0df86b9…`, 10/10 | SUPERSEDED (Wave 3 FINAL) by the real chain `60e6e4e` → `533d318` → `3295b14` → `5c57797`. Scratch worktree + logs `~/workspace/fr40-final-logs/runbook/01-scratch-cherrypick-resolution.log`, `03-fr40-tests-resolved-tree-clean.log` (history only). |
 | CI run 45000173314 success | `gh run list` (this workstream, 2026-11-23) |
 | Post-merge CI gate (7 jobs) | `FINAL_CI_RELEASE_GATE.md` §2 |
 | Hosted migration procedure (Option A/B, checks) | `FINAL_HOSTED_MIGRATION_PROCEDURE.md` |
@@ -677,7 +697,7 @@ NOT edited — the old claim was true when written.
 | FR-41 (a) (Path H) | `FR-41: (a) authorize applying the prepared FR-40 hotfix for auth_user_by_id hosted, via the FR-39 channel, with proacl re-check` |
 | FR-41 (b) (defer to release) | `FR-41: (b) with the FR-02 release` |
 | FR-41 (c) (decline) | `FR-41: (c) decline, accepted risk` |
-| FR-03 (docs branch) | `FR-03: approve merge of work/fr40-runbook (tip SHA per coordinator handoff)` |
+| FR-03 (docs branch) | **TBD-pending-Wave-4.** `FR-03: approve merge of <wave-4-docs-branch> @ <tip-SHA>` — the Wave 4 docs branch is NOT YET BUILT; name its branch and tip SHA verbatim when it exists. A reply naming any other branch/SHA authorizes nothing. |
 | FR-35 (recorded at Path R smoke time) | `bogus-login probe run, 403 as expected, log lines only, no audit event` |
 
 A generic "ship it" does not authorize any of them. Each approval is a separate

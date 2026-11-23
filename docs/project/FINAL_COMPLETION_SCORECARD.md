@@ -126,16 +126,18 @@ Founder-blocked 30, Customer-blocked 5, Infra/budget-blocked 4,
 No-longer-necessary 12. **Actionable: 45** (5 + 1 + 30 + 5 + 4).
 Two gaps moved in the FR-40 GAPS initial pass (N-12, N-15:
 implemented-not-tested → founder-blocked — verified on the integrated
-tree `60e6e4e`, nothing left except founder/hosted steps); 0 gaps fully
-closed since the Final 21% program.
+tree `60e6e4e`, nothing left except founder/hosted steps); one gap moved
+in the FR-40 GAPS2 pass (N-13: still missing → founder-blocked — fix built
++ tested on `533d318`, nothing left except FR-41 + FR-39 channel + hosted
+proacl re-check); 0 gaps fully closed since the Final 21% program.
 
 | Bucket | Gaps | Share of 45 actionable | 21% split (unrounded) | Rounded | What blocks it |
 |---|---|---|---|---|---|
-| Engineering | 6 (5 implemented-not-tested + 1 still missing: N-13) | 6/45 | 6/45 × 21 = 2.80 | 3 | N-13 (G-B2 corrective migration — prepare locally APPROVED 2026-11-23, FR-40; hosted application needs new FR-41 + FR-39 channel), B-05 (window verdict owed 2026-11-29), B-07/C-17 (hosted CI run), C-02/C-03 (post-merge verification/closure) |
-| Founder | 30 | 30/45 | 30/45 × 21 = 14.00 | 14 | 30 Founder-blocked gaps incl. FR-01 (hosted backup/restore), FR-02 (release `60e6e4e`), FR-03 (docs, this branch), FR-39 (hosted migration channel, D-9), FR-40/FR-41 (G-B2 hotfix prepare/apply), FR-04 (Pro + PITR), FR-05 (hold), FR-16 (`ap_token` HttpOnly), FR-30 (ERP retry policy), FR-32/FR-33 (F-1/F-2), FR-38 (admin-role scope) |
+| Engineering | 5 (implemented-not-tested; N-13 moved to founder-blocked in GAPS2) | 5/45 | 5/45 × 21 = 2.33 | 2 | B-05 (window verdict owed 2026-11-29), B-07/C-17 (hosted CI run), C-02/C-03 (post-merge verification/closure) |
+| Founder | 31 | 31/45 | 31/45 × 21 = 14.47 | 14 | 31 Founder-blocked gaps incl. N-13 (G-B2 fix built + tested on `533d318`; hosted application needs FR-41 + FR-39 channel), FR-01 (hosted backup/restore), FR-02 (release `60e6e4e`), FR-03 (docs, this branch), FR-39 (hosted migration channel, D-9), FR-40/FR-41 (G-B2 hotfix prepare/apply), FR-04 (Pro + PITR), FR-05 (hold), FR-16 (`ap_token` HttpOnly), FR-30 (ERP retry policy), FR-32/FR-33 (F-1/F-2), FR-38 (admin-role scope) |
 | Customer | 5 | 5/45 | 5/45 × 21 = 2.33 | 2 | 5 Customer-blocked gaps — 0 verified interviews; §17 plan ready, tracker empty |
 | Infra / budget | 4 | 4/45 | 4/45 × 21 = 1.87 | 2 | 4 Infra/budget-blocked gaps — hosted backup/Pro/PITR cost, hosted CI, Render free-tier limits |
-| **Total** | **45** | — | **21.0** | **21** | **Rounded parts sum to 21 — no rounding artifact this time.** |
+| **Total** | **45** | — | **21.0** | **20** | **Rounded parts sum to 20 — rounding artifact (unrounded parts sum to 21.00); see the GAPS2 note below.** |
 
 ## Reconciling the Final 21% scorecard vs this re-issue
 
@@ -184,6 +186,33 @@ overall 7,913 / 100 = **79.13 → 79%**; core 689 / 8 = **86.125 →
 The remainder split moves only because two gaps changed buckets
 (N-12, N-15 → founder-blocked): engineering 4 → **3**, founder 13 →
 **14**, customer 2, infra 2. No score was raised for documents alone.
+
+## Re-verification — FR-40 GAPS2, Milestone 2 (2026-11-23/24, no score change)
+
+The sums were re-run in Python with the executed weights
+`[15, 10, 10, 8, 8, 10, 10, 5, 10, 5, 4, 5]` and the unchanged area
+scores `[92, 76, 90, 87, 82, 92, 89, 81, 40, 71, 94, 35]` (log
+`~/workspace/fr40-final-logs/gaps2/04-scorecard-recompute.log`):
+overall 7,913 / 100 = **79.13 → 79%**; core 689 / 8 = **86.125 →
+86%**; readiness 3,070 / 45 = **68.22 → 68%**; path (79 + 35 + 68) / 3
+= 182 / 3 = **60.67 → 61%**. No area score moves in this pass:
+- Area 1 stays 92 — N-13's fix is built + tested on `533d318`, but G-B2
+  is still a live hosted oracle and the fix is still unmerged.
+- Area 8 stays 81 — hosted CI has still never run on any candidate tree.
+- Area 10 stays 71 — the N-15 monitoring fix is still unmerged, and the
+  new D-GAPS2-1 allowlist fix (post-deploy value `20261123120001…` →
+  `20261123120002…`, test 9/9) is on this unmerged branch only.
+- The remainder split moves only because one gap changed buckets (N-13 →
+  founder-blocked): engineering 3 → **2**, founder 14 (unchanged),
+  customer 2, infra 2. The rounded parts now sum to **20** (unrounded
+  parts sum to 21.00) — a rounding artifact, stated honestly; the table
+  above reflects it.
+- Header note: this document's header line ("remaining 21% (eng 4 /
+  founder 13 / customer 2 / infra 2)") is the §15 split, while the table
+  has since moved twice (GAPS: eng 3 / founder 14; GAPS2: eng 2 /
+  founder 14). The header line is left as the historical §15 statement;
+  this section states the current split. No score was raised for
+  documents alone.
 
 ## Readiness is not permission
 
