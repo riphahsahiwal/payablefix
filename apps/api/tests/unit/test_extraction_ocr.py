@@ -202,6 +202,22 @@ def test_ocr_confidence_scaling_uses_word_scores() -> None:
     assert capped.field_confidence["total"] == pytest.approx(0.99 * 0.6, abs=0.01)
 
 
+def test_ocr_confidence_scaling_caps_line_item_fields() -> None:
+    """Line-item confidences are capped by OCR word scores too.
+
+    The parser keys line confidences ``lines.<line_no>.<field>`` with
+    1-based line numbers; the cap must address the same keys, or
+    uncertain OCR on a line silently keeps its 0.99 parse confidence.
+    """
+    from ap_invoice.extraction._parse import parse_invoice_text
+
+    extraction = parse_invoice_text(["\n".join(LINES)], _words_for(LINES, 0.98))
+    assert extraction.field_confidence["lines.1.qty"] == pytest.approx(0.99)
+    capped = apply_ocr_confidence(extraction, _words_for(LINES, 0.6))
+    assert capped.field_confidence["lines.1.qty"] == pytest.approx(0.99 * 0.6, abs=0.01)
+    assert capped.field_confidence["lines.1.amount"] == pytest.approx(0.99 * 0.6, abs=0.01)
+
+
 def test_split_line_to_words_covers_line_box() -> None:
     words = _split_line_to_words(
         "Alpha Steel Ltd", [[10.0, 20.0], [130.0, 20.0], [130.0, 32.0], [10.0, 32.0]], 0.9

@@ -12,7 +12,8 @@ Usage:
         --dataset eval/datasets/27pct_ocr --case layout_standard-1 \
         --engine tesseract
     ... --mode probe_text_layer | probe_corrupt | probe_paddleocr \
-        | probe_large (probe modes ignore --case/--engine)
+        | probe_unknown_engine | probe_large (probe modes ignore --case;
+        probe_large respects --engine)
 Prints one JSON object to stdout.
 """
 
@@ -115,14 +116,44 @@ def run_case(dataset: Path, case_id: str, engine: str) -> dict:
     }
 
 
-def _probe(mode: str, dataset: Path) -> dict:
+def _probe_doc(dataset: Path) -> Path:
+    """Probe document for the refusal probes (never hardcoded to one set).
+
+    The first case's scan — any image-only PDF works: the probes only
+    need a document with no text layer.
+    """
+    labels = json.loads((dataset / "labels.json").read_text())
+    return dataset / labels["cases"][0]["file"]
+
+
+def _probe_large_doc(dataset: Path) -> tuple[Path, Path]:
+    """Probe document for the oversized-scan ceiling probe.
+
+    The case with the most lines (the heaviest render), skipping
+    rotated cases — a 600-DPI rotated page is a timeout risk, not a
+    ceiling measurement. On the 27pct set this is multipage-1 (12
+    lines, as before); on the 24pct set it is a 3-line case.
+    Returns (scan_pdf, text_pdf).
+    """
+    labels = json.loads((dataset / "labels.json").read_text())
+    candidates = [
+        c for c in labels["cases"]
+        if "rotate" not in c["case_id"] and (dataset / "_text" / c["file"]).exists()
+    ] or labels["cases"]
+    case = max(candidates, key=lambda c: len(c["lines"]))
+    return dataset / case["file"], dataset / "_text" / case["file"]
+
+
+def _probe(mode: str, dataset: Path, engine: str = "tesseract") -> dict:
     """Failure-path probes: the safe behaviour is a clean refusal."""
     from ap_invoice.extraction.pdf import extract_invoice_pdf
+
+    probe_pdf = _probe_doc(dataset)
 
     if mode == "probe_text_layer":
         # OCR disabled: a scan must fail cleanly into manual entry.
         try:
-            extract_invoice_pdf(dataset / "layout_standard-1.pdf")
+            extract_invoice_pdf(probe_pdf)
             return {"mode": mode, "result": "UNEXPECTED_SUCCESS"}
         except ExtractionError as exc:
             return {"mode": mode, "result": "fail-safe", "message": str(exc)}
@@ -132,7 +163,7 @@ def _probe(mode: str, dataset: Path) -> dict:
     if mode == "probe_corrupt":
         import tempfile
 
-        raw = (dataset / "layout_standard-1.pdf").read_bytes()
+        raw = probe_pdf.read_bytes()
         with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tf:
             tf.write(raw[: len(raw) // 2])
             tmp = Path(tf.name)
@@ -149,7 +180,19 @@ def _probe(mode: str, dataset: Path) -> dict:
             tmp.unlink(missing_ok=True)
     if mode == "probe_paddleocr":
         try:
-            extract_invoice_pdf(dataset / "layout_standard-1.pdf")
+            extract_invoice_pdf(probe_pdf)
+            return {"mode": mode, "result": "UNEXPECTED_SUCCESS"}
+        except ExtractionError as exc:
+            return {"mode": mode, "result": "fail-safe", "message": str(exc)}
+        except Exception as exc:  # noqa: BLE001
+            return {"mode": mode, "result": "WRONG_ERROR",
+                    "message": f"{type(exc).__name__}: {exc}"}
+    if mode == "probe_unknown_engine":
+        # An unrecognised OCR_ENGINE value must fail cleanly with
+        # ExtractionError, never crash the upload path or fall through
+        # to a guessed engine.
+        try:
+            extract_invoice_pdf(probe_pdf)
             return {"mode": mode, "result": "UNEXPECTED_SUCCESS"}
         except ExtractionError as exc:
             return {"mode": mode, "result": "fail-safe", "message": str(exc)}
@@ -157,22 +200,22 @@ def _probe(mode: str, dataset: Path) -> dict:
             return {"mode": mode, "result": "WRONG_ERROR",
                     "message": f"{type(exc).__name__}: {exc}"}
     if mode == "probe_large":
-        # One multipage case rasterised at 600 DPI: latency + memory
-        # ceiling for an oversized scan (Tesseract only).
+        # One case rasterised at 600 DPI: latency + memory ceiling
+        # for an oversized scan (engine from --engine, not hardcoded:
+        # the Tesseract-only probe never measured RapidOCR).
         import generator_27pct as gen27
 
+        _probe_scan, probe_text = _probe_large_doc(dataset)
         tmpdir = dataset / "_probe_large"
         tmpdir.mkdir(exist_ok=True)
-        labels = json.loads((dataset / "labels.json").read_text())
-        case = next(c for c in labels["cases"] if c["case_id"] == "multipage-1")
-        text_pdf = dataset / "_text" / "multipage-1.pdf"
         out_pdf = tmpdir / "large.pdf"
         import random as _random
 
-        gen27._rasterise_to_scan(text_pdf, out_pdf, 600, "none",
+        gen27._rasterise_to_scan(probe_text, out_pdf, 600, "none",
                                   _random.Random(1))
-        extraction, secs = _run_engine("tesseract", out_pdf)
-        return {"mode": mode, "result": "ok", "secs": round(secs, 2),
+        extraction, secs = _run_engine(engine, out_pdf)
+        return {"mode": mode, "engine": engine, "result": "ok",
+                "secs": round(secs, 2),
                 "peak_rss_mb": _peak_rss_mb(),
                 "pages": len(extraction.raw_text.split("\f")) if extraction.raw_text else 0}
     raise ValueError(mode)
@@ -189,7 +232,7 @@ def main() -> int:
     if args.mode == "case":
         result = run_case(dataset, args.case, args.engine)
     else:
-        result = _probe(args.mode, dataset)
+        result = _probe(args.mode, dataset, args.engine)
     print(json.dumps(result))
     return 0
 
