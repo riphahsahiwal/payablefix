@@ -62,7 +62,9 @@ assuming it will work. Never add a payment method to "fix" a pause.
 - [ ] Wait for healthy. The free service sleeps after ~15 min idle — allow
       for a cold start; use the bounded retries (3 attempts, 90 s apart).
 - [ ] `GET /health` → `ok` / `up` / `v1+v2-applied` / `llm_provider: none` /
-      `erp_adapter: mock`.
+      `erp_adapter: mock`. (Production value today; after the B-04 deploy
+      lands, expect the latest migration filename instead — see
+      `MONITORING.md` §2 item 2.)
 - [ ] Browser smoke test §B and §C before reopening the demo.
 - [ ] Record the rollback in `PLAN.md` and update `KNOWN_GOOD_DEPLOYMENTS.md`
       if the live deploy changed.

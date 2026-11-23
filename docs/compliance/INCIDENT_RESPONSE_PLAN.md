@@ -2,7 +2,11 @@
 
 **Scope:** the restricted, synthetic-data-only internal demo today; the plan
 is written so it still works the day real customer data arrives.
-**Status:** 2026-11-22.
+**Status:** 2026-11-23 (reconciled Phase 13).
+**Standing of this plan:** the synthetic-demo procedure below is as stated.
+The real-data notification duties are **DRAFT — undecided, pending founder +
+professional review** (see "Notification duties — today vs in future"). Do
+not present this plan to a customer as agreed notification terms.
 **Companion to:** `docs/operations/INCIDENT_RUNBOOK.md` (technical steps) and
 `docs/operations/INCIDENT_COMMUNICATION_AND_ESCALATION.md` (who is told, with
 what words). This document is the compliance view: duties, decisions, and

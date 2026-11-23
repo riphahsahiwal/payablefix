@@ -1,7 +1,8 @@
 # PayableFix — Tenant-Isolation Model
 
-**Scope:** the product as built (production `main` @ `23d622d`, RC-3).
-**Status:** 2026-11-22. This document describes the model as implemented and
+**Scope:** the product as built (production `main` @ `23d622d`, RC-3;
+candidate `work/21pct-final-combined` @ `df333b8` where noted).
+**Status:** 2026-11-23 (reconciled Phase 13). This document describes the model as implemented and
 tested locally and verified live in Phase 4/5 — it does not claim isolation
 has been re-verified on every release.
 
@@ -32,8 +33,12 @@ but the API must still reject the request.
   bucket is private by design and the smoke test's negative check is the
   evidence that unauthenticated access fails — do not describe the bucket
   setting itself as verified.
-- `/health`'s `schema_version` is a table-existence heuristic, not a
-  migration-version read.
+- `/health`'s `schema_version` on **production** (`804e36f`, old code) is a
+  table-existence heuristic (`v1+v2-applied`), not a migration-version read.
+  In the **candidate** (B-04) it is the latest filename recorded in
+  `public.schema_migrations` — the exact applied schema — with the heuristic
+  only as a fallback when the tracker table is absent. Do not read the
+  production value as proof of which migrations applied.
 - Hosted isolation was verified live in Phase 4/5 (before the demo opened).
   It is not re-probed live on every release — a live cross-tenant probe with
   pilot credentials is forbidden; isolation is re-verified by CI tests and

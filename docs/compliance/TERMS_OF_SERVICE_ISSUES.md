@@ -1,10 +1,13 @@
 # PayableFix — Terms-of-Service Issues Checklist
 
 **Scope:** issues to resolve before any Terms of Service (ToS) is drafted,
-approved, or shown to a customer. **Status:** 2026-11-22.
-**This is a checklist, not a ToS.** No ToS exists. Nothing here is legal
-advice and nothing here binds anyone. Every item needs a founder decision
-and professional review before a ToS is produced.
+approved, or shown to a customer. **Status:** 2026-11-23 (reconciled
+Phase 13).
+**DRAFT — checklist only, pending suitable (professional) review. This is
+a checklist, not a ToS.** No ToS exists. Nothing here is legal advice and
+nothing here binds anyone. Every item needs a founder decision and
+professional review before a ToS is produced. Do not show this checklist
+to a customer as if it were terms.
 
 ## Issues to decide (founder + professional review)
 
@@ -53,9 +56,12 @@ and professional review before a ToS is produced.
 - [ ] **No support response-time promise** until the founder sets one. Today
       the founder is the whole support path.
 - [ ] **No accuracy guarantee for OCR/extraction.** Hosted OCR is disabled;
-      local overbilling recall is 1.0 on the eval set — that is a local
-      measurement, not a contractual accuracy figure. The ToS must not state
-      an extraction accuracy.
+      the pilot runs on the text layer. On scans, measured overbilling
+      recall is 0.75 (Tesseract) / 0.5833 (RapidOCR) against the 0.95
+      production gate — OCR is **not** production-ready, and the "1.0"
+      figure is the text-layer V1 set (200/200), which contains no OCR
+      (`docs/ocr/OCR_FINAL_VERIFICATION_REPORT.md`, 2026-11-23). The ToS
+      must not state an extraction accuracy.
 
 ### Liability, warranties, and disclaimers
 

@@ -1,7 +1,9 @@
 # PayableFix — Authentication Model
 
-**Scope:** the product as built (production `main` @ `23d622d`, RC-3).
-**Status:** 2026-11-22.
+**Scope:** the product as built (production `main` @ `23d622d`, RC-3;
+candidate `work/21pct-final-combined` @ `df333b8` where noted).
+**Status:** 2026-11-23 (reconciled Phase 13 — see
+`docs/compliance/FIRST_CUSTOMER_COMPLIANCE_ADDENDUM.md` §21).
 
 ## Model in one paragraph
 
@@ -23,9 +25,9 @@ bypass account, and no shared demo login.
 | Login rate limiting | 5 attempts per 60 s per IP and per email (`api/auth.py`) | Implemented; a user who retries a wrong password 5 times is locked out for a minute, not broken |
 | Security headers (F2) | Five security headers incl. CSP; production CSP `script-src 'self' 'unsafe-inline'` — **no `unsafe-eval`**; `connect-src` covers the Render API and Supabase Auth | RC-3; verified live on `/login` headers 2026-11-22. `'unsafe-eval'` is allowed in development only (`next.config.ts` gates it) — a production-mode server built from the candidate served the CSP without it |
 | Protected routes | Signed-out access to protected routes redirects to `/login` (client-side JavaScript redirect) | Verified live 2026-11-17 (protected routes PASS) and in RC-3 smoke. An HTTP probe cannot verify this — it needs a browser |
-| JWT revocation | **None.** There is no JWT revocation list. | Known gap (scorecard area 2, 72/100). Do not claim sessions can be revoked server-side. |
+| JWT revocation | **No revocation list for access tokens.** An access token stays usable until it expires (1 h, both providers). What does exist: sign-out revokes the refresh token server-side (Supabase Auth, global scope), and removing a membership blocks a live token immediately, because authorisation is re-read from `memberships` on every request (P6 §1 row 3, `work/21pct-p6-security`). Do not claim an access token can be killed on demand. | Known gap (scorecard area 2, 72/100). Do not claim sessions can be revoked server-side. |
 | MFA / SSO | **None.** No MFA, no SSO, no enterprise identity provider. | Known gap. Do not claim otherwise to a customer. |
-| HttpOnly / SSR session handling | **Not implemented** (scorecard area 2 notes "no HttpOnly/SSR"). | Known gap. State it plainly in any security questionnaire. |
+| HttpOnly / SSR session handling | **Not implemented** (scorecard area 2 notes "no HttpOnly/SSR"). Moving to HttpOnly server-side sessions is a future architectural migration (P6 §2, `work/21pct-p6-security`), not a patch — it changes the auth flow for every page and needs founder approval as a separate workstream. **P6 did narrow the window:** the stub (local-dev only) token lifetime went 8 h → 1 h, matching Supabase's 1 h access tokens; that change is on the P6 branch, pending integration — the candidate still issues 8 h stub tokens, and hosted runs (Supabase mode) are unaffected either way. | Known gap. State it plainly in any security questionnaire. |
 
 ## The four-way token distinction (from the master report §5)
 

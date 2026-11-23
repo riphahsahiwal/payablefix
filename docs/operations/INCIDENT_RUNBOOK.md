@@ -1,10 +1,21 @@
 # PayableFix — Incident runbook
 
-**Scope:** the restricted, synthetic-data-only demo. **Status:** 2026-11-18.
+**Scope:** the restricted, synthetic-data-only demo. **Status:** 2026-11-23
+(reconciled Phase 13 — deploy IDs corrected to the RC-3 known-good; see
+`docs/compliance/FIRST_CUSTOMER_COMPLIANCE_ADDENDUM.md` §21).
 Read the severity first, then the incident. Every response starts the
 same way: **stop the harm, preserve the evidence, tell the founder**.
 Nothing here authorises a destructive recovery action — deletion,
 database writes to "fix" data, and restores are founder-only decisions.
+
+**Verification after an incident:** re-opening uses the corrected release
+smoke (`docs/project/RELEASE_PROCEDURE_21PCT.md` §3.2, P5) — read-only
+plus the founder's own sign-in and the disclosed bogus-login probe. Do
+NOT run `docs/hosted-smoke-test.md` §B and §C wholesale as reopening
+verification: §B contains uploads (B4/B5/B6) and a live decision (B8),
+which are state-changing and prohibited by the financial-action hold.
+Those items belong to pilot validation, a separate founder-authorized
+activity.
 
 ## 0. How to use this runbook
 
@@ -24,10 +35,10 @@ database writes to "fix" data, and restores are founder-only decisions.
 4. **Investigate:** use the checks in `MONITORING.md` and the logs.
    Never log credentials, tokens, invoice contents, or personal data
    while investigating.
-5. **Resolve:** fix the cause, re-run the hosted smoke test
-   (`docs/hosted-smoke-test.md` §B and §C), and only then reopen the
-   demo. Record what happened in `PLAN.md` so the next incident
-   starts from a fact, not a memory.
+5. **Resolve:** fix the cause, re-run the corrected release smoke (see
+   the note at the top of this runbook), and only then reopen the demo.
+   Record what happened in `PLAN.md` so the next incident starts from a
+   fact, not a memory.
 
 **Taking the demo offline fast** (containment, founder or agent on
 founder instruction only):
@@ -68,8 +79,8 @@ or returns 5xx; pilot users see connection errors.
   retries (3 attempts, 90 s apart). One slow first response is a
   cold start (free services sleep after ~15 min idle), not an outage.
 - Check the Netlify deploys page: is the published deploy still
-  `6afc2e54`? Check the Render deploys page: is the live deploy
-  still `dep-dbtscvh42hec73ascn9g`? A different live deploy means
+  `6b01eda00da4112d6b93b5c8`? Check the Render deploys page: is the live deploy
+  still `dep-dc0jj5m1egvs7385fp1g`? A different live deploy means
   something published that was not the approved release.
 
 **Contain:** if the cause is unknown and the app is serving errors,
@@ -286,13 +297,14 @@ never went live, leave the live deploy alone and diagnose the
 build.
 
 **Rollback — web (Netlify):** in the dashboard, open Deployments,
-find the known-good deploy `6afc2e54` (commit `658e8b7`), redeploy
-it. Re-run smoke test §C before reopening.
+find the known-good deploy `6b01eda00da4112d6b93b5c8` (commit `23d622d`), redeploy
+it. Re-run the corrected release smoke (see the note at the top of this
+runbook) before reopening.
 
 **Rollback — API (Render):** in the dashboard, open Deploys, find
-the known-good deploy `dep-dbtscvh42hec73ascn9g` (@ `5a32504`),
-redeploy it. Wait for healthy, check `GET /health`, re-run smoke
-test §B and §C before reopening.
+the known-good deploy `dep-dc0jj5m1egvs7385fp1g` (@ `804e36f`),
+redeploy it. Wait for healthy, check `GET /health`, re-run the corrected
+release smoke before reopening.
 
 **Resolve:** fix the cause (usually a code or dependency issue —
 check CI first; CI runs the same lint/test/build steps), release

@@ -2,7 +2,10 @@
 
 **Scope:** the restricted, synthetic-data-only internal demo. Two pilot users,
 mock ERP only, no real invoices, no real payments, no charges.
-**Status of this document:** 2026-11-18. It describes the system as it is
+**Status of this document:** 2026-11-23 (reconciled Phase 13 — the
+2026-11-18 snapshot below is superseded where the figures differ; the
+current figures are in `HEALTH_CHECK_RUNBOOK.md` and
+`KNOWN_GOOD_DEPLOYMENTS.md`). It describes the system as it is
 today, not as it should be for real customers.
 
 ## In one paragraph
@@ -17,19 +20,20 @@ notifications, and runbooks for the failures that matter. It does
 **not** claim 24/7 monitoring, it does not back anything up
 (backups are deferred by the founder), and it costs $0.
 
-## Live system (verified 2026-11-18)
+## Live system (verified 2026-11-22, RC-3 release — supersedes the
+2026-11-18 figures below where they differ)
 
 | Part | Where | State |
 |---|---|---|
 | Web | https://payablefix.netlify.app | HTTP 200; login page shows the PayableFix wordmark and tagline |
-| API | https://payablefix.onrender.com | Live deploy `dep-dbtscvh42hec73ascn9g` @ `5a32504`; Free, Oregon, autoDeploy off |
-| API health | https://payablefix.onrender.com/health | `{"status":"ok","db":"up","schema_version":"v1+v2-applied","llm_provider":"none","erp_adapter":"mock"}` |
+| API | https://payablefix.onrender.com | Live deploy `dep-dc0jj5m1egvs7385fp1g` @ `804e36f`; Free, Oregon, autoDeploy off |
+| API health | https://payablefix.onrender.com/health | `{"status":"ok","db":"up","schema_version":"v1+v2-applied","llm_provider":"none","erp_adapter":"mock"}` (production value; the candidate returns the latest migration filename instead — B-04, see `MONITORING.md` §2 item 2) |
 | Database/Auth/Storage | Supabase project `ap-invoice-pilot` (`aizmwpvdherbyuznpzur`), ap-southeast-1, PostgreSQL 17.11 | `ACTIVE_HEALTHY`; Free, spend cap on |
-| Repo | https://github.com/riphahsahiwal/payablefix (private) | `main` @ `145bfd0`; CI green (last 3 runs) |
-| Known-good web deploy | Netlify `6afc2e548dc8d7f505a6e0b1` (commit `658e8b7`) | Published 2026-11-17 15:37 PKT; rollback target |
-| Known-good API deploy | Render `dep-dbtscvh42hec73ascn9g` @ `5a32504` | Live since 2026-11-17 03:14 UTC; rollback target |
+| Repo | https://github.com/riphahsahiwal/payablefix (private) | `main` @ `23d622d`; post-merge CI run 44939877740, all 5 jobs success |
+| Known-good web deploy | Netlify `6b01eda00da4112d6b93b5c8` (commit `23d622d`) | Published 2026-11-22 ~00:19 PKT; rollback target |
+| Known-good API deploy | Render `dep-dc0jj5m1egvs7385fp1g` @ `804e36f` | Live since 2026-11-21 ~11:27 PKT; rollback target |
 
-Data at last check (2026-11-18, read-only): 24 invoices, 81 audit events,
+Data at last check (2026-11-22, read-only): 24 invoices, 81 audit events,
 15 exceptions (9 open), 21 vendors, 3 postings, 2 memberships. Storage
 bucket `invoice-originals` is private, 3 objects. Audit hash chain
 verified intact (`scripts/verify-audit-chain.py`, PASS, 81 events, the
@@ -51,8 +55,8 @@ posting more than once, and never upload real data.
 ## Documents in this set
 
 - **`MONITORING.md`** — what is checked, how often, by what, and what it
-  costs. Includes the proposed 6-hourly GitHub Actions check (not yet
-  enabled) and the honest limits of the coverage.
+  costs. Includes the 6-hourly GitHub Actions check (enabled 2026-11-18)
+  and the honest limits of the coverage.
 - **`INCIDENT_RUNBOOK.md`** — severity levels and step-by-step response
   for each failure type. Security, tenant-isolation, and audit-integrity
   failures are critical.
@@ -101,9 +105,15 @@ gaps as of 2026-11-15), `docs/backup-restore.md` (local drill only).
   are never exposed via a public URL.
 - **Login rate limiting:** 5 attempts per 60 seconds per IP and per
   email (`api/auth.py`).
-- **CI:** GitHub Actions, 3 jobs (API lint/type/test, Web lint/test/
-  build, secret scan), runs on push to `main` and on pull requests.
-  Green on the last 3 runs. E2E (40/40) runs locally only, not in CI.
+- **CI:** GitHub Actions, 5 jobs (API lint/type/test, Web lint/test/
+  build, secret scan, dependency audit (pip-audit), E2E smoke), runs on
+  push to `main` and on pull requests. Green on the post-merge RC-3 run
+  (44939877740, all 5 jobs success). Full E2E (39/39 on the RC-3
+  candidate; 57 specs on the release candidate) runs locally only, not in
+  CI — CI runs the approve/reject/login smoke specs. **P8 caveat:** no
+  safe pre-merge hosted-CI route exists for the exact candidate (a PR
+  also triggers an unapproved Netlify deploy preview), so the post-merge
+  gate is hard: no deploy of any kind until it passes on the merged tree.
 - **Free-tier safety:** no payment method is on file on Netlify (when
   credits run out, sites pause — they cannot charge). Render has no
   card on file for the free services (over-limit suspends instead of
@@ -142,7 +152,6 @@ gaps as of 2026-11-15), `docs/backup-restore.md` (local drill only).
   hosted project.
 - Any new service, paid plan, or payment method.
 - Any change to authentication, RLS, financial rules, or secrets.
-- Merging the `docs/operations-plan` branch (this set) into `main`.
 
 ## Current operational risks (top 5)
 
@@ -161,8 +170,9 @@ gaps as of 2026-11-15), `docs/backup-restore.md` (local drill only).
 4. **Single owner, single point of failure.** Every recovery step
    needs the founder and his dashboard access. There is no second
    operator and no documented credential handover.
-5. **Netlify credit exhaustion pauses the site.** 223.7 of 300 credits
-   remain this period; each production publish costs a flat 15.
+5. **Netlify credit exhaustion pauses the site.** 192.8 of 300 credits
+   remain this period (verified 2026-11-22 00:42 PKT); each production
+   publish costs a flat 15.
    Credits reset Dec 15, 2026. A run of publishes (or a docs push
    that is not skipped) can pause all sites on the account with no
    warning beyond the dashboard.
@@ -171,8 +181,8 @@ gaps as of 2026-11-15), `docs/backup-restore.md` (local drill only).
 
 | Service | Allowance | At the limit | Current use |
 |---|---|---|---|
-| Netlify Free | 300 credits/month; production deploy 15; 1 GB bandwidth 20; 10k requests 2; 1 GB-hour compute 10 | All sites pause until next cycle; no charge possible (no card on file) | 223.7/300 left (period Nov 15 – Dec 14, 2026); 5 production deploys used |
-| Render Free | 750 instance-hours/month; 512 MB RAM; 0.1 CPU; 5 GB bandwidth; 500 build minutes | Services suspend for the rest of the month | 4.33/750 hours (Nov 17); service sleeps after ~15 min idle, first request can take minutes to wake |
+| Netlify Free | 300 credits/month; production deploy 15; 1 GB bandwidth 20; 10k requests 2; 1 GB-hour compute 10 | All sites pause until next cycle; no charge possible (no card on file) | 192.8/300 left (verified 2026-11-22 00:42 PKT, period Nov 15 – Dec 14, 2026); 7 production deploys used |
+| Render Free | 750 instance-hours/month; 512 MB RAM; 0.1 CPU; 5 GB bandwidth; 500 build minutes | Services suspend for the rest of the month | 4.33/750 hours (Nov 17 figure — not re-checked since; confirm in the dashboard); service sleeps after ~15 min idle, first request can take minutes to wake |
 | Supabase Free | 500 MB database; 1 GB storage; 5 GB egress; 50k monthly active users; no automatic backups | Project pauses after 7 days without activity; spend cap prevents charges | Within limits; data is kilobytes; spend cap on |
 | GitHub Actions (private repo) | Published free allowance 2,000 minutes/month — confirm in Settings → Billing before enabling scheduled work | Extra minutes are billable (do not enable without checking) | CI only: ~3 runs/week, ~1.5 min per job |
 

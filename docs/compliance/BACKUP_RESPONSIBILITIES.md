@@ -16,7 +16,7 @@ is backed up. It is not.
 | Running a backup (once authorised) | Founder (or agent on founder instruction, using the approved procedure) | No procedure has been executed against the hosted project. The local drill (2026-11-15) proved the tooling on the *dev* database only (`scripts/backup-drill.sh`: pg_dump -Fc, storage copy, restore into a fresh DB, verify counts, file SHA-256s, audit chain — passed locally). |
 | Verifying a restore | Founder | Restore-verification criteria are defined in `docs/operations/RECOVERY.md` — they have never been exercised against hosted data. |
 | Platform-provided backups | Supabase Free: **none** (no automatic backups on the free tier) | No platform backup to rely on. Netlify/Render do not back up the database. GitHub backs up code, not data. |
-| Code and configuration recovery | Repo (GitHub, private) | Recoverable from the repo alone: all code, all 7 migrations, RLS policies, audit trigger, app-role definition, seed scripts. Dashboard settings (env var *values*, service wiring) are not in the repo and must come from the founder's secure store. |
+| Code and configuration recovery | Repo (GitHub, private) | Recoverable from the repo alone: all code, all 7 migrations, RLS policies, audit trigger, app-role definition, seed scripts. Dashboard settings (env var *values*, service wiring) are not in the repo and must come from the founder's secure store. (An 8th migration — `20261123120000_decider_membership_lookup.sql`, the P6-01 admin-post fix — exists on `work/21pct-p6-security`, pending integration; the count becomes 8 when it lands.) |
 
 ## What would be lost if the hosted project were lost today
 

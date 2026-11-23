@@ -1,7 +1,7 @@
 # PayableFix — Release checklist
 
 **Scope:** any release to the restricted, synthetic-data-only demo.
-**Status:** 2026-11-18. A release is a founder-approved event, not a
+**Status:** 2026-11-23 (reconciled Phase 13). A release is a founder-approved event, not a
 routine push. Do not merge or deploy automatically.
 
 ## Before you start
@@ -19,11 +19,16 @@ routine push. Do not merge or deploy automatically.
 
 - [ ] GitHub Actions run on the PR/head commit is green: **API**
       (ruff, mypy, pytest), **Web** (lint, test, build), **Secret
-      scan**. A red run blocks the release — fix it, do not merge
-      around it.
+      scan**, **Dependency audit** (pip-audit), **E2E smoke**
+      (approve/reject + login) — 5 jobs. A red run blocks the release —
+      fix it, do not merge around it. (P8: no safe pre-merge hosted-CI
+      route exists for the exact candidate — a PR also triggers an
+      unapproved Netlify deploy preview — so the post-merge gate is hard:
+      no deploy of any kind until CI passes on the merged tree.)
 - [ ] If the change touches the UI, the full E2E suite passes locally
-      (last full run: 40/40). E2E does not run in CI, so a green CI
-      badge does not prove the journeys work — run it by hand.
+      (last full run: 39/39 on the RC-3 candidate; 57 specs on the release
+      candidate). E2E does not run in CI beyond the smoke specs, so a green
+      CI badge does not prove the journeys work — run it by hand.
 - [ ] If the change renames any UI control, grep `apps/web/e2e/`
       case-insensitively for the old label first (helpers included) —
       a stale selector fails the suite with timeouts, not with a
@@ -111,12 +116,25 @@ incident.
 
 ## 7. Post-release verification (before reopening the demo)
 
-Run the hosted smoke test (`docs/hosted-smoke-test.md` §B and §C).
-Minimum, all read-only except the dialog check:
+Run the release smoke in `docs/project/RELEASE_PROCEDURE_21PCT.md`
+§3.2 (steps 1–9, in order; on `work/21pct-p5-release` pending integration
+— until it lands, the scope below is the rule). It is the corrected,
+scoped release smoke — read-only plus the founder's own sign-in and the
+disclosed bogus-login probe. Do NOT run `docs/hosted-smoke-test.md` §B and
+§C wholesale as release smoke: §B contains uploads (B4/B5/B6) and a live
+decision (B8), which are state-changing and prohibited by the
+financial-action hold. Those items belong to pilot validation, a separate
+founder-authorized activity — see `RELEASE_PROCEDURE_21PCT.md` §3.0
+(S10–S18 excluded).
+Minimum, all read-only except the dialog check and the two disclosed
+log lines from the bogus-login probe (the probe writes no hosted audit
+event — P5 §3.1):
 
 - [ ] `GET /health` returns `ok` / `db: up` /
       `schema_version: v1+v2-applied` / `llm_provider: none` /
-      `erp_adapter: mock`.
+      `erp_adapter: mock`. (Production value today; after the B-04 deploy
+      lands, expect the latest migration filename instead — see
+      `MONITORING.md` §2 item 2.)
 - [ ] Production login page loads (wordmark + tagline), and
       protected routes redirect to `/login` when signed out.
 - [ ] Approver signs in: role Approver, limit PKR 500,000. Clerk

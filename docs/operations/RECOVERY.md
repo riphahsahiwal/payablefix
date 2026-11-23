@@ -1,6 +1,10 @@
 # PayableFix — Backup and recovery
 
-**Scope:** the restricted, synthetic-data-only demo. **Status:** 2026-11-18.
+**Scope:** the restricted, synthetic-data-only demo. **Status:** 2026-11-18;
+re-checked 2026-11-23 (Phase 13) — no change: still no hosted backup, no
+hosted restore ever performed, capability NOT VERIFIED; 7 migrations on
+production and on the candidate (an 8th exists on the P6 branch, pending
+integration).
 
 ## Recovery capability: NOT VERIFIED
 
