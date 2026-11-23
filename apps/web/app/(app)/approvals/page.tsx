@@ -71,7 +71,6 @@ export default function ApprovalsPage() {
           }
         />
       ) : (
-        <>
         <div className="table-wrap"><table aria-live="polite">
           <thead>
             <tr>
@@ -112,16 +111,6 @@ export default function ApprovalsPage() {
             ))}
           </tbody>
         </table></div>
-        {/* The list fetches limit=100 with no pagination: when a
-         * next page exists, more open exceptions are waiting than
-         * are shown — say so instead of silently truncating. */}
-        {data.next_cursor ? (
-          <p className="muted">
-            Showing the first 100 open exceptions — more are waiting. Refine the
-            exceptions queue filters to see them.
-          </p>
-        ) : null}
-        </>
       )}
     </div>
   );

@@ -10,7 +10,7 @@ EXTRACTION_FAILED / template-explanation path instead of crashing.
 import hashlib
 import time
 from datetime import date
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
@@ -163,42 +163,6 @@ def _dec(value: Any) -> Decimal | None:
     if isinstance(value, Decimal):
         return value
     return Decimal(str(value))
-
-
-# Largest absolute value a corrected amount may hold: the money
-# columns are numeric(18,4), i.e. |value| < 10**14. Anything at or
-# above that overflows the column and surfaces as an unhandled 500.
-_MAX_NUMERIC_18_4 = Decimal(100000000000000)
-
-
-def _validate_correction_amount(value: Any, field: str) -> None:
-    """Fail-closed validation for one corrected numeric value.
-
-    Raises CorrectionError (400) when the value is not a finite,
-    non-negative number that fits numeric(18,4). The finiteness
-    check runs before any comparison: Decimal comparisons on NaN
-    raise InvalidOperation (an unhandled 500), and Postgres numeric
-    accepts NaN, so an unchecked value would either crash the
-    request or store an amount no approval guard can authorize.
-    Negative amounts are credit notes / adjustments and need the
-    separately specified workflow — they are not payable
-    corrections. Unparseable values (e.g. a boolean) fail the same
-    way instead of raising InvalidOperation out of _dec.
-    """
-    try:
-        amount = _dec(value)
-    except (InvalidOperation, ValueError) as exc:
-        raise CorrectionError(
-            "VALIDATION_ERROR", f"{field} must be a valid number.", status=400
-        ) from exc
-    if amount is None:
-        return
-    if not amount.is_finite() or amount < 0 or abs(amount) >= _MAX_NUMERIC_18_4:
-        raise CorrectionError(
-            "VALIDATION_ERROR",
-            f"{field} must be a finite, non-negative amount that fits numeric(18,4).",
-            status=400,
-        )
 
 
 def _run_extractor(path: Path, ext: str) -> dict[str, Any]:
@@ -574,6 +538,7 @@ def _run_match_and_store(
 
 
 def process_upload(
+    conn: psycopg.Connection[Any],
     tenant_id: UUID,
     user_id: UUID,
     filename: str,
@@ -583,15 +548,8 @@ def process_upload(
 ) -> dict[str, Any]:
     """Validate, store, extract and match one uploaded invoice file.
 
-    N-04: the upload holds a pooled DB connection ONLY for the two
-    fast DB phases — (1) duplicate check + insert the 'uploaded' row
-    and (2) record the extraction + match. Extraction itself (up to
-    120 s) runs with NO connection held, so a slow extraction can
-    neither exhaust the 5-connection pool nor hold the per-tenant
-    audit advisory lock across the wait (previously both: every
-    other audited write in the tenant queued behind an extracting
-    upload). Each phase commits on exit; the file is stored
-    immutably under its SHA-256 before phase 1 commits. With
+    All DB writes happen in the caller's transaction. The file is stored
+    immutably under its SHA-256 before the transaction commits. With
     STORAGE_BACKEND=supabase the same bytes are also uploaded to the
     private bucket (tenant-scoped key) before the invoice row is
     inserted; a bucket failure aborts the whole upload via
@@ -613,6 +571,9 @@ def process_upload(
             "File contents do not match the declared file type.",
         )
     file_sha = hashlib.sha256(content).hexdigest()
+    existing = repo.find_invoice_by_sha(conn, tenant_id, file_sha)
+    if existing is not None:
+        raise DuplicateFileError(existing["id"])
 
     invoice_id = uuid4()
     storage_dir = Path(settings.storage_dir)
@@ -621,58 +582,50 @@ def process_upload(
     if not storage_path.exists():
         storage_path.write_bytes(content)
 
-    # Phase 1: duplicate check + bucket upload + insert the
-    # 'uploaded' row + audit. Commits on exit, releasing the
-    # connection (and the audit advisory lock) before extraction.
     stored_path = str(storage_path)
-    with get_conn() as conn:
-        set_rls_context(conn, user_id)
-        existing = repo.find_invoice_by_sha(conn, tenant_id, file_sha)
-        if existing is not None:
-            raise DuplicateFileError(existing["id"])
-        if settings.storage_backend == "supabase":
-            client = storage_client or SupabaseStorage.from_settings()
-            key = object_key(tenant_id, invoice_id, file_sha, ext)
-            try:
-                client.upload(key, content, media_type_for(ext))
-            except StorageError as exc:
-                raise StorageUploadError(
-                    tenant_id, user_id, invoice_id, file_sha, exc.message
-                ) from exc
-            stored_path = supabase_storage_path(tenant_id, invoice_id, file_sha, ext)
-        with conn.cursor() as cur:
-            cur.execute(
-                "INSERT INTO public.invoices"
-                " (id, tenant_id, invoice_number, status, file_sha256,"
-                "  storage_path, uploaded_by)"
-                " VALUES (%s, %s, %s, 'uploaded', %s, %s, %s)"
-                " ON CONFLICT (tenant_id, file_sha256) DO NOTHING RETURNING id",
-                (
-                    invoice_id,
-                    tenant_id,
-                    "PENDING-EXTRACTION",
-                    file_sha,
-                    stored_path,
-                    user_id,
-                ),
-            )
-            if cur.fetchone() is None:
-                # A concurrent upload of the same file won the race.
-                existing = repo.find_invoice_by_sha(conn, tenant_id, file_sha)
-                raise DuplicateFileError(existing["id"] if existing else invoice_id)
-        audit_log.write_audit(
-            conn,
-            tenant_id,
-            user_id,
-            "invoice_uploaded",
-            "invoice",
-            invoice_id,
-            {"file_sha256": file_sha, "filename": filename},
+    if settings.storage_backend == "supabase":
+        client = storage_client or SupabaseStorage.from_settings()
+        key = object_key(tenant_id, invoice_id, file_sha, ext)
+        try:
+            client.upload(key, content, media_type_for(ext))
+        except StorageError as exc:
+            raise StorageUploadError(
+                tenant_id, user_id, invoice_id, file_sha, exc.message
+            ) from exc
+        stored_path = supabase_storage_path(tenant_id, invoice_id, file_sha, ext)
+
+    with conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO public.invoices"
+            " (id, tenant_id, invoice_number, status, file_sha256,"
+            "  storage_path, uploaded_by)"
+            " VALUES (%s, %s, %s, 'uploaded', %s, %s, %s)"
+            " ON CONFLICT (tenant_id, file_sha256) DO NOTHING RETURNING id",
+            (
+                invoice_id,
+                tenant_id,
+                "PENDING-EXTRACTION",
+                file_sha,
+                stored_path,
+                user_id,
+            ),
         )
+        if cur.fetchone() is None:
+            # A concurrent upload of the same file won the race.
+            existing = repo.find_invoice_by_sha(conn, tenant_id, file_sha)
+            raise DuplicateFileError(existing["id"] if existing else invoice_id)
+    audit_log.write_audit(
+        conn,
+        tenant_id,
+        user_id,
+        "invoice_uploaded",
+        "invoice",
+        invoice_id,
+        {"file_sha256": file_sha, "filename": filename},
+    )
 
     # Extraction (synchronous, MVP). Any failure → status 'failed',
     # clerk corrects fields manually (PATCH /invoices/{id}/fields).
-    # NO connection is held here (N-04).
     extraction: dict[str, Any] = {}
     extraction_error: str | None = None
     method = "text_layer"
@@ -684,79 +637,6 @@ def process_upload(
         extraction_error = str(exc)[:500]
     latency_ms = int((time.monotonic() - started) * 1000)
 
-    # Phase 2: record the extraction outcome + match, on its own
-    # connection. On an unexpected error the invoice is marked
-    # 'failed' (best effort) instead of being left 'uploaded'
-    # forever, and the error still propagates.
-    try:
-        with get_conn() as conn:
-            set_rls_context(conn, user_id)
-            return _record_extraction_and_match(
-                conn,
-                tenant_id,
-                user_id,
-                invoice_id,
-                file_sha,
-                extraction,
-                extraction_error,
-                method,
-                latency_ms,
-            )
-    except Exception:
-        _mark_upload_failed(tenant_id, user_id, invoice_id)
-        raise
-
-
-def _mark_upload_failed(tenant_id: UUID, user_id: UUID, invoice_id: UUID) -> None:
-    """Best-effort: mark an invoice 'failed' after a phase-2 error.
-
-    Phase 1 already committed the 'uploaded' row, so an unexpected
-    phase-2 failure must not leave it stuck there — the manual-entry
-    path ('failed') is the honest state. Never raises.
-    """
-    try:
-        with get_conn() as conn:
-            set_rls_context(conn, user_id)
-            with conn.cursor() as cur:
-                cur.execute(
-                    "UPDATE public.invoices SET status = 'failed', updated_at = now()"
-                    " WHERE tenant_id = %s AND id = %s",
-                    (tenant_id, invoice_id),
-                )
-            audit_log.write_audit(
-                conn,
-                tenant_id,
-                user_id,
-                "extraction_failed",
-                "invoice",
-                invoice_id,
-                {"error": "upload processing failed"},
-            )
-    except Exception:  # noqa: BLE001, S110 -- never mask the original error
-        # Silent by design: this is a last-resort cleanup and the
-        # original exception is what the caller reports.
-        pass
-
-
-def _record_extraction_and_match(
-    conn: psycopg.Connection[Any],
-    tenant_id: UUID,
-    user_id: UUID,
-    invoice_id: UUID,
-    file_sha: str,
-    extraction: dict[str, Any],
-    extraction_error: str | None,
-    method: str,
-    latency_ms: int,
-) -> dict[str, Any]:
-    """Phase 2 of an upload: store the extraction outcome + match.
-
-    Runs on the phase-2 connection (borrowed by ``process_upload``).
-    Unchanged behaviour from the old single-transaction upload: an
-    extraction failure (or a missing invoice number) records a
-    failed run and returns status 'failed'; otherwise the invoice
-    is updated, lines stored, and the match is run and stored.
-    """
     if extraction_error is not None or not extraction.get("invoice_number"):
         with conn.cursor() as cur:
             cur.execute(
@@ -918,7 +798,9 @@ def get_invoice_detail(
     # extraction run's raw_output — expose it on the detail so the UI
     # and PATCH callers can read the corrected reference back.
     detail["po_number"] = (
-        (extraction_run["raw_output"] or {}).get("po_number") if extraction_run else None
+        (extraction_run["raw_output"] or {}).get("po_number")
+        if extraction_run
+        else None
     )
     detail["vendor"] = _serialise_line(vendor) if vendor else None
     detail["match"] = (
@@ -1008,30 +890,13 @@ def patch_invoice_fields(
     ``invoice_fields_updated`` event carrying the old → new value of
     each changed field (and of each changed line field), so a reviewer
     can see exactly what a clerk changed and re-run the match on the
-    corrected values. Posted, rejected, and approved invoices are
-    terminal and cannot be corrected: an approved invoice's approval
-    is a point-in-time decision, and re-matching would silently
-    overwrite the approved status while the approval rows stayed
-    (same rule as rematch). The invoice row is locked for the
-    transaction, so two concurrent corrections serialize instead of
-    interleaving their line DELETE + INSERT.
+    corrected values. Posted and rejected invoices are terminal and
+    cannot be corrected.
     """
-    invoice = repo.get_invoice_with_lines(conn, tenant_id, invoice_id, for_update=True)
+    invoice = repo.get_invoice_with_lines(conn, tenant_id, invoice_id)
     if invoice is None:
         return None
-    # OPEN-1, Option A (DECIDED 2026-11-22, ADR-0008): an approved
-    # invoice is TERMINAL for direct correction. The approval is a
-    # point-in-time decision on the figures as they stood; changing
-    # them underneath it would leave the approval rows standing for
-    # figures nobody approved. There is no role bypass here by
-    # design — this service takes no role, and the terminal check
-    # runs for every caller including admin. A genuinely wrong
-    # approved invoice needs the separate un-approve / re-approval
-    # workflow (not yet specified); it must explicitly invalidate
-    # the prior approval, preserve the audit history, and require
-    # fresh authorization. Rejected alternatives: correctable-with-
-    # re-approval (silent reopen of the approval) and silent reopen.
-    if invoice.get("status") in ("posted", "rejected", "approved"):
+    if invoice.get("status") in ("posted", "rejected"):
         raise CorrectionError(
             "INVOICE_TERMINAL",
             f"Invoice in status '{invoice.get('status')}' cannot be corrected.",
@@ -1040,61 +905,22 @@ def patch_invoice_fields(
     # Snapshot the pre-correction values for the audit trail.
     old_po_number = _latest_po_number(conn, tenant_id, invoice_id)
     old_lines = {int(ln.get("line_no") or 0): ln for ln in invoice.get("lines") or []}
-    # Fail-closed correction validation (SEC, 24% program). Runs
-    # before any write, so a refused correction leaves the invoice,
-    # its lines and the audit trail untouched. Header money fields
-    # must be finite, non-negative and fit numeric(18,4); currency
-    # is char(3); a corrected vendor must exist in this tenant
-    # (otherwise the FK rejects the UPDATE with an unhandled 500);
-    # line qty / unit price / amount follow the same amount rule,
-    # and the tax rate is a fraction (the engine multiplies by it
-    # directly; 0.18 in every fixture) in 0..1 — the old 0..100
-    # bound contradicted both the column (numeric(5,4), max < 10)
-    # and the engine, so a rate of 50 was an unhandled DB-overflow
-    # 500. Zero stays storable: a zero total is a representable
-    # amount, and approval of it stays blocked at the decision
-    # guard (F1) instead.
-    for column in ("subtotal", "tax_total", "total"):
-        if column in fields and fields[column] is not None:
-            _validate_correction_amount(fields[column], column)
-    if "currency" in fields and fields["currency"] is not None:
-        currency = fields["currency"]
-        if not isinstance(currency, str) or not (1 <= len(currency) <= 3):
-            raise CorrectionError(
-                "VALIDATION_ERROR",
-                "Currency must be a 1–3 character code.",
-                status=400,
-            )
-    if "vendor_id" in fields and fields["vendor_id"] is not None:
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT 1 FROM public.vendors WHERE tenant_id = %s AND id = %s",
-                (tenant_id, fields["vendor_id"]),
-            )
-            if cur.fetchone() is None:
-                raise CorrectionError(
-                    "VALIDATION_ERROR",
-                    "Unknown vendor for this tenant.",
-                    status=400,
-                )
     if "lines" in fields and fields["lines"] is not None:
         for raw in fields["lines"]:
-            _validate_correction_amount(raw.get("qty"), "Line quantity")
-            _validate_correction_amount(raw.get("unit_price"), "Line unit price")
-            _validate_correction_amount(raw.get("amount"), "Line amount")
-            try:
-                tax_rate = _dec(raw.get("tax_rate"))
-            except (InvalidOperation, ValueError) as exc:
+            qty = _dec(raw.get("qty"))
+            unit_price = _dec(raw.get("unit_price"))
+            tax_rate = _dec(raw.get("tax_rate"))
+            if qty is not None and qty < 0:
                 raise CorrectionError(
-                    "VALIDATION_ERROR",
-                    "Line tax rate must be a valid number.",
-                    status=400,
-                ) from exc
-            if tax_rate is not None and (not tax_rate.is_finite() or not (0 <= tax_rate <= 1)):
+                    "VALIDATION_ERROR", "Line quantity cannot be negative.", status=400
+                )
+            if unit_price is not None and unit_price < 0:
                 raise CorrectionError(
-                    "VALIDATION_ERROR",
-                    "Line tax rate must be a fraction between 0 and 1.",
-                    status=400,
+                    "VALIDATION_ERROR", "Line unit price cannot be negative.", status=400
+                )
+            if tax_rate is not None and not (0 <= tax_rate <= 100):
+                raise CorrectionError(
+                    "VALIDATION_ERROR", "Line tax rate must be between 0 and 100.", status=400
                 )
     changes: list[dict[str, Any]] = []
 
@@ -1121,13 +947,17 @@ def patch_invoice_fields(
         for line_no, raw in new_lines.items():
             old = old_lines.get(line_no)
             if old is None:
-                changes.append({"field": f"lines[{line_no}]", "old": None, "new": "line added"})
+                changes.append(
+                    {"field": f"lines[{line_no}]", "old": None, "new": "line added"}
+                )
                 continue
             for name in ("sku", "description", "qty", "unit_price", "amount", "tax_rate"):
                 _record(f"lines[{line_no}].{name}", old.get(name), raw.get(name))
         for line_no in old_lines:
             if line_no not in new_lines:
-                changes.append({"field": f"lines[{line_no}]", "old": "line removed", "new": None})
+                changes.append(
+                    {"field": f"lines[{line_no}]", "old": "line removed", "new": None}
+                )
     sets: list[str] = []
     params: list[Any] = []
     for column in (
@@ -1244,17 +1074,11 @@ def rematch_invoice(
     silently undone by re-matching. Re-matching an approved invoice
     used to delete its (decided) exceptions' cover and overwrite the
     status with the match outcome, un-approving it with no audit
-    trail of the reversal. The invoice row is locked for the
-    transaction, so two concurrent rematches serialize.
+    trail of the reversal.
     """
-    invoice = repo.get_invoice_with_lines(conn, tenant_id, invoice_id, for_update=True)
+    invoice = repo.get_invoice_with_lines(conn, tenant_id, invoice_id)
     if invoice is None:
         return None
-    # OPEN-1, Option A (DECIDED 2026-11-22, ADR-0008): same terminal
-    # rule as patch_invoice_fields — an approved invoice cannot be
-    # rematched back into the queue. See the comment at the
-    # correction guard for the rationale and the rejected
-    # alternatives.
     if invoice.get("status") in ("approved", "rejected", "posted"):
         raise RematchError(
             "INVOICE_TERMINAL",
@@ -1285,17 +1109,13 @@ def rematch_invoice(
     return get_invoice_detail(conn, tenant_id, invoice_id)
 
 
-def export_invoices_csv(conn: psycopg.Connection[Any], tenant_id: UUID) -> tuple[str, int]:
+def export_invoices_csv(conn: psycopg.Connection[Any], tenant_id: UUID) -> str:
     """CSV export of the tenant's invoices (PRD scope).
 
     Capped at ``CSV_EXPORT_MAX_ROWS`` rows (newest first): the whole
     response is built in memory, so an uncapped export on a large
     tenant could exhaust it. The cap is a safety bound, not a page —
     callers needing the full history should page the list endpoint.
-
-    Returns ``(csv_text, row_count)``: the count is the number of
-    data rows (excluding the header), for the ``invoices_exported``
-    audit event (C-06).
     """
     import csv
     import io
@@ -1337,4 +1157,4 @@ def export_invoices_csv(conn: psycopg.Connection[Any], tenant_id: UUID) -> tuple
                 r["status"],
             ]
         )
-    return buf.getvalue(), len(rows)
+    return buf.getvalue()

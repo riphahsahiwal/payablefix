@@ -62,7 +62,9 @@ class _FakeStorage:
         try:
             return type(self).objects[key]
         except KeyError:
-            raise StorageError(f"Storage object not found: {key}", not_found=True) from None
+            raise StorageError(
+                f"Storage object not found: {key}", not_found=True
+            ) from None
 
     def delete(self, key: str) -> None:
         type(self).objects.pop(key, None)
@@ -121,7 +123,9 @@ def _delete_invoice_rows(invoice_id):
         cur.execute("DELETE FROM public.invoices WHERE id = %s", (invoice_id,))
 
 
-def test_supabase_upload_stores_marker_and_downloads_bytes(client, tokens, monkeypatch, tmp_path):
+def test_supabase_upload_stores_marker_and_downloads_bytes(
+    client, tokens, monkeypatch, tmp_path
+):
     """Upload with the Supabase backend: the row stores
     ``supabase:<tenant>/<invoice>/<sha>.txt``, the fake bucket holds
     the exact bytes, the local file is still written (extraction
@@ -154,7 +158,9 @@ def test_supabase_upload_stores_marker_and_downloads_bytes(client, tokens, monke
     assert dl.headers["content-type"].startswith("text/plain")
 
 
-def test_supabase_upload_failure_leaves_no_invoice_and_audits(client, tokens, monkeypatch):
+def test_supabase_upload_failure_leaves_no_invoice_and_audits(
+    client, tokens, monkeypatch
+):
     """A bucket failure aborts the whole upload: 502, no invoice row,
     and one ``invoice_upload_failed`` audit event recording the sha."""
     make_master_data()

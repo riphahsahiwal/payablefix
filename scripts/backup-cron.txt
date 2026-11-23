@@ -31,9 +31,3 @@
 # - If the cron ever fails, the script exits non-zero and cron mails
 #   the host's mail target; the pilot does not open until a backup
 #   AND a verified restore exist.
-#   (GATE SUPERSEDED 2026-11-22: the pilot opened 2026-11-17 with
-#   backups deferred by founder decision. The gate line above is
-#   historical — a backup AND a verified restore still do not exist,
-#   and the recovery gate stays OPEN per docs/recovery/GAP_REGISTER.md.
-#   Do not treat this file as proof a backup runs: no cron is
-#   installed until the founder authorises it.)

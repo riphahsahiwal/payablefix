@@ -68,7 +68,9 @@ def _load_user(user_id: UUID, email: str | None = None) -> AuthUser:
         set_rls_context(conn, user_id)
         if email is None:
             with conn.cursor() as cur:
-                cur.execute("SELECT id, email FROM public.auth_user_by_id(%s)", (user_id,))
+                cur.execute(
+                    "SELECT id, email FROM public.auth_user_by_id(%s)", (user_id,)
+                )
                 row = cur.fetchone()
                 if row is None:
                     raise HTTPException(

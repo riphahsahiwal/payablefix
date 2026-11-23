@@ -92,7 +92,7 @@ the egress proxy, so this step cannot run here.
 
 ## Step 2 — The restore drill (into a scratch project)
 
-Run the drill when the founder authorises it, and repeat it monthly
+Run the drill before the pilot opens, and repeat it monthly
 (`docs/backup-restore.md`). The drill needs a database copy to
 restore from — on the free tier that is the manual dump from step
 1b (on Pro it would be the dashboard restore; do not run a

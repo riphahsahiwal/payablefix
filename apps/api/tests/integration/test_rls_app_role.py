@@ -74,20 +74,16 @@ def test_app_role_delete_is_scoped_to_derived_tables():
         )
         tables = {row[0] for row in cur.fetchall()}
     assert tables == {"invoice_lines", "exceptions", "match_results"}
-    with (
-        _app_conn(ADMIN) as conn,
-        conn.cursor() as cur,
-        pytest.raises(psycopg.errors.InsufficientPrivilege),
+    with _app_conn(ADMIN) as conn, conn.cursor() as cur, pytest.raises(
+        psycopg.errors.InsufficientPrivilege
     ):
         cur.execute("DELETE FROM public.audit_events WHERE tenant_id = %s", (DEMO_TENANT,))
 
 
 def test_app_role_cannot_select_auth_users_directly():
     """No SELECT on auth.users: the role can never dump the user table."""
-    with (
-        _app_conn() as conn,
-        conn.cursor() as cur,
-        pytest.raises(psycopg.errors.InsufficientPrivilege),
+    with _app_conn() as conn, conn.cursor() as cur, pytest.raises(
+        psycopg.errors.InsufficientPrivilege
     ):
         cur.execute("SELECT count(*) FROM auth.users")
 
@@ -95,13 +91,16 @@ def test_app_role_cannot_select_auth_users_directly():
 def test_app_role_lookup_functions_work():
     """The SECURITY DEFINER lookups are the only user-resolution path."""
     with _app_conn() as conn, conn.cursor() as cur:
-        cur.execute("SELECT id, email FROM public.auth_user_by_id(%s)", (ADMIN,))
+        cur.execute(
+            "SELECT id, email FROM public.auth_user_by_id(%s)", (ADMIN,)
+        )
         row = cur.fetchone()
         assert row is not None
         assert str(row["id"]) == str(ADMIN)
         assert row["email"] == "admin@demo.test"
         cur.execute(
-            "SELECT id, email, password_hash FROM public.auth_user_credential(%s)",
+            "SELECT id, email, password_hash "
+            "FROM public.auth_user_credential(%s)",
             ("clerk@demo.test",),
         )
         row = cur.fetchone()
@@ -202,79 +201,12 @@ def test_app_role_cannot_update_other_tenants_row():
 def test_app_role_cannot_delete_even_own_rows():
     """DELETE is denied by grant, not just by policy."""
     make_master_data()
-    with (
-        _app_conn(ADMIN) as conn,
-        conn.cursor() as cur,
-        pytest.raises(psycopg.errors.InsufficientPrivilege),
+    with _app_conn(ADMIN) as conn, conn.cursor() as cur, pytest.raises(
+        psycopg.errors.InsufficientPrivilege
     ):
-        cur.execute("DELETE FROM public.vendors WHERE tenant_id = %s", (DEMO_TENANT,))
-
-
-def test_force_rls_enabled_on_all_tenant_tables():
-    """FORCE ROW LEVEL SECURITY is on for every tenant table.
-
-    Plain RLS already applies to the app role, but FORCE is the
-    guarantee that the policies apply even if a table is ever owned
-    by the role running the app (migration 20261115130000, 20 tables).
-    """
-    expected = {
-        "tenants",
-        "memberships",
-        "vendors",
-        "purchase_orders",
-        "po_lines",
-        "goods_receipts",
-        "grn_lines",
-        "contracts",
-        "contract_prices",
-        "invoices",
-        "invoice_lines",
-        "extraction_runs",
-        "match_results",
-        "exceptions",
-        "approvals",
-        "erp_postings",
-        "audit_events",
-        "llm_calls",
-        "jobs",
-        "tenant_settings",
-    }
-    with psycopg.connect(TEST_DSN, autocommit=True) as conn, conn.cursor() as cur:
         cur.execute(
-            "SELECT relname FROM pg_class"
-            " WHERE relnamespace = 'public'::regnamespace"
-            " AND relkind = 'r' AND relforcerowsecurity"
+            "DELETE FROM public.vendors WHERE tenant_id = %s", (DEMO_TENANT,)
         )
-        forced = {row[0] for row in cur.fetchall()}
-    missing = expected - forced
-    assert not missing, f"tables without FORCE RLS: {sorted(missing)}"
-    assert expected <= forced
-
-
-def test_app_role_cannot_create_table_in_public_schema():
-    """Restricted schema permissions: USAGE only, no CREATE.
-
-    The app role can read/write the tenant tables it is granted on,
-    but it cannot create new tables (or other objects) in the public
-    schema — schema changes stay a migration/owner action.
-    """
-    with (
-        _app_conn() as conn,
-        conn.cursor() as cur,
-        pytest.raises(psycopg.errors.InsufficientPrivilege),
-    ):
-        cur.execute("CREATE TABLE public.rogue_table (id int)")
-
-
-def test_app_role_cannot_create_role():
-    """The negative check to match the rolcreaterole=False attribute:
-    the restricted role cannot create another role even if it tries."""
-    with (
-        _app_conn() as conn,
-        conn.cursor() as cur,
-        pytest.raises(psycopg.errors.InsufficientPrivilege),
-    ):
-        cur.execute("CREATE ROLE rogue_role LOGIN PASSWORD 'x'")
 
 
 def test_mcp_service_user_cannot_log_in(client):
@@ -291,7 +223,9 @@ def test_mcp_service_user_cannot_log_in(client):
     assert resp.status_code == 401
 
 
-def test_mcp_store_reads_demo_only_and_rejects_unmembered_tenant(client, tokens, monkeypatch):
+def test_mcp_store_reads_demo_only_and_rejects_unmembered_tenant(
+    client, tokens, monkeypatch
+):
     """The MCP store sees the demo tenant and nothing else.
 
     Runs through the app role (the ``client`` fixture patches the

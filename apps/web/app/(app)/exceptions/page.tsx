@@ -225,27 +225,12 @@ export default function ExceptionsPage() {
           {error instanceof ApiError && error.requestId ? ` Request ${error.requestId}.` : ""}
         </div>
       ) : items.length === 0 ? (
-        // The search filters the loaded page client-side: when the
-        // server returned rows but none match the search, the empty
-        // state must say so — "No exceptions" would claim none exist
-        // when more pages may hold matches.
-        <EmptyState
-          message={
-            data && data.items.length > 0
-              ? "No exceptions in the first 25 loaded match this search. Refine the filters to see more."
-              : "No exceptions. Upload an invoice to begin."
-          }
-        />
+        <EmptyState message="No exceptions. Upload an invoice to begin." />
       ) : (
         <section aria-live="polite">
           <p className="muted">
             Showing {items.length} {status ? `${status} ` : ""}exception{items.length === 1 ? "" : "s"}
-            {data?.next_cursor
-              ? query
-                ? " (search covers only the first 25 loaded — refine the filters to see more)"
-                : " (first 25 — refine the filters to see more)"
-              : ""}
-            .
+            {!query && data?.next_cursor ? " (first 25 — refine the filters to see more)" : ""}.
           </p>
           <div className="table-wrap"><table>
             <thead>

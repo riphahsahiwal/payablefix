@@ -8,15 +8,10 @@
 #
 # ADR-005: the API runs text-layer only (OCR_ENGINE=text_layer).
 # The image is built from apps/api/Dockerfile. The web frontend runs
-# on Netlify, not here; the database is a hosted Supabase project.
-# Service name: `payablefix` is the LIVE Render service (see
-# docs/operations/RELEASE_CHECKLIST.md §2). Do NOT rename it back to
-# `ap-invoice-api` — that is the old FAILED service (D-13, founder
-# decision owed on its deletion); applying this blueprint must never
-# recreate it.
+# on Vercel, not here; the database is a hosted Supabase project.
 services:
   - type: web
-    name: payablefix
+    name: ap-invoice-api
     runtime: docker
     dockerfilePath: apps/api/Dockerfile
     dockerContext: .
@@ -44,7 +39,7 @@ services:
       #   SUPABASE_SERVICE_ROLE_KEY — legacy service_role JWT (dashboard >
       #                               Settings > API); server-side Storage
       #                               calls only, never shipped to the browser
-      #   CORS_ORIGINS              — the deployed Netlify web origin(s) only
+      #   CORS_ORIGINS              — the deployed Vercel web origin(s) only
       #   SUPABASE_URL              — hosted Supabase project URL
       #   SUPABASE_JWT_SECRET       — leave UNSET: the project signs ES256
       #                               tokens verified via JWKS; only legacy

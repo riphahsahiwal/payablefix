@@ -4,8 +4,8 @@ import type { NextConfig } from "next";
 // own inline scripts and styles unless a nonce setup is added, so
 // this policy does not stop XSS by itself — it pins object-src,
 // base-uri and frame-ancestors, and it allows exactly the origins
-// the app talks to: itself, the API (hosted; local dev adds
-// http://localhost:8000 in development only, O-3) and Supabase Auth. A deployment with a different API origin must
+// the app talks to: itself, the API (hosted + local dev) and
+// Supabase Auth. A deployment with a different API origin must
 // extend connect-src. The full nonce-based CSP is a follow-up, not
 // this change.
 //
@@ -21,22 +21,13 @@ const scriptSrc =
     ? "'self' 'unsafe-inline' 'unsafe-eval'"
     : "'self' 'unsafe-inline'";
 
-// O-3: the local dev API origin is allowed in development ONLY.
-// Production must not list http://localhost:8000 in connect-src: a
-// production policy that allowed it would let any site that can
-// reach a developer's localhost call it with the user's credentials.
-const connectSrc =
-  process.env.NODE_ENV === "development"
-    ? "'self' https://payablefix.onrender.com http://localhost:8000 https://*.supabase.co"
-    : "'self' https://payablefix.onrender.com https://*.supabase.co";
-
 const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src ${scriptSrc}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "font-src 'self'",
-  `connect-src ${connectSrc}`,
+  "connect-src 'self' https://payablefix.onrender.com http://localhost:8000 https://*.supabase.co",
   "object-src 'none'",
   "base-uri 'self'",
   "frame-ancestors 'none'",

@@ -143,6 +143,7 @@ Netlify: connect the repo, set `apps/web` as base directory (see `apps/web/netli
 - **Performance:** Python `py-spy`/`cProfile` for extraction; Lighthouse for web; `llm_calls` is empty (no LLM calls are made).
 - **Reproducing production bugs:** copy the `request_id`, fetch related `audit_events` and `extraction_runs`, replay the stored document hash against the same `engine_version` and `rules_version` locally, add a regression test.
 - **Backups/restore drill:** local drill only (`scripts/backup-drill.sh`, passed 2026-11-15 on dev data). There is **no hosted backup** — hosted backup/restore is deferred by founder decision. Do not run a hosted backup, export, or restore without explicit approval.
+
 ## 10. Coding-agent skills and MCP setup
 
 This section configures the **development agent**, not the MCP server exposed by the finished AP product. For the complete host-aware install, safety checks and verification flow, follow [AGENT_BOOTSTRAP.md](AGENT_BOOTSTRAP.md).

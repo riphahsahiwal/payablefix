@@ -124,7 +124,9 @@ def test_upload_extraction_failed_status(client, tokens, monkeypatch):
     assert "no usable text" in resp.json()["error"]
 
 
-def test_upload_scanned_pdf_text_layer_goes_to_manual_entry(client, tokens, monkeypatch, tmp_path):
+def test_upload_scanned_pdf_text_layer_goes_to_manual_entry(
+    client, tokens, monkeypatch, tmp_path
+):
     """Pilot fail-safe: a scanned (image-only) PDF under OCR_ENGINE=text_layer
     is stored as 'failed' with an extraction_failed audit event — never
     matched, never auto-approved, never a 500. The clerk then corrects the
@@ -297,11 +299,8 @@ def test_patch_po_number_clears_po_not_found(client, tokens, monkeypatch):
             "total": "118000.0000",
             "lines": [
                 {
-                    "line_no": 1,
-                    "sku": "RB-100",
-                    "qty": "100",
-                    "unit_price": "1000",
-                    "amount": "100000.0000",
+                    "line_no": 1, "sku": "RB-100", "qty": "100",
+                    "unit_price": "1000", "amount": "100000.0000",
                 }
             ],
         },

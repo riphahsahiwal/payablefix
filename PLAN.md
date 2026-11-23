@@ -57,57 +57,54 @@
 - [ ] (todo) Pilot with design partners; decide continue / pivot
 
 ## Feature implementation status
-
-The original Phase 1–3 build is complete: all eleven features shipped
-and the product released as RC-3 (`main` @ `23d622d`, 2026-11-21).
-Current work is the "Final 24%" program (gap closure + release
-readiness), not feature building. Statuses below are the build status
-at RC-3; known follow-ups live in `docs/project/FINAL_REMAINING_GAPS.md`.
-
 | Feature | Status | Owner | Linked tasks |
 |---|---|---|---|
-| F1 Upload/dedupe | done (RC-3) | Backend agent | Phase 1 |
-| F2 Extraction | done (RC-3) | Document AI agent | Phase 3 |
-| F3 Match engine | done (RC-3) | Backend agent | Phase 1 |
-| F4 Exception queue | done (RC-3) | Frontend agent | Phase 2 |
-| F5 Approvals/RBAC | done (RC-3) | Backend agent | Phase 2 |
-| F6 Audit chain | done (RC-3) | Backend agent | Phase 1 |
-| F7 Agent explanations | done (RC-3) | AI/MCP agent | Phase 3 |
-| F8 MCP server | done (RC-3) | AI/MCP agent | Phase 3 |
-| F9 Mock ERP | done (RC-3) | Backend agent | Phase 2 |
-| F10 Eval harness | done (RC-3) | Document AI agent | Phase 1 |
-| F11 Dashboard | done (RC-3) | Frontend agent | Phase 2 |
+| F1 Upload/dedupe | in progress | Backend agent | Phase 1 |
+| F2 Extraction | in progress | Document AI agent | Phase 3 |
+| F3 Match engine | in progress | Backend agent | Phase 1 |
+| F4 Exception queue | in progress | Frontend agent | Phase 2 |
+| F5 Approvals/RBAC | in progress | Backend agent | Phase 2 |
+| F6 Audit chain | in progress | Backend agent | Phase 1 |
+| F7 Agent explanations | in progress | AI/MCP agent | Phase 3 |
+| F8 MCP server | in progress | AI/MCP agent | Phase 3 |
+| F9 Mock ERP | in progress | Backend agent | Phase 2 |
+| F10 Eval harness | in progress | Document AI agent | Phase 1 |
+| F11 Dashboard | in progress | Frontend agent | Phase 2 |
 
 ## Currently active task
-**Restricted internal demo OPEN 2026-11-17 ~00:42 PKT (founder-approved GO).** Two pilot users only, synthetic data only, mock ERP only; RLS / SoD / audit / PKR 500,000 limit in force; public production login, private deploy previews; free hosting only. **NOT approval for customers, real invoices, real ERP, or charges. Do not expand scope without his explicit authorization.** Protected routes **PASS** (verified live 2026-11-17 for both roles); the expired-session browser outcome is still open — stub-mode regression tests were merged 2026-11-22 (C-04) but hosted verification is still owed. Backup/restore: the LOCAL restore drill passed (2026-11-22); HOSTED backups remain DEFERRED BY FOUNDER — no hosted recovery readiness claimed. Live: web https://payablefix.netlify.app, API https://payablefix.onrender.com (both verified up at approval time). Operating instructions: `docs/restricted-demo-operating-instructions-2026-11-17.md`.
-Still open (founder): PAT revocation (chat-exposed token), RTO/RPO
-targets, the screen-reader walkthrough. OCR stays text-layer only,
-ERP stays mock, all tests/gates/ audit integrity/human approval
-preserved. Interviews for Phase 0 remain the open M0 item, after
-the pilot.
+**Restricted internal demo OPEN 2026-11-17 ~00:42 PKT (founder-approved GO).** Two pilot users only, synthetic data only, mock ERP only; RLS / SoD / audit / PKR 500,000 limit in force; public production login, private deploy previews; free hosting only. **NOT approval for customers, real invoices, real ERP, or charges. Do not expand scope without his explicit authorization.** Protected-routes + expired-session web outcomes remain *checked, not passed* — verify before any real-data use. Backup/restore DEFERRED BY FOUNDER — no recovery readiness claimed. Live: web https://payablefix.netlify.app, API https://payablefix.onrender.com (both verified up at approval time). Operating instructions: `docs/restricted-demo-operating-instructions-2026-11-17.md`.
+pilot emails + PAT revocation.
+RTO/RPO + backup decision and the screen-reader walkthrough
+still open. OCR stays text-layer only, ERP stays mock, all
+tests/gates/ audit integrity/human approval preserved. The
+pilot opens only after the hosted login, the six-point auth
+checklist, isolation, upload, exception workflow, approval
+controls, audit verification, and backup procedure all pass —
+and only on the founder's explicit approval of the final
+smoke-test results. Interviews for Phase 0 remain the open
+M0 item, after the pilot.
 
 ## Blockers & dependencies
 - Access to 1-3 real design partners/accountant (not yet confirmed).
-- RESOLVED 2026-11-17: ADR-005 hosting decision — web on Netlify, API on Render (Docker, free tier), DB hosted Supabase (project `ap-invoice-pilot`); Vercel is out (founder $0 decision).
-- RESOLVED: free-tier LLM choice — Groq primary, Gemini fallback; disabled in production (`LLM_PROVIDER=none`). Quota recheck still owed before any real-data use.
+- ADR-005 hosting decision before M2 deployment.
+- Free-tier LLM choice and current quota check before M3.
 - RESOLVED 2026-11-14: database environment — local PostgreSQL 16.15 (apt) replaces the Docker-blocked local Supabase stack; no paid service used.
 - RESOLVED 2026-11-15 (Phase 2 P1/P2): RLS now enforced by the app role + FORCE RLS (not the superuser); hosted auth is Supabase Auth (live project `ap-invoice-pilot` exists; API-level verification passed — password grant 200, ES256 JWT, `/auth/me` 200 with membership; web login verification deferred to post-deploy by founder decision, Option 2).
 - RESOLVED 2026-11-15 (Phase 2 P3): Docker image build-verified via buildah; plain `docker build`/`run` cannot execute on this VM (sandbox blocks setns(2)) — Render builds/runs containers normally, so this does not block deployment.
 
 ## Next steps (3-5)
 1. Founder decisions (see `docs/founder-approval-checklist.md` and
-   `docs/phase5-founder-decision-report-2026-11-15.md` §5) — status
-   2026-11-22: pilot user list DONE (two pilot users; demo open
-   2026-11-17); deploy approval DONE for the restricted demo;
-   backup decision DEFERRED BY FOUNDER (hosted backups); still
-   open: revoke the chat-exposed PAT, RTO/RPO targets, real
-   screen-reader walkthrough before any real-data use. Later rounds
-   only: OCR host, real documents for the OCR eval set, Phase 0
-   interviews after the pilot.
+   `docs/phase5-founder-decision-report-2026-11-15.md` §5): pilot
+   user list, revoke the chat-exposed PAT, backup decision
+   (manual dumps vs Pro $25/mo — free tier has NO automatic
+   backups), deploy approval, RTO/RPO targets, real screen-reader
+   walkthrough before opening. Later rounds only: OCR host, real
+   documents for the OCR eval set, Phase 0 interviews after the
+   pilot.
 2. On approval: run the 9 pilot steps in docs/pilot-prep.md in order
    (hosted Supabase without the auth-stub migration → app role +
    FORCE RLS → Supabase Auth → Render blueprint with APP_ENV fixed
-   → Netlify web → seed → pilot accounts → smoke test → manual
+   → Vercel web → seed → pilot accounts → smoke test → manual
    backup dump + drill). Validate the pilot env first with
    `scripts/validate-pilot-env.sh`.
 3. Write the interview script; contact 10 AP/finance people (M0).
@@ -128,8 +125,6 @@ the pilot.
 | Over-claiming accuracy | Low | High | Publish dataset, splits, failure cases |
 
 ## Recently completed
-- 2026-11-18: Founder ACCEPTED the follow-up findings report; UI redesign milestone COMPLETE. Decisions: no production deployment now; `[skip netlify]` in commit messages for docs-only commits (Netlify-documented; skips that push's build, changes ride on the next unmarked deploy); `netlify.toml` ignore rule deferred as a future improvement (any eventual rule must not suppress real app changes); branch `chore/session-expiry-test` later merged into the 24% code candidate (2026-11-22); B1 stays in the UI backlog; hosted Supabase session expiration remains NOT independently verified (tests are local stub mode only); restricted demo + $0 maintained; no further deploy/upgrade/expansion without authorization. Priority shift: collect useful pilot feedback and validate commercial demand before building additional features. (When this branch is eventually merged, use a merge commit, not squash, so the `[skip netlify]` marker in the docs commit cannot carry into the merge and skip the release deploy.)
-- 2026-11-17: Follow-up findings (founder order 18:11 PKT): Netlify 15.2-credit drop EXPLAINED — flat 15 credits per production deploy; the drop was the 15:37 PKT publish (15) + ~0.2 fractional; docs deploys cost $0 (Canceled/skipped). Prevention options recommended, nothing changed (the `netlify.toml` ignore rule needs approval; landing it costs one deploy unless canceled). Expired-session regression test added (`apps/web/e2e/session-expiry.spec.ts`, 5 tests, all passing locally) on branch `chore/session-expiry-test` — NOT merged/deployed (merge would trigger a production deploy). "Invoice total —" recorded as backlog B1 (`docs/ui-redesign/backlog.md`). Demo unchanged, $0. Report: `docs/ui-redesign/follow-up-findings-2026-11-17.md`.
 - 2026-11-18: 6-hourly monitoring ENABLED (founder approval; PR #2, merge commit `bba191c`, CI green). Workflow `.github/workflows/monitoring.yml` on `main`, schedule `17 */6 * * *` UTC (00:17/06:17/12:17/18:17 UTC). First manual run `44229618098` PASS (site OK, health ok / db up / schema v1+v2-applied / mock, auth probe 403 FORBIDDEN as configured). Next scheduled run 06:17 UTC / 11:17 PKT. GitHub Actions billing verified: 705 min used in November, $0 billed (Compute $3.67/$12.00, 31%); monitoring adds ~240 min/mo. Notifications verified: System → Actions Email, Failed workflows only → abdullahmughal1749@gmail.com; scheduled-run mail goes to the workflow creator (riphahsahiwal). Netlify production deploy UNCHANGED (`6afc2e54`; no deploy record for the merge — `[skip netlify]` suppressed the build entirely); credits 223.7/300, Free $0.00. Demo unchanged, $0.
 - 2026-11-18: Operations plan for the restricted demo (founder order): audit of the live system + 5 docs under docs/operations/ (OPERATIONS, MONITORING, INCIDENT_RUNBOOK, RECOVERY, RELEASE_CHECKLIST) + proposed 6-hourly monitoring workflow (draft only, not enabled). Live state verified read-only: /health ok / db up / schema v1+v2-applied; Netlify 200; audit chain PASS (81 events); Render live deploy dep-dbtscvh42hec73ascn9g @ 5a32504; Supabase ACTIVE_HEALTHY; CI green. Recovery capability NOT VERIFIED (hosted backups deferred by founder). Also corrected the stale "checked, not passed" paragraph in the restricted-demo operating instructions (protected routes now PASS; expired session still open, stub-mode tests only). Branch docs/operations-plan — not merged, not deployed.
 - 2026-11-17: Calm Finance redesign MERGED + LIVE (founder approval 10:01 PKT at HEAD `716093c`; PR #1 merged 10:37 UTC, merge commit `658e8b7`). CI had been red on reviewed `600f511` — fixed CI/test-only in `cfc7b6f` + `751d74d` + `716093c` (timezone test, `--extra dev --extra ocr`, inline test PDF); CI green run 44022446003, local API 251/3. Netlify production deploy `6afc2e548dc8d7f505a6e0b1` (`658e8b7`) Published 15:37 PKT; Production Public, previews Private; credits 238.9/300. Live verification read-only, both roles: protected routes PASS, approver + clerk PASS (roles, limits, SoD block live, dialog shows invoice total + PKR 500,000 limit, closed without submitting), session persistence + sign-out PASS; expired session NOT PERFORMED (browser cannot delete cookies — code path + API 401s confirmed, live observation still open); dark render not checkable live (deployed CSS contains the rules); console none observed; production screenshots not saved as files (browser cannot write to repo). Anomalies resolved by live DB/code checks: 9 open exceptions across 8 invoices (correct), INV-2026-100 twice = two seeded rows (correct); one real minor polish issue: "Invoice total —" flashes while the invoice loads. Billing $0 all three (Render 4.33/750h, Supabase Free spend cap on). Report: `docs/ui-redesign/production-verification-report-2026-11-17.md`. Restricted demo unchanged.

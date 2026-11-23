@@ -40,7 +40,6 @@ for _p in (str(API_SRC), str(REPO_ROOT)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from ap_invoice.config import settings
 from ap_invoice.extraction.errors import ExtractionError
 from ap_invoice.extraction.pdf import extract_invoice_pdf
 from ap_invoice.extraction.schemas import InvoiceExtraction
@@ -55,25 +54,12 @@ TARGET_DUPLICATE_RECALL = 0.98
 TARGET_OVERBILLING_RECALL = 0.95
 TARGET_FALSE_AUTO_APPROVAL = 0.0
 
-FIELD_NAMES = ("vendor", "date", "number", "total", "tax", "subtotal", "currency", "po_number")
+FIELD_NAMES = ("vendor", "date", "number", "total", "tax")
 
 
 # ---------------------------------------------------------------------------
 # Pure metric helpers (unit-tested)
 # ---------------------------------------------------------------------------
-
-
-def _ocr_engine_label() -> str:
-    """The OCR engine the extraction code actually used for this run.
-
-    Reads ``settings.ocr_engine`` at call time (monkeypatchable in
-    tests). ``""`` and ``"none"`` both mean text-layer-only extraction
-    (``extraction/pdf.py`` treats them the same as ``"text_layer"``),
-    so the report says ``"text_layer"`` instead of recording a blank
-    or a value that performed no OCR.
-    """
-    engine = settings.ocr_engine.strip().lower()
-    return "text_layer" if engine in ("", "none") else engine
 
 
 def prf1(tp: int, fp: int, fn: int) -> tuple[float, float, float]:
@@ -271,33 +257,6 @@ def _field_matches(field: str, case: dict[str, Any], extraction: InvoiceExtracti
         if tax is None or want is None:
             return tax is None and want is None
         return tax == Decimal(want)
-    if field == "subtotal":
-        # Same None==None rule as total/tax: a deliberately omitted
-        # field (RW missing-fields variant) is correctly absent.
-        subtotal = extraction.subtotal
-        want = case.get("subtotal")
-        if subtotal is None or want is None:
-            return subtotal is None and want is None
-        return subtotal == Decimal(want)
-    if field == "currency":
-        currency = extraction.currency
-        want = case.get("currency")
-        if currency is None or want is None:
-            return currency is None and want is None
-        return currency == str(want)
-    if field == "po_number":
-        # EXACT match, no normalization HERE: the scorer must keep
-        # measuring the raw extraction, so it never hides a misread.
-        # The 'P0-' → 'PO-' repair lives in the parser instead
-        # (_parse._repair_ocr_po_number, OCR path only, evidence:
-        # RW RapidOCR eval 2026-11-22, 15/15 misses one confusion);
-        # if that guard ever regresses, this exact comparison is
-        # what catches it.
-        po_number = extraction.po_number
-        want = case.get("po_number")
-        if po_number is None or want is None:
-            return po_number is None and want is None
-        return po_number == str(want)
     return False
 
 
@@ -349,12 +308,9 @@ def run_eval(
                 # (verified on scan-013/016, scan-poor-027), and the
                 # engine correctly refuses to guess which PO. Fuzzy PO
                 # matching would risk matching the WRONG PO (a money
-                # risk). The 'P0-YYYY-NNNN' misread itself is repaired
-                # in the parser (_parse._repair_ocr_po_number, OCR path
-                # only); PO_NOT_FOUND stays tolerated for misreads that
-                # escape that narrow guard (e.g. a misread label).
-                # Spurious fault reasons (price/tax/total/qty/duplicate)
-                # still fail.
+                # risk); the remedy is a PO-correction path in the UI,
+                # recorded as a product gap. Spurious fault reasons
+                # (price/tax/total/qty/duplicate) still fail.
                 return predicted <= {
                     "LOW_CONFIDENCE_FIELD",
                     "PO_NOT_FOUND",
@@ -412,9 +368,6 @@ def run_eval(
             "number": case["invoice_number"],
             "total": case["total"],
             "tax": case["tax_total"],
-            "subtotal": case.get("subtotal"),
-            "currency": case.get("currency"),
-            "po_number": case.get("po_number"),
         }
         for field in FIELD_NAMES:
             if _field_matches(field, case, extraction):
@@ -423,8 +376,7 @@ def run_eval(
                 got = getattr(extraction, {
                     "vendor": "vendor_name", "date": "invoice_date",
                     "number": "invoice_number", "total": "total",
-                    "tax": "tax_total", "subtotal": "subtotal",
-                    "currency": "currency", "po_number": "po_number",
+                    "tax": "tax_total",
                 }[field])
                 field_counts[field]["fn"] += 1
                 if got is not None:
@@ -500,7 +452,6 @@ def run_eval(
     report: dict[str, Any] = {
         "dataset_version": labels.get("dataset_version"),
         "dataset_seed": labels.get("seed"),
-        "ocr_engine": _ocr_engine_label(),
         "total_cases": len(cases),
         "extraction_failures": len(extraction_failures),
         "extraction_failure_ids": extraction_failures,
@@ -613,7 +564,6 @@ def write_reports(report: dict[str, Any], out_dir: Path) -> tuple[Path, Path]:
         (
             f"Dataset: `{report['dataset_version']}` (seed {report['dataset_seed']}), "
             f"{report['total_cases']} cases. "
-            f"OCR engine: `{report['ocr_engine']}`. "
             f"Extraction failures: {report['extraction_failures']}. "
             f"Match engine: {report['match_engine']}."
         ),

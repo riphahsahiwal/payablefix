@@ -62,7 +62,9 @@ def test_me_with_supabase_token(client, supabase_provider):
 
 
 def test_supabase_token_expired(client, supabase_provider):
-    token = _supabase_token(CLERK, "clerk@demo.test", exp=datetime.now(UTC) - timedelta(minutes=1))
+    token = _supabase_token(
+        CLERK, "clerk@demo.test", exp=datetime.now(UTC) - timedelta(minutes=1)
+    )
     resp = client.get("/api/v1/auth/me", headers=auth_headers(token))
     assert resp.status_code == 401
     assert resp.json()["error"]["code"] == "UNAUTHENTICATED"
@@ -75,7 +77,9 @@ def test_supabase_token_wrong_audience(client, supabase_provider):
 
 
 def test_supabase_token_wrong_issuer(client, supabase_provider):
-    token = _supabase_token(CLERK, "clerk@demo.test", iss="https://evil.example.co/auth/v1")
+    token = _supabase_token(
+        CLERK, "clerk@demo.test", iss="https://evil.example.co/auth/v1"
+    )
     resp = client.get("/api/v1/auth/me", headers=auth_headers(token))
     assert resp.status_code == 401
 
@@ -117,7 +121,9 @@ def test_role_enforcement_under_supabase(client, supabase_provider, monkeypatch)
     monkeypatch.setattr(
         invoice_service, "_extract_file", lambda *a, **k: {"fields": {}, "lines": []}
     )
-    viewer_token = _supabase_token(UUID("33333333-3333-4333-8333-333333333334"), "viewer@demo.test")
+    viewer_token = _supabase_token(
+        UUID("33333333-3333-4333-8333-333333333334"), "viewer@demo.test"
+    )
     resp = client.post(
         "/api/v1/invoices",
         files={"file": ("inv.pdf", b"%PDF-1.4 fake", "application/pdf")},
@@ -158,7 +164,9 @@ def _es256_setup(monkeypatch):
     private_key = ec.generate_private_key(ec.SECP256R1())
     jwk = json.loads(jwt.algorithms.ECAlgorithm.to_jwk(private_key.public_key()))
     jwk.update({"kid": "es-key-1", "alg": "ES256", "use": "sig"})
-    monkeypatch.setattr(supabase_auth, "_fetch_jwks", lambda: {"keys": [jwk]})
+    monkeypatch.setattr(
+        supabase_auth, "_fetch_jwks", lambda: {"keys": [jwk]}
+    )
     return private_key
 
 

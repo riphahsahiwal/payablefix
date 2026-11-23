@@ -307,7 +307,9 @@ def test_replay_writes_no_second_post_event(client, tokens, monkeypatch):
     assert _audit_event_count("invoice_posted", UUID(invoice_id)) == 1
 
 
-def test_post_by_non_approver_is_rejected_and_not_audited_as_post(client, tokens, monkeypatch):
+def test_post_by_non_approver_is_rejected_and_not_audited_as_post(
+    client, tokens, monkeypatch
+):
     invoice_id = _approved_invoice(client, tokens, monkeypatch)
     resp = _post(client, tokens, invoice_id, poster="clerk@demo.test", key="erp-audit-3")
     assert resp.status_code == 403, resp.text

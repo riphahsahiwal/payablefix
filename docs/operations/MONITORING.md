@@ -52,18 +52,14 @@ without a paid monitor. Do not tell a pilot user — or a future customer
 ### 2. Render API health (JSON database status and schema version)
 
 - **Check:** `GET https://payablefix.onrender.com/health` returns
-  200 with `{"status":"ok","db":"up","schema_version":"20261115130001_fix_auth_uid_empty_claims.sql",
+  200 with `{"status":"ok","db":"up","schema_version":"v1+v2-applied",
   "llm_provider":"none","erp_adapter":"mock"}`.
 - **What each field means:** `status: ok` = service up *and* database
   reachable; `degraded` = service up but database down;
   `db: up/down` = the app-role database connection;
-  `schema_version` = the latest filename recorded in
-  `public.schema_migrations` — the exact applied schema (B-04). It
-  must equal the newest migration in `supabase/migrations/`; any
-  older value, or one of the legacy heuristic values
-  (`v1-not-applied` / `v1-applied` / `v1+v2-applied`, returned only
-  when the migration tracker itself is absent) after a deploy, means
-  the migrations did not all apply — treat as an incident, not a
+  `schema_version: v1+v2-applied` = both migration sets applied
+  (`v1-not-applied` or `v1-applied` after a deploy means the
+  migrations did not all apply — treat as an incident, not a
   warning). `llm_provider: none` and `erp_adapter: mock` confirm the
   demo is in its approved configuration; any other value means the
   service is running with the wrong environment.
@@ -262,13 +258,7 @@ not copied, so there is only one copy.
 
 - **Schedule:** every 6 hours, off the hour (`17 */6 * * *` UTC —
   00:17, 06:17, 12:17, 18:17 UTC; 05:17, 11:17, 17:17, 23:17 PKT),
-  plus manual dispatch. GitHub runs the schedule best-effort —
-  scheduled runs fire late or not at all. Measured adherence is
-  logged in `MONITORING_SCHEDULE_LOG.md` (B-05): baseline
-  2026-11-18 → 2026-11-22 is 9 of 16 slots covered (56%), 7
-  missed, delays 8–343 min (median 62 min). The 1-week observation
-  window runs 2026-11-22 → 2026-11-29; the remedy is D-11,
-  founder-owned.
+  plus manual dispatch.
 - **Permissions:** `contents: read` only. The workflow performs no
   checkout and writes nothing.
 - **Overlap:** `concurrency: group: monitoring-probe,
