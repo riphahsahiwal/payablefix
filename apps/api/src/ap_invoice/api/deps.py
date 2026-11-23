@@ -190,7 +190,13 @@ class RateLimiter:
         self._hits: dict[str, list[float]] = {}
 
     def check(self, key: str, limit: int, window_seconds: int) -> None:
-        """Raise 429 when ``key`` exceeded ``limit`` in the window."""
+        """Raise 429 when ``key`` exceeded ``limit`` in the window.
+
+        Stale keys are pruned on every call: without this, every
+        distinct key ever seen stays in ``_hits`` forever, so an
+        attacker rotating ``X-Forwarded-For`` values (or login
+        emails) grows the dict without bound (Phase 6).
+        """
         now = time.monotonic()
         hits = [t for t in self._hits.get(key, []) if now - t < window_seconds]
         if len(hits) >= limit:
@@ -202,6 +208,14 @@ class RateLimiter:
             )
         hits.append(now)
         self._hits[key] = hits
+        # Drop keys with no in-window hits left (cheap bounded sweep:
+        # the dict only ever holds keys seen since the last prune).
+        for other in [
+            k
+            for k, v in self._hits.items()
+            if k != key and not any(t > now - window_seconds for t in v)
+        ]:
+            del self._hits[other]
 
 
 rate_limiter = RateLimiter()
