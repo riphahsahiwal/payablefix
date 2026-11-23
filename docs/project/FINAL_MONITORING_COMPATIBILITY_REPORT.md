@@ -302,9 +302,13 @@ Workflow diff (complete):
    contended across Wave 1 workers (waits of ~8–10 minutes per
    pytest run were observed). No test was skipped because of it;
    all required runs completed.
-5. **Branch HEAD / tree hash:** the fix commit's hash and tree are
-   recorded here once known — see the coordinator handoff, which
-   carries the branch-tip HEAD and tree verified at push time.
+5. **Branch HEAD / tree hash:** the fix itself is commit
+   `90d96def553421775059a801f37da4d71c6d9a11`, tree
+   `3b503d5a94d51310fe9dfb129c08d8dbfdd23339` on branch
+   `work/preflight-gate-c` (this report's §7.5 was finalised in a
+   follow-up commit on the same branch; the branch-tip HEAD and tree
+   at push time are in the coordinator handoff). Commit messages
+   carry `[skip netlify]`; pushed branch-only, no PR.
 
 ## 8. Boundaries observed
 
