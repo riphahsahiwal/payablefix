@@ -33,6 +33,27 @@ intended policy or over-permissive, from the Phase 13 legal
 review). FR-02's approval now also covers applying migration
 `20261123120000_decider_membership_lookup.sql` to the hosted
 project (the release's only migration; see FR-02).
+**Update (Preflight, Wave 4, 2026-11-23):** **39 open decisions
+(FR-01–FR-40, FR-25 closed).** FR-02 now names the canonical tree
+`work/preflight-gate-g` @ `60e6e4e` (tree `d5db9edd…`) — `ae0e757`
+is superseded as the approval target (Gate G battery + Gate G2
+confirmation on the exact tree; rollback PROVEN for it). The
+release now carries **TWO** migrations (`20261123120000` +
+`20261123120001`); applying them hosted is a NEW separate decision
+**FR-39** (D-9 channel choice) — it is NOT bundled into FR-02.
+New decision **FR-40**: the G-B2 corrective migration for the live
+`auth_user_by_id` oracle (separate founder-authorized step). The
+G-01 monitoring-value correction is a recorded fact (§6), not a
+decision — the fix is already in the tree. FR-02/FR-03 were **NOT
+approved** (founder 2026-11-23 ~14:33 PKT; release HOLD stays).
+Scorecard re-issued with the corrected executed weights
+(`FINAL_COMPLETION_SCORECARD.md`): overall 79% (79.13), core 86%
+(86.125), readiness 68% (68.22), path 61% (60.67); remainder 21%
+split eng 4 / founder 13 / customer 2 / infra 2. FR-03 now names
+this branch, `work/preflight-final-docs` (tip SHA + tree in
+`NEXT_SESSION_HANDOFF.md`). §1 priority order re-numbered
+sequentially (it had FR-38 listed as #37 before FR-23 as #34).
+FR-30's "Reply with" label corrected (`FR-P7-01:` → `FR-30:`).
 **Status:** the single consolidated register of every decision only
 the founder can make. It supersedes the decision lists in
 `FOUNDER_ACTION_PLAN.md`, `REMAINING_GATES.md`, and
@@ -90,42 +111,44 @@ contradiction resolution) and `docs/ocr/OCR_EVAL_27PCT.md`
 | # | ID | Decision | Why it is here |
 |---|---|---|---|
 | 1 | FR-01 (D-02/G-3) | Hosted backup + restore authorization | Single biggest step to a real customer; without it real-data readiness is effectively 0 |
-| 2 | FR-02 (D-07a/M-5) | Approve the FINAL integrated tree `ae0e757` (merge + deploy) — Phase 14 re-confirmed | Ships P6-01 admin-post fix, P7 ERP fixes, P10 N-11 fix, OCR F-1 fix, docker-smoke re-resolution + one new migration; production still runs pre-fix code |
-| 3 | FR-03 (D-07b/M-5) | Approve docs candidate `9b80d9f` (merge) | Makes the repo the source of truth; unblocks every later review |
-| 4 | FR-04 (D-16/E-06) | Supabase Pro $25/mo (or alternative scratch target) | The unblocker for FR-01's restore drill — no free slot exists |
-| 5 | FR-05 (D-01/G-5) | Lift the hosted financial-action hold | The final permission rung; nothing real happens until it is lifted |
-| 6 | FR-06 (D-03a/C-1) | Currency & foreign-exchange policy | Decides INV-2026-207 and whether USD-supplier customers can ever use the product |
-| 7 | FR-07 (D-03b/FD-P0-4/C-2) | Credit-note & debit-note workflow | Zero/negative totals have no path at all today, for any role including admin |
-| 8 | FR-10 (D-05/C-4) | Pilot terms: DPA / privacy / retention / deletion + counsel | No company can legally hand over real invoices without these |
-| 9 | FR-11 (D-04/C-3) | Price + paid-pilot commercial terms | No price, no paying customer, by definition |
-| 10 | FR-13 (E-01/C-5) | Lead the 10 + 5 discovery interviews | Every commercial claim stays a labelled guess until these happen |
-| 11 | FR-12 (E-03/C-6) | First target ERP | Building the wrong adapter first wastes the largest engineering effort |
-| 12 | FR-16 (FD-P0-2/D-10) | Session security: SSR vs revocation vs accept 1 h | A stolen token stays usable up to 1 h with no kill switch |
-| 13 | FR-15 (FD-P0-1) | "Rejection is final" semantics | Ships on the next merge either way; the stricter alternative strands open exceptions |
-| 14 | FR-08 (D-03c) | Pilot financial-policy bundle (5 decisions) | Multi-tax, approval levels, disputed/voided, reopening, retry, limits |
-| 15 | FR-09 (OPEN-1 future) | Future approved-invoice correction / supersession workflow | Option A is decided; the future workflow still needs design + reauthorization |
-| 16 | FR-30 (P7/N-06/O-1) | Idempotency-key policy: retention + UI retry | Keys are kept indefinitely with no expiry rule; a UI retry today mints a fresh key |
-| 17 | FR-31 (P7/C-07) | Ratify the ERP retry policy | Retry semantics verified in code; the policy itself is unratified |
-| 18 | FR-19 (D-15/G-4) | Hosted session-expiry check | Sessions may never effectively expire on hosted |
-| 19 | FR-18 (D-09) | Password-reset + MFA scope | A pilot user who forgets a password has no self-service recovery |
-| 20 | FR-17 (FD-P0-3) | Nonce-CSP spike vs keep interim CSP | Interim CSP keeps `'unsafe-inline'`; no nonce protection |
-| 21 | FR-27 | Real-data onboarding criteria + real-invoice validation protocol | The checklist that gates the first real invoice |
-| 22 | FR-14 (D-06) | INV-2026-207 disposition | Untidy, not dangerous — but every open-exception audit must explain it |
-| 23 | FR-32 (P6/F-1) | Vendor-consistency leg in matching (PO vendor vs invoice vendor) | A wrong-PO clear currently needs no vendor agreement at all |
-| 24 | FR-33 (P6/F-2) | Consume the repaired-PO signal in match evidence | A repaired-PO clear is indistinguishable from a verbatim-PO clear |
-| 25 | FR-20 (D-12/C-8) | GitHub 2FA by 2026-12-08 | Cheapest control on the account that can merge, deploy, and read config |
-| 26 | FR-21 (D-14/C-7) | Notification settings (Netlify / Render / Supabase) | A failed deploy or down database can go unnoticed |
-| 27 | FR-22 (D-11/C-9) | Monitoring-schedule remedy | "Monitored" stays overstated while slots keep missing |
-| 28 | FR-26 (E-05) | Hosted OCR deployment option | A scanned invoice uploaded to the pilot extracts nothing today |
-| 29 | FR-24 | Coverage-gate policy (staged) + S-01 + S-09 | Stops coverage decaying unnoticed; closes two doc/security loose ends |
-| 30 | FR-34 (P5) | Netlify lock re-verification (founder-side, pre-merge) | The lock — not `[skip netlify]` — is what prevents an unapproved publish |
-| 31 | FR-35 (P5) | Hosted smoke-check acknowledgment (bogus-login probe) | The only non-purely-read operation in release smoke; needs a recorded acknowledgment |
-| 32 | FR-36 | Discount support: discount line type vs negative-amount line | A discounted invoice fails the total check today with `TOTAL_MISMATCH` |
-| 33 | FR-37 | Rotated/skewed documents: reject vs deskew pre-pass | Both OCR engines fail closed on skewed pages; no deskew exists |
-| 37 | FR-38 (P13) | Admin-role scope: intended policy or over-permissive? | Admin may approve any PKR total, reject any exception, post, and change matching tolerances — no admin membership exists hosted yet |
-| 34 | FR-23 (D-13/C-10) | Old Render service `ap-invoice-api` fate | Stale failed service invites a misdirected redeploy |
-| 35 | FR-28 | Security-disclosure contact route (approve before publishing) | The draft process cannot be published without it |
-| 36 | FR-29 (C-14) | Explainer checkpoint: fix the doc or build the review step | The architecture doc and the product disagree about explanations |
+| 2 | FR-02 (D-07a/M-5) | Approve the canonical tree `60e6e4e` (merge + deploy) — Gate G + G2 verified, rollback proven | Ships P6-01 admin-post fix, P7 ERP fixes, P10 N-11 fix, OCR F-1 fix, docker-smoke re-resolution + two new migrations; production still runs pre-fix code |
+| 3 | FR-39 (D-9 / N-14) | Hosted migration authorization — channel choice for BOTH migrations | NEW (Wave 4). Without a channel, neither migration can reach hosted and the P6-01 fix cannot ship; the new backend 500s on every ERP post without them. Separate from FR-02 by design — never bundled with deployment approval |
+| 4 | FR-03 (D-07b/M-5) | Approve docs branch `work/preflight-final-docs` (merge) | Makes the repo the source of truth; unblocks every later review |
+| 5 | FR-04 (D-16/E-06) | Supabase Pro $25/month, or an alternative scratch target | The unblocker for FR-01's restore drill — no free slot exists |
+| 6 | FR-05 (D-01/G-5) | Lift the hosted financial-action hold | The final permission rung; nothing real happens until it is lifted |
+| 7 | FR-06 (D-03a/C-1) | Currency & foreign-exchange policy | Decides INV-2026-207 and whether USD-supplier customers can ever use the product |
+| 8 | FR-07 (D-03b/FD-P0-4/C-2) | Credit-note & debit-note workflow | Zero/negative totals have no path at all today, for any role including admin |
+| 9 | FR-10 (D-05/C-4) | Pilot terms: DPA / privacy / retention / deletion + counsel | No company can legally hand over real invoices without these |
+| 10 | FR-11 (D-04/C-3) | Price + paid-pilot commercial terms | No price, no paying customer, by definition |
+| 11 | FR-13 (E-01/C-5) | Lead the 10 + 5 discovery interviews | Every commercial claim stays a labelled guess until these happen |
+| 12 | FR-12 (E-03/C-6) | First target ERP | Building the wrong adapter first wastes the largest engineering effort |
+| 13 | FR-16 (FD-P0-2/D-10) | Session security: SSR vs revocation vs accept 1 h | A stolen token stays usable up to 1 h with no kill switch |
+| 14 | FR-40 (G-B2 / N-13) | Authorize the corrective migration for the live `auth_user_by_id` oracle | NEW (Wave 4). A live unauthenticated id/email oracle on the hosted pilot TODAY — proacl verified read-only 2026-11-23. The fix shape is specified; building it needs founder authorization |
+| 15 | FR-15 (FD-P0-1) | "Rejection is final" semantics | Ships on the next merge either way; the stricter alternative strands open exceptions |
+| 16 | FR-08 (D-03c) | Pilot financial-policy bundle (5 decisions) | Multi-tax, approval levels, disputed/voided, reopening, retry, limits |
+| 17 | FR-09 (OPEN-1 future) | Future approved-invoice correction / supersession workflow | Option A is decided; the future workflow still needs design + reauthorization |
+| 18 | FR-30 (P7/N-06/O-1) | Idempotency-key policy: retention + UI retry | Keys are kept indefinitely with no expiry rule; a UI retry today mints a fresh key |
+| 19 | FR-31 (P7/C-07) | Ratify the ERP retry policy | Retry semantics verified in code; the policy itself is unratified — and the "3 attempts" wording is unscoped (§12) |
+| 20 | FR-19 (D-15/G-4) | Hosted session-expiry check | Sessions may never effectively expire on hosted |
+| 21 | FR-18 (D-09) | Password-reset + MFA scope | A pilot user who forgets a password has no self-service recovery |
+| 22 | FR-17 (FD-P0-3) | Nonce-CSP spike vs keep interim CSP | Interim CSP keeps `'unsafe-inline'`; no nonce protection |
+| 23 | FR-27 | Real-data onboarding criteria + real-invoice validation protocol | The checklist that gates the first real invoice |
+| 24 | FR-14 (D-06) | INV-2026-207 disposition | Untidy, not dangerous — but every open-exception audit must explain it |
+| 25 | FR-32 (P6/F-1) | Vendor-consistency leg in matching (PO vendor vs invoice vendor) | A wrong-PO clear currently needs no vendor agreement at all |
+| 26 | FR-33 (P6/F-2) | Consume the repaired-PO signal in match evidence | A repaired-PO clear is indistinguishable from a verbatim-PO clear |
+| 27 | FR-20 (D-12/C-8) | GitHub 2FA by 2026-12-08 | Cheapest control on the account that can merge, deploy, and read config |
+| 28 | FR-21 (D-14/C-7) | Notification settings (Netlify / Render / Supabase) | A failed deploy or down database can go unnoticed |
+| 29 | FR-22 (D-11/C-9) | Monitoring-schedule remedy | "Monitored" stays overstated while slots keep missing |
+| 30 | FR-26 (E-05) | Hosted OCR deployment option | A scanned invoice uploaded to the pilot extracts nothing today |
+| 31 | FR-24 | Coverage-gate policy (staged) + S-01 + S-09 | Stops coverage decaying unnoticed; closes two doc/security loose ends |
+| 32 | FR-34 (P5) | Netlify lock re-verification (founder-side, pre-merge) | The lock — not `[skip netlify]` — is what prevents an unapproved publish |
+| 33 | FR-35 (P5) | Hosted smoke-check acknowledgment (bogus-login probe) | The only non-purely-read operation in release smoke; needs a recorded acknowledgment |
+| 34 | FR-36 | Discount support: discount line type vs negative-amount line | A discounted invoice fails the total check today with `TOTAL_MISMATCH` |
+| 35 | FR-37 | Rotated/skewed documents: reject vs deskew pre-pass | Both OCR engines fail closed on skewed pages; no deskew exists |
+| 36 | FR-38 (P13) | Admin-role scope: intended policy or over-permissive? | Admin may approve any PKR total, reject any exception, post, and change matching tolerances — no admin membership exists hosted yet; §11 recommends (C) interim deferral of new Admin memberships |
+| 37 | FR-23 (D-13/C-10) | Old Render service `ap-invoice-api` fate | Stale failed service invites a misdirected redeploy |
+| 38 | FR-28 | Security-disclosure contact route (approve before publishing) | The draft process cannot be published without it |
+| 39 | FR-29 (C-14) | Explainer checkpoint: fix the doc or build the review step | The architecture doc and the product disagree about explanations |
 
 **Decided items (§3) are not in this order — they are closed and
 are not re-asked.**
@@ -136,6 +159,16 @@ are not re-asked.**
 
 ### FR-01 — Authorize the first hosted backup and restore drill (D-02 / G-3)
 
+- **Update (Preflight, Wave 4, 2026-11-23):** still open and still the
+  #1 priority. §14 re-ran the local drills on the final tree
+  (`work/preflight-backup` @ `49d27d2`): local backup + restore PASS;
+  hosted gate OPEN (no hosted backup exists, no hosted restore ever
+  performed). The drill target question (FR-04) is unchanged — Pro
+  $25/mo does NOT include PITR ($100/mo add-on; Pro + 7-day PITR
+  ≈ $125–130/mo). RPO 24h / RTO 48h remain planning targets, never
+  claimed as met. This decision does NOT cover the hosted migration
+  channel — that is the separate FR-39. Until FR-01 passes,
+  effective real-data readiness stays 0 whatever the scorecard says.
 - **What you must decide:** (a) Authorize the first backup of the
   real hosted database (Supabase project `ap-invoice-pilot`) plus
   its Storage bucket and Auth identities, executed by the
@@ -205,8 +238,47 @@ are not re-asked.**
   7 daily + 4 weekly"), and "authorize first backup + drill".
 - **Reply with:** `FR-01: authorize backup + drill, RPO 24h / RTO 48h confirmed, retention 7+4 confirmed` (or your own figures).
 
-### FR-02 — Approve the code release: merge + deploy the FINAL integrated tree `work/21pct-final-integrated` @ `ae0e757` (D-07a / M-5) — Phase 14 RE-CONFIRMED
+### FR-02 — Approve the code release: merge + deploy the canonical tree `work/preflight-gate-g` @ `60e6e4e` (D-07a / M-5) — Gate G + G2 VERIFIED, rollback PROVEN
 
+- **Update (Preflight, Wave 4, 2026-11-23):** this decision now names
+  the canonical tree @ **`60e6e4e`** (full
+  `60e6e4ec0ff4ba1f0d33fdd8caf69137f88ec5da`, tree `d5db9edd…`),
+  which supersedes `ae0e757` (tree `a61139be…`), `df333b8`,
+  `d17a9c7`, and `53c7d3b` as release candidates. Do **not** approve
+  `ae0e757` — it is superseded: its monitoring allowlist named the
+  superseded post-deploy value (defect G-01) and it lacks the Gate B
+  corrective migration's registration fixes. **Verification on the
+  exact tree:** Gate G full battery on `4eab8b7` (logs
+  `~/workspace/preflight-final-logs/gate-g/`): API **500 passed / 2
+  skipped / 0 failed** (48:23), web vitest **145/145**, tsc / ESLint
+  clean, production build 11/11 pages, E2E **57/57 run 2** (27.0m;
+  run 1 interrupted by a runtime restart), ruff / mypy / secret scan
+  / pip-audit clean, Docker gate green (buildah, fail-closed PASS,
+  healthy start PASS), backup + restore drills PASSED on the
+  9-migration tree with step 7 ALL PASS and the audit chain intact
+  (137 events). Gate G2 confirmation battery on `60e6e4e` itself
+  (logs `~/workspace/preflight-final-logs/gate-g2/`): API **501/2/0**
+  (37:14), web 145/145, **E2E 57/57 FIRST run** (25.5m), ruff format
+  + mypy 0/42 + secret scan + pip-audit clean, Docker PASS,
+  monitoring live ACCEPT/ACCEPT/REJECT, drills PASS — **ZERO
+  failures**. npm audit BLOCKED in both batteries (egress proxy 403
+  — not a PASS). **Rollback PROVEN (Git)** for `60e6e4e` (Gate D
+  delta: 118 commits, 15 first-parent reverts, zero conflicts,
+  tree restored to pre-release `78316c03…`; hosted redeploys NOT
+  executed — preserved deploy IDs in §3 D-06). **MIGRATION NOTE
+  (changed):** this release adds **TWO** migrations,
+  `20261123120000_decider_membership_lookup.sql` (P6-01, sha256
+  `3964d3cf…`) and `20261123120001_membership_lookup_revoke_anon.sql`
+  (Gate B G-B1 fix, sha256 `7c865b01…`). Approving this entry does
+  **NOT** authorize applying them hosted — that is the separate
+  FR-39 (D-9 channel choice). The new backend REQUIRES both
+  migrations first: without them every ERP post 500s. Both are
+  additive; rolling the deploys back does not require removing them
+  (inert without the new code; no down-migration exists; the DROP is
+  documented, never executed hosted). **STATUS: NOT APPROVED** —
+  founder 2026-11-23 ~14:33 PKT, release HOLD. The body below still
+  describes `ae0e757`'s contents; read the head + numbers above as
+  the current ones.
 - **Update (Final 21%, Phases 15–16, 2026-11-23):** this decision
   now names the FINAL integrated tree @ **`ae0e757`** (full
   `ae0e7578feff51ba3de1221680e831e5313e48db`, tree `a61139be…`),
@@ -250,14 +322,14 @@ are not re-asked.**
   as the current ones.
 
 - **What you must decide:** approve merging the staged release
-  sequence (docs candidate B `9b80d9f` first, then code candidate
-  A `d17a9c7`, then the OCR integration, then P6 `bb61f56`, P7
-  `4b1d819`, P10-code `ffa7da4`, then the P9 step-7 port — full
-  sequence in `docs/project/RELEASE_PROCEDURE_21PCT.md` §1,
-  ending at tree `a61139be…`), and deploying it (Render redeploy
-  first, then Netlify publish), as one decision naming the exact
-  final commit `ae0e757`. Do **not** approve `d17a9c7`,
-  `53c7d3b`, or `df333b8` — all superseded.
+  sequence (docs branch `work/preflight-final-docs` first under
+  FR-03, then the code sequence ending at the canonical tree — full
+  sequence in `docs/project/RELEASE_PROCEDURE_21PCT.md` §1 as
+  re-pointed by `FINAL_RELEASE_APPROVAL_PACKAGE.md` §15, ending at
+  tree `d5db9edd…`), and deploying it (Render redeploy first, then
+  Netlify publish), as one decision naming the exact final commit
+  `60e6e4e`. Do **not** approve `ae0e757`, `d17a9c7`, `53c7d3b`, or
+  `df333b8` — all superseded.
 - **Why it matters:** production still runs pre-fix code
   (`804e36f`). The candidate contains four verified security
   fixes: a rejected invoice could be resurrected to approved
@@ -280,9 +352,11 @@ are not re-asked.**
   production.
 - **Tradeoffs:** deploying costs 15 Netlify credits (balance
   last verified 192.8/300 on 2026-11-22 00:42 PKT → ~177.8
-  after one publish; re-read the balance first). A merge that
-  changes the tree (conflict resolution, rebase) voids this
-  battery — it would need re-verification on the new head.
+  after one publish; **NOT freshly verified — re-read the balance
+  first**). A merge that changes the tree (conflict resolution,
+  rebase) voids this battery — it would need re-verification on
+  the new head. (Wave 4: the same warning stood on `ae0e757`; it
+  stands unchanged on `60e6e4e`.)
 - **Cost:** $0 money; 15 Netlify credits for the publish.
 - **Product impact:** the hosted pilot runs the fixed code. The
   hosted financial-action hold stays in force until FR-05 is
@@ -296,11 +370,31 @@ are not re-asked.**
   Netlify lock re-verification must pass before any merge, and
   the FR-35 smoke acknowledgment is recorded at smoke time —
   both are separate entries, not folded into this approval.
-- **Exact next step:** reply naming `ae0e757` and "merge + deploy".
-- **Reply with:** `FR-02: approve merge + deploy of ae0e757 (Phase 14 re-confirmed)`.
+- **Exact next step:** reply naming `60e6e4e` and "merge + deploy".
+- **Reply with:** `FR-02: approve merge + deploy of 60e6e4e (Gate G + G2 verified, rollback proven)`.
 
-### FR-03 — Approve the documentation release: merge `work/24pct-docs-integration` @ `9b80d9f` (D-07b / M-5)
+### FR-03 — Approve the documentation release: merge `work/preflight-final-docs` (D-07b / M-5)
 
+- **Update (Preflight, Wave 4, 2026-11-23):** this decision now names
+  this branch, **`work/preflight-final-docs`** (from
+  `work/24pct-final-deliverables` @ `0e3322a`, tree `e7062b3f…`),
+  which supersedes `9b80d9f` (tree `88fb973a…`) and `0b51182` as the
+  docs candidate. Do **not** approve `9b80d9f` — it is superseded:
+  it carries the stale Final 21% package (naming `ae0e757`), the
+  stale gap register (89 gaps, pre-§15), the stale scorecard
+  (printed weights wrong), and the stale monitoring/canonical docs
+  (post-deploy value `20261123120000`, superseded by G-01). This
+  branch carries the 16-artifact final set: the §15 94-gap register,
+  the corrected scorecard, this register (39 open decisions incl.
+  FR-39/FR-40), the corrected monitoring + canonical + approval
+  artifacts, the GO/NO-GO, the staged-merge + tree-equality records,
+  the handoff, and the draft final report. **Exact head SHA + tree:
+  recorded in `NEXT_SESSION_HANDOFF.md` §1 at push time** (this
+  entry was written before the final push; the handoff is the
+  authority for the tip SHA). **STATUS: NOT APPROVED** — founder
+  2026-11-23 ~14:33 PKT, release HOLD. The body below still
+  describes `9b80d9f`/`0b51182`'s contents; read the head above as
+  the current one.
 - **Update (Final 24%, 2026-11-22):** this decision now names Candidate B @ **`9b80d9f`** (tree `88fb973a…`), which supersedes `0b51182` (tree `4461c942`). Since `0b51182` it gained the precondition patch (C-1/C-2/C-4), the GAP/FOUNDER/CUSTOMER/DOCS/CI merges, and the CI gate + release sequence — 82 files, +19,871/−260, docs-only except 2 draft workflow files. The two further items in (c) below are DONE and are no longer separate approvals: PR #8's branch was merged into Candidate A (97a1983) and the session-expiry tests were merged into Candidate A (4f14287); the PRs themselves remain open drafts. Do **not** approve `0b51182` — it is superseded. The body below still describes `0b51182`'s contents; read the head above as the current one.
 
 - **What you must decide:** (a) Approve merging branch
@@ -344,8 +438,8 @@ are not re-asked.**
   post-merge CI on the exact new `main` head + tree-equality
   check; close or supersede the affected draft PRs (#3, #6, #7,
   #9, #10, #11, #14) per the vehicle decision.
-- **Exact next step:** reply naming `9b80d9f` and the vehicle.
-- **Reply with:** `FR-03: approve merge of 9b80d9f; vehicle = candidate (PR #6 superseded)`.
+- **Exact next step:** reply naming `work/preflight-final-docs` (tip SHA per `NEXT_SESSION_HANDOFF.md` §1).
+- **Reply with:** `FR-03: approve merge of work/preflight-final-docs (tip SHA per handoff); vehicle = this branch (PR #6 superseded)`.
 
 ### FR-04 — Supabase Pro $25/month, or an alternative scratch target (D-16 / E-06)
 
@@ -369,6 +463,12 @@ are not re-asked.**
   comes with Pro was wrong — do not decide this entry on that
   basis. If the drill target needs PITR, that is a second,
   separate spend decision.
+- **Update (Preflight, Wave 4, 2026-11-23):** unchanged decision;
+  the PITR correction in this entry (Pro $25/mo does NOT include
+  PITR; PITR is a $100/mo add-on; Pro + 7-day PITR ≈ $125–130/mo)
+  was re-verified by §14 and stands. This entry is the spend
+  decision for the FR-01 drill target only — it does NOT authorize
+  the hosted migration channel (FR-39) or any deploy (FR-02).
 - **Options:** (a) Approve Pro $25/mo (scratch project + automatic
   backups). (b) Manual backup + local scratch only (no hosted
   drill; limitation recorded). (c) Free a slot by pausing or
@@ -400,6 +500,11 @@ are not re-asked.**
   — an explicit statement from you, after verification — or keep
   it in force. This is a separate decision from FR-02: approving
   a merge/deploy does not lift the hold.
+- **Update (Preflight, Wave 4, 2026-11-23):** **hold stays in
+  force.** FR-02/FR-03 were NOT approved (founder 2026-11-23
+  ~14:33 PKT). The Gate G + G2 batteries and the proven rollback
+  do not lift it — only your explicit statement does, after the
+  FR-27 checklist is met and verified.
 - **Why it matters:** the hold is the final permission rung. G-1
   (security release) passed 2026-11-19, but the hold is still in
   force. No percentage, no green battery, and no merge lifts it.
@@ -902,6 +1007,16 @@ are not re-asked.**
   no revocation list. A stolen token is usable for up to an hour
   with no kill switch. The interim F2 hardening (headers +
   Secure flag) mitigates but does not close the class.
+- **Update (Preflight, Wave 4, 2026-11-23):** unchanged decision.
+  §11 re-verified the residuals on the final tree (217 focused
+  tests): `ap_token` still not HttpOnly, still no access-token
+  revocation list, bounded by the 1 h token lifetime + per-request
+  membership re-check. The stub JWT expiry is now **1 h**
+  (`config.py:118`) — the old 8 h figure in `API.md` was stale and
+  is corrected in Wave 4. Do not confuse this entry with FR-38:
+  the §11 interim rule (defer new Admin memberships until FR-38
+  is decided) is an admin-scope deferral, not a session-architecture
+  decision.
 - **Options:** (a) revocation list — storage, per-request lookup
   cost, cleanup. (b) SSR migration — middleware, cookie handling,
   E2E re-verification; also closes K-1. (c) Accept the 1 h window,
@@ -1010,6 +1125,11 @@ are not re-asked.**
   run it in a DevTools-capable session you authorize. Either way,
   it needs your hands or your explicit authorization — the team
   cannot do it from its environment.
+- **Update (Preflight, Wave 4, 2026-11-23):** still never run —
+  no hosted session-expiry check has ever been performed. The
+  step-by-step script exists (`docs/operations/HOSTED_SESSION_EXPIRY_CHECK.md`,
+  P10); the 5 regression tests ride the FR-02 tree. This stays a
+  founder-hands (or explicitly authorized agent-session) step.
 - **Why it matters:** sessions may never effectively expire on
   hosted (B-01, P0). Verified in a real browser before any
   real-data use. Local regression tests exist
@@ -1217,6 +1337,16 @@ are not re-asked.**
   branch (7 new tests, full API 470/2/0), but that branch is not in
   the FR-02 tree. **No blocking percentage is in force today** —
   CI runs pytest/vitest with no coverage flags at all.
+- **Update (Preflight, Wave 4, 2026-11-23):** unchanged decision.
+  Coverage was NOT re-measured on the canonical tree `60e6e4e`
+  (Gate G/G2 ran the suites without `--cov`); the operative figures
+  remain the Phase 14 measurement on `ae0e757` (API 90%, web 83.87%
+  stmts app-only). Stage 1 report-only is the operative proposal;
+  Stage 3 (blocking) still needs this approval. Sub-decision (b)
+  S-01: the password-literal location is still owed as a founder
+  decision (Final 24% residual) — the literal is verified present
+  in `scripts/db-start.sh:8` and `scripts/db-migrate.sh:8`; the value
+  is deliberately NOT reproduced here.
 - **What you must decide:** three sub-decisions. (a) Coverage
   floor policy, staged: Stage 1 report-only immediately (every
   release report states API + web coverage from a full run on the
@@ -1543,6 +1673,11 @@ are not re-asked.**
   fresh key (safe, but the failed row is not reused). A provider
   that expires keys earlier than we do could accept a "fresh" post
   we believe is a replay.
+- **Update (Preflight, Wave 4, 2026-11-23):** §12 re-verified the
+  storage on the final tree (focused ERP run 46/46): unique
+  `(tenant_id, idempotency_key)` confirmed, no code change
+  justified — the open part is still policy only (retention +
+  UI retry), not storage. Unchanged decision.
 - **Options:** (1) **(Recommended) Keep keys in `erp_postings`,
   add policy only:** keys replayable indefinitely until a retention
   rule is set; no new table; add the UI "Retry posting" action
@@ -1579,7 +1714,9 @@ are not re-asked.**
   indefinite retention open — recorded as known gaps, not blockers
   for the mock.
 - **Exact next step:** reply with the option number.
-- **Reply with:** `FR-P7-01: approve Option 1 — keys stay in erp_postings, no new table; add UI Retry-posting action reusing the stored key; retention window decided at first real provider selection.`
+- **Reply with:** `FR-30: approve Option 1 — keys stay in erp_postings, no new table; add UI Retry-posting action reusing the stored key; retention window decided at first real provider selection.`
+  (Wave 4 correction: the old label `FR-P7-01:` was the Phase 7
+  workstream tag, not the register number — the decision is FR-30.)
 
 ### FR-31 — Ratify the ERP posting retry policy (P7 / C-07)
 
@@ -1591,6 +1728,22 @@ are not re-asked.**
   `failed` row and an `invoice_posted` audit event sequence that
   stays correct. This is the ratification of FR-08 sub-decision (5)
   ("manual retry only") with the verified semantics attached.
+- **Update (Preflight, Wave 4, 2026-11-23):** §12 found TWO gaps
+  in this entry's basis, and the ratification must carry them:
+  (1) **"at most 3 attempts" is unscoped** — the design doc
+  (`docs/erp/ADAPTER_CONTRACT.md` §4 / Phase 7 report) says
+  "at most 3 attempts" without saying what an attempt is (human
+  retries? adapter retries? in-request retries?) and the code
+  imposes **no cap on human retries**; ratifying (a) as written
+  would ratify a number the code does not enforce. The
+  ratification must name the scope (recommendation: the "3"
+  covers adapter in-request retries only, which are currently
+  zero — no automatic in-request retry — and human retries stay
+  uncapped and audited). (2) **Stale-evidence citation** — the
+  "full API 470/2/0 on the P7 branch" figure below is P7-branch
+  evidence, not final-tree evidence; the §12 focused run on the
+  final tree is 46/46. Neither gap changes the recommended
+  option (a), but (a) must be answered with the scope named.
 - **Why it matters:** the semantics are implemented and tested
   (Phase 7 §1 items 5–6: `test_retry_after_transient_failure_posts_with_same_key`,
   `test_permanent_failure_is_not_retried`,
@@ -1723,6 +1876,14 @@ are not re-asked.**
   lock yourself in the dashboard before any merge of the FR-02
   release — this is a founder-side step, not an agent assertion —
   and record the check.
+- **Update (Preflight, Wave 4, 2026-11-23):** **still NOT
+  re-verified.** Last verified read-only observation remains
+  2026-11-21 ~01:41–01:43 PKT; the RC-3 "auto-publishing stays
+  LOCKED" wording is still carried forward from that observation,
+  NOT a fresh verification. This is a hard pre-merge precondition
+  of FR-02 and a release blocker in the GO/NO-GO — it cannot be
+  re-verified from this environment (no Netlify CLI, no connector,
+  no dashboard access here). Founder dashboard action.
 - **Why it matters:** the lock — not `[skip netlify]` — is what
   prevents an unapproved publish. With the lock ON, no push
   auto-publishes regardless of the marker. With the lock OFF, an
@@ -1901,10 +2062,20 @@ are not re-asked.**
   posting), and whether narrowing applies to all admins or a
   new restricted admin role is needed. (c) Defer — keep the
   scope, revisit before the first admin membership is created.
+- **Update (Preflight, Wave 4, 2026-11-23):** §11 (217 focused
+  tests, `work/preflight-sec` @ `550c480`) re-verified the scope in
+  code and **recommends (C) — defer new Admin memberships until
+  this decision is made** (interim safety rule, recorded as gap
+  N-16). That is a recommendation, not a decision: no Admin
+  membership exists hosted yet, and none may be created until you
+  answer. The 0 hits for FR-38 in the register on `ae0e757` were a
+  register gap, now closed by this entry + N-16.
 - **Recommended:** (a) or (c) — the scope is coherent for a
   two-person pilot (the founder is the admin), and narrowing
   before any admin exists is speculative. Do not pick (b)
-  without naming the powers to remove.
+  without naming the powers to remove. (§11's own recommendation
+  is (C) as the interim rule — i.e. defer the first Admin
+  membership until this is decided.)
 - **Tradeoffs:** (a) accepts that one role holds every power
   except foreign-currency approval; (b) is a code + test change
   with its own verification gate.
@@ -1929,6 +2100,132 @@ are not re-asked.**
 - **Exact next step:** reply "(a)", "(b)", or "(c) defer".
 - **Reply with:** `FR-37: (c) defer deskew pre-pass until a prospect's scans demand it`.
 
+### FR-39 — Hosted migration authorization: pick the application channel for BOTH release migrations (D-9 / N-14)
+
+- **What you must decide:** which channel applies the two release
+  migrations to the hosted project `ap-invoice-pilot`, and authorize
+  that application — as a decision SEPARATE from FR-02 (deployment
+  approval), FR-01 (backup), and FR-05 (hold lift). The two files,
+  in order, with checksums (verify with `sha256sum` before applying):
+  (1) `supabase/migrations/20261123120000_decider_membership_lookup.sql`,
+  sha256 `3964d3cfdc0bca141e98ec7f550d9cc15e027deb23f67bfb149f861766ccfc8a`
+  (44 lines; creates SECURITY DEFINER `membership_for_user`);
+  (2) `supabase/migrations/20261123120001_membership_lookup_revoke_anon.sql`,
+  sha256 `7c865b016aac43cabdd3e399cc05b460efd8a784c888745d6725acd76d642294`
+  (38 lines; revokes anon + authenticated EXECUTE on that function).
+  File 2 must NEVER be applied before file 1, and neither file may be
+  edited — `20261123120000` is byte-identical to the P6-01 file
+  (sha256 `3964d3cf…` verified by Gate B).
+- **Why it matters:** until a channel is picked, NEITHER migration can
+  be applied hosted — so the P6-01 fix cannot reach production and the
+  N-12 fix cannot either. And the new backend REQUIRES both migrations
+  first: without them every ERP post 500s (the posting re-check calls
+  `membership_for_user`, which does not exist hosted yet). The channel
+  is undecided (Gate B D-9, UNRESOLVED): Option A (Supabase SQL Editor)
+  works as written today; Option B (`validate-hosted-supabase.sh`
+  apply mode) is BLOCKED by a local-dev-only stub; `db-migrate.sh`
+  must NEVER be used against hosted (hardcoded `127.0.0.1`, local
+  databases, local superuser password). Hosted state verified
+  read-only 2026-11-23: 6 migrations applied (all 2026-11-15
+  13:16–13:17 UTC); `20261114130000_auth_stub.sql` correctly NOT
+  applied; `membership_for_user` does not exist hosted yet.
+- **Options:** (a) **Option A — Supabase SQL Editor (RECOMMENDED):**
+  paste each file's entire contents (sha256-verified) into the
+  dashboard SQL Editor as `postgres`, in order, then record both
+  files in `public.schema_migrations` by hand (the editor does not
+  do this automatically) — full steps in
+  `docs/project/FINAL_HOSTED_MIGRATION_PROCEDURE.md` §3/§6.
+  (b) Option B — fix `validate-hosted-supabase.sh` apply mode first
+  (remove the local-dev-only stub, re-verify the scripted path on a
+  scratch target), then use it. (c) Defer — the release cannot deploy
+  (the backend would 500 on ERP posts) and the P6-01 fix stays
+  unshipped.
+- **Recommended:** (a). It is the only channel that works as written
+  today; (b) is a real engineering step with its own verification and
+  should not hold the release hostage if (a) is acceptable.
+- **Tradeoffs:** (a) is manual (paste + hand-recorded tracker rows)
+  and needs the founder's dashboard (or an explicitly authorized
+  operator session) — a typo in the tracker row breaks `/health`'s
+  schema_version read. (b) is scripted and repeatable but does not
+  exist yet. Either way the application is a hosted write — it needs
+  this authorization, not just FR-02.
+- **Cost:** $0.
+- **Product impact:** after application + verification, the hosted
+  database carries both functions and the new backend can post.
+  Before it, deploying the FR-02 tree would break ERP posting.
+- **Engineering follow-up:** apply in order via the chosen channel;
+  verify sha256 before and after; verify the hosted proacl after
+  application (must be `{postgres, ap_invoice_app, service_role}`
+  — no `anon`, no `authenticated`); verify `/health` reports
+  `20261123120001_membership_lookup_revoke_anon.sql`; record both
+  files in `public.schema_migrations`; record the result (date,
+  channel, proacl, health read) in `PLAN.md` and the execution
+  ledger. If the proacl check fails, STOP — do not deploy.
+- **Exact next step:** reply with the channel letter and
+  "authorize applying both migrations hosted, in order, with the
+  proacl re-check".
+- **Reply with:** `FR-39: (a) SQL Editor — authorize applying 20261123120000 + 20261123120001 hosted, in order, with proacl re-check` (or `FR-39: (b) fix apply mode first, then authorize` / `FR-39: defer`).
+
+### FR-40 — Authorize the corrective migration for the live `auth_user_by_id` oracle (G-B2 / N-13)
+
+- **What you must decide:** authorize engineering to BUILD (and then,
+  via FR-39's channel, APPLY hosted) a corrective migration that
+  revokes `anon` + `authenticated` EXECUTE on the SECURITY DEFINER
+  function `auth_user_by_id` — a separate founder-authorized step,
+  per Gate B. Building it without this authorization would pre-empt
+  your call; not building it leaves a live oracle open.
+- **Why it matters:** the sibling function `auth_user_by_id`
+  (migration `20261115130000`, on `main` since 2026-11-15) ALREADY
+  carries `anon` + `authenticated` EXECUTE on the hosted pilot today
+  — proacl verified read-only 2026-11-23:
+  `{postgres=X, anon=X, authenticated=X, service_role=X,
+  ap_invoice_app=X}`. Its file revokes only from PUBLIC and grants
+  only to `ap_invoice_app` — the same pattern as N-12. Through
+  PostgREST RPC, an unauthenticated caller can pass any user UUID
+  and receive that user's `(id, email)` — an id/email oracle over
+  `auth.users`, bypassing the deliberate "no SELECT on `auth.users`
+  for the app role" design. (`auth_user_credential`, which returns
+  `password_hash`, does NOT exist hosted — its creation is guarded
+  on the stub-only `password_hash` column — so no credential oracle
+  exists.) The §11 review's "no HIGH-confidence vulnerability"
+  verdict does NOT cover this surface: its F-14 row took the
+  revoke-from-PUBLIC at face value and never checked the hosted
+  proacl. User UUIDs + emails are the keys to targeted phishing and
+  to the N-12 oracle's pair inputs.
+- **Options:** (a) Authorize the corrective migration: a new guarded
+  revoke migration (same pattern as `20261123120001` — revoke
+  `anon` + `authenticated`, keep `postgres` / `ap_invoice_app` /
+  `service_role`), registered in all four migration lists, with a
+  regression test mirroring Gate B test 10; then apply hosted via
+  the FR-39 channel and re-check the hosted proacl (must be
+  `{postgres, ap_invoice_app, service_role}`). (b) Authorize the
+  build but defer the hosted application (oracle stays live until
+  the application is separately authorized). (c) Decline — the
+  oracle stays live; record the accepted risk with a date.
+- **Recommended:** (a). The fix shape is specified, the test pattern
+  exists, and the exposure is live — not theoretical.
+- **Tradeoffs:** (a) is a small scoped change (one migration + test)
+  with its own verification gate; it rides a LATER release, not
+  this one (adding it to `60e6e4e` would invalidate the Gate D
+  rollback proof and the Gate G confirmation battery). (c) costs
+  nothing and leaves an unauthenticated oracle on the pilot.
+- **Cost:** $0.
+- **Product impact:** none until applied; after application, anonymous
+  PostgREST RPC calls to `auth_user_by_id` fail (they should never
+  have succeeded — the app role calls it server-side only).
+- **Engineering follow-up:** only after (a): build the migration +
+  registration + test on a branch; run the Gate B-style red/green
+  (simulated hosted grants → migration → ACL
+  `{postgres, ap_invoice_app, service_role}`); apply hosted via the
+  FR-39 channel; hosted proacl read-back; record in `PLAN.md` and
+  the ledger. The hosted application itself is a hosted write —
+  it needs the FR-39 channel authorization as well as this one.
+- **Exact next step:** reply "(a) authorize the G-B2 corrective migration" (or "(b)" / "(c) decline, accepted risk").
+- **Reply with:** `FR-40: (a) authorize the G-B2 corrective migration for auth_user_by_id (build + apply via FR-39 channel, proacl re-check)`.
+
+---
+
+## §3 — Decided (do not re-ask)
 ---
 
 ## §3 — Decided (do not re-ask)
@@ -1980,6 +2277,9 @@ are not re-asked.**
 | Discount support (policy paper §8) | FR-36 | Previously unowned in the register — the policy paper's discount section had no FR number |
 | Rotated/skewed documents (OCR eval skew cell) | FR-37 | Previously unowned in the register — the eval finding had no FR number |
 | `rc/27pct-code-candidate` @ `031c68d` | Superseded by `8dcb9a9` — do not merge | Listed in §5 |
+| D-9 (GAP — hosted migration channel, N-14) | FR-39 | Gate B found the channel undecided (Option A works as written, Option B blocked by a local-dev-only stub); split out as its own decision so it is never bundled into FR-02 |
+| G-B2 `auth_user_by_id` oracle (N-13) | FR-40 | Gate B found the live hosted oracle; the corrective migration is a separate founder-authorized step, not part of Gate B |
+| G-01 monitoring-value correction | Recorded fact, §6 — NOT a decision | The fix is already in the canonical tree (`60db429`); nothing for the founder to approve |
 
 ---
 
@@ -1989,6 +2289,8 @@ are not re-asked.**
 |---|---|---|
 | Code candidate `rc/27pct-code-candidate` @ `031c68d` | **Superseded — do not merge** | OPEN-1 was resolved on the child branch `8dcb9a9`; merge that instead (FR-02) |
 | Code candidate `work/24pct-c11e-po-normalization` @ `d17a9c7` | **Superseded as the release candidate — do not approve** | Superseded by the re-resolved combined tree `df333b8` (FR-02); the docker-smoke assertion in the earlier combined tree `53c7d3b` was wrong |
+| Code candidate `work/21pct-final-integrated` @ `ae0e757` | **Superseded as the release candidate — do not approve** | Superseded by the canonical tree `60e6e4e` (FR-02, Wave 4): its monitoring allowlist named the superseded post-deploy value (G-01) and it lacks the Gate B registration fixes; Gate G + G2 verified `60e6e4e` instead |
+| Docs candidate `work/24pct-docs-integration` @ `9b80d9f` | **Superseded as the docs candidate — do not approve** | Superseded by this branch `work/preflight-final-docs` (FR-03, Wave 4): stale package (names `ae0e757`), stale 89-gap register, stale scorecard weights, stale monitoring/canonical docs |
 | Combined tree `53c7d3b` (tree `c18a1ff6…`) | **Superseded — do not approve** | Its merged `docker-smoke.yml` asserted `'v1+v2-applied'` while its `/health` returns a migration filename (P8 finding 1); re-resolved as `df333b8` |
 | P2 OCR eval residuals (RapidOCR variant-2, Tesseract `layout_standard-2`, header n=2→n=1) | **RESOLVED (Final 24%)** — no longer an open follow-up | N-07: variant-2 run, `layout_standard-2` re-run, header fixed (see FR-26) |
 | OPEN-1 option (b): approved correctable with re-approval | **Rejected alternative** | Founder ruled (a) 2026-11-22; recorded in ADR-0008 |
@@ -2022,6 +2324,7 @@ are not re-asked.**
 | P7 divergent-replay reconcile + blank-key 400 (Phase 7) | **IMPLEMENTED — no founder decision.** Replay of a stored `posted` row with the invoice still `approved` now flips the invoice + writes the `invoice_posted` event (`"reconciled": true`); whitespace-only `Idempotency-Key` now 400. 7 new tests; full API 470/2/0 on `work/21pct-p7-erp` @ `4b1d819`. **Not in the FR-02 tree `df333b8`** — rides a later merge (coordinator call). Policy halves are FR-30/FR-31. |
 | P8 coverage reporting (Phase 8) | **REPORT-ONLY — no founder decision for Stage 1.** Coverage re-measured on `d17a9c7` (API 91.0%, web 84.3% app-only); staged floors proposed, Stage 3 needs FR-24. No workflow file was edited; no blocking gate exists. |
 | C-01 / C-04 merges | Founder approvals, but filed under FR-03 (not separate register entries) |
+| G-01 monitoring post-deploy value (Gate G) | **RECORDED FACT — no founder decision.** `monitoring.yml` on `4eab8b7` accepted `20261123120000…` as the post-deploy `schema_version`; the Gate B migration made `20261123120001…` the newest file, so the live value failed the probe. Fixed in `60db429` (allowlist now `{v1+v2-applied, 20261123120001…}`; old value REJECTED) and verified live in Gate G2 (ACCEPT/ACCEPT/REJECT). Follow-up owed after the deploy is confirmed live: narrow the allowlist to the filename only. |
 
 ---
 
@@ -2046,8 +2349,10 @@ are not re-asked.**
    it names internal SHAs, service IDs, and draft positions that
    must not be shared outside the team.
 
-**Counts:** 36 open decisions (FR-01–FR-37, FR-25 closed) · 6 decided (§3) ·
-32 reconciliation rows (§4) · 11 superseded/dropped with reason (§5).
+**Counts:** 39 open decisions (FR-01–FR-40, FR-25 closed) · 6 decided (§3) ·
+35 reconciliation rows (§4) · 13 superseded/dropped with reason (§5).
+(Wave 4: +2 open (FR-39, FR-40); +3 §4 rows (D-9→FR-39, G-B2→FR-40,
+G-01 recorded fact); +2 §5 rows (`ae0e757`, `9b80d9f` superseded).)
 (Correction: the previous counts line said "25 reconciliation rows";
 a fresh count of the §4 table finds 32 — 24 pre-existing + 8 added in
 this update. The old figure undercounted; nothing was silently added.)
