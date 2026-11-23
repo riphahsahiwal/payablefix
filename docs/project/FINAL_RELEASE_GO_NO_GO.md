@@ -1,26 +1,29 @@
-# Final Release GO / NO-GO — PayableFix (Preflight, Wave 4)
+# Final Release GO / NO-GO — PayableFix (Preflight, Wave 4 + Runbook, 2026-11-23)
 
 **Date:** 2026-11-23. **Program:** PayableFix FINAL PRE-RELEASE
-VERIFICATION. **Branch (this package):** `work/preflight-final-docs`
-(from `work/24pct-final-deliverables` @ `0e3322a`).
-**Canonical release tree:** `work/preflight-gate-g` @ `60e6e4e`
-(tree `d5db9edd…`). **Base:** `main` @ `23d622d` (unchanged).
+VERIFICATION. **Branch (this package):** `work/fr40-runbook`
+(from `work/preflight-final-docs` @ `134c619`, with `work/fr40-gaps`
+@ `8f4ca03` merged in as `b7d2332`).
+**Canonical release tree (Path R):** `work/preflight-gate-g` @ `60e6e4e`
+(tree `d5db9edd…`). **Hotfix candidate (Path H):** `work/fr40-hotfix`
+@ `533d318` (tree `77d565a6…`). **Base:** `main` @ `23d622d` (unchanged).
 
-## Verdict: NO-GO
+## Verdict: NO-GO — BOTH PATHS
 
-**The release must NOT merge, deploy, or publish.** The code tree is
-the best-verified tree this program has ever produced — full battery
-green on the exact tree, rollback proven, monitoring fixed — but the
-release is blocked on founder decisions and founder-side checks that
-no battery can close. The blockers are listed in §2; the exact
-conditions that would change the verdict are in §3. This is not a
-judgement on the code. It is a statement that the approvals and
-verifications the release procedure itself requires have not happened.
+**Path H (standalone FR-40 hotfix): NO-GO.** The fix is built, tested,
+independently deployable, verifiable, and reversible — but FR-41 (a) and the
+FR-39 channel are both outstanding. No technical work remains before the
+founder's two replies.
+**Path R (broader release): NO-GO.** The code tree is the best-verified tree
+this program has ever produced — full battery green on the exact tree, rollback
+proven, monitoring fixed — but the release is blocked on founder decisions and
+founder-side checks that no battery can close.
 
 **Status at a glance:**
 
 | Gate | Result |
 |---|---|
+| **Path H — FR-40 hotfix (this workstream)** | **NO-GO — FR-41 (a) + FR-39 channel outstanding.** Fix built on `work/fr40-hotfix` @ `533d318`: full API 510/3/0, FR-40 suite 10/10, E2E auth 17/17, resolved standalone tree `d0df86b9…` 10/10. Deployable, verifiable, reversible — not authorized. |
 | Gate A — scratch merge reproduction | **PASS** (10/10 stages tree-identical; final tree `a61139be…` = `ae0e757`) |
 | Gate B — migration security audit | **PASS with findings** (G-B1 HIGH found + fixed; G-B2 HIGH pre-existing NOT fixed; G-B3 fixed; 14/14 tests) |
 | Gate C — monitoring compatibility | **PASS** (two-value allowlist + 7 tests; G-01 correction applied by Gate G) |
@@ -33,7 +36,7 @@ verifications the release procedure itself requires have not happened.
 | §12 ERP policy | Focused run 46/46; no code change justified; "3 attempts" unscoped; FR-31 cites stale evidence |
 | §14 backup/restore | Local drills PASS; **hosted gate OPEN** |
 | §15 gaps | **94 gaps** (37 completed / 7 impl-not-tested / 1 still missing / 28 founder-blocked / 5 customer-blocked / 4 infra-blocked / 12 no-longer-necessary); 0 of original 89 changed status; 5 NEW (N-12–N-16) |
-| §16 decisions | **39 open** (FR-01–FR-40, FR-25 closed); FR-02/FR-03 **NOT approved** (founder 2026-11-23 ~14:33 PKT; release HOLD) |
+| §16 decisions | **40 open** (FR-01–FR-41, FR-25 closed); FR-02/FR-03 **NOT approved** (founder 2026-11-23 ~14:33 PKT; release HOLD); FR-41 (hotfix application) + FR-39 (channel) **NOT approved** (founder 2026-11-23 20:28 PKT: FR-40 prepare-locally approved, apply-hosted not yet authorized) |
 | §17 customer validation | **0 interviews, 0 contacts, 0 commitments** |
 
 ## 1. What is true (the evidence for the tree)
@@ -83,7 +86,9 @@ verifications the release procedure itself requires have not happened.
 | B-3 | **FR-39 (D-9) open — hosted migration channel undecided** | Neither migration can be applied hosted; the new backend 500s on every ERP post without them | Founder reply naming the channel (Option A SQL Editor recommended) + authorization to apply BOTH migrations in order with the proacl re-check |
 | B-4 | **FR-34 NOT re-verified** (last verified 2026-11-21 ~01:41–01:43 PKT) | The Netlify lock — not `[skip netlify]` — is what prevents an unapproved publish; hard pre-merge precondition | Founder dashboard check: "Auto Publishing Locked" badge + "Publishing is locked to this deploy" on `6b01eda00da4112d6b93b5c8`, with date + time recorded |
 | B-5 | **Hosted CI never run on any candidate tree** | Post-merge CI is a hard gate before any deploy; a hosted-only failure (real Docker daemon, runner env) is undiscovered until it runs | After the separately authorized merge lands, all 7 required jobs (CI 5 + docker-smoke 2) conclude success+completed on the merge SHA (`FINAL_CI_RELEASE_GATE.md`) |
-| B-6 | **G-B2 live oracle open** (`auth_user_by_id`, FR-40 / N-13) | An unauthenticated id/email oracle is live on the hosted pilot TODAY (proacl verified read-only 2026-11-23) | Founder authorizes FR-40; engineering builds the corrective migration + test; applied hosted via the FR-39 channel with proacl re-check (rides a LATER release, not this one) |
+| B-6 | **G-B2 live oracle open** (`auth_user_by_id`, FR-40 / N-13) | An unauthenticated id/email oracle is live on the hosted pilot TODAY (proacl verified read-only 2026-11-23) | **Runbook correction: the fix is BUILT** (`work/fr40-hotfix` @ `533d318`: full API 510/3/0, FR-40 suite 10/10, E2E auth 17/17; resolved standalone tree `d0df86b9…` 10/10). The blocker is now **authorization, not construction**: founder authorizes FR-41 (a) + the FR-39 channel, then the hotfix is applied hosted as Path H (runbook §H1–§H7), with proacl re-check. It rides a LATER release only if the founder chooses FR-41 (b) — it is NOT in Path R as written. |
+| B-10 | **Path H: FR-41 NOT given** | The standalone hotfix has no authorization to be applied hosted (FR-40 approved prepare-locally only, 2026-11-23 20:28 PKT) | Founder reply: `FR-41: (a) authorize applying the prepared FR-40 hotfix for auth_user_by_id hosted, via the FR-39 channel, with proacl re-check` |
+| B-11 | **Path H: FR-39 channel NOT decided** | No hosted migration can be applied without a decided channel; the channel choice does not itself authorize the application | Founder reply scoping the channel to `02` only: `FR-39 (Path H scope): authorize applying ONLY 20261123120002_auth_user_by_id_revoke_anon.sql hosted, via (a) SQL Editor, with proacl re-check` |
 | B-7 | **FR-01 hosted backup/restore open** | Effective real-data readiness is 0; no hosted backup exists, no hosted restore ever performed | Founder authorizes FR-01 (+ FR-04 spend decision for the drill target: Pro $25/mo does NOT include PITR; PITR $100/mo add-on; Pro + 7-day PITR ≈ $125–130/mo); drill passes on a scratch target with the audit chain verified |
 | B-8 | **Netlify credits NOT freshly verified** (192.8/300 as of 2026-11-22 00:42 PKT) | A publish costs 15 credits; an insufficient balance surfaces at deploy time | Founder re-reads the dashboard balance before publishing (projected ~177.8 after one publish) |
 | B-9 | **Release HOLD in force** (FR-05) | The hold is the final permission rung; no percentage, battery, or merge lifts it | Founder lifts it explicitly (FR-05) only after FR-01, FR-19, FR-06, FR-07, FR-10, FR-11 are met and verified (FR-27 checklist) |
@@ -124,13 +129,44 @@ If any step fails, the verdict returns to NO-GO at that step: stop,
 report, do not deploy. A failed post-merge CI run, a tree mismatch,
 or a failed proacl re-check each stop the release on their own.
 
+## 3B. Exact conditions that would change the PATH H verdict to GO
+
+All of these, in order — no partial GO exists:
+
+1. FR-41 (a) approved, naming the hotfix exactly:
+   `FR-41: (a) authorize applying the prepared FR-40 hotfix for auth_user_by_id hosted, via the FR-39 channel, with proacl re-check`
+2. FR-39 channel decided, scoped to `02` only (Option A SQL Editor
+   recommended):
+   `FR-39 (Path H scope): authorize applying ONLY 20261123120002_auth_user_by_id_revoke_anon.sql hosted, via (a) SQL Editor, with proacl re-check`
+3. File identity verified (`533d318`, sha256 `f92eceea…`) + hosted preflight
+   passes (project ref `aizmwpvdherbyuznpzur`; 6 migrations applied; `02`
+   absent; proacl is the 5-grantee set).
+4. Migration applied via SQL Editor; tracking row recorded.
+5. Proacl read-back is exactly `{postgres, ap_invoice_app, service_role}`;
+   `/health` still reports `v1+v2-applied` (**UNCHANGED** — the expected Path H
+   value); pilot login → `/auth/me` 200 → one read-only API call, no `permission
+   denied`, no new 500s; counts before == after; audit events grown by zero.
+6. Result recorded (date, channel, sha256, pre/post proacl, `/health`, smoke)
+   in the execution ledger and `PLAN.md`; G-B2 closed in the gap register.
+
+If any step fails, the verdict returns to NO-GO at that step: stop, report, do
+not deploy anything on top of it. **Path H has no merge, no Render redeploy, no
+Netlify publish, no CI gate, and no spend.** Repo reconciliation (cherry-pick
+onto `main`, resolved tree `d0df86b9…`, or deferral to a new FR-02 tree) is a
+separate step needing its own authorization — it is not part of the Path H GO
+conditions. If the founder chooses FR-41 (b) ("with the FR-02 release"), Path H
+is NOT GO — execute neither path as written; a new canonical tree (`60e6e4e` +
+`02`) must be built and verified first.
+
 ## 4. What this release does NOT authorize
 
 Real customer data, real invoices, real money, real ERP posting,
 hosted OCR, the hosted financial-action hold lift (FR-05), or any
-spend beyond the 15 Netlify credits. The demo stays synthetic-only.
-The G-B2 corrective migration (FR-40) is NOT in this release — it
-rides a later one. No Admin membership may be created until FR-38
+spend beyond the 15 Netlify credits (Path R only; Path H spends $0 and
+0 credits). The demo stays synthetic-only.
+The G-B2 corrective migration (FR-40) is NOT in Path R — it ships only
+as Path H under FR-41, or as part of a future FR-02 tree if the founder
+chooses FR-41 (b). No Admin membership may be created until FR-38
 is decided (§11 recommends (C) interim deferral).
 
 ## 5. Production state (unchanged throughout)
@@ -149,8 +185,9 @@ real-data readiness 0), path **61%** (60.67). Remainder 21% split
 eng 4 / founder 13 / customer 2 / infra 2. Full arithmetic (with
 the corrected executed weights `[15, 10, 10, 8, 8, 10, 10, 5, 10, 5,
 4, 5]`): `FINAL_COMPLETION_SCORECARD.md`. Gaps: 94
-(`FINAL_REMAINING_GAPS.md`). Decisions: 39 open
-(`FOUNDER_DECISION_REGISTER.md`).
+(`FINAL_REMAINING_GAPS.md`). Decisions: **40 open**
+(`FOUNDER_DECISION_REGISTER.md` — FR-01–FR-41, FR-25 closed; FR-41
+created by the GAPS workstream on `work/fr40-gaps`).
 
 ## 7. §18 — stale claims corrected in this package (per-file table)
 
@@ -196,14 +233,20 @@ labelled, NOT edited — the old claim was true when written.
 ### Discrepancies found (not silently fixed)
 
 1. **PR9_COVERAGE_CHECK.md line 65 cannot be corrected from this
-   branch.** The file (`docs/recovery/PR9_COVERAGE_CHECK.md`) exists
-   only on the code line (`d17a9c7`/`df333b8`/`ae0e757`/`60e6e4e`) —
-   verified absent from this branch by `git ls-tree`. Line 65 says
-   "GitHub Actions is billing-blocked" — wrong (CI run 45000173314
-   succeeded 2026-11-22). The wrong line ships in the canonical
-   tree; correct it when the file is next touched. Do not re-open
-   the tree for it. (Already recorded in `FINAL_EXECUTION_LEDGER.md:445`,
-   `CI_GATE_24PCT.md` §2, approval package §12/R-13.)
+   branch — CORRECTED (Runbook, 2026-11-23).** The file
+   (`docs/recovery/PR9_COVERAGE_CHECK.md`) now EXISTS on this branch —
+   carried verbatim from `60e6e4e` (71 lines, byte-identical) by the GAPS
+   merge (`8f4ca03`). Line 65 says "GitHub Actions is billing-blocked" —
+   wrong (CI run 45000173314 succeeded 2026-11-22, re-verified live via
+   `gh run list` 2026-11-23: completed/success, workflow CI,
+   2026-11-22T07:52:14Z). Lines 1–71 are NOT edited (verbatim carry); a
+   dated correction footer is appended to the file on this branch, and the
+   correction is recorded in `FINAL_CANONICAL_RELEASE_RUNBOOK.md` Appendix A
+   (item A-2) and in the approval package §12. The wrong line still ships in
+   the canonical tree `60e6e4e`; correct it when the file is next touched on
+   the code line. Do not re-open the tree for it. (Already recorded in
+   `FINAL_EXECUTION_LEDGER.md:445`, `CI_GATE_24PCT.md` §2, approval package
+   §12/R-13.)
 2. **The §11 "no HIGH" verdict is superseded for the function-ACL
    surface.** §11 (217 focused tests) passed every financial control
    it tested, but its F-14 row took the revoke-from-PUBLIC at face
@@ -236,6 +279,48 @@ labelled, NOT edited — the old claim was true when written.
    `60e6e4e` by that one record file. Adding anything to `60e6e4e`
    invalidates the Gate D rollback proof and the Gate G battery.
 
+### Runbook corrections (2026-11-23, `work/fr40-runbook`)
+
+Full table: `FINAL_CANONICAL_RELEASE_RUNBOOK.md` Appendix A (items A-1–A-15).
+Headlines:
+
+10. **Approval package §11:422 + §16:681 named `20261123120000…` as the
+    post-deploy `/health` value.** The Path R post-deploy value is
+    `20261123120001…` (G-01, `60db429`). §16 corrected in place; §11
+    annotated (its `20261123120000` was the true `ae0e757`-battery value).
+11. **Approval package §2/§3/§11/§14/§15/§16/§22 were written against
+    `ae0e757` with inline Wave-4 correction notes.** The runbook is now the
+    operator's source: each path states its own values with no inline
+    supersession.
+12. **"All nine migrations are live" is now wrong.** Ten files exist on the
+    hotfix line (`60e6e4e`: 9; `533d318`: 10); six are applied hosted.
+    Per-branch counts: runbook §1.2.
+13. **B-6 reworded: the FR-40 fix is BUILT** (`533d318`, full API 510/3/0,
+    FR-40 suite 10/10, E2E auth 17/17). The blocker is authorization (FR-41
+    + FR-39), not construction. New blockers B-10 (FR-41) and B-11 (FR-39
+    channel) added in §2; Path H conditions-to-GO added as §3B.
+14. **Decisions count is 40 open, not 39** (FR-01–FR-41, FR-25 closed).
+15. **Migration `20261123120002`'s header comment ("applies cleanly after
+    20261123120001") is a sequencing note, not a dependency.** Applicability
+    on the 6-migration hosted state is proven (hotfix log `06b`). The file is
+    never edited.
+16. **This workstream's own first scratch tree hash `e272e342…` is VOID**
+    (buggy regex resolution; `bash -n` failed). The correct resolved
+    standalone tree is `d0df86b9…` (FR-40 suite 10/10).
+17. **Test-slot protocol assumed one lock file serializes all runs — false in
+    practice.** MIG4 runs pytest under `~/workspace/fr40-test-lock`; the
+    program protocol is `~/workspace/preflight-test-lock`. The divergence
+    caused two failed verification runs in this workstream before a clean
+    10/10 re-run. Future runs must check `ps` for sibling pytest AND use the
+    program lock.
+18. **`60db429` tree abbreviation transposed in the carried records.**
+    `FINAL_ROLLBACK_REHEARSAL_DELTA.md:107, :127` (and the coordinator state)
+    write `bbbbccbe…`; the verified value is `bbbbcceb…`
+    (`bbbbccebe4cc50f91dae8bbf04141a3bd7dd33ab`). The runbook cites the
+    corrected form; the delta doc itself is a carried verification record and
+    is not edited here (its revert sequence uses commit SHAs and its proof is
+    unaffected).
+
 ## 8. Companion artifacts (the 16)
 
 1. `FINAL_RELEASE_GO_NO_GO.md` — this file.
@@ -265,13 +350,25 @@ labelled, NOT edited — the old claim was true when written.
 12. `FINAL_REMAINING_GAPS.md` — §15 94-gap register (carried in
     from `work/preflight-gaps15` @ `a0967e4`; FR-number collision
     corrected).
-13. `FOUNDER_DECISION_REGISTER.md` — §16 (39 open decisions incl.
-    FR-39/FR-40; Wave 4).
+13. `FOUNDER_DECISION_REGISTER.md` — §16 (**40 open decisions incl.
+    FR-39/FR-40/FR-41**; Wave 4 + GAPS).
 14. `FIRST_PAYING_CUSTOMER_PLAN.md` — §17 (carried in from
     `work/preflight-customer` @ `adeaaf0`).
 15. `CUSTOMER_VALIDATION_TRACKER.md` — §17 (carried in from
     `adeaaf0`; 0 interviews, all response fields empty).
 16. `NEXT_SESSION_HANDOFF.md` — complete handoff (Wave 4).
+17. `FINAL_CANONICAL_RELEASE_RUNBOOK.md` — the single executable runbook
+    (Runbook, 2026-11-23): Path H (standalone FR-40 hotfix @ `533d318`) +
+    Path R (broader release @ `60e6e4e`), non-contradictory by construction.
+18. `FR40_RELEASE_STRATEGY.md` — Phase 3 strategy decision (Runbook,
+    2026-11-23): Strategy A recommended, conditional on FR-41 + FR-39,
+    with dependency evidence (hosted app never calls the function; migration
+    independent of `20261123120000/01`; resolved standalone tree `d0df86b9…`
+    10/10).
+19. `FINAL_RELEASE_APPROVAL_PACKAGE.md` §0 + §27 — two-package structure
+    (Runbook, 2026-11-23): Package H (complete hotfix approval package) +
+    Package R; stale `/health` values corrected (§11, §16); FR-41 in §24;
+    R-19/R-20 in §23.
 
 Supporting (not counted among the 16): `FINAL_CI_RELEASE_GATE.md`
 (§10, from `work/preflight-ci` @ `ba8e4a0`),

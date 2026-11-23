@@ -49,6 +49,37 @@ and log cited below was re-verified by the final-docs worker on
 corrects an earlier document, the correction is named in §23 and
 in the procedure's §3.3/D-9–D-12 — nothing is silently fixed.
 
+> **Runbook update (2026-11-23, `work/fr40-runbook`): this package now contains
+> TWO approval packages. §0 defines them; §1–§26 below are Package R (the broader
+> release, as re-pointed by Wave 4); §27 is Package H (the standalone FR-40
+> security hotfix, complete). The single executable source for either path is
+> `docs/project/FINAL_CANONICAL_RELEASE_RUNBOOK.md` — it states each path's SHA,
+> tree, migration sequence, health expectation, merge sequence, CI gate, publish
+> step, and rollback with no inline supersession. Where a section below still
+> describes `ae0e757`, the runbook — not the inline note — is current. Nothing
+> in this package merges, deploys, publishes, or spends anything by itself.**
+
+## §0 — Two packages (read first)
+
+This file is the approval record for TWO separate founder decisions. They are
+not stages of one release and must never be bundled into one reply.
+
+| | **Package H — standalone FR-40 hotfix** | **Package R — broader release** |
+|---|---|---|
+| Defined in | §27 (complete) + runbook Path H | §1–§26 below + runbook Path R |
+| Candidate | `work/fr40-hotfix` @ `533d318`, tree `77d565a6…` (file source — NOT a merge source) | `work/preflight-gate-g` @ `60e6e4e`, tree `d5db9edd…` |
+| Migrations hosted | `20261123120002` ONLY | `20261123120000` + `20261123120001`, in order |
+| `/health` after | `v1+v2-applied` (UNCHANGED — no code ships) | `20261123120001_membership_lookup_revoke_anon.sql` |
+| Deploy / publish | NONE (no Render redeploy, no Netlify publish, 0 credits) | Render redeploy + Netlify publish (15 credits) |
+| Authorizations | **FR-41 (a) + FR-39 channel (scoped to `02` only)** | **FR-34 → FR-02 → FR-03 → FR-39 (both migrations)** |
+| Verdict now | **NO-GO** (FR-41 + FR-39 outstanding) | **NO-GO** (FR-02/FR-03/FR-39/FR-34 outstanding, hosted CI never run) |
+
+Package H closes G-B2 only. Package R closes G-B1, P6-01, P7, P10, OCR F-1, and
+the docker-smoke fix — and leaves G-B2 open unless `02` is applied separately.
+Strategy recommendation (evidence + dependency analysis):
+`docs/project/FR40_RELEASE_STRATEGY.md` — Strategy A (standalone hotfix)
+recommended as the safer approach, conditional on FR-41 + FR-39.
+
 ## §1 — Exact identity: branches, SHAs, trees
 
 | Ref | Branch | Head (full SHA) | Tree |
@@ -419,7 +450,7 @@ Nothing was added to the tree after the battery ran.
 | pip-audit | 0 known vulnerabilities | `16-pip-audit.log` |
 | Docker build (buildah) | image `ba94c2beb9f7`, 561 MB | `19-docker-build.log` |
 | Docker fail-closed | exit 1 + superuser-guard message | `20-docker-failclosed.log` |
-| Docker healthy start | `/health` ok, `schema_version` = `20261123120000_decider_membership_lookup.sql`, role `ap_invoice_app` non-superuser | `21-docker-health.json`, `21-docker-run.log` |
+| Docker healthy start | `/health` ok, `schema_version` = `20261123120000_decider_membership_lookup.sql` (the `ae0e757` battery's value — that tree's max migration was `20261123120000`; the canonical tree `60e6e4e` Gate G2 Docker health reports `20261123120001_membership_lookup_revoke_anon.sql`), role `ap_invoice_app` non-superuser | `21-docker-health.json`, `21-docker-run.log` |
 | Backup drill (8 migrations incl. P6) | **PASSED 11.7s** | `04-backup-drill-step7.log` |
 | Restore drill (8 migrations incl. P6) | **PASSED 8.6s** | `05-restore-drill-step7.log` |
 | Drill step 7 (RLS/grants verifier) | **ALL PASS both drills** | `04`, `05` |
@@ -487,16 +518,20 @@ becomes available only AFTER a dispatch-enabled merge lands on
 `main`.
 
 **GitHub Actions is NOT billing-blocked for this repo** (CI run
-45000173314 success 2026-11-22). The billing-block note belongs
-to Elarigent. One stale line still says otherwise:
-`docs/recovery/PR9_COVERAGE_CHECK.md:65` ("GitHub Actions is
-billing-blocked per the…") — that file lives on the code line
-(`d17a9c7`/`df333b8`/`ae0e757`/`60e6e4e`) and does NOT exist on
-this docs branch, so the wrong line cannot be corrected from here;
-the canonical tree `60e6e4e` still carries it. It is recorded here
-as a post-release follow-up to correct when the file is next
-touched (do not re-open the tree for it). (Wave 4: verified absent
-from this branch by `git ls-tree`.)
+45000173314 success 2026-11-22; re-verified live via `gh run list`
+2026-11-23: completed/success, workflow CI, 2026-11-22T07:52:14Z;
+monitoring runs 45133053915 / 45062408101 also succeeding). The
+billing-block note belongs to Elarigent. One stale line still says
+otherwise: `docs/recovery/PR9_COVERAGE_CHECK.md:65` ("GitHub Actions is
+billing-blocked per the…"). **Runbook correction (2026-11-23): that file
+now EXISTS on this docs branch** — carried verbatim from `60e6e4e`
+(71 lines, byte-identical) by the GAPS merge (`8f4ca03`). Its lines 1–71
+are NOT edited (verbatim carry); a dated correction footer is appended
+to the file on this branch, and the correction is recorded in
+`FINAL_CANONICAL_RELEASE_RUNBOOK.md` Appendix A (item A-2) and
+`FINAL_RELEASE_GO_NO_GO.md` §7. The canonical tree `60e6e4e` still
+carries the wrong line — correct it when the file is next touched on the
+code line; do not re-open the tree for it.
 
 **Local ≠ hosted CI.** Post-merge CI on the exact new `main`
 head is therefore the first hosted-CI run of this tree and is a
@@ -678,11 +713,15 @@ states this as a hard precondition. Do not substitute SHAs.
    from the merged `main` head (autoDeploy is off — this is a
    manual dashboard redeploy). Wait for Live.
 3. Verify `/health` =
-   `{"status":"ok","db":"up","schema_version":"20261123120000_decider_membership_lookup.sql","llm_provider":"none","erp_adapter":"mock"}`
+   `{"status":"ok","db":"up","schema_version":"20261123120001_membership_lookup_revoke_anon.sql","llm_provider":"none","erp_adapter":"mock"}`
    — **the filename, NOT `v1+v2-applied`** (correction to P5
    §3.2 step 2 and to the 24% package, which expected the
    heuristic value; the hosted API now carries Candidate A's
-   B-04 `/health`). Bounded retries for Render free-tier cold
+   B-04 `/health`). **Runbook correction (2026-11-23): the expected
+   filename is `20261123120001…`, NOT `20261123120000…` — `20261123120000`
+   was the superseded P6 value; the canonical tree's max migration — and
+   the Gate G2-verified Docker health value — is `20261123120001…`.**
+   Bounded retries for Render free-tier cold
    starts. Read-only smoke: bogus login → 403 `FORBIDDEN`
    "Password login is disabled" (§18). If this step fails: **do
    not publish the frontend** — roll the backend back first
@@ -949,7 +988,9 @@ Git recovery — never a force-push.
 | R-10 | No hosted backup/restore exists; the binary recovery gate is unmet. | High (real-data) | Does NOT block this code release (synthetic pilot, hold in force) — but real-data readiness stays effectively 0. FR-01/FR-04 owed. Note the corrected cost: Pro $25/mo does NOT include PITR ($100/mo add-on; Pro + 7-day PITR ≈ $125–130/mo). |
 | R-11 | B-05 monitoring adherence: window completes 2026-11-29; verdict owed. Baseline 56% coverage. | Low | Log lives on the code line + this branch (`docs/operations/MONITORING_SCHEDULE_LOG.md`); verdict due 2026-11-29. |
 | R-12 | GitHub 2FA by 2026-12-08 (founder-side) + GitHub notification-email re-confirmation. | Low | FR-20; flagged in §5. |
-| R-13 | Stale wrong line ships in this tree: `docs/recovery/PR9_COVERAGE_CHECK.md:65` says GitHub Actions is billing-blocked (false — run 45000173314 succeeded). | Low (docs) | Correct when the file is next touched; do not re-open the tree for it. |
+| R-13 | Stale wrong line ships in this tree: `docs/recovery/PR9_COVERAGE_CHECK.md:65` says GitHub Actions is billing-blocked (false — run 45000173314 succeeded). | Low (docs) | Correct when the file is next touched on the code line; do not re-open the tree for it. **Runbook update:** the file now exists on this docs branch (GAPS verbatim carry) with a dated correction footer appended; lines 1–71 untouched. |
+| R-19 | **Path H repo/hosted drift (NEW — Runbook):** if the hotfix is applied hosted but never merged to `main`, hosted records `20261123120002` while the repo does not contain the file. A later validator run or release would see the drift. | Medium (process) | Reconciliation is a named, separately-authorized step (runbook §H6): cherry-pick onto `main` (resolved tree `d0df86b9…`, 10/10 verified) or defer to a new FR-02 tree (`60e6e4e` + `02`). Never leave it unrecorded. |
+| R-20 | **NEVER merge `work/fr40-hotfix` (NEW — Runbook):** `533d318`'s parent is `60e6e4e`; merging the branch would merge the entire broader release (~118 commits) onto `main` under the guise of a hotfix. | High (process) | Hard rule in runbook §H7 + strategy §2.3. The correct repo form is a cherry-pick of the single commit onto `main` (resolved tree `d0df86b9…`). |
 | R-14 | The 55/57 first E2E run is history, but it shows the suite is load-sensitive on this VM (navigation timeouts under sibling load). | Low | Settled by the clean 57/57 rerun (§11); future runs should keep the shared test-lock discipline. |
 | R-15 | Coverage dipped (API 91.0% → 90%, web app-only 84.26% → 83.87%) as statements grew. No blocking gate exists (C-09 stage 1 is report-only). | Low | FR-24 floor policy owed; the dip is a denominator effect (covered lines grew), not lost coverage. |
 | R-16 | No real ERP, no real invoices, no price, no pilot terms, 0 interviews — the release ships fixed code, not a business. | — | FR-01/FR-03/FR-05/FR-06/FR-07/FR-10/FR-11/FR-12/FR-13 owed; see §24 and the register. |
@@ -973,10 +1014,12 @@ FR-35 is recorded at smoke time).
 
 | # | Decision | Exact reply |
 |---|---|---|
+| 0 | FR-41 — Standalone FR-40 hotfix application (Package H only; separate from FR-02/FR-39/FR-05) | `FR-41: (a) authorize applying the prepared FR-40 hotfix for auth_user_by_id hosted, via the FR-39 channel, with proacl re-check` (or `(b) with the FR-02 release` / `(c) decline, accepted risk`) |
+| 0b | FR-39 — Hosted migration channel, Path H scope (`02` only) | `FR-39 (Path H scope): authorize applying ONLY 20261123120002_auth_user_by_id_revoke_anon.sql hosted, via (a) SQL Editor, with proacl re-check` |
 | 1 | FR-34 — Netlify lock re-verified (founder-side, pre-merge) | `FR-34: Netlify lock verified [date + time] — Auto Publishing Locked on 6b01eda00da4112d6b93b5c8` |
 | 2 | FR-02 — Approve the canonical tree (merge + deploy) | `FR-02: approve merge + deploy of 60e6e4e (Gate G + G2 verified, rollback proven)` |
 | 3 | FR-39 — Hosted migration authorization (BOTH migrations, D-9 channel) | `FR-39: (a) SQL Editor — authorize applying 20261123120000 + 20261123120001 hosted, in order, with proacl re-check` (or `(b) fix apply mode first, then authorize` / `defer`) |
-| 4 | FR-03 — Approve the docs branch (merge) | `FR-03: approve merge of work/preflight-final-docs (tip SHA per handoff); vehicle = this branch (PR #6 superseded)` |
+| 4 | FR-03 — Approve the docs branch (merge) | `FR-03: approve merge of work/fr40-runbook (tip SHA per coordinator handoff)` |
 | 5 | FR-35 — Hosted smoke-check acknowledgment (bogus-login probe) | Recorded in the execution ledger at smoke time: `bogus-login probe run, 403 as expected, log lines only, no audit event` (see §18) |
 
 Notes on the wordings:
@@ -1013,9 +1056,12 @@ Notes on the wordings:
   policy), FR-31 (retry ratification — with the "3 attempts"
   scoping gap noted in Wave 4), FR-32 (vendor leg), FR-33
   (repaired-PO signal), FR-38 (admin scope — §11 recommends (C)
-  interim deferral), FR-40 (G-B2 corrective migration). Full text
-  + reply formats: `FOUNDER_DECISION_REGISTER.md` (39 open
-  decisions, FR-01–FR-40, FR-25 closed).
+  interim deferral), FR-40 (G-B2 corrective migration — prepared on
+  `work/fr40-hotfix` @ `533d318`; the still-open apply-hosted half is
+  FR-41, §27). Full text
+  + reply formats: `FOUNDER_DECISION_REGISTER.md` (**40 open
+  decisions, FR-01–FR-41, FR-25 closed** — FR-41 created by the GAPS
+  workstream on `work/fr40-gaps`).
 
 ## §25 — Deployment stays a plan only
 
@@ -1079,3 +1125,152 @@ release as step 10 of §15 (a patch application, not a merge),
 and the wiring follow-up as step 11. The scratch reproduction
 precondition (§15) must reproduce both steps exactly — the
 final tree gate (`a61139be…`) is what proves it.
+
+---
+
+## §27 — Package H: standalone FR-40 security hotfix approval package (COMPLETE)
+
+**Status: AWAITING FOUNDER APPROVAL — nothing here merges, deploys, publishes,
+or spends anything. The hotfix stays local-only until FR-41 (a) + the FR-39
+channel are both given. Deployment stays a plan only (see §27.8).**
+**Strategy recommendation:** `docs/project/FR40_RELEASE_STRATEGY.md` (Strategy A
+recommended as the safer approach, conditional on these two authorizations).
+**Executable steps:** `docs/project/FINAL_CANONICAL_RELEASE_RUNBOOK.md`, Path H
+(§H1–§H7). This section is the approval record; the runbook is the execution
+record. If they disagree, the runbook governs execution and the disagreement is
+reported to the coordinator.
+
+### §27.1 — Exact identity
+
+| Item | Value |
+|---|---|
+| Candidate branch (file source) | `work/fr40-hotfix` @ `533d318bc124287fa0b43eeb7ff39c716a5db65a` (`533d318`), tree `77d565a68d9a6672162e5da9fad90124761fb1be` |
+| Parent | `60e6e4e` (broader release tree — the hotfix is one commit on top of it; this does NOT make the hotfix a merge of the broader release) |
+| Migration file | `supabase/migrations/20261123120002_auth_user_by_id_revoke_anon.sql` (54 lines) |
+| Migration sha256 | `f92eceea45c54d69517af1084d652b7a2e775e2423883a8699c02507c4567481` |
+| Registration (all four lists, hotfix branch) | `scripts/db-migrate.sh:23`, `scripts/migrate-ci.py:36`, `scripts/validate-hosted-supabase.sh:73`, `apps/api/tests/integration/conftest.py:122` (apply) + `:143` (record) |
+| Standalone repo tree (scratch, uncommitted) | `d0df86b99aaf96ac22c43ae8033b75c51ef26256` — cherry-pick of `533d318` onto `main` @ `23d622d`, conflicts resolved (runbook §H6). NOT a branch, NOT merged. The earlier hash `e272e342…` is VOID (buggy first resolution) — never cite it. |
+| Base production | `main` @ `23d622d`; Netlify `6b01eda00da4112d6b93b5c8`; Render `dep-dc0jj5m1egvs7385fp1g` @ `804e36f`; hold ACTIVE |
+| Full hotfix package | `docs/project/FR40_SECURITY_HOTFIX_PACKAGE.md` (479 lines, on `work/fr40-hotfix`) + `FR40_FUNCTION_PRIVILEGE_AUDIT.md` + `FR40_MIGRATION_TEST_REPORT.md` |
+
+### §27.2 — The finding (HIGH confidence, G-B2)
+
+`public.auth_user_by_id(p_id uuid)` — SECURITY DEFINER, owner `postgres`,
+returns `(id, email)` from `auth.users` for an exact UUID — carries EXECUTE for
+`anon` and `authenticated` on the hosted pilot, proacl verified read-only
+2026-11-23: `{postgres, anon, authenticated, service_role, ap_invoice_app}`.
+With the anon key published in the hosted site's JS bundle, any unauthenticated
+caller can resolve the email of any UUID they know (one email per call, no dump,
+no password data). The end-to-end anonymous RPC call was NOT executed by any
+workstream (no authorization for a live-function invocation through
+unauthenticated endpoints); exploitability is not claimed as demonstrated. The
+grant itself is the verified HIGH-confidence finding. Full evidence:
+`FR40_SECURITY_HOTFIX_PACKAGE.md` §1.
+
+### §27.3 — The correction (exactly one function, exactly two roles)
+
+- `REVOKE ALL ON FUNCTION public.auth_user_by_id(uuid) FROM anon` (guarded: only
+  if the role exists — keeps the migration runnable on plain local Postgres).
+- `REVOKE ALL ON FUNCTION public.auth_user_by_id(uuid) FROM authenticated`
+  (same guard).
+- Deliberately NOT changed: `service_role` keeps EXECUTE (bypasses RLS by
+  design; its key is never shipped to a browser); `ap_invoice_app` keeps EXECUTE
+  (the only intended caller, stub path only); no PUBLIC revoke (already 0); no
+  SECURITY DEFINER / search_path / ownership change; no schema move; no `ALTER
+  DEFAULT PRIVILEGES`. No other function is touched. `20261115130000` itself is
+  NOT edited (already applied hosted; repo rule: add a new migration).
+
+### §27.4 — Dependency evidence (why this is independently deployable)
+
+- **Hosted app never calls the function.** The only production caller in
+  `apps/api/src` (all trees checked) is `api/deps.py::_load_user`, stub-provider
+  path only (calls it only when the token carries no email). `render.yaml`:
+  `AUTH_PROVIDER` = `supabase` — the hosted email comes from the verified token.
+  No caller in the web app, MCP server, RLS policies, or Supabase Auth. Logout /
+  token refresh have no server endpoint at all (supabase-js client operations).
+- **No dependency on the unapplied migrations.** The file references only
+  `public.auth_user_by_id(uuid)` (zero references to `membership_for_user`).
+  `auth_user_by_id` exists hosted (created 2026-11-15 by `20261115130000`).
+  Proven on the current hosted state: scratch DB from exactly the 6 hosted
+  migrations — fix applies, `membership_for_user` absent, anon refused after
+  (hotfix log `06b-hosted-state-demo.log`). The header comment "applies cleanly
+  after 20261123120001" is a sequencing note, NOT a dependency.
+- **No code change.** One additive SQL migration. Old backend (`804e36f`) and new
+  candidate (`60e6e4e`) both work identically with or without it.
+- **Test evidence:** full API suite **510 passed / 3 skipped / 0 failed** on
+  `533d318` (23:43); FR-40 suite **10/10** (RED→GREEN proacl, idempotent); E2E
+  auth specs **17/17** (clean re-run); **10/10** on the resolved standalone tree
+  `d0df86b9…` (runbook log `03`). Full 57/57 E2E was NOT re-run on `533d318`
+  (only the 3 auth specs) — immaterial for this package (no code ships);
+  material for any future FR-02 tree that includes the fix (runbook §H6).
+- **Backout is one statement** (§27.6). No data is modified, so no backup/restore
+  is required. The standing hosted backup gate (FR-01) is unaffected either way.
+
+### §27.5 — Application steps (summary — the runbook Path H governs execution)
+
+1. Founder gives FR-41 (a) + the FR-39 channel (scoped to `02` only) — §27.7.
+2. Operator (founder-held credentials, session as `postgres`) verifies the file
+   sha256 (`f92eceea…`) and the hosted preflight (project ref
+   `aizmwpvdherbyuznpzur`; 6 migrations applied; `02` absent; proacl is the
+   5-grantee set).
+3. Apply via SQL Editor (Option A): paste the entire file, run, confirm success.
+4. Record the tracking row:
+   `INSERT INTO public.schema_migrations (filename) VALUES
+   ('20261123120002_auth_user_by_id_revoke_anon.sql') ON CONFLICT DO NOTHING;`
+5. Verify: proacl read-back must be exactly
+   `{postgres, ap_invoice_app, service_role}`; tracking row present; `/health`
+   still `v1+v2-applied` (**UNCHANGED — this is the expected value on Path H**);
+   pilot login → `/auth/me` 200 → one read-only API call, no `permission denied`,
+   no new 500s; counts before == after; audit events grown by zero.
+6. Record date, channel, sha256, pre/post proacl, `/health`, smoke result in the
+   execution ledger and `PLAN.md`. Close G-B2 in the gap register only after all
+   checks pass.
+7. **NO merge, NO Render redeploy, NO Netlify publish, NO spend.** Repo
+   reconciliation (§27.9) is separate.
+
+### §27.6 — Backout
+
+```sql
+-- As postgres, through the same channel:
+GRANT EXECUTE ON FUNCTION public.auth_user_by_id(uuid) TO anon, authenticated;
+DELETE FROM public.schema_migrations
+WHERE filename = '20261123120002_auth_user_by_id_revoke_anon.sql';
+```
+
+Back out **only** if a legitimate caller is discovered failing with `permission
+denied for function auth_user_by_id` (none is known). Backout restores the
+pre-fix ACL byte-for-byte — **it restores the vulnerability**. If the migration
+itself fails mid-apply, the ACL is unchanged (revokes are atomic per statement)
+— re-run the file; it is idempotent.
+
+### §27.7 — Required founder approvals (exact one-line wordings, separate)
+
+| # | Decision | Exact reply |
+|---|---|---|
+| 1 | FR-41 — Standalone hotfix application | `FR-41: (a) authorize applying the prepared FR-40 hotfix for auth_user_by_id hosted, via the FR-39 channel, with proacl re-check` (or `(b) with the FR-02 release` / `(c) decline, accepted risk`) |
+| 2 | FR-39 — Channel, Path H scope (`02` only) | `FR-39 (Path H scope): authorize applying ONLY 20261123120002_auth_user_by_id_revoke_anon.sql hosted, via (a) SQL Editor, with proacl re-check` |
+
+FR-41 (b) is a deferral to the broader release, not a Path H authorization — if
+(b) is given, execute neither path as written; a new canonical tree (`60e6e4e` +
+`02`) must be built and verified first. FR-41 does NOT authorize FR-02, FR-03,
+FR-39's broader scope, FR-05 (hold lift), any deploy, publish, spend, or
+production data change.
+
+### §27.8 — This package authorizes nothing by itself
+
+**Nothing in §27 merges, deploys, publishes, spends, or authorizes anything by
+itself.** It is the approval ask, not an approval. The hotfix stays local-only
+until both approvals in §27.7 are given. If the founder declines or defers,
+nothing changes: production keeps running RC-3, the oracle stays live (record
+the accepted risk with a date if (c)), the hold stays in force, $0 is spent.
+
+### §27.9 — Repo reconciliation (separate authorization — not part of this package)
+
+Applying the migration hosted without merging it leaves repo/hosted drift.
+Reconciliation options (coordinator decides; neither is authorized by FR-41):
+(a) cherry-pick `533d318` onto `main` (resolved tree `d0df86b9…`, 10/10
+verified; commit with `[skip netlify]`; post-merge CI on the merge SHA is a hard
+gate); or (b) defer to a new FR-02 tree (`60e6e4e` + `02`, full-battery
+confirmation required — full 57/57 E2E has NOT been run on any `60e6e4e`+`02`
+tree). **NEVER `git merge work/fr40-hotfix` into `main`** — it would merge the
+entire broader release (~118 commits) under the guise of a hotfix.
