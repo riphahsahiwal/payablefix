@@ -348,6 +348,58 @@ def record_posting_failure(
         )
 
 
+def _reconcile_posted_invoice(
+    conn: psycopg.Connection[Any],
+    tenant_id: UUID,
+    user_id: UUID,
+    invoice: dict[str, Any],
+    draft_id: str | None,
+) -> None:
+    """Reconcile a divergent replay state (Phase 7).
+
+    A stored ``posted`` row exists while the invoice is still
+    ``approved`` — impossible through the mock flow (one
+    transaction), producible out-of-band, and the exact shape of a
+    real adapter's crash between provider commit and local commit.
+    Returning the replay without flipping the invoice would answer
+    "posted" while the invoice row still said "approved" and leave
+    no ``invoice_posted`` event. So, in this same transaction, flip
+    the invoice to ``posted`` and write the audit event (marked
+    ``"reconciled": true`` plus the same posting-time figures as a
+    fresh post). No adapter call is made and no approval
+    re-verification runs: the financial action already happened;
+    this only completes its local record. Restricted to status
+    ``approved`` — a ``posted`` invoice replays unchanged, and any
+    other status is left for an operator (flipping it would invent
+    a posting outcome for an invoice never approved for posting).
+    """
+    if invoice["status"] != "approved":
+        return
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE public.invoices SET status = 'posted', updated_at = now()"
+            " WHERE tenant_id = %s AND id = %s",
+            (tenant_id, invoice["id"]),
+        )
+    audit_log.write_audit(
+        conn,
+        tenant_id,
+        user_id,
+        "invoice_posted",
+        "invoice",
+        invoice["id"],
+        {
+            "draft_id": draft_id,
+            "adapter": "mock",
+            "reconciled": True,
+            # C-16/B-08: posting-time figures, matching the
+            # decision-time figures on exception_decided.
+            "invoice_total": (str(invoice["total"]) if invoice.get("total") is not None else None),
+            "invoice_currency": invoice.get("currency"),
+        },
+    )
+
+
 def post_invoice(
     conn: psycopg.Connection[Any],
     tenant_id: UUID,
@@ -370,6 +422,10 @@ def post_invoice(
     recording here would deadlock on the row lock) and the invoice
     stays ``approved``; retrying with the same key re-verifies the
     approval and re-attempts, unless the failure was permanent.
+    A replay of a stored ``posted`` row reconciles a divergent
+    invoice (still ``approved``) via ``_reconcile_posted_invoice``:
+    the flip + audit happen in this transaction, so a replay never
+    returns "posted" while the invoice row says "approved".
     """
     with conn.cursor() as cur:
         # set_config(..., is_local=true) is SET LOCAL; it also
@@ -402,6 +458,16 @@ def post_invoice(
                 status=409,
             )
         if existing["status"] == "posted":
+            # The draft exists; if the invoice is still 'approved'
+            # the local record diverged from it (crash between
+            # commit and response) — reconcile it, don't just report.
+            _reconcile_posted_invoice(
+                conn,
+                tenant_id,
+                user_id,
+                invoice,
+                (existing["response"] or {}).get("draft_id"),
+            )
             return {
                 "invoice_id": str(invoice_id),
                 "status": "posted",
@@ -488,7 +554,10 @@ def post_invoice(
         ) from exc
     if result.get("replayed"):
         # A concurrent post with this key already posted (and audited)
-        # the invoice; return its draft without a second audit event.
+        # the invoice; return its draft without a second audit event
+        # — unless the invoice row itself still says 'approved',
+        # in which case reconcile it (see _reconcile_posted_invoice).
+        _reconcile_posted_invoice(conn, tenant_id, user_id, invoice, result.get("draft_id"))
         return {
             "invoice_id": str(invoice_id),
             "status": "posted",
