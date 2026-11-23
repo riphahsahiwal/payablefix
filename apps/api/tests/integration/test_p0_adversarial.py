@@ -376,6 +376,27 @@ def test_decision_without_idempotency_key_is_400(client, tokens, monkeypatch):
     assert resp.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
+def test_decision_with_whitespace_only_idempotency_key_is_400(client, tokens, monkeypatch):
+    """A whitespace-only Idempotency-Key is blank, not a key (N-11).
+
+    Same blank-key pattern P7 fixed on the post route
+    (``api/invoices.py``); the decision endpoint accepted ``"   "``
+    and decided the exception under it.
+    """
+    invoice_id = _upload_exception_invoice(client, tokens, monkeypatch)
+    exc = _open_exceptions(client, tokens["approver@demo.test"], invoice_id)
+    resp = client.post(
+        f"/api/v1/exceptions/{exc[0]['id']}/decision",
+        json={"decision": "approve", "reason": "Agreed."},
+        headers={
+            **auth_headers(tokens["approver@demo.test"]),
+            "Idempotency-Key": "   ",
+        },
+    )
+    assert resp.status_code == 400, resp.text
+    assert resp.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
 def test_empty_reason_is_400_and_invalid_decision_is_422(client, tokens, monkeypatch):
     """A blank reason is rejected (400); an unknown decision value is
     rejected by the schema (422) — 'defer'/'escalate' are not

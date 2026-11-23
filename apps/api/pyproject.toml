@@ -27,6 +27,11 @@ dependencies = [
 dev = [
   "pytest>=8.3",
   "pytest-asyncio>=0.24",
+  # C-09 stage 1 (report-only): coverage reporting in CI. pytest-cov
+  # is a dev-only dependency; no floor is enforced anywhere (no
+  # --cov-fail-under in CI, no gate script wired in) until the founder
+  # approves the staged floors (see docs/testing/COVERAGE_GATE.md).
+  "pytest-cov>=7.0",
   "ruff>=0.6",
   "mypy>=1.11",
   "hypothesis>=6.0",

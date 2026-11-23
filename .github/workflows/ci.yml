@@ -3,6 +3,12 @@
 # the apt-installed PostgreSQL at 127.0.0.1:5432, see SETUP.md).
 name: CI
 
+# C-09 stage 1 (report-only): the least privilege the jobs need.
+# (monitoring.yml already declares this; ci.yml and docker-smoke.yml
+# did not. A future repo-default change cannot silently widen them.)
+permissions:
+  contents: read
+
 on:
   push:
     branches: [main]
@@ -54,7 +60,20 @@ jobs:
       - name: Mypy
         run: uv run mypy src
       - name: Pytest
-        run: uv run pytest -q
+        # C-09 stage 1 (report-only): coverage is measured and uploaded
+        # as an artifact. NO --cov-fail-under and no gate script runs
+        # here — the numbers never fail the job. Stages 2 (warn) and 3
+        # (block) need the founder decision in
+        # docs/project/PHASE8_CI_COVERAGE_REPORT.md §9.5 first.
+        run: uv run pytest -q --cov=src --cov-report=term-missing --cov-report=xml
+      - name: Upload API coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-coverage
+          # `path` is relative to the repo root (`uses:` steps ignore
+          # the job's working-directory default).
+          path: apps/api/coverage.xml
+          retention-days: 7
 
   web:
     name: Web (lint, test, build)
@@ -77,7 +96,19 @@ jobs:
       - name: Lint
         run: pnpm lint
       - name: Test
-        run: pnpm test
+        # C-09 stage 1 (report-only): coverage is measured and uploaded
+        # as an artifact. No threshold is enforced — see the API job
+        # comment above. @vitest/coverage-v8 is already a dev
+        # dependency, so --coverage needs no new install.
+        run: pnpm test -- --coverage
+      - name: Upload web coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-coverage
+          # `path` is relative to the repo root (`uses:` steps ignore
+          # the job's working-directory default).
+          path: apps/web/coverage/coverage-final.json
+          retention-days: 7
       - name: Build
         run: pnpm build
 
