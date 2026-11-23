@@ -1,0 +1,109 @@
+"""C-09: coverage-gate mechanism (prepared, NOT enforced yet).
+
+The gate reads coverage JSON reports and fails when a total falls
+below its floor. It measures nothing itself — the reports come from
+the normal coverage runs (API: ``pytest --cov=ap_invoice
+--cov-report=json``; web: ``vitest run --coverage
+--coverage.reporter=json``). The proposed floors are the measured
+baselines (API 89%, web 79% — see docs/testing/COVERAGE-2026-11-18.md
+and the 2026-11-22 re-measurement below): a gate at the baseline
+passes on the current tree and fails on any regression. The web
+baseline moved since 2026-11-18 (81% → 79.9% measured 2026-11-22);
+the floor follows the current measurement, not the old one — see
+docs/testing/COVERAGE_GATE.md for the breakdown.
+
+NOT wired into CI or the Makefile: the founder sets the floor policy
+first. Until then this is a manual check:
+``python3 scripts/coverage_gate.py --api coverage.json --web coverage-final.json``
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+# Proposed floors (percent of statements). Equal to the measured
+# baselines, so the current tree passes and regressions fail.
+PROPOSED_API_FLOOR = 89.0
+PROPOSED_WEB_FLOOR = 79.0
+
+
+def _total_percent(report: dict, source: str) -> float:
+    """Total statement coverage percent from a coverage JSON report.
+
+    pytest-cov writes ``totals.percent_covered``; Vitest v8 writes
+    per-file entries under ``<path>`` with ``s`` (statement map) and
+    ``statementMap`` — the summary percent is computed from the
+    file entries when no top-level total exists.
+    """
+    totals = report.get("totals")
+    if isinstance(totals, dict) and "percent_covered" in totals:
+        return float(totals["percent_covered"])
+    # Vitest v8 coverage-final.json: {path: {s: {id: count}, ...}}.
+    # A statement counts as covered when its hit count is > 0.
+    covered = total = 0
+    for entry in report.values():
+        if not isinstance(entry, dict):
+            continue
+        statements = entry.get("s")
+        if not isinstance(statements, dict):
+            continue
+        for hits in statements.values():
+            total += 1
+            if hits:
+                covered += 1
+    if total == 0:
+        raise ValueError(f"{source}: no statement data found in report")
+    return 100.0 * covered / total
+
+
+def check_reports(
+    api_report: Path | None,
+    web_report: Path | None,
+    api_floor: float = PROPOSED_API_FLOOR,
+    web_floor: float = PROPOSED_WEB_FLOOR,
+) -> list[str]:
+    """Check reports against floors; returns a list of failure lines
+    (empty means the gate passes)."""
+    failures: list[str] = []
+    for label, path, floor in (
+        ("API", api_report, api_floor),
+        ("web", web_report, web_floor),
+    ):
+        if path is None:
+            continue
+        if not path.exists():
+            failures.append(f"{label}: report not found: {path}")
+            continue
+        try:
+            report = json.loads(path.read_text(encoding="utf-8"))
+            pct = _total_percent(report, str(path))
+        except (ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
+            failures.append(f"{label}: cannot read {path}: {exc}")
+            continue
+        status = "PASS" if pct >= floor else "FAIL"
+        print(f"{label}: {pct:.1f}% (floor {floor:.1f}%) — {status}")
+        if pct < floor:
+            failures.append(f"{label}: {pct:.1f}% is below the {floor:.1f}% floor")
+    return failures
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--api", type=Path, default=None, help="pytest-cov coverage.json")
+    parser.add_argument("--web", type=Path, default=None, help="vitest coverage-final.json")
+    parser.add_argument("--api-floor", type=float, default=PROPOSED_API_FLOOR)
+    parser.add_argument("--web-floor", type=float, default=PROPOSED_WEB_FLOOR)
+    args = parser.parse_args(argv)
+    if args.api is None and args.web is None:
+        parser.error("give at least one of --api / --web")
+    failures = check_reports(args.api, args.web, args.api_floor, args.web_floor)
+    for line in failures:
+        print(f"GATE FAIL: {line}", file=sys.stderr)
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

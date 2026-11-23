@@ -129,7 +129,8 @@ export default function ExceptionDetailPage() {
   const limit = user ? activeMembership(user)?.approval_limit : undefined;
   const role = user ? activeMembership(user)?.role : undefined;
   // The invoice currency arrives on the exception itself, so amounts
-  // stay PKR-consistent even before the invoice query resolves.
+  // use the exception's own currency even before the invoice query
+  // resolves.
   const currency = exception.invoice_currency ?? invoice?.currency;
   // Same for the total (B1): the exception carries invoice_total, so
   // the decision section shows the real total as soon as the exception
@@ -238,7 +239,7 @@ export default function ExceptionDetailPage() {
 
         <section className="card" aria-label="Evidence">
           <h2>Evidence</h2>
-          <EvidencePanel evidence={exception.evidence ?? {}} currency={invoice?.currency} />
+          <EvidencePanel evidence={exception.evidence ?? {}} currency={currency} />
         </section>
       </div>
 

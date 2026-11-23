@@ -39,10 +39,27 @@ export function varianceExplanation(
   currency?: string | null,
 ): string | null {
   if (variance === null || variance === undefined || variance === "") return null;
-  const numeric = Number(variance);
-  if (Number.isNaN(numeric) || numeric === 0) return null;
-  const amount = formatMoney(Math.abs(numeric), currency);
-  const direction = numeric > 0 ? "above" : "below";
+  // Exact path for Decimal strings: never route the amount through
+  // Number() — a large variance loses cents past float precision
+  // (the same defect class as the formatMoney fix). Direction comes
+  // from the leading sign; the magnitude is the unsigned string,
+  // formatted exactly. Non-plain-decimal values keep the numeric
+  // path below.
+  const raw = typeof variance === "string" ? variance.trim() : null;
+  let negative: boolean;
+  let magnitude: string | number;
+  if (raw !== null && /^-?\d+(?:\.\d+)?$/.test(raw)) {
+    negative = raw.startsWith("-");
+    magnitude = negative ? raw.slice(1) : raw;
+    if (/^0*(\.0*)?$/.test(magnitude)) return null;
+  } else {
+    const numeric = Number(variance);
+    if (Number.isNaN(numeric) || numeric === 0) return null;
+    negative = numeric < 0;
+    magnitude = Math.abs(numeric);
+  }
+  const amount = formatMoney(magnitude, currency);
+  const direction = negative ? "below" : "above";
   switch (reasonCode) {
     case "TOTAL_MISMATCH":
       return `Invoice total is ${amount} ${direction} the expected total.`;
@@ -53,7 +70,7 @@ export function varianceExplanation(
     case "PRICE_ABOVE_CONTRACT":
       return `Invoice price is ${amount} above the agreed contract price.`;
     case "QTY_EXCEEDS_GRN":
-      return `${formatQty(numeric)} units invoiced over the received quantity.`;
+      return `${formatQty(Number(variance))} units invoiced over the received quantity.`;
     default:
       return null;
   }

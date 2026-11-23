@@ -84,9 +84,9 @@ def test_correct_po_number_clears_po_not_found(client, tokens, monkeypatch):
         headers=auth_headers(tokens["clerk@demo.test"]),
     ).json()
     assert detail["status"] == "exception"
-    assert any(
-        e["reason_code"] == "PO_NOT_FOUND" for e in detail["exceptions"]
-    ), detail["exceptions"]
+    assert any(e["reason_code"] == "PO_NOT_FOUND" for e in detail["exceptions"]), detail[
+        "exceptions"
+    ]
     patch = client.patch(
         f"/api/v1/invoices/{invoice_id}/fields",
         json={"po_number": "PO-1"},
@@ -99,9 +99,7 @@ def test_correct_po_number_clears_po_not_found(client, tokens, monkeypatch):
     assert patch.json()["po_number"] == "PO-1"
     changes = _audit_changes(invoice_id)
     assert len(changes) == 1
-    po_change = next(
-        c for c in changes[0]["changes"] if c["field"] == "po_number"
-    )
+    po_change = next(c for c in changes[0]["changes"] if c["field"] == "po_number")
     assert po_change["old"] == "PO-NOPE"
     assert po_change["new"] == "PO-1"
 
@@ -132,9 +130,7 @@ def test_correct_line_price_clears_price_exception(client, tokens, monkeypatch):
     assert patch.json()["status"] == "matched"
     assert patch.json()["exceptions"] == []
     changes = _audit_changes(invoice_id)[0]["changes"]
-    price_change = next(
-        c for c in changes if c["field"] == "lines[1].unit_price"
-    )
+    price_change = next(c for c in changes if c["field"] == "lines[1].unit_price")
     assert price_change["old"] == "1150"
     assert price_change["new"] == "1000"
 
@@ -147,9 +143,9 @@ def test_correct_quantity_re_evaluates_grn(client, tokens, monkeypatch):
         f"/api/v1/invoices/{invoice_id}",
         headers=auth_headers(tokens["clerk@demo.test"]),
     ).json()
-    assert any(
-        e["reason_code"] == "QTY_EXCEEDS_GRN" for e in detail["exceptions"]
-    ), detail["exceptions"]
+    assert any(e["reason_code"] == "QTY_EXCEEDS_GRN" for e in detail["exceptions"]), detail[
+        "exceptions"
+    ]
     patch = client.patch(
         f"/api/v1/invoices/{invoice_id}/fields",
         json={

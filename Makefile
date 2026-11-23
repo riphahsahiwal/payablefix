@@ -44,7 +44,7 @@ dev: ## Run API (:8000) and web (:3000) together
 	wait
 
 lint: ## ruff + mypy (API) and eslint (web)
-	cd $(API) && $(UV) run ruff check src tests && $(UV) run mypy src
+	cd $(API) && $(UV) run ruff check src tests && $(UV) run ruff format --check src tests && $(UV) run mypy src
 	cd $(WEB) && $(PNPM) lint
 
 format: ## ruff format (API) and prettier (web)
