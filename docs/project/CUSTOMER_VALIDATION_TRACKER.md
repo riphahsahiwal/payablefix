@@ -1,9 +1,9 @@
 # PayableFix — Customer Validation Tracker
 
 **Scope:** the single record of what customer evidence exists for the First
-Paying Customer program. **Status:** 2026-11-22. **Branch:**
-`work/24pct-customer-readiness` (Final 24% program, workstream CUSTOMER,
-§18).
+Paying Customer program. **Status:** 2026-11-23 (Phase 12 revision).
+**Branch:** `work/21pct-p12-customer` (Phase 12, "Final 21%" program),
+from `work/24pct-final-deliverables` @ `aea7a3f`.
 
 ## ⚠ STATUS: ZERO VERIFIED INTERVIEWS
 
@@ -100,7 +100,8 @@ fill it in. Until then it stays blank.*
 | Volume (invoices/month, exceptions/month) | |
 | Exception types seen (duplicates / price above PO / quantity mismatch / PO not found / other) | |
 | Current process (arrival → check → exception → decision → payment) | |
-| ERP / tools in use | |
+| Arrival channels (email / PDF / portal / paper / WhatsApp) | |
+| ERP / tools in use (vendor + version) | |
 | Security requirements named (exact requirement) | |
 | Buyer identified? (name/role or "none") | |
 | Budget signal? (named budget/amount or "none") | |
@@ -115,9 +116,15 @@ fill it in. Until then it stays blank.*
 ## §3. Hypotheses tested (TO BE TESTED — no tests run)
 
 The hypotheses below are from `docs/commercial/BUYER_HYPOTHESES.md`
-(H-1–H-11 as numbered in `FIRST_PAYING_CUSTOMER_PLAN.md` §8). They are
-**hypotheses, not findings**. The Held / Broke columns are empty because no
-interview has tested any of them.
+(H-1–H-13 as numbered there — see `FIRST_PAYING_CUSTOMER_PLAN.md` §8).
+They are **hypotheses, not findings**. The Held / Broke columns are empty
+because no interview has tested any of them.
+
+**Correction (Phase 12, 2026-11-23):** the 24% version of this table used
+different meanings for H-9/H-10/H-11 and omitted H-12/H-13. This revision
+adopts the kit's canonical numbering and adds H-12 (ERP-standalone) and
+H-13 (scans-minority). No interviews exist yet, so no recorded result
+needed re-mapping.
 
 | Hypothesis | Interviews testing it | Held | Broke | No evidence |
 |---|---|---|---|---|
@@ -129,22 +136,22 @@ interview has tested any of them.
 | H-6 — Distributors have the goods-receipt gap | 0 | — | — | — |
 | H-7 — Distributors care most about the audit trail | 0 | — | — | — |
 | H-8 — The clerk is the champion, the finance manager/CFO is the buyer | 0 | — | — | — |
-| H-9 — 50–500 invoices/month is where the pain justifies a tool | 0 | — | — | — |
-| H-10 — PO-based buying is the qualifying condition | 0 | — | — | — |
-| H-11 — Teams can describe the cost of the problem in time or money | 0 | — | — | — |
+| H-9 — A separate approver exists, and segregation of duties matters | 0 | — | — | — |
+| H-10 — Mismatches happen at least monthly | 0 | — | — | — |
+| H-11 — The problem has a nameable cost | 0 | — | — | — |
+| H-12 — ERP integration is a want, not a precondition, for the first customers | 0 | — | — | — |
+| H-13 — Scanned paper invoices are a minority of the intake | 0 | — | — | — |
 
 *Interviews testing each hypothesis: 0. Held: 0. Broke: 0.*
 
-## §4. Decision log (EMPTY — no decisions taken on evidence)
+## §4. Decision log
 
-| Date | Decision | Evidence relied on | Decided by |
-|---|---|---|---|
-| — | — | — | — |
+See §8 (Decisions informed by evidence) — the Phase 12 log. No decisions
+have been taken on customer evidence, because no customer evidence exists.
+Founder decisions that do not rest on customer evidence belong in
+`FOUNDER_DECISION_REGISTER.md`, not here.
 
-*No decisions have been taken on customer evidence, because no customer
-evidence exists.*
-
-## §5. Counts (all zero — verified 2026-11-22)
+## §5. Counts (all zero — verified 2026-11-22, re-confirmed 2026-11-23)
 
 | Measure | Count |
 |---|---|
@@ -157,6 +164,53 @@ evidence exists.*
 | Pilot agreements signed | **0** |
 | Pilot fees paid | **0** |
 | Interviews finding "no problem" | **0** |
+
+## §6. ERP-vendor tally (EMPTY — no interviews; new in Phase 12)
+
+One row per prospect, filled from their answer to §5.9b Q1–Q2 of the plan
+(vendor + version, where POs/GRNs/contract prices live, export capability).
+This tally is the evidence for gate C-6 (first target ERP). Do not prompt
+with the vendor list — record what they name. "No ERP — spreadsheets /
+email / paper" is itself an answer: record it.
+
+| # | Prospect (anonymised) | ERP / accounting system (vendor + version) | POs / GRNs / contract prices live in | Export possible? (CSV / API / manual / no) | Does it match invoices today? | Standalone pilot acceptable? (H-12) |
+|---|---|---|---|---|---|---|
+| — | — | — | — | — | — | — |
+
+*No rows. No interviews have been conducted.*
+
+## §7. Pricing-discovery record (EMPTY — no interviews; new in Phase 12)
+
+One row per prospect per phase (§5.14 of the plan). Record their words and
+numbers only; "could not say" is a valid entry. **No price exists.** A
+number recorded here is a statement from a prospect, not a price, not a
+commitment, and not willingness to pay.
+
+| # | Prospect (anonymised) | Phase 1 — problem cost named? | Phase 2 — current spend named? | Phase 3 — budget / approval threshold? | Phase 4 — pricing shape preferred? | Phase 5 — pilot-fee discussion? |
+|---|---|---|---|---|---|---|
+| — | — | — | — | — | — | — |
+
+*No rows. No interviews have been conducted.*
+
+## §8. Decisions informed by evidence (EMPTY — no decisions taken on evidence; new in Phase 12)
+
+A decision is recorded here only when it rests on a tracker row above.
+Founder decisions that do NOT rest on customer evidence (e.g. OPEN-1
+Option A) belong in `FOUNDER_DECISION_REGISTER.md`, not here.
+
+| Date | Decision | Evidence relied on (tracker rows) | Decided by |
+|---|---|---|---|
+| — | — | — | — |
+
+*No decisions have been taken on customer evidence, because no customer
+evidence exists.*
+
+## §9. Change log
+
+| Date | Change | By |
+|---|---|---|
+| 2026-11-22 | Tracker created (Final 24% program, workstream CUSTOMER, §18). Hypotheses H-1–H-11; counts all zero. | 24% CUSTOMER workstream |
+| 2026-11-23 | Phase 12 revision: hypothesis table corrected to kit numbering H-1–H-13 (H-9/H-10/H-11 meanings corrected; H-12/H-13 added); §6 ERP-vendor tally, §7 pricing-discovery record, §8 decisions-informed log added; status date and branch updated. No rows added — still zero interviews, zero contacts, zero commitments. | Phase 12 worker (`work/21pct-p12-customer`) |
 
 ## Related documents
 
