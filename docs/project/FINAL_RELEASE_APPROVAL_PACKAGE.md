@@ -49,14 +49,18 @@ and log cited below was re-verified by the final-docs worker on
 corrects an earlier document, the correction is named in §23 and
 in the procedure's §3.3/D-9–D-12 — nothing is silently fixed.
 
-> **Wave 3 FINAL reconciliation (2026-11-24, `work/fr40-final`): Path H now
-> points at `work/fr40-final` @ `5c57797` (tree `3c07117b…`) — the carriage
-> commit carrying the docs-line files from `work/fr40-runbook` @ `d30157b`
-> (chain `60e6e4e` → `533d318` → `3295b14` → `5c57797`). The scratch
-> cherry-pick tree `d0df86b9…` is SUPERSEDED by this real commit chain.
-> MIG4-01 is RESOLVED on the hotfix tree (GAPS2 allowlist fix). FR-03 must
-> name the Wave 4 docs branch tip SHA — TBD-pending-Wave-4 (branch not yet
-> built). Both verdicts stay NO-GO. The single executable source remains
+> **Wave 4 FINALDOCS (2026-11-24, `work/fr40-finaldocs` — this branch):**
+> Package H now states all three SHAs wherever it names the candidate:
+> **battery-verified `4d21cad` / tree `e4ba3cde…`** (the tree the
+> mandatory final battery ran on: API 511/3/0, web 145/145, E2E 57/57,
+> Docker + drills PASS, Phase 16 rollback RED→GREEN→RED→GREEN);
+> **file source `5c57797` / tree `3c07117b…`** (what the operator
+> pastes, checks, and cherry-picks); **branch tip `307c548` / tree
+> `e6030d7f…`** (adds ONLY `FINAL_INTEGRATION_RECORD.md`, docs-only).
+> The three trees differ ONLY in docs. FR-03 now names this branch,
+> `work/fr40-finaldocs`; the tip SHA is recorded in
+> `NEXT_SESSION_HANDOFF.md` §1 and the Wave 4 coordinator delivery.
+> Both verdicts stay NO-GO. The single executable source remains
 > `docs/project/FINAL_CANONICAL_RELEASE_RUNBOOK.md`.**
 
 > **Runbook update (2026-11-23, `work/fr40-runbook`): this package now contains
@@ -77,7 +81,7 @@ not stages of one release and must never be bundled into one reply.
 | | **Package H — standalone FR-40 hotfix** | **Package R — broader release** |
 |---|---|---|
 | Defined in | §27 (complete) + runbook Path H | §1–§26 below + runbook Path R |
-| Candidate | `work/fr40-final` @ `5c57797`, tree `3c07117b…` (file source — NOT a merge source) | `work/preflight-gate-g` @ `60e6e4e`, tree `d5db9edd…` |
+| Candidate | `work/fr40-final` @ `4d21cad`, tree `e4ba3cde…` — **battery-verified** (file source `5c57797`, tree `3c07117b…`; branch tip `307c548`, docs-only — §27.1) | `work/preflight-gate-g` @ `60e6e4e`, tree `d5db9edd…` |
 | Migrations hosted | `20261123120002` ONLY | `20261123120000` + `20261123120001`, in order |
 | `/health` after | `v1+v2-applied` (UNCHANGED — no code ships) | `20261123120001_membership_lookup_revoke_anon.sql` |
 | Deploy / publish | NONE (no Render redeploy, no Netlify publish, 0 credits) | Render redeploy + Netlify publish (15 credits) |
@@ -1029,7 +1033,7 @@ FR-35 is recorded at smoke time).
 | 1 | FR-34 — Netlify lock re-verified (founder-side, pre-merge) | `FR-34: Netlify lock verified [date + time] — Auto Publishing Locked on 6b01eda00da4112d6b93b5c8` |
 | 2 | FR-02 — Approve the canonical tree (merge + deploy) | `FR-02: approve merge + deploy of 60e6e4e (Gate G + G2 verified, rollback proven)` |
 | 3 | FR-39 — Hosted migration authorization (BOTH migrations, D-9 channel) | `FR-39: (a) SQL Editor — authorize applying 20261123120000 + 20261123120001 hosted, in order, with proacl re-check` (or `(b) fix apply mode first, then authorize` / `defer`) |
-| 4 | FR-03 — Approve the docs branch (merge) | **TBD-pending-Wave-4.** `FR-03: approve merge of <wave-4-docs-branch> @ <tip-SHA>` — the Wave 4 docs branch is NOT YET BUILT; name its branch and tip SHA verbatim when it exists. A reply naming any other branch/SHA authorizes nothing. |
+| 4 | FR-03 — Approve the docs branch (merge) | **This branch: `work/fr40-finaldocs`.** `FR-03: approve merge of work/fr40-finaldocs @ <tip-SHA>` — the tip SHA is recorded in `NEXT_SESSION_HANDOFF.md` §1 and the Wave 4 coordinator delivery; verify with `git rev-parse work/fr40-finaldocs` before replying. A reply naming any other branch/SHA authorizes nothing. |
 | 5 | FR-35 — Hosted smoke-check acknowledgment (bogus-login probe) | Recorded in the execution ledger at smoke time: `bogus-login probe run, 403 as expected, log lines only, no audit event` (see §18) |
 
 Notes on the wordings:
@@ -1155,13 +1159,14 @@ reported to the coordinator.
 | Item | Value |
 |---|---|
 | Candidate branch (file source) | `work/fr40-final` @ `5c5779746b55c82b63b19f0c9ab8eccc609773f1` (`5c57797`), tree `3c07117b089ec99ddc58fbe88ed01441419420d4` |
-| Parent chain | `60e6e4e` → `533d318` (hotfix commit) → `3295b14` (GAPS2) → `5c57797` (this carriage). The hotfix content descends from the broader release tree — this does NOT make the hotfix a merge of the broader release. |
+| **Battery-verified final candidate (Wave 4)** | `work/fr40-final` @ `4d21cadcbaec4612cf1650f51052d8eb794df227` (`4d21cad`), tree `e4ba3cde0f36648cdbddeaa3a584887b6dddc58a` — the tree the mandatory final battery ran on (API 511/3/0, web 145/145, E2E 57/57, Docker + drills PASS, Phase 16 rollback RED→GREEN→RED→GREEN; `FINAL_INTEGRATION_RECORD.md` §5–§6). The file source above is what the operator pastes/checks/cherry-picks; the battery-verified tree is what was tested. Branch tip `307c548` / `e6030d7f…` adds ONLY the integration record (docs-only). The three trees differ ONLY in docs. |
+| Parent chain | `60e6e4e` → `533d318` (hotfix commit) → `3295b14` (GAPS2) → `5c57797` (carriage) → `4d21cad` (runbook reconciliation — battery tree) → `307c548` (record only). The hotfix content descends from the broader release tree — this does NOT make the hotfix a merge of the broader release. |
 | Migration file | `supabase/migrations/20261123120002_auth_user_by_id_revoke_anon.sql` (54 lines) |
 | Migration sha256 | `f92eceea45c54d69517af1084d652b7a2e775e2423883a8699c02507c4567481` |
 | Registration (all four lists, hotfix branch) | `scripts/db-migrate.sh:23`, `scripts/migrate-ci.py:36`, `scripts/validate-hosted-supabase.sh:73`, `apps/api/tests/integration/conftest.py:122` (apply) + `:143` (record) |
 | Standalone repo tree (scratch, uncommitted) | `d0df86b99aaf96ac22c43ae8033b75c51ef26256` — SUPERSEDED (Wave 3 FINAL): the hotfix content now lives on the real branch `work/fr40-final` @ `5c57797` (chain `60e6e4e` → `533d318` → `3295b14` → `5c57797`). Do NOT use the scratch tree. The earlier hash `e272e342…` is VOID (buggy first resolution) — never cite it. |
 | Base production | `main` @ `23d622d`; Netlify `6b01eda00da4112d6b93b5c8`; Render `dep-dc0jj5m1egvs7385fp1g` @ `804e36f`; hold ACTIVE |
-| Full hotfix package | `docs/project/FR40_SECURITY_HOTFIX_PACKAGE.md` (479 lines, on `work/fr40-hotfix`, carried to `work/fr40-final` @ `5c57797`) + `FR40_FUNCTION_PRIVILEGE_AUDIT.md` + `FR40_MIGRATION_TEST_REPORT.md` |
+| Full hotfix package | `docs/project/FR40_SECURITY_HOTFIX_PACKAGE.md` (538 lines on `work/fr40-finaldocs` — 479 on `work/fr40-hotfix`, + Wave 4 addendum — carried to `work/fr40-final` @ `5c57797` and updated in place here) + `FR40_FUNCTION_PRIVILEGE_AUDIT.md` (238 lines, + Wave 4 §7) + `FR40_MIGRATION_TEST_REPORT.md` (263 lines, + Wave 4 §9) |
 
 ### §27.2 — The finding (HIGH confidence, G-B2)
 
@@ -1287,3 +1292,48 @@ gate); or (b) defer to a new FR-02 tree (`60e6e4e` + `02`, full-battery
 confirmation required — full 57/57 E2E has NOT been run on any `60e6e4e`+`02`
 tree). **NEVER `git merge work/fr40-hotfix` or `work/fr40-final` into `main`** — it would merge the
 entire broader release (~118 commits) under the guise of a hotfix.
+
+---
+
+## §28 — Wave 4 addendum (FINALDOCS, 2026-11-24)
+
+**Branch:** `work/fr40-finaldocs`. This section is the Wave 4 change
+record for this package (plus the header box, §0, §24 FR-03 row, and
+§27.1 edits above). §§1–§27 are the Wave 3 FINAL record, unchanged
+except as noted. The two-package structure is unchanged: **Package H
+(§27) + Package R (§§1–§26)**.
+
+### What Wave 4 changed
+
+- **Package H candidate now states all three SHAs:** battery-verified
+  `4d21cad` / `e4ba3cde…`; file source `5c57797` / `3c07117b…`;
+  branch tip `307c548` / `e6030d7f…` (docs-only). The operator never
+  has to guess which SHA is the tested one.
+- **Package H evidence is now the full battery:** API 511/3/0 on the
+  exact tree, E2E 57/57 full suite, Docker + drills PASS, Phase 16
+  rollback RED→GREEN→RED→GREEN, npm audit BLOCKED.
+  (`FINAL_TEST_VERIFICATION.md` §11; `FINAL_INTEGRATION_RECORD.md`.)
+- **FR-03 now names this branch** (`work/fr40-finaldocs`); the tip
+  SHA is recorded in `NEXT_SESSION_HANDOFF.md` §1 and the Wave 4
+  coordinator delivery.
+- **Decision batches** are in `FOUNDER_DECISION_REGISTER.md` §1A
+  (Batch A dominates immediate release preparation; Batch B before
+  real customer data; Batch C commercial/future). Recommendations
+  are not approvals.
+- **Operator checklist:** `FINAL_RELEASE_APPROVAL_CHECKLIST.md`
+  (one concise checklist). **Draft final report:**
+  `DRAFT_ACCELERATED_COMPLETION_REPORT.md` (16 items, two separate
+  verdicts).
+
+### What Wave 4 did NOT change
+
+- **Both verdicts stay NO-GO.** Package H: FR-41 (a) + FR-39 channel
+  outstanding. Package R: FR-02/FR-03/FR-39/FR-34 outstanding,
+  hosted CI never run, credits not freshly verified.
+- No test was re-run, no code or migration was changed, nothing was
+  merged, deployed, published, or spent ($0). Production is
+  unchanged (`main` @ `23d622d`; hold ACTIVE).
+- §§1–§26 (Package R) still describe the broader release on
+  `60e6e4e`; the `ae0e757`-era inline corrections in those sections
+  are historical and are NOT re-edited — the runbook is the
+  operator's source where they conflict (runbook Appendix A).

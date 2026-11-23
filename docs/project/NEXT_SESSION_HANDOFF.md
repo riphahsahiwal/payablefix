@@ -1,15 +1,19 @@
-# PayableFix — Next Session Handoff (Preflight FINAL PRE-RELEASE VERIFICATION, Wave 4)
+# PayableFix — Next Session Handoff (Accelerated Completion, Wave 4 FINALDOCS)
 
-**Date:** 2026-11-23. **Program:** FINAL PRE-RELEASE VERIFICATION —
-complete. **Recommendation: NO-GO** (see `FINAL_RELEASE_GO_NO_GO.md`).
+**Date:** 2026-11-24. **Program:** PAYABLEFIX — ACCELERATED COMPLETION
+AND RELEASE DECISION (founder directive 2026-11-23 ~23:58 PKT).
+**Recommendation: NO-GO** (see `FINAL_RELEASE_GO_NO_GO.md` — two
+separate verdicts, Path H and Path R).
 This file is the exact state for whoever picks the work up next.
 Nothing here is approved, merged, deployed, or spent. Read
-`FINAL_MASTER_COMPLETION_REPORT.md` and
-`FINAL_COMPLETION_SCORECARD.md` for the evidence behind the numbers;
-read `FINAL_EXECUTION_LEDGER.md` for the full implementation + test
-history of both programs; read `DRAFT_FINAL_REPORT_TO_PARENT.md`
-for the draft §20 final report (the coordinator verifies and
-delivers the final version).
+`DRAFT_ACCELERATED_COMPLETION_REPORT.md` for the 16-item final
+report (the coordinator verifies and delivers the final version);
+read `FINAL_COMPLETION_SCORECARD.md` for the evidence behind the
+numbers (weighted scorecard unchanged + separate milestone
+scorecard); read `FINAL_EXECUTION_LEDGER.md` for the full
+implementation + test history; read
+`FINAL_RELEASE_APPROVAL_CHECKLIST.md` for the one concise
+operator-ready checklist.
 
 ## §1 — Where everything is (branches, SHAs, trees)
 
@@ -32,26 +36,31 @@ delivers the final version).
 | §17 customer | `work/preflight-customer` | `adeaaf0` | — |
 | §10 CI gate | `work/preflight-ci` | `ba8e4a0` | — |
 | Deliverables base | `work/24pct-final-deliverables` | `0e3322a` | `e7062b3f…` |
-| **Docs (THIS branch)** | **`work/preflight-final-docs`** | **(tip SHA + tree: see the push log `~/workspace/preflight-final-logs/finaldocs/03-push.log` — this file was written before the final push; the log is the authority for the tip SHA)** | **(see push log)** |
+| **Hotfix candidate (Path H)** | **`work/fr40-final`** | **`4d21cad` (`4d21cadcbaec4612cf1650f51052d8eb794df227`)** | **`e4ba3cde0f36648cdbddeaa3a584887b6dddc58a`** |
+| Hotfix file source (what the operator pastes/checks) | `work/fr40-final` | `5c57797` (`5c5779746b55c82b63b19f0c9ab8eccc609773f1`) | `3c07117b089ec99ddc58fbe88ed01441419420d4` |
+| Hotfix branch tip (record only, docs-only) | `work/fr40-final` | `307c548` (`307c54870459c1c13468c88d44ecc03e10dda5bd`) | `e6030d7fcdb516dcf92ad4be24bc8252ca63fec3` |
+| FR-40 hotfix commit | `work/fr40-hotfix` | `533d318` (`533d318bc124287fa0b43eeb7ff39c716a5db65a`) | `77d565a68d9a6672162e5da9fad90124761fb1be` |
+| GAPS2 (Milestone 2) | `work/fr40-gaps2` | `3295b14` (`3295b140f51cff97fa02db8c7d9e65c21c72358e`) | `90093d9172f4e3198424b62cd3333acfc93ca7a9` |
+| MIG4 (migration inventory) | `work/fr40-mig4` | `e171eb9` (`e171eb9ae3842c82832d2aa7f82716e14188b7b6`) | `05764c1ce8fb233bb8ab40f6dcd0fbf693df0530` |
+| Runbook (base of this branch) | `work/fr40-runbook` | `d30157b` (`d30157b3a30be71d6cb6b70738937c3673bb2df2`) | `17bbcbae74625a38296b2afde80f4412922993e1` |
+| Gate D rollback proof HEAD | — | `3e508b4` (`3e508b4f43a8c86d25d29e9750bc7ce8b0927056`) | `78316c03435ee1f3596e6d9688a68fbd1fe0e468` (= main tree) |
+| **Docs (THIS branch)** | **`work/fr40-finaldocs`** | **(tip SHA + tree: see the push log `~/workspace/fr40-final-logs/finaldocs/` — this file was written before the final push; the log + the Wave 4 coordinator delivery are the authority for the tip SHA)** | **(see push log)** |
 
 - **Main checkout:** `~/workspace/ap-invoice-exception-agent`
   (repo `riphahsahiwal/payablefix`; `main` @ `23d622d`, RC-3,
   released 2026-11-22 ~00:19 PKT — production is UNCHANGED).
 - **This worktree:**
-  `~/workspace/ap-invoice-exception-agent-worktrees/preflight-finaldocs`,
-  branch `work/preflight-final-docs` (from
-  `work/24pct-final-deliverables` @ `0e3322a`).
-- **Other worktrees:** `preflight-gate-a`, `preflight-gate-b`,
-  `preflight-gate-c`, `preflight-gate-g`, `preflight-gate-g2`,
-  `preflight-integration`, `preflight-gaps15`, `preflight-sec`,
-  `preflight-erp`, `preflight-backup`, `preflight-customer`,
-  `preflight-ci`, `preflight-gate-d`, `preflight-gate-d2`
-  (under `~/workspace/ap-invoice-exception-agent-worktrees/`).
-- **Logs (this program):** `~/workspace/preflight-final-logs/`
-  (`gate-a/`, `gate-b/`, `gate-c/`, `gate-d/`, `gate-d2/`,
-  `gate-g/`, `gate-g2/`, `integration/`, `gaps15/`, `sec/`,
-  `erp/`, `backup/`, `customer/`, `ci/`, `finaldocs/`).
-  Prior program: `~/workspace/21pct-final-logs/final/` (logs 01–25).
+  `~/workspace/ap-invoice-exception-agent-worktrees/fr40-finaldocs`,
+  branch `work/fr40-finaldocs` (from `work/fr40-runbook` @
+  `d30157b`).
+- **Other worktrees:** `fr40-final`, `fr40-hotfix`, `fr40-gaps`,
+  `fr40-gaps2`, `fr40-mig4`, `fr40-runbook`, `fr40-fin`, `fr40-npm`,
+  `fr40-erp` (under `~/workspace/ap-invoice-exception-agent-worktrees/`).
+- **Logs (this program):** `~/workspace/fr40-final-logs/`
+  (`fr40/`, `gaps/`, `gaps2/`, `mig4/`, `runbook/`, `final/`,
+  `fin/`, `npm/`, `erp/`, `finaldocs/`).
+  Prior programs: `~/workspace/preflight-final-logs/` and
+  `~/workspace/21pct-final-logs/final/` (logs 01–25).
 - **Coordinator state:** `~/workspace/21pct-coordinator-state.md`
   (Phases 1–14 + E2E rerun); prior program:
   `~/workspace/24pct-coordinator-state.md`.
@@ -63,39 +72,53 @@ delivers the final version).
   after one 15-credit publish). FR-34 lock last verified
   2026-11-21 ~01:41–01:43 PKT — NOT re-verified since.
 
-## §2 — The release candidate (the only thing awaiting approval)
+## §2 — The release candidates (the only things awaiting approval)
 
-- **App release:** `work/preflight-gate-g` @ `60e6e4e`
+- **Path H (standalone FR-40 hotfix):** `work/fr40-final` @ `4d21cad`
+  (tree `e4ba3cde…`, battery-verified; file source `5c57797`, tree
+  `3c07117b…`; branch tip `307c548`, docs-only). FR-41 (a) + FR-39
+  channel (scoped to `02` only). No merge, no deploy, no publish, $0.
+- **App release (Path R):** `work/preflight-gate-g` @ `60e6e4e`
   (tree `d5db9edd…`). FR-02: `approve merge + deploy of 60e6e4e
   (Gate G + G2 verified, rollback proven)`.
-- **Docs release:** `work/preflight-final-docs` (tip SHA per §1 /
-  push log). FR-03: `approve merge of work/preflight-final-docs
-  (tip SHA per handoff); vehicle = this branch (PR #6 superseded)`.
+- **Docs release:** `work/fr40-finaldocs` (tip SHA per §1 /
+  push log + coordinator delivery). FR-03: `approve merge of
+  work/fr40-finaldocs @ <tip-SHA>`.
 - **Hosted migrations:** FR-39, separate from FR-02 — BOTH files,
   in order, via the chosen channel, with the proacl re-check.
 - Do NOT approve `d17a9c7`, `53c7d3b`, `df333b8`, or `ae0e757` as
   the release — the canonical tree supersedes them. Do NOT approve
-  `9b80d9f` as the docs — this branch supersedes it. A generic
-  "ship it" does not authorise the release. **FR-02/FR-03 were NOT
-  approved** (founder 2026-11-23 ~14:33 PKT; release HOLD).
+  `9b80d9f`, `134c619`, `work/preflight-final-docs`,
+  `work/fr40-runbook`, or `work/fr40-final` as the docs — this branch
+  supersedes them. A generic "ship it" does not authorise the
+  release. **FR-02/FR-03 were NOT approved** (founder 2026-11-23
+  ~14:33 PKT; release HOLD). **FR-41 (a) + FR-39 channel were NOT
+  approved** (founder 2026-11-23 20:28 PKT: FR-40 prepare-locally
+  approved, apply-hosted not yet authorized).
 
-## §3 — Scorecard (final, preflight re-issue)
+## §3 — Scorecard (final, preflight re-issue + Wave 4 milestone scorecard)
 
 Overall **79%** (79.13; was 79.38 on `ae0e757` — UNCHANGED rounded),
-remaining **21%** (eng 4 / founder 13 / customer 2 / infra 2),
+remaining **21%** (eng 4 / founder 13 / customer 2 / infra 2 **at
+§15**; CURRENT split eng 2 / founder 14 / customer 2 / infra 2 after
+the GAPS/GAPS2 bucket moves — N-12, N-15, N-13 → founder-blocked),
 core **86%** (86.125 — UNCHANGED rounded), readiness **68%**
 (68.22, software-only; effective real-data readiness stays **0**
 until the hosted recovery gate passes), first-customer path **61%**
 (60.67 — UNCHANGED rounded). 94 gaps: Completed 37,
-Implemented-not-tested 7, Still missing locally 1,
-Founder-blocked 28, Customer-blocked 5, Infra/budget-blocked 4,
-No-longer-necessary 12. **0 of the original 89 gaps changed
-status; 5 NEW gaps (N-12–N-16).** Three areas moved −1 (area 1
-93→92, area 8 82→81, area 10 72→71). **CORRECTION:** the printed
-weight column was wrong — executed weights
+Implemented-not-tested 5, Still missing locally 0,
+Founder-blocked 31, Customer-blocked 5, Infra/budget-blocked 4,
+No-longer-necessary 12. **0 gaps closed in this milestone; 0 of the
+original 89 gaps changed status; 5 NEW gaps (N-12–N-16).** Three areas
+moved −1 in preflight (area 1 93→92, area 8 82→81, area 10 72→71).
+**CORRECTION:** the printed weight column was wrong — executed weights
 `[15, 10, 10, 8, 8, 10, 10, 5, 10, 5, 4, 5]` reproduce the
-published figures (7,876 → 7,938 → 7,913). Full arithmetic:
-`FINAL_COMPLETION_SCORECARD.md`.
+published figures (7,876 → 7,938 → 7,913). Full arithmetic +
+separate milestone scorecard: `FINAL_COMPLETION_SCORECARD.md`.
+Milestone headline: FR-40 hotfix verified-local (hosted remediation
+NOT done); canonical release passes mandatory local gates on
+`4d21cad`; production NOT deployed; hosted recovery NOT demonstrated;
+customer discovery 0/10; validation 0/5; paid pilot — no commitment.
 
 ## §4 — Verification summary (all gates)
 
@@ -113,36 +136,49 @@ published figures (7,876 → 7,938 → 7,913). Full arithmetic:
 | §12 ERP | Focused run 46/46; no code change justified | `docs/erp/PHASE12_ERP_POLICY.md`; logs `erp/` |
 | §14 backup | Local drills PASS; hosted gate OPEN | `docs/backup-restore.md`, `docs/recovery/HOSTED_RECOVERY_PROPOSAL.md`; logs `backup/` |
 | §15 gaps | 94 gaps (see §3) | `FINAL_REMAINING_GAPS.md`; logs `gaps15/` |
-| §17 customer | 0 interviews confirmed | `FIRST_PAYING_CUSTOMER_PLAN.md`, `CUSTOMER_VALIDATION_TRACKER.md`; logs `customer/` |
+| FR-40 hotfix (local) | VERIFIED LOCAL — migration `20261123120002` (sha256 `f92eceea…`); FR-40 suite 10/10; focused 81/0; full API 510/3/0 on `533d318`; hosted G-B2 confirmed fresh (proacl 5-grantee); standalone verdict YES | `FR40_SECURITY_HOTFIX_PACKAGE.md`, `FR40_FUNCTION_PRIVILEGE_AUDIT.md`, `FR40_MIGRATION_TEST_REPORT.md`; logs `fr40/` |
+| Wave 3 battery (on `4d21cad`) | GREEN except npm audit BLOCKED — API 511/3/0, web 145/145, E2E 57/57 (both first runs interrupted by VM replacements, clean reruns green), Docker + drills PASS, Phase 16 rollback RED→GREEN→RED→GREEN | `FINAL_TEST_VERIFICATION.md` §11; `FINAL_INTEGRATION_RECORD.md`; logs `final/` |
+| MIG4 migration inventory | 10 files / 6 applied / 3 awaiting / 1 stub; sequence 82/82; MIG4-01 resolved by GAPS2; MIG4-02/03 recorded | `FINAL_MIGRATION_INVENTORY.md`; logs `mig4/` |
+| §17 customer | 0 interviews confirmed; plan finalized (M8: 10-Q discovery script, 5-Q validation script, security FAQ, buyer checklist, volume assumptions, onboarding checklist, founder checklist for first five) | `FIRST_PAYING_CUSTOMER_PLAN.md`, `CUSTOMER_VALIDATION_TRACKER.md` (EMPTY); logs `customer/` |
 
-npm audit BLOCKED in both Gate G batteries (egress proxy 403 —
-not a PASS). Hosted CI never run. No execution-risk notice fired
-in this workstream.
+npm audit BLOCKED in both Gate G batteries and in the Wave 3 battery
+(egress proxy 403 — not a PASS). Hosted CI never run. **One
+execution-risk notice fired in Wave 4** (baseline-verification exec,
+call id `call_01a20a80d4f370ff8c82b75f70361b43`) — flagged content not
+processed; recorded in `FINAL_EXECUTION_LEDGER.md` (Wave 4 incident)
+and `~/workspace/fr40-final-logs/finaldocs/01-baseline-verification.log`
+§5; reported to the coordinator.
 
-## §5 — Blockers (founder decisions, in order)
+## §5 — Blockers (founder decisions, in order — decision batches §1A)
 
-1. **FR-34** — Netlify lock re-verification (founder dashboard
+**Batch A first (dominates immediate release preparation):**
+
+1. **FR-41 (a)** — apply the prepared FR-40 hotfix hosted (standalone):
+   `FR-41: (a) authorize applying the prepared FR-40 hotfix for auth_user_by_id hosted, via the FR-39 channel, with proacl re-check`.
+2. **FR-39** — hosted migration authorization (channel; BOTH migrations
+   for Path R, `02` only for Path H scope).
+3. **FR-34** — Netlify lock re-verification (founder dashboard
    action, pre-merge): `FR-34: Netlify lock verified [date + time]
    — Auto Publishing Locked on 6b01eda00da4112d6b93b5c8`.
-2. **FR-02** — app release (`60e6e4e`).
-3. **FR-39** — hosted migration authorization (BOTH migrations,
-   D-9 channel — NEW, separate from FR-02).
-4. **FR-03** — docs release (this branch).
-5. **FR-35** — smoke acknowledgment at smoke time: `bogus-login
-   probe run, 403 as expected, log lines only, no audit event`.
-6. **FR-01** — hosted backup/restore (the single biggest step to
-   a first paying customer).
-7. **FR-04** — Pro $25/mo (or manual backup + local scratch only)
-   — with the PITR correction: Pro does NOT include PITR
-   ($100/mo add-on for 7-day; Pro + 7-day PITR ≈ $125–130/mo).
-8. **FR-38** — admin-role scope: intended as-is, narrow, or defer
-   (§11 recommends (C) interim deferral of new Admin memberships).
-9. **FR-40** — G-B2 corrective migration (authorize the build;
-   rides a later release, not this one).
-10. **FR-05** — the hold stays until FR-01 passes, FR-02/FR-03
-    are approved, post-merge CI is green, and the founder lifts it.
+4. **FR-02** — app release (`60e6e4e`).
+5. **FR-03** — docs release (this branch, `work/fr40-finaldocs`).
 
-39 open decisions total (FR-01–FR-40, FR-25 closed). Full register:
+**Batch B (before real customer data):** FR-01 (hosted backup/restore),
+FR-04 (Pro $25/mo; PITR is a $100/mo add-on, NOT in Pro), FR-05 (hold
+stays in force), FR-16/FR-19 (session security), FR-38 (admin-role
+scope — §11 recommends (C) interim deferral of new Admin
+memberships), FR-10/FR-27 (pilot legal/data-protection), FR-13 (lead
+the 10 + 5 interviews — can start before Batch A completes).
+**Batch C (commercial/future):** FR-11 (price), FR-12 (first ERP),
+FR-06 (currency/FX), FR-07 (credit notes), FR-09 (approved-invoice
+amendments), FR-31 (ERP retry policy), FR-26 (hosted OCR), and the
+remaining operational refinements. Full batches with one recommended
+option each: `FOUNDER_DECISION_REGISTER.md` §1A.
+
+6. **FR-35** — smoke acknowledgment at smoke time: `bogus-login
+   probe run, 403 as expected, log lines only, no audit event`.
+
+40 open decisions total (FR-01–FR-41, FR-25 closed). Full register:
 `docs/project/FOUNDER_DECISION_REGISTER.md`. **Do NOT bundle
 hosted migrations, money, deployment, and lifting the hold into
 one authorization.**
@@ -169,58 +205,75 @@ one authorization.**
 
 ## §7 — The 16 artifacts (this branch, `docs/project/` unless noted)
 
-1. `FINAL_RELEASE_GO_NO_GO.md` — NO-GO + §18 per-file table.
-2. `FINAL_STAGED_MERGE_REPRODUCTION.md` — Gate A (new, Wave 4).
-3. `FINAL_RELEASE_TREE_EQUALITY.md` — Gate A + integration (new).
-4. `FINAL_MIGRATION_SECURITY_REVIEW.md` — Gate B (from `9f45da1`).
-5. `FINAL_HOSTED_MIGRATION_PROCEDURE.md` — Gate B (from `9f45da1`).
-6. `FINAL_MONITORING_COMPATIBILITY_REPORT.md` — Gate C (from
-   `816bf8c`), corrected to `20261123120001` + G-01.
-7. `FINAL_ROLLBACK_REHEARSAL.md` + `FINAL_ROLLBACK_REHEARSAL_DELTA.md`
-   — Gate D + delta (from `009a7c4` / `de7fc5e`).
-8. `FINAL_TEST_VERIFICATION.md` (Gate G, from `60e6e4e`) +
-   `FINAL_TEST_VERIFICATION_CONFIRMATION.md` (Gate G2, from
-   `31f1381`).
-9. `FINAL_RELEASE_APPROVAL_PACKAGE.md` — re-pointed at `60e6e4e`.
-10. `FINAL_MASTER_COMPLETION_REPORT.md` — re-issued for `60e6e4e`.
-11. `FINAL_COMPLETION_SCORECARD.md` — weights corrected, recomputed.
-12. `FINAL_REMAINING_GAPS.md` — §15 94-gap register (from `a0967e4`).
-13. `FOUNDER_DECISION_REGISTER.md` — §16, 39 open decisions.
-14. `FIRST_PAYING_CUSTOMER_PLAN.md` — §17 (from `adeaaf0`).
-15. `CUSTOMER_VALIDATION_TRACKER.md` — §17 (from `adeaaf0`;
-    0 interviews).
+1. `FR40_SECURITY_HOTFIX_PACKAGE.md` — FR-40 hotfix package + Wave 4
+   addendum (final candidate `4d21cad` / `e4ba3cde…`, battery, rollback).
+2. `FR40_FUNCTION_PRIVILEGE_AUDIT.md` — §2.4 audit + Wave 4 §7 (MIG4
+   cross-check + MIG4-03 note).
+3. `FR40_MIGRATION_TEST_REPORT.md` — FR-40 tests + Wave 4 §9 (Wave 3
+   battery + MIG4 sequence evidence).
+4. `FINAL_RELEASE_GO_NO_GO.md` — NO-GO both paths + Wave 4 addendum (§10).
+5. `FINAL_RELEASE_APPROVAL_PACKAGE.md` — two packages (H + R) + Wave 4
+   §28.
+6. `FINAL_CANONICAL_RELEASE_RUNBOOK.md` — the single executable runbook
+   (Path H triple-SHA statement; Path R); FR-03 names this branch.
+7. `FINAL_MIGRATION_INVENTORY.md` — 10 files / 6 applied / 3 awaiting /
+   1 stub (from `e171eb9`) + Wave 4 §11 (MIG4-01 resolved).
+8. `FINAL_TEST_VERIFICATION.md` — Gate G record + §11 Wave 3 battery on
+   `4d21cad` (API 511/3/0, web 145/145, E2E 57/57, Docker, drills, npm
+   BLOCKED).
+9. `FINAL_CI_RELEASE_GATE.md` — post-merge CI gate (procedure only;
+   hosted CI never run; branch protection 403) + Wave 4 §12.
+10. `FINAL_ROLLBACK_REHEARSAL.md` — Gate D proof `3e508b4` stands +
+    Phase 16 hotfix RED→GREEN→RED→GREEN (Wave 4 §10).
+11. `FINAL_REMAINING_GAPS.md` — §15 94-gap register (37/5/0/31/5/4/12;
+    0 closed in this milestone) + Wave 4 addendum.
+12. `FOUNDER_DECISION_REGISTER.md` — 40 open decisions + §1A decision
+    batches (A/B/C, one recommended option each) + FR-03 naming this
+    branch.
+13. `FIRST_PAYING_CUSTOMER_PLAN.md` — M8 finalized (10-Q discovery
+    script, 5-Q validation script, security FAQ, buyer checklist,
+    volume assumptions, onboarding checklist, founder checklist for
+    the first five conversations).
+14. `FINAL_COMPLETION_SCORECARD.md` — weighted scorecard UNCHANGED
+    (79% / 86% / 68% / 61%) + separate milestone scorecard.
+15. `FINAL_EXECUTION_LEDGER.md` — per-workstream evidence, Wave 4
+    discrepancies (incl. A-15 `bbbbcceb…`, lock-file collisions, VM
+    replacements, umask trap, execution-risk notice).
 16. `NEXT_SESSION_HANDOFF.md` — this file.
 
-Supporting: `FINAL_CI_RELEASE_GATE.md` (§10, from `ba8e4a0`),
-`FINAL_SECURITY_FINANCIAL_REVIEW.md` +
-`ADMIN_LEAST_PRIVILEGE_PROPOSAL.md` (§11, from `550c480`),
-`docs/erp/PHASE12_ERP_POLICY.md` (§12, from `995f9f9`),
-`docs/backup-restore.md` + `docs/recovery/HOSTED_RECOVERY_PROPOSAL.md`
-(§14, from `49d27d2`), `FINAL_CANONICAL_TREE_INTEGRATION.md`
-(from `4eab8b7`, corrected), `DRAFT_FINAL_REPORT_TO_PARENT.md`
-(draft §20 final report).
+Plus (not counted among the 16): `FINAL_RELEASE_APPROVAL_CHECKLIST.md`
+— one concise operator-ready checklist (FR-34, FR-02, FR-03, FR-39,
+FR-40/FR-41, tree equality, post-merge CI, migrations, deploy,
+credits, smoke, hold, rollback); `DRAFT_ACCELERATED_COMPLETION_REPORT.md`
+— draft final report, 16 items, two separate verdicts;
+`CUSTOMER_VALIDATION_TRACKER.md` — EMPTY (0 interviews);
+`FINAL_INTEGRATION_RECORD.md` — Wave 3 battery record (carried).
 
 ## §8 — Next steps (in order)
 
-1. Coordinator verifies this package and delivers the final §20
-   report (filling the docs tip SHA + tree from the push log, §1).
-2. Founder answers FR-34 (dashboard lock check) — pre-merge
-   precondition, no exceptions.
-3. Founder answers FR-02 (`60e6e4e`), FR-39 (channel), FR-03
-   (this branch) — separate one-line replies, in that order.
-4. Staged merges land on `main`; tree-equality check passes;
-   post-merge CI green on the merge SHA (all 7 required jobs).
+1. Coordinator verifies this package and delivers the final report
+   (filling the docs tip SHA + tree from the push log, §1).
+2. Founder answers Batch A, in order: FR-41 (a) + FR-39 channel
+   (Path H scope) for the hotfix; FR-34 (dashboard lock check) —
+   pre-merge precondition, no exceptions; FR-02 (`60e6e4e`),
+   FR-03 (this branch) — separate one-line replies.
+3. If Path H is authorized: apply `02` hosted via the FR-39 channel;
+   proacl re-check (`{postgres, ap_invoice_app, service_role}`);
+   `/health` still `v1+v2-applied`; smoke; record; close G-B2.
+4. If Path R is authorized: staged merges land on `main`;
+   tree-equality check passes; post-merge CI green on the merge SHA
+   (all 7 required jobs).
 5. Both migrations applied hosted via the FR-39 channel; `/health`
    reports `20261123120001…`; proacl re-check passes.
 6. Render redeploy, then Netlify publish (15 credits; balance
    re-read first), then release smoke (FR-35 recorded).
-7. Hold stays in force. FR-40 build starts (separate branch, later
-   release). FR-01 drill proceeds on its own track (FR-04 spend
-   decision first).
-8. Customer track (§17): founder leads the 10 + 5 interviews
-   personally; 6–8-week pilot recommended (founder decides);
-   acceptance tests T-1–T-10; staged onboarding Stages 0–7 with a
-   hard real-data stop at Stage 3.
+7. Hold stays in force. FR-01 drill proceeds on its own track (FR-04
+   spend decision first).
+8. Customer track (§17 / M8): founder leads the 10 + 5 interviews
+   personally, using the §5.13 10-question script and the §13
+   first-five checklist; 6–8-week pilot recommended (founder
+   decides); acceptance tests T-1–T-10; staged onboarding Stages 0–7
+   with a hard real-data stop at Stage 3.
 
 ## §9 — Environment notes
 
@@ -245,4 +298,9 @@ Supporting: `FINAL_CI_RELEASE_GATE.md` (§10, from `ba8e4a0`),
 - Execution-risk boundary: if any tool result carries an
   execution-risk / system security notice, STOP the affected
   operation, record the exact notice text + call id, and report
-  it. No such notice fired during this workstream.
+  it. **One such notice fired in Wave 4** (baseline-verification
+  exec, call id `call_01a20a80d4f370ff8c82b75f70361b43`) — the
+  flagged content was not processed; see `FINAL_EXECUTION_LEDGER.md`
+  (Wave 4 incident) and the baseline log
+  `~/workspace/fr40-final-logs/finaldocs/01-baseline-verification.log`
+  §5. The coordinator is asked to confirm the scoping.

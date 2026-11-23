@@ -54,6 +54,17 @@ this branch, `work/preflight-final-docs` (tip SHA + tree in
 `NEXT_SESSION_HANDOFF.md`). §1 priority order re-numbered
 sequentially (it had FR-38 listed as #37 before FR-23 as #34).
 FR-30's "Reply with" label corrected (`FR-P7-01:` → `FR-30:`).
+**Update (Wave 4 FINALDOCS, 2026-11-24, `work/fr40-finaldocs`):** **40 open
+decisions (FR-01–FR-41, FR-25 closed) — unchanged.** New §1A below orders
+the same 40 decisions into three decision batches (A: before the security
+fix / general release; B: before real customer data; C: commercial/future),
+one recommended option each with cost/consequences + exact authorization
+wording. Recommendations are NOT approvals. FR-03 now names this branch,
+`work/fr40-finaldocs` (tip SHA per `NEXT_SESSION_HANDOFF.md` §1 +
+coordinator delivery). FR-41 is the operative hotfix-application decision
+in Batch A (FR-40's prepare half was approved 2026-11-23 20:28; its
+apply-hosted half lives in FR-41). No decision was closed, added, or
+re-worded in Wave 4 except FR-03's vehicle.
 **Status:** the single consolidated register of every decision only
 the founder can make. It supersedes the decision lists in
 `FOUNDER_ACTION_PLAN.md`, `REMAINING_GATES.md`, and
@@ -114,7 +125,7 @@ contradiction resolution) and `docs/ocr/OCR_EVAL_27PCT.md`
 | 2 | FR-39 (D-9 / N-14) | Hosted migration authorization — channel choice for BOTH migrations | NEW (Wave 4). Without a channel, neither migration can reach hosted and the P6-01 fix cannot ship; the new backend 500s on every ERP post without them. Separate from FR-02 by design — never bundled with deployment approval |
 | 3 | FR-34 (P5) | Netlify lock re-verification (founder-side, pre-merge) | The lock — not `[skip netlify]` — is what prevents an unapproved publish |
 | 4 | FR-02 (D-07a/M-5) | Approve the canonical tree `60e6e4e` (merge + deploy) — Gate G + G2 verified, rollback proven | Ships P6-01 admin-post fix, P7 ERP fixes, P10 N-11 fix, OCR F-1 fix, docker-smoke re-resolution + two new migrations; production still runs pre-fix code |
-| 5 | FR-03 (D-07b/M-5) | Approve docs branch `work/preflight-final-docs` (merge) | Makes the repo the source of truth; unblocks every later review |
+| 5 | FR-03 (D-07b/M-5) | Approve docs branch `work/fr40-finaldocs` (merge) | Makes the repo the source of truth; unblocks every later review |
 | 6 | FR-01 (D-02/G-3) | Hosted backup + restore authorization | Single biggest step to a real customer; without it real-data readiness is effectively 0 |
 | 7 | FR-04 (D-16/E-06) | Supabase Pro $25/month, or an alternative scratch target | The unblocker for FR-01's restore drill — no free slot exists |
 | 8 | FR-38 (P13) | Admin-role scope: intended policy or over-permissive? | Admin may approve any PKR total, reject any exception, post, and change matching tolerances — no admin membership exists hosted yet; §11 recommends (C) interim deferral of new Admin memberships |
@@ -152,6 +163,102 @@ contradiction resolution) and `docs/ocr/OCR_EVAL_27PCT.md`
 | 40 | FR-40 (G-B2 / N-13) | Authorize the corrective migration — prepare-locally APPROVED 2026-11-23 20:28; the still-open apply-hosted half is FR-41 (row 1) | Record row: the exposure is tracked here, the open ask lives in FR-41 so the hotfix is never bundled into FR-02/FR-39/FR-05 |
 **Decided items (§3) are not in this order — they are closed and
 are not re-asked.**
+
+---
+
+## §1A — Decision batches (Wave 4 FINALDOCS, 2026-11-24) — execution order
+
+**This section orders the same 40 open decisions (§1, §2) into three
+batches. It adds no decision, closes none, and approves nothing. Each
+item carries ONE recommended option (taken from its §2 entry), its
+cost/consequences, and its exact authorization wording. A
+recommendation is not an approval: nothing here authorizes a merge, a
+deploy, a payment, a hosted action, or customer contact. Each approval
+is a separate one-line reply naming its exact commit, file, or scope.
+Answer the batches in order — Batch B assumes Batch A is decided (not
+necessarily approved), Batch C assumes nothing except that it is never
+a precondition for Batch A.**
+
+### Batch A — Before the security fix / general release (dominates immediate release preparation)
+
+**Only Batch A dominates immediate release preparation.** Answer these
+first, in this order. FR-41 and FR-39 are the two that close the live
+oracle; FR-34 is the hard pre-merge precondition; FR-02/FR-03 are the
+two release approvals.
+
+| # | ID | Recommended option | Cost / consequences | Exact authorization wording |
+|---|---|---|---|---|
+| A-1 | FR-41 — apply the prepared FR-40 hotfix hosted (standalone) | **(a) Authorize the standalone hotfix application** — apply `20261123120002` hosted via the FR-39 channel, in the exact verified form (sha256 `f92eceea…`, no edits), then proacl re-check + `/health` check. | $0. Smallest hosted change that closes a live unauthenticated id/email oracle; independently verifiable (proacl read-back) and reversible (one-statement re-grant). If declined (c), the oracle stays live indefinitely; if deferred to the release (b), it stays live for as long as the release is held. | `FR-41: (a) authorize applying the prepared FR-40 hotfix for auth_user_by_id hosted, via the FR-39 channel, with proacl re-check` |
+| A-2 | FR-40 — corrective migration for the live oracle (record row) | **(a) — already approved for the prepare half** (2026-11-23 20:28). No new reply needed for preparation. The still-open apply-hosted half IS FR-41 (A-1 above) — answer there, not here. | $0. The fix is built, tested (10/10, 511/3/0 on `4d21cad`), and independently deployable. Treating this entry as approval to apply would be wrong — the apply authorization lives in FR-41. | `FR-41: (a) authorize applying the prepared FR-40 hotfix for auth_user_by_id hosted, via the FR-39 channel, with proacl re-check` (see FR-41) |
+| A-3 | FR-39 — hosted migration channel | **(a) SQL Editor** — authorize applying `20261123120000` + `20261123120001` hosted, in order, with proacl re-check. (For the Path H scope: authorize applying ONLY `20261123120002` hosted, via (a) SQL Editor, with proacl re-check.) | $0. Only channel that works as written today; manual paste + hand-recorded tracker rows (a typo in the tracker row breaks `/health`'s schema_version read). Option (b) (fix apply mode first) is real engineering with its own verification and should not hold the release hostage. Without a channel, neither migration can reach hosted and the new backend 500s on every ERP post without them. | `FR-39: (a) SQL Editor — authorize applying 20261123120000 + 20261123120001 hosted, in order, with proacl re-check` (Path H scope: `FR-39 (Path H scope): authorize applying ONLY 20261123120002_auth_user_by_id_revoke_anon.sql hosted, via (a) SQL Editor, with proacl re-check`) |
+| A-4 | FR-34 — Netlify lock re-verification (founder-side, pre-merge) | **(a) Verify now, immediately before the FR-02 merges** — dashboard → site `payablefix` → Deploys: the published deploy `6b01eda00da4112d6b93b5c8` must show "Auto Publishing Locked" + "Publishing is locked to this deploy"; record badge state + time. (b) is the stop condition, not an option to waive. | $0; a few minutes in the dashboard. Skipping it risks an unapproved publish of the release build — the one failure mode the whole release procedure is built to prevent. Last verified 2026-11-21 ~01:41–01:43 PKT — NOT fresh. | `FR-34: Netlify lock verified [date + time] — Auto Publishing Locked on 6b01eda00da4112d6b93b5c8` |
+| A-5 | FR-02 — approve the code release (`60e6e4e`) | **(a) Approve merge + deploy of `60e6e4e`** (Gate G + G2 verified, rollback proven). Splitting merge from deploy only delays the fixes reaching production. | $0 money; 15 Netlify credits for the publish (balance NOT freshly verified — re-read first; last 192.8/300 on 2026-11-22). Does NOT cover applying the migrations hosted (FR-39) and does NOT lift the hold (FR-05). | `FR-02: approve merge + deploy of 60e6e4e (Gate G + G2 verified, rollback proven)` |
+| A-6 | FR-03 — approve the docs release (this branch) | **(a) Approve merge of `work/fr40-finaldocs`** at its tip SHA (PR #8 and the session-expiry tests are separate later approvals — do not bundle them). | $0; 0 Netlify credits (merge message carries `[skip netlify]`). Makes the repo the source of truth; unblocks every later review. A reply naming any other branch or SHA authorizes nothing. | `FR-03: approve merge of work/fr40-finaldocs @ <tip-SHA>` (tip SHA per `NEXT_SESSION_HANDOFF.md` §1 + coordinator delivery) |
+
+### Batch B — Before real customer data
+
+**Answer after Batch A is decided. Nothing here is a precondition for
+the Batch A releases (the demo stays synthetic-only), but ALL of it
+gates the first real invoice. FR-13 (interviews) can start before
+Batch A completes — interviews use no real customer data and the
+product is honestly described as a synthetic-data pilot.**
+
+| # | ID | Recommended option | Cost / consequences | Exact authorization wording |
+|---|---|---|---|---|
+| B-1 | FR-01 — hosted backup + restore drill | **(a) Authorize backup + drill, RPO 24h / RTO 48h confirmed, retention 7+4 confirmed.** The single biggest step to a real customer; without it real-data readiness is effectively 0. | $0 for the backup itself. The drill target is FR-04 ($25/mo Pro, or the manual/local alternative with its honest limits). | `FR-01: authorize backup + drill, RPO 24h / RTO 48h confirmed, retention 7+4 confirmed` |
+| B-2 | FR-04 — Supabase Pro $25/mo, or alternative scratch target | **(a) Approve Pro $25/mo if the pilot is to take real data at all.** (b) (manual/local only) is honest and workable only while the pilot stays synthetic. NOTE: Pro does NOT include PITR — PITR is a $100/mo add-on; Pro + 7-day PITR ≈ $125–130/mo. | $25/mo if (a) ($125–130/mo with PITR); $0 otherwise. The $0 rule forbids any paid tier until the first paying customer — this is a founder spend decision, not an engineering default. | `FR-04: approve Pro $25/mo` |
+| B-3 | FR-05 — lift the hosted financial-action hold | **(b) Keep in force for now** — until the FR-27 onboarding checklist is met and verified. Answering (a) early would be the one decision that cannot be undone by a revert. | $0. The final permission rung; nothing real happens until it is lifted. | `FR-05: hold stays in force` |
+| B-4 | FR-16 — session security (SSR HttpOnly vs revocation vs accept 1 h) | **(b) SSR HttpOnly cookies as the scoped follow-up** — closes the larger class (JS-readable tokens); revisit revocation after. | $0 now; L effort if approved. A stolen token stays usable up to 1 h with no kill switch until then. | `FR-16: (b) SSR HttpOnly cookies` |
+| B-5 | FR-19 — hosted session-expiry check | **(a) Run the check when the pilot is next in front of you** — a 10-minute check with the step-by-step script the team will prepare; (b) is the fallback if your browser is not available. | $0; your time (or an authorized session). Sessions may never effectively expire on hosted until verified. | `FR-19: (a) I will run the hosted session-expiry check` |
+| B-6 | FR-38 — admin-role scope | **(a) Intended as-is, or (c) defer until the first admin** — the scope is coherent for a two-person pilot (the founder is the admin); narrowing before any admin exists is speculative. Do not pick (b) without naming the powers to remove. §11 recommends (C) interim: defer new Admin memberships until decided. | $0 for the decision; (b) is a scoped engineering change + full-suite re-run. No Admin membership exists hosted yet, and none may be created until answered. | `FR-38: (a) admin scope intended as-is` (or `(c) defer until first admin`) |
+| B-7 | FR-10 — pilot terms: DPA / privacy / retention / deletion + counsel | **Engage counsel (or a qualified adviser) for a review and rewrite; approve the drafts only as the review basis, never as agreed terms;** leave the 7-year figure and the audit-vs-deletion tension to counsel. | $0 for the drafts. Counsel fees, if any, are a founder decision with a quoted fee — nothing is committed here. No company can legally hand over real invoices without these. | `FR-10: engage counsel to review the four drafts; 7-year figure and audit-vs-deletion tension left to counsel` |
+| B-8 | FR-27 — real-data onboarding criteria + real-invoice validation protocol | **(a) Approve the ladder as stated; first spot-check set 20 invoices** (labelled by the customer's approver, no invoice text leaving the system). | $0. The checklist that gates the first real invoice. | `FR-27: (a) approve the ladder as stated; first spot-check set 20 invoices` |
+| B-9 | FR-13 — lead the 10 + 5 discovery interviews | **(a) Start, in order:** recruit per the criteria, run the guide, score each prospect, record verbatim quotes and numbers in the notes template and the evidence tracker. Can start before Batch A completes. | $0 money; your time. Every commercial claim stays a labelled guess until these happen. 0 interviews to date; tracker EMPTY. | `FR-13: starting interviews, first batch of [10 / 3]` |
+
+### Batch C — Commercial / future
+
+**Answer when the business needs them. None of these blocks Batch A or
+Batch B. "Defer" is a legitimate recommendation where the entry says
+so — choosing without a real customer invoice would invent a
+representation no customer uses.**
+
+| # | ID | Recommended option | Cost / consequences | Exact authorization wording |
+|---|---|---|---|---|
+| C-1 | FR-11 — price + paid-pilot commercial terms | **Paid pilot at a founder-set fixed fee, then per-organisation flat fee on conversion;** no per-exception pricing; setup fee only if itemised. | $0 to decide. The pilot fee is revenue, not spend — set by you after discovery, never invented on a call. No price exists today. | `FR-11: paid pilot fee [amount], [4/6-8/12] weeks, converts to flat per-organisation fee; fees non-refundable unless the agreement says otherwise` |
+| C-2 | FR-12 — first target ERP | **No recommendation until FR-13 returns evidence. Do not choose here.** | $0 for the choice. Sandbox access and adapter effort (L–XL) follow the choice and need their own scoping. Building the wrong adapter first wastes the largest engineering effort. | `FR-12: first ERP is [system], because [interview evidence]` |
+| C-3 | FR-06 — currency & FX policy | **Accept the proposals for the first pilot: PKR only; no conversion; multi-tax goes to manual review.** Revisit only with a real customer invoice in hand. | $0 for the policy. Conversion, if ever chosen, is engineering effort (rate-source recording, rounding, re-match tests). Decides INV-2026-207 and whether USD-supplier customers can ever use the product. | `FR-06: PKR only for first pilot; no conversion; manual review for multi-tax; pilot limits: [amounts]` |
+| C-4 | FR-07 — credit-note & debit-note workflow | **(a) Separate approval chain, credit note linked to the original invoice; debit notes deferred** until a customer asks. | $0 for the decision; implementation is engineering effort after the decision (guard exemption + tests + UI). Zero/negative totals have no path at all today. | `FR-07: (a) separate approval chain for credit notes, linked to original invoice; debit notes deferred` |
+| C-5 | FR-09 — approved-invoice correction / supersession workflow | **(c) Defer design until a real wrong-after-approval case exists; (a) is the operating rule meanwhile.** Do not build a bypass around Option A by another name. | $0 for the decision; (b) is a design + implementation effort with fresh authorization and its own test battery. | `FR-09: (c) defer until a real case` |
+| C-6 | FR-31 — ratify the ERP posting retry policy | **(a) Ratify retry policy as verified** — manual retry only, same-key transient retry, permanent never re-called, no automatic retry. Matches the implemented, tested behaviour. | $0. (b) would need design (holding the invoice row lock + a pooled connection through backoff sleeps). | `FR-31: (a) ratify retry policy as verified — manual retry only, same-key transient retry, permanent never re-called, no automatic retry` |
+| C-7 | FR-26 — hosted OCR deployment option | **(a) Text-layer-only hosted for the first pilot** (stated honestly in the sales package) — the pilot's invoices can be required to be text PDFs; revisit (b)/(c)/(d)/(e) when a prospect's scans demand it. | $0 for (a)/(b); (c)/(d) paid — not authorized here. A scanned invoice uploaded to the pilot extracts nothing today. | `FR-26: (a) text-layer-only hosted for the first pilot` |
+| C-8 | FR-08 — pilot financial-policy bundle (5 decisions) | **Accept all four proposals for the first pilot;** revisit the second approval level before the second customer. | $0 for the decisions; implementation is engineering effort after the decision. | `FR-08: accept all four proposals (single level; add minimal disputed/voided; decisions final; manual retry only)` |
+| C-9 | FR-15 — "rejection is final" semantics | **(a) Approve implemented behaviour.** Preserves the audit trail (the later decision is recorded, only the invoice-level outcome is held) and leaves no exception permanently undecidable. | $0. Already implemented and tested (22 adversarial tests). | `FR-15: (a) approve implemented behaviour` |
+| C-10 | FR-17 — nonce-CSP spike vs keep interim CSP | **(a) As a spike (Report-Only first, so it cannot break the pilot),** sequenced after FR-16 if both are approved. | $0 now; spike effort if approved. Interim CSP keeps `'unsafe-inline'`; no nonce protection. | `FR-17: (a) approve the nonce-CSP spike (Report-Only first)` |
+| C-11 | FR-18 — password-reset + MFA scope | **Supabase-native reset link for all users; MFA required for approvers and admins, optional for clerks** — approvers touch money, so they carry the stronger control. | $0 now; M effort if approved. A pilot user who forgets a password has no self-service recovery today. | `FR-18: reset yes (Supabase-native); MFA required for approvers/admins, optional for clerks` |
+| C-12 | FR-20 — GitHub 2FA by 2026-12-08 | **(a) Enable before the deadline.** SMS is the weakest option — avoid it if an authenticator app is available. | $0. Cheapest control on the account that can merge, deploy, and read config. | `FR-20: 2FA enabled [date], authenticator app, recovery codes stored offline` |
+| C-13 | FR-21 — notification settings (Netlify / Render / Supabase) | **Enable all three to the same email you use for GitHub,** so failure mail does not scatter across inboxes; the Supabase pause warning is the most valuable. | $0. A failed deploy or down database can go unnoticed today. | `FR-21: Netlify on [date], Render on [date], Supabase on [date] — all to [email]` |
+| C-14 | FR-22 — monitoring-schedule remedy | **(b) First (immediate, your step, no code)** — if the pattern continues, (a); record the 1-week log either way. Do not "catch up" by firing the workflow repeatedly (burns minutes). | $0 (~240 GitHub Actions minutes/month, well under the 2,000-minute free allowance). "Monitored" stays overstated while slots keep missing. | `FR-22: (b) toggle applied [date]; 1-week log running` |
+| C-15 | FR-23 — fate of the old failed Render service `ap-invoice-api` | **(a) Delete after the two checks.** | $0. A stale failed service invites a misdirected redeploy. | `FR-23: delete ap-invoice-api after checks 1+2 confirmed` |
+| C-16 | FR-24 — coverage-gate policy (staged) + S-01 + S-09 | **(a) Approve Stages 1–3 as stated** (Stage 3 is the only part that needs you — Stages 1–2 proceed as reporting); **(b) move the literal to `.env`** (cheap, removes the only tracked password literal); (c) validate + document initdb. | $0. Stops coverage decaying unnoticed; closes two doc/security loose ends. S-01 password-literal location still owed as a founder decision. | `FR-24: (a) approve stages 1-3 as stated; (b) move literal to .env; (c) validate + document initdb` |
+| C-17 | FR-28 — security-disclosure contact route | **(c) Do not publish a disclosure process yet** — the product has no public security contact surface yet, and a published route is a commitment to respond. Revisit at pilot time. | $0. | `FR-28: (c) do not publish a disclosure process yet` |
+| C-18 | FR-29 — explainer checkpoint | **(a) Correct the doc.** A review step is a product change for a documentation disagreement; build it only if a customer asks for explanation review as a feature. | $0. | `FR-29: (a) correct the architecture doc` |
+| C-19 | FR-30 — idempotency-key policy | **Option 1 now;** revisit Option 2 when a specific customer + provider is selected, with the window set from that provider's documented key lifetime. | $0 for the decision; Option 1 is no migration, no code beyond the UI action; Option 2 is a migration + RLS + tests. Keys are kept indefinitely with no expiry rule today. | `FR-30: approve Option 1 — keys stay in erp_postings, no new table; add UI Retry-posting action reusing the stored key; retention window decided at first real provider` |
+| C-20 | FR-32 — vendor-consistency leg in matching | **(a) As a scoped follow-up with an eval re-run** — the cheapest structural narrowing of the wrong-PO conjunction — sequenced after the FR-02 release, not inside it. | $0 for the decision; (a) is a scoped engineering change + eval re-run. A wrong-PO clear currently needs no vendor agreement at all. | `FR-32: (a) add vendor-consistency leg to matching, with eval re-run` |
+| C-21 | FR-33 — consume the repaired-PO signal in match evidence | **(a) As a small follow-up** — a display + evidence change, not a matching change; makes the repaired path auditable at a glance. | $0 for the decision; (a) is a small engineering change. | `FR-33: (a) surface a po_number_repaired flag in match evidence` |
+| C-22 | FR-35 — hosted smoke-check acknowledgment (bogus-login probe) | **(a) KEEP the check in hosted smoke,** with the disclosed side-effect note and a recorded acknowledgment. The drift signal is worth two log lines. | $0. The probe writes no audit event, no session, no database row. Never probe with a pilot user's real email or password. | `FR-35: (a) keep the bogus-login check in hosted smoke; side effect acknowledged (two log lines only, no audit event)` |
+| C-23 | FR-36 — discount support | **(c) Defer** — choosing (a) or (b) without a real invoice to model would invent a representation no customer uses. | $0 for the decision; (a)/(b) are engineering effort after the decision. Discounted invoices keep failing safe with `TOTAL_MISMATCH`. | `FR-36: (c) defer discount support until a real customer invoice shows how discounts are printed` |
+| C-24 | FR-37 — rotated / skewed documents | **(c) Defer** — the failure mode is safe, hosted OCR is off anyway (FR-26), and a pre-pass is real image-processing work with its own eval burden; build it when a prospect's scans demand it. | $0 for the decision; (b) is a scoped engineering change + eval re-run. | `FR-37: (c) defer deskew pre-pass until a prospect's scans demand it` |
+| C-25 | FR-14 — disposition of INV-2026-207 | **(a) or (d) — decide it under the FR-06 policy once set;** do not close a real invoice as won't-fix without a policy to cite. | $0. Untidy, not dangerous — but every open-exception audit must explain it. | `FR-14: (d) defer to FR-06` |
+
+**Batch counts: A = 6 entries (FR-41, FR-40, FR-39, FR-34, FR-02,
+FR-03) · B = 9 entries (FR-01, FR-04, FR-05, FR-16, FR-19, FR-38,
+FR-10, FR-27, FR-13) · C = 25 entries (all remaining) · total 40
+open decisions (FR-01–FR-41, FR-25 closed).** FR-40 appears in
+Batch A as a record row because its prepare half is approved and
+its apply half lives in FR-41; counting it separately would
+double-count the decision. The §1 priority order (§1 table) is
+unchanged as the impact ranking; this §1A is the execution
+ordering for Wave 4.
 
 ---
 
@@ -373,8 +480,27 @@ are not re-asked.**
 - **Exact next step:** reply naming `60e6e4e` and "merge + deploy".
 - **Reply with:** `FR-02: approve merge + deploy of 60e6e4e (Gate G + G2 verified, rollback proven)`.
 
-### FR-03 — Approve the documentation release: merge `work/preflight-final-docs` (D-07b / M-5)
+### FR-03 — Approve the documentation release: merge `work/fr40-finaldocs` (D-07b / M-5)
 
+- **Update (Wave 4 FINALDOCS, 2026-11-24):** this decision now names
+  this branch, **`work/fr40-finaldocs`** (from `work/fr40-runbook` @
+  `d30157b`), which supersedes `work/preflight-final-docs` @ `134c619`
+  as the docs candidate. This branch carries the Wave 4 final set:
+  the 16 artifacts updated in place (FR-40 package + audit + test
+  report, GO/NO-GO with two verdicts, two-package approval package,
+  canonical runbook with the triple-SHA Path H statement, migration
+  inventory, test verification §11 battery, CI gate, rollback
+  rehearsal, 94-gap register, this register with §1A decision
+  batches, first-paying-customer plan, milestone scorecard,
+  execution ledger, handoff), plus the operator checklist and the
+  draft final report. **Exact tip SHA + tree: recorded in
+  `NEXT_SESSION_HANDOFF.md` §1 and the Wave 4 coordinator delivery
+  at push time** (a doc inside a commit cannot name that commit's
+  own future SHA — the handoff/push log is the authority for the tip
+  SHA, per the preflight precedent). **STATUS: NOT APPROVED** —
+  founder 2026-11-23 ~14:33 PKT, release HOLD. The body below still
+  describes `9b80d9f`/`0b51182`'s contents; read the head above as
+  the current one.
 - **Update (Preflight, Wave 4, 2026-11-23):** this decision now names
   this branch, **`work/preflight-final-docs`** (from
   `work/24pct-final-deliverables` @ `0e3322a`, tree `e7062b3f…`),
@@ -438,8 +564,8 @@ are not re-asked.**
   post-merge CI on the exact new `main` head + tree-equality
   check; close or supersede the affected draft PRs (#3, #6, #7,
   #9, #10, #11, #14) per the vehicle decision.
-- **Exact next step:** reply naming `work/preflight-final-docs` (tip SHA per `NEXT_SESSION_HANDOFF.md` §1).
-- **Reply with:** `FR-03: approve merge of work/preflight-final-docs (tip SHA per handoff); vehicle = this branch (PR #6 superseded)`.
+- **Exact next step:** reply naming `work/fr40-finaldocs` (tip SHA per `NEXT_SESSION_HANDOFF.md` §1 + coordinator delivery).
+- **Reply with:** `FR-03: approve merge of work/fr40-finaldocs @ <tip-SHA>` (tip SHA per handoff/delivery; a reply naming any other branch or SHA authorizes nothing).
 
 ### FR-04 — Supabase Pro $25/month, or an alternative scratch target (D-16 / E-06)
 

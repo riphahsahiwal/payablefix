@@ -1335,3 +1335,43 @@ Ranked by risk × value, smallest-safe-first. Fixes land BEFORE the N-02 integra
 - OCR branch: `ocr/eval-improvements` @ `cfa51e2` (merge-base `f2ced52`; diff vs merge-base: 7 files, +854/−33).
 - Open PRs: live `gh pr list` 2026-11-22 — 8 open drafts (#3, #6, #7, #8, #9, #10, #11, #14).
 - Fresh check: `ruff format --check apps/api/src apps/api/tests` on `8dcb9a9` (ruff 0.17.5) → 24 files would be reformatted, 55 already formatted.
+
+---
+
+## Wave 4 addendum (FINALDOCS, 2026-11-24) — counts unchanged, 0 closed
+
+**Branch:** `work/fr40-finaldocs`. Wave 4 is a docs workstream: it
+re-verified no gap, closed no gap, and ran no test (Rule B). The
+counts below are the GAPS2 counts, restated — not recomputed from
+scratch, and not moved.
+
+| Status | Count |
+|---|---|
+| Completed + verified | **37** |
+| Implemented, not sufficiently tested | **5** |
+| Still missing, locally implementable | **0** |
+| Blocked by founder permission | **31** |
+| Blocked by external customer evidence | **5** |
+| Blocked by infrastructure or budget | **4** |
+| No longer necessary for first paying customer | **12** |
+| **Total** | **94** |
+
+**Actionable: 45** (5 + 0 + 31 + 5 + 4). **Engineering gaps
+completed + verified in this milestone: 0** (N-13 moved to
+founder-blocked in GAPS2, not Completed; the D-GAPS2-1 allowlist fix
+closes no register gap). **N-13 stays founder-blocked:** its fix is
+built + tested on `533d318` (migration `20261123120002`, sha256
+`f92eceea…`; Wave 3 battery on `4d21cad` green), and nothing remains
+except FR-41 (a) + FR-39 channel + hosted proacl re-check.
+
+**Remainder split — current:** eng 2 / founder 14 / customer 2 /
+infra 2 (was eng 4 / founder 13 at §15; N-12, N-15 → founder-blocked
+in GAPS; N-13 → founder-blocked in GAPS2). The §15 header line in
+the scorecard is history; the current split is stated in
+`FINAL_COMPLETION_SCORECARD.md` (Wave 4 milestone scorecard).
+
+**What would close a gap next:** FR-41 (a) + FR-39 channel + hosted
+proacl re-check closes N-13 (the first gap closed since the Final
+21% program). FR-01 passing closes the hosted-recovery gaps.
+The first verified interview moves the five customer-blocked gaps
+(E-01–E-04, E-08) — the plan is ready, the tracker is EMPTY.

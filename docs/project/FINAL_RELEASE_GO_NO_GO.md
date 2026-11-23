@@ -1,18 +1,23 @@
 # Final Release GO / NO-GO — PayableFix (Preflight, Wave 4 + Runbook, 2026-11-23)
 
-**Date:** 2026-11-23 (Wave 3 FINAL reconciliation 2026-11-24). **Program:** PayableFix FINAL PRE-RELEASE
-VERIFICATION. **Branch (this package):** `work/fr40-final`
-(from `work/fr40-gaps2` @ `3295b14`, carriage commit `5c57797`; the docs line
-was carried from `work/fr40-runbook` @ `d30157b`).
+**Date:** 2026-11-23 (Wave 3 FINAL reconciliation 2026-11-24; Wave 4
+FINALDOCS 2026-11-24). **Program:** PayableFix FINAL PRE-RELEASE
+VERIFICATION. **Branch (this package):** `work/fr40-finaldocs`
+(from `work/fr40-runbook` @ `d30157b`; the docs line was carried
+from `work/fr40-final` @ `307c548`).
 **Canonical release tree (Path R):** `work/preflight-gate-g` @ `60e6e4e`
 (tree `d5db9edd…`). **Hotfix candidate (Path H):** `work/fr40-final`
-@ `5c57797` (tree `3c07117b…`; built on `533d318`, tree `77d565a6…`). **Base:** `main` @ `23d622d` (unchanged).
+@ `4d21cad` (tree `e4ba3cde…`) — the battery-verified final candidate;
+file source `5c57797` (tree `3c07117b…`); branch tip `307c548`
+(docs-only record commit). The three trees differ ONLY in docs.
+**Base:** `main` @ `23d622d` (unchanged).
 
 **Wave 3 FINAL reconciliation:** the scratch cherry-pick tree `d0df86b9…` is
 SUPERSEDED by the real commit chain (`60e6e4e` → `533d318` → `3295b14` →
-`5c57797`). MIG4-01 is RESOLVED on the hotfix tree (GAPS2 allowlist fix).
-FR-03 must name the Wave 4 docs branch tip SHA — TBD-pending-Wave-4 (branch
-not yet built). **Both verdicts stay NO-GO.**
+`5c57797` → `4d21cad`). MIG4-01 is RESOLVED on the hotfix tree (GAPS2 allowlist fix).
+**Wave 4 FINALDOCS (this branch, `work/fr40-finaldocs`):** FR-03 names
+this branch; the tip SHA is recorded in `NEXT_SESSION_HANDOFF.md` §1
+and the Wave 4 coordinator delivery. **Both verdicts stay NO-GO.**
 
 ## Verdict: NO-GO — BOTH PATHS
 
@@ -29,7 +34,7 @@ founder-side checks that no battery can close.
 
 | Gate | Result |
 |---|---|
-| **Path H — FR-40 hotfix (this workstream)** | **NO-GO — FR-41 (a) + FR-39 channel outstanding.** Fix built on `work/fr40-final` @ `5c57797` (carried from `work/fr40-hotfix` @ `533d318`): full API 510/3/0, FR-40 suite 10/10, E2E auth 17/17; mandatory final battery on the final tree in `FINAL_INTEGRATION_RECORD.md`. The scratch tree `d0df86b9…` is SUPERSEDED. Deployable, verifiable, reversible — not authorized. |
+| **Path H — FR-40 hotfix (this workstream)** | **NO-GO — FR-41 (a) + FR-39 channel outstanding.** Fix built on `work/fr40-final` @ `4d21cad` (tree `e4ba3cde…`, battery-verified; file source `5c57797`, tree `3c07117b…`; branch tip `307c548`, docs-only): full API 511/3/0 on the exact tree, FR-40 suite 10/10, E2E 57/57, Docker + drills PASS, Phase 16 rollback RED→GREEN→RED→GREEN; mandatory final battery in `FINAL_INTEGRATION_RECORD.md`. The scratch tree `d0df86b9…` is SUPERSEDED. Deployable, verifiable, reversible — not authorized. |
 | Gate A — scratch merge reproduction | **PASS** (10/10 stages tree-identical; final tree `a61139be…` = `ae0e757`) |
 | Gate B — migration security audit | **PASS with findings** (G-B1 HIGH found + fixed; G-B2 HIGH pre-existing NOT fixed; G-B3 fixed; 14/14 tests) |
 | Gate C — monitoring compatibility | **PASS** (two-value allowlist + 7 tests; G-01 correction applied by Gate G) |
@@ -88,11 +93,11 @@ founder-side checks that no battery can close.
 | # | Blocker | Why it blocks | What clears it |
 |---|---|---|---|
 | B-1 | **FR-02 NOT approved** (founder 2026-11-23 ~14:33 PKT) | No merge + deploy of `60e6e4e` without the founder naming that exact commit | Founder reply: `FR-02: approve merge + deploy of 60e6e4e (Gate G + G2 verified, rollback proven)` |
-| B-2 | **FR-03 NOT approved** (same ruling) | No merge of the docs branch without the founder naming it | Founder reply: `FR-03: approve merge of work/preflight-final-docs (tip SHA per handoff); vehicle = this branch (PR #6 superseded)` |
+| B-2 | **FR-03 NOT approved** (same ruling) | No merge of the docs branch without the founder naming it | Founder reply: `FR-03: approve merge of work/fr40-finaldocs @ <tip-SHA>` — the Wave 4 docs branch (this branch); the tip SHA is recorded in `NEXT_SESSION_HANDOFF.md` §1 and the Wave 4 coordinator delivery (a doc inside a commit cannot name that commit's own future SHA — the handoff/push log is the authority for the tip SHA, per the preflight precedent). A reply naming any other branch or SHA authorizes nothing. |
 | B-3 | **FR-39 (D-9) open — hosted migration channel undecided** | Neither migration can be applied hosted; the new backend 500s on every ERP post without them | Founder reply naming the channel (Option A SQL Editor recommended) + authorization to apply BOTH migrations in order with the proacl re-check |
 | B-4 | **FR-34 NOT re-verified** (last verified 2026-11-21 ~01:41–01:43 PKT) | The Netlify lock — not `[skip netlify]` — is what prevents an unapproved publish; hard pre-merge precondition | Founder dashboard check: "Auto Publishing Locked" badge + "Publishing is locked to this deploy" on `6b01eda00da4112d6b93b5c8`, with date + time recorded |
 | B-5 | **Hosted CI never run on any candidate tree** | Post-merge CI is a hard gate before any deploy; a hosted-only failure (real Docker daemon, runner env) is undiscovered until it runs | After the separately authorized merge lands, all 7 required jobs (CI 5 + docker-smoke 2) conclude success+completed on the merge SHA (`FINAL_CI_RELEASE_GATE.md`) |
-| B-6 | **G-B2 live oracle open** (`auth_user_by_id`, FR-40 / N-13) | An unauthenticated id/email oracle is live on the hosted pilot TODAY (proacl verified read-only 2026-11-23) | **Runbook correction: the fix is BUILT** (`work/fr40-final` @ `5c57797`, carried from `work/fr40-hotfix` @ `533d318`: full API 510/3/0, FR-40 suite 10/10, E2E auth 17/17; mandatory final battery on the final tree in `FINAL_INTEGRATION_RECORD.md`; the scratch tree `d0df86b9…` is SUPERSEDED). The blocker is now **authorization, not construction**: founder authorizes FR-41 (a) + the FR-39 channel, then the hotfix is applied hosted as Path H (runbook §H1–§H7), with proacl re-check. It rides a LATER release only if the founder chooses FR-41 (b) — it is NOT in Path R as written. |
+| B-6 | **G-B2 live oracle open** (`auth_user_by_id`, FR-40 / N-13) | An unauthenticated id/email oracle is live on the hosted pilot TODAY (proacl verified read-only 2026-11-23) | **Runbook correction: the fix is BUILT** (`work/fr40-final` @ `4d21cad`, tree `e4ba3cde…` — battery-verified; file source `5c57797`, carried from `work/fr40-hotfix` @ `533d318`: full API 511/3/0 on the exact tree, FR-40 suite 10/10, E2E 57/57, Docker + drills PASS, Phase 16 rollback RED→GREEN→RED→GREEN; the scratch tree `d0df86b9…` is SUPERSEDED). The blocker is now **authorization, not construction**: founder authorizes FR-41 (a) + the FR-39 channel, then the hotfix is applied hosted as Path H (runbook §H1–§H7), with proacl re-check. It rides a LATER release only if the founder chooses FR-41 (b) — it is NOT in Path R as written. |
 | B-10 | **Path H: FR-41 NOT given** | The standalone hotfix has no authorization to be applied hosted (FR-40 approved prepare-locally only, 2026-11-23 20:28 PKT) | Founder reply: `FR-41: (a) authorize applying the prepared FR-40 hotfix for auth_user_by_id hosted, via the FR-39 channel, with proacl re-check` |
 | B-11 | **Path H: FR-39 channel NOT decided** | No hosted migration can be applied without a decided channel; the channel choice does not itself authorize the application | Founder reply scoping the channel to `02` only: `FR-39 (Path H scope): authorize applying ONLY 20261123120002_auth_user_by_id_revoke_anon.sql hosted, via (a) SQL Editor, with proacl re-check` |
 | B-7 | **FR-01 hosted backup/restore open** | Effective real-data readiness is 0; no hosted backup exists, no hosted restore ever performed | Founder authorizes FR-01 (+ FR-04 spend decision for the drill target: Pro $25/mo does NOT include PITR; PITR $100/mo add-on; Pro + 7-day PITR ≈ $125–130/mo); drill passes on a scratch target with the audit chain verified |
@@ -111,8 +116,10 @@ All of these, in order — no partial GO exists:
 1. FR-34 passes (lock re-verified in the dashboard, recorded).
 2. FR-02 approved naming `60e6e4e` (exact commit).
 3. FR-03 approved naming the Wave 4 docs branch tip SHA
-   (TBD-pending-Wave-4 — branch NOT YET BUILT; a reply naming any other
-   branch/SHA authorizes nothing).
+   (`work/fr40-finaldocs` @ `<tip-SHA>` — this branch; the tip SHA
+   is recorded in `NEXT_SESSION_HANDOFF.md` §1 and the Wave 4
+   coordinator delivery. A reply naming any other branch/SHA
+   authorizes nothing).
 4. FR-39 approved naming the channel (Option A recommended) and
    authorizing BOTH migrations hosted, in order, with the proacl
    re-check.
@@ -147,7 +154,11 @@ All of these, in order — no partial GO exists:
    `FR-39 (Path H scope): authorize applying ONLY 20261123120002_auth_user_by_id_revoke_anon.sql hosted, via (a) SQL Editor, with proacl re-check`
 3. File identity verified (`5c57797`, sha256 `f92eceea…`) + hosted preflight
    passes (project ref `aizmwpvdherbyuznpzur`; 6 migrations applied; `02`
-   absent; proacl is the 5-grantee set).
+   absent; proacl is the 5-grantee set). **Battery-verified candidate is
+   `4d21cad` / tree `e4ba3cde…`** (file source `5c57797` /
+   `3c07117b…`; branch tip `307c548`, docs-only) — the runbook names
+   `5c57797` as the file source because a runbook cannot name its own
+   future SHA; the tested tree is `4d21cad`.
 4. Migration applied via SQL Editor; tracking row recorded.
 5. Proacl read-back is exactly `{postgres, ap_invoice_app, service_role}`;
    `/health` still reports `v1+v2-applied` (**UNCHANGED** — the expected Path H
@@ -189,9 +200,13 @@ $0 spent in this program; nothing merged or deployed.
 Overall **79%** (79.13; was 79.38 on `ae0e757`), core **86%**
 (86.125), readiness **68%** (68.22, software-only; effective
 real-data readiness 0), path **61%** (60.67). Remainder 21% split
-eng 4 / founder 13 / customer 2 / infra 2. Full arithmetic (with
+eng 4 / founder 13 / customer 2 / infra 2 **at §15**; the CURRENT
+split after the GAPS/GAPS2 bucket moves is **eng 2 / founder 14 /
+customer 2 / infra 2** (N-12, N-15 → founder-blocked in GAPS; N-13 →
+founder-blocked in GAPS2; 0 gaps closed). Full arithmetic (with
 the corrected executed weights `[15, 10, 10, 8, 8, 10, 10, 5, 10, 5,
-4, 5]`): `FINAL_COMPLETION_SCORECARD.md`. Gaps: 94
+4, 5]`): `FINAL_COMPLETION_SCORECARD.md` (Wave 4 milestone scorecard
+appended). Gaps: 94
 (`FINAL_REMAINING_GAPS.md`). Decisions: **40 open**
 (`FOUNDER_DECISION_REGISTER.md` — FR-01–FR-41, FR-25 closed; FR-41
 created by the GAPS workstream on `work/fr40-gaps`).
@@ -399,3 +414,53 @@ No Netlify preview. No customer/prospect contact. No real customer
 data. No hosted financial actions. Financial-action hold ACTIVE.
 `main` verified at `23d622d` first and last. Branch pushed ONLY.
 No PRs. No execution-risk notice fired in this workstream.
+
+---
+
+## 10. Wave 4 addendum (FINALDOCS, 2026-11-24) — final docs branch
+
+**Branch:** `work/fr40-finaldocs` (from `work/fr40-runbook` @
+`d30157b`). This section is the Wave 4 change record for this file
+(plus the header, status-table, B-2/B-6, §3, §3B, and §6 edits
+above). §§1–9 above are the Wave 3 FINAL record, unchanged except
+as noted.
+
+### What Wave 4 changed in this verdict
+
+- **Path H candidate is now named by its battery-verified tree:**
+  `4d21cad` / `e4ba3cde…` (file source `5c57797` / `3c07117b…`;
+  branch tip `307c548`, docs-only). The Wave 3 text named only
+  `5c57797`; the battery evidence is on `4d21cad`. The three trees
+  differ ONLY in docs.
+- **Path H evidence is now the full battery, not the partial set:**
+  API **511/3/0** on the exact tree (was 510/3/0 on `533d318`),
+  E2E **57/57** full suite (was auth-only 17/17), Docker + drills
+  PASS, Phase 16 rollback RED→GREEN→RED→GREEN. npm audit BLOCKED.
+- **FR-03 now names this branch** (`work/fr40-finaldocs`); the tip
+  SHA is recorded in `NEXT_SESSION_HANDOFF.md` §1 and the Wave 4
+  coordinator delivery (a doc inside a commit cannot name that
+  commit's own future SHA — the handoff/push log is the authority
+  for the tip SHA, per the preflight precedent).
+- **Remainder split corrected to current:** eng 2 / founder 14 /
+  customer 2 / infra 2 (was the §15 split eng 4 / founder 13).
+  Scores are unchanged (79% / 86% / 68% / 61%).
+
+### What Wave 4 did NOT change
+
+- **Both verdicts stay NO-GO.** Path H: FR-41 (a) + FR-39 channel
+  outstanding. Path R: FR-02/FR-03/FR-39/FR-34 outstanding, hosted
+  CI never run, credits not freshly verified. No approval was given
+  or assumed in Wave 4.
+- No test was re-run, no code or migration was changed, nothing was
+  merged, deployed, published, or spent ($0). Production is
+  unchanged (`main` @ `23d622d`; hold ACTIVE).
+- The decision batches for the founder are in
+  `FOUNDER_DECISION_REGISTER.md` §1A (Batch A: FR-41/FR-40, FR-39,
+  FR-34, FR-02, FR-03 — the only batch that dominates immediate
+  release preparation; Batch B: before real customer data; Batch C:
+  commercial/future). Recommendations are not approvals.
+- The operator-ready checklist is
+  `FINAL_RELEASE_APPROVAL_CHECKLIST.md` (one concise checklist, not
+  another report). The draft final report is
+  `DRAFT_ACCELERATED_COMPLETION_REPORT.md` (16 items, two separate
+  verdicts).

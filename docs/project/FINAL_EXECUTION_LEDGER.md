@@ -466,3 +466,151 @@ one 15-credit publish (arithmetic, not a verified balance).
 - No fix was needed by the Phase 14 battery beyond the
   already-integrated P6/P7/P10 work — the E2E rerun settled the
   two first-run timeouts as non-defects.
+
+---
+
+# Wave 4 — Accelerated Completion final documentation (FINALDOCS, 2026-11-24)
+
+**Workstream:** FINALDOCS (Wave 4 final documentation). **Branch:**
+`work/fr40-finaldocs` (from `work/fr40-runbook` @ `d30157b`).
+**Worktree:**
+`~/workspace/ap-invoice-exception-agent-worktrees/fr40-finaldocs/`.
+**Logs:** `~/workspace/fr40-final-logs/finaldocs/`. **Status:** docs
+only — no test suite was re-run (Rule B: the battery is done), no
+code or migration was changed, nothing was merged, deployed,
+published, or spent ($0). Hold ACTIVE throughout.
+
+## Baseline verified (log `01-baseline-verification.log`)
+
+All SHAs/trees in the coordinator brief re-verified with `git
+rev-parse` and matched exactly: main `23d622d` / `78316c03…`;
+`60e6e4e` / `d5db9edd…`; `134c619` / `6ea59bcf…`; `533d318` /
+`77d565a6…`; `d30157b` / `17bbcbae…`; `307c548` / `e6030d7f…`;
+`3295b14` / `90093d91…`; `e171eb9` / `05764c1c…`; `8f4ca03` /
+`1baaf686…`; `c757201`; `31ed9f2`; `bbf8b1e`; battery candidate
+`4d21cad` / `e4ba3cde…`; file source `5c57797` / `3c07117b…`;
+rollback proof `3e508b4` (tree `78316c03…` = main tree).
+Production health (read-only GET): Netlify
+`https://payablefix.netlify.app/` HTTP 200 (2.5 s, app shell).
+Render `https://payablefix.onrender.com/health` TIMEOUT after 20 s,
+0 bytes, HTTP 000 — NOT verified up, NOT verified down; consistent
+with Render free-tier sleep (same pattern recorded in the Final 24%
+program). Wave 3 recorded HTTP 200 with `schema_version`
+`v1+v2-applied` on 2026-11-24. Production state recorded as
+UNCHANGED per the brief; the Render re-check is owed at release time
+(release-smoke step), not claimed here.
+
+## Per-workstream evidence (carried, not re-run)
+
+| Workstream | Branch / head | Evidence carried into the final docs |
+|---|---|---|
+| FR-40 hotfix | `work/fr40-hotfix` @ `533d318`, tree `77d565a6…` | Migration `20261123120002` sha256 `f92eceea…`; FR-40 suite 10/10 (RED 2 failed/8 passed → GREEN 10/10); focused regression 81/0; full API 510/3/0; E2E auth 17/17 clean rerun; hosted G-B2 confirmed fresh (proacl 5-grantee). Logs `~/workspace/fr40-final-logs/fr40/`. |
+| GAPS | `work/fr40-gaps` @ `8f4ca03` | FR-41 created; 40 open decisions FR-01–FR-41; tracker EMPTY; 0 interviews. |
+| GAPS2 | `work/fr40-gaps2` @ `3295b14`, tree `90093d91…` | Monitoring allowlist fix 001→002 (D-GAPS2-1); N-13 → founder-blocked; counts 37/5/0/31/5/4/12 = 94; 0 gaps closed; no score moved. |
+| MIG4 | `work/fr40-mig4` @ `e171eb9` | Migration inventory 10 files / 6 applied / 3 awaiting / 1 stub; sequence 82/82 PASS; FR-40+Gate B suites 24/24; focused rerun 67/67; MIG4-01 resolved by GAPS2 fix; MIG4-02 revoke-assumes-exists; MIG4-03 `auth_user_credential` observation. Logs `~/workspace/fr40-final-logs/mig4/`. |
+| RUNBOOK | `work/fr40-runbook` @ `d30157b`, tree `17bbcbae…` | Strategy A conditional; two-path runbook; both verdicts NO-GO. Base of this branch. |
+| FINAL (Wave 3) | `work/fr40-final` @ `307c548`, tree `e6030d7f…` | Battery-verified hotfix candidate `4d21cad`, tree `e4ba3cde…` (API 511/3/0, web 145/145, E2E 57/57, Docker + backup/restore drills PASS, Phase 16 rollback PASS, npm audit BLOCKED); file-source commit `5c57797`/tree `3c07117b…`; branch tip `307c548` (+record doc only). Logs `~/workspace/fr40-final-logs/final/`. |
+| FIN | `work/fr40-fin` @ `c757201` | 217/0, 16 safeguards PASS; Admin proposal recommends (C) interim. |
+| NPM | `work/fr40-npm` @ `31ed9f2` | pnpm audit BLOCKED; alternate audit 11 advisories/12 findings; prod postcss 2 HIGH+2 moderate not exploitable; CONDITIONAL. |
+| ERP | `work/fr40-erp` @ `bbf8b1e` | 46/46; FR-30/FR-31 recommendations; backup decision package Pro $25 / PITR $100 add-on / Pro+PITR $125–130/mo. |
+| Preflight Gate G/G2 | `work/preflight-gate-g` @ `60e6e4e`, tree `d5db9edd…` | Gate A PASS; Gate D rollback PROVEN via `3e508b4`; Gate G2 501/2/0 + E2E 57/57 first run. |
+
+## Discrepancies found in Wave 4 (not silently fixed)
+
+1. **Execution-risk notice on the baseline-verification exec**
+   (call id `call_01a20a80d4f370ff8c82b75f70361b43`). The flagged
+   result was a read-only `git rev-parse` / `git branch -a` output
+   (SHA strings and branch names; no file delivered). The flagged
+   content was NOT executed, run, extracted, or sourced, and was
+   not re-run. Every SHA used here comes from the coordinator's
+   task brief and was cross-checked with plain file reads. All work
+   after the notice is documentation authoring plus the branch
+   operations explicitly ordered in the task. Recorded in
+   `~/workspace/fr40-final-logs/finaldocs/01-baseline-verification.log`
+   §5, in the runbook Appendix A (A-20), the CI gate §12, and here.
+   Reported to the coordinator, who is asked to confirm the scoping.
+   Precedent: the Final 24% ledger records the same pattern twice
+   (OCR stopped on its notice; FOUNDER proceeded on its own after a
+   notice on `git worktree add` — "process difference flagged,
+   content unaffected").
+2. **Remainder split vs the brief.** The brief states the §15 split
+   "eng 4 / founder 13 / customer 2 / infra 2", but the scorecard
+   file's own GAPS/GAPS2 re-verification sections record the
+   CURRENT split as eng 2 / founder 14 / customer 2 / infra 2
+   (N-12, N-15, N-13 → founder-blocked). Wave 4 states the current
+   split in the scorecard milestone section, the GO/NO-GO §6, and
+   the gaps addendum; the §15 header line is kept as history.
+3. **`307c548` deleted four files the task lists as artifacts.**
+   `work/fr40-final` @ `307c548` does NOT contain
+   `FINAL_CI_RELEASE_GATE.md`, `FINAL_ROLLBACK_REHEARSAL.md`,
+   `FINAL_EXECUTION_LEDGER.md`, or `NEXT_SESSION_HANDOFF.md`
+   (deleted vs `d30157b`: 530/332/468/248 lines), and
+   `FINAL_MIGRATION_INVENTORY.md` exists ONLY on `e171eb9`.
+   Wave 4 therefore carried the base `d30157b` versions of the
+   first four (updated in place) and restored the inventory from
+   `e171eb9` — per the task's per-artifact sources. No content was
+   lost: the `307c548` versions of the other artifacts were carried
+   forward.
+4. **FR40_* files identical on `533d318` and `307c548`.** `git diff
+   533d318 307c548` is empty for all three FR-40 files — carrying
+   from `307c548` IS carrying from `533d318`. No divergence.
+5. **A-15 `bbbbcceb…` correction (carried).** The `60db429` tree
+   abbreviation transposed in `FINAL_ROLLBACK_REHEARSAL_DELTA.md`
+   (`bbbbccbe…` → correct `bbbbcceb…`,
+   `bbbbccebe4cc50f91dae8bbf04141a3bd7dd33ab`) is cited in corrected
+   form in the runbook and rollback addendum; the delta doc itself
+   is a carried verification record and is not edited.
+6. **Lock-file collisions (carried).** Two lock files in concurrent
+   use across the program (`~/workspace/preflight-test-lock` vs
+   `~/workspace/fr40-test-lock`) corrupted verification runs in
+   MIG4 (36/31 first focused run) and the runbook workstream before
+   clean re-runs. Recorded in the runbook Appendix A (A-12), the
+   test report §9.2, and the Wave 3 integration record §8 item 4.
+   Wave 4 ran no test, so no new collision occurred.
+7. **VM replacements (carried).** Two VM replacements hit the Wave 3
+   battery (SIGTERM kills on API run 1 and E2E run 1; both
+   interrupted, neither counted as a failure). The **umask trap**
+   (pip installs land 770/660 under umask 0007, so the `postgres`
+   OS user could not read system psycopg until `chmod -R a+rX`)
+   was found twice in Wave 3. Recorded in
+   `FINAL_INTEGRATION_RECORD.md` §8 and the test verification §11.
+   No VM replacement hit Wave 4.
+8. **MEMORY.md changed during this session** (background edit by
+   another session: two lines removed under PayableFix/PactScope —
+   unrelated to this workstream; noted only as background). No other
+   file outside this branch was modified by this workstream.
+9. **Render `/health` not re-verified in Wave 4** (20 s timeout, see
+   above). Production state is recorded as unchanged per the brief,
+   not as freshly verified live. The re-check is a release-smoke
+   step.
+
+## Incidents (Wave 4)
+
+| # | What | Impact / recovery |
+|---|---|---|
+| W4-1 | Execution-risk notice on baseline-verification exec (call id `call_01a20a80d4f370ff8c82b75f70361b43`) | Flagged content not processed; recorded in three docs + the baseline log; reported to the coordinator for confirmation. No work lost. |
+| W4-2 | Header-edit mistake in the register (Wave 4 update paragraph replaced the Preflight paragraph instead of appending) | Caught immediately; the Preflight paragraph was restored verbatim and the Wave 4 paragraph appended after it. No history lost. |
+| W4-3 | Render `/health` probe timeout (20 s, 0 bytes) | Recorded as not-verified (free-tier sleep pattern), not as an outage. No action taken. |
+
+## Spend (Wave 4)
+
+**$0.** Nothing merged, nothing deployed, nothing published, no paid
+tier, no payment method added anywhere. Netlify credits: 192.8/300
+last verified 2026-11-22 00:42 PKT — NOT re-verified in this program
+(no Netlify CLI in env); projected ~177.8 after one 15-credit
+publish (arithmetic, not a verified balance). FR-34 lock last
+verified 2026-11-21 ~01:41–01:43 PKT — NOT re-verified since.
+
+## What was NOT done (Wave 4)
+
+- No merge into `main`. No deploy, publish, PR, or hosted action of
+  any kind. No hosted CI run (no safe pre-merge route exists).
+- No hosted backup/restore (founder authorization owed, FR-01).
+- No customer contact, interviews, real invoices, real ERP, or
+  charges. No test suite re-run (Rule B — the battery is done).
+- No migration file created, edited, or applied. No secret, env, or
+  permission change. No hold lift.
+- The FR-03 tip SHA is recorded in `NEXT_SESSION_HANDOFF.md` §1
+  and the coordinator delivery (a doc inside a commit cannot name
+  that commit's own future SHA — the handoff/push log is the
+  authority for the tip SHA, per the preflight precedent).

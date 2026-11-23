@@ -23,6 +23,19 @@ execute from them**.
 > NO-GO. The battery-verified final candidate tip SHA/tree is recorded in
 > `FINAL_INTEGRATION_RECORD.md` (this runbook cannot name its own future tip
 > SHA; the record is the authority for the tip).
+>
+> **Wave 4 FINALDOCS (2026-11-24, `work/fr40-finaldocs` — this branch):**
+> Path H now states all three SHAs wherever it names the candidate, so the
+> operator never has to guess which SHA is the tested one:
+> **battery-verified candidate `4d21cad` / tree `e4ba3cde…`** (the tree the
+> mandatory final battery ran on); **file source `5c57797` / tree
+> `3c07117b…`** (the carriage commit — what the runbook's Path H steps
+> paste, check, and cherry-pick, because a runbook cannot name its own
+> future SHA); **branch tip `307c548` / tree `e6030d7f…`** (adds ONLY
+> `FINAL_INTEGRATION_RECORD.md`, docs-only). The three trees differ ONLY
+> in docs. FR-03 now names this branch, `work/fr40-finaldocs`; the tip
+> SHA is recorded in `NEXT_SESSION_HANDOFF.md` §1 and the Wave 4
+> coordinator delivery. Both verdicts stay NO-GO.
 
 **Nothing in this runbook merges, deploys, publishes, spends, or authorizes anything
 by itself.** Every step requires the founder approvals named in its own path
@@ -48,7 +61,7 @@ never be mixed in one session.
 | | **Path H — standalone FR-40 security hotfix** | **Path R — broader release** |
 |---|---|---|
 | What it ships | One SQL migration only. No code, no deploy, no publish. | The full release tree (code + 2 migrations + deploy + publish). |
-| Candidate | `work/fr40-final` @ `5c57797`, tree `3c07117b…` (file source — **NOT a merge source**, §H7) | `work/preflight-gate-g` @ `60e6e4e`, tree `d5db9edd…` |
+| Candidate | `work/fr40-final` @ `4d21cad`, tree `e4ba3cde…` — **battery-verified** (file source `5c57797`, tree `3c07117b…`; branch tip `307c548`, docs-only — §H1) | `work/preflight-gate-g` @ `60e6e4e`, tree `d5db9edd…` |
 | Migrations applied hosted | `20261123120002_auth_user_by_id_revoke_anon.sql` ONLY | `20261123120000_decider_membership_lookup.sql` + `20261123120001_membership_lookup_revoke_anon.sql`, in that order |
 | Hosted migration count after | 7 applied (6 + `02`) | 8 applied (6 + `00` + `01`) |
 | `/health` `schema_version` after | **`v1+v2-applied` — UNCHANGED** (no code ships) | **`20261123120001_membership_lookup_revoke_anon.sql`** |
@@ -135,6 +148,8 @@ The 6 hosted-applied files (verified read-only 2026-11-23): `20261114120000_v1_c
 | Item | Value |
 |---|---|
 | Candidate branch (file source) | `work/fr40-final` @ `5c5779746b55c82b63b19f0c9ab8eccc609773f1` (`5c57797`), tree `3c07117b089ec99ddc58fbe88ed01441419420d4` |
+| **Battery-verified final candidate** | `work/fr40-final` @ `4d21cadcbaec4612cf1650f51052d8eb794df227` (`4d21cad`), tree `e4ba3cde0f36648cdbddeaa3a584887b6dddc58a` — **the tree the mandatory final battery ran on** (API 511/3/0, web 145/145, E2E 57/57, Docker + drills PASS, Phase 16 rollback RED→GREEN→RED→GREEN; `FINAL_INTEGRATION_RECORD.md` §5–§6). The file source above is what the operator pastes/checks/cherry-picks; the battery-verified tree is what was tested. Never cite `5c57797` as the tested tree, and never cite `4d21cad` as a merge source. |
+| Branch tip (record only) | `work/fr40-final` @ `307c54870459c1c13468c88d44ecc03e10dda5bd` (`307c548`), tree `e6030d7fcdb516dcf92ad4be24bc8252ca63fec3` — adds ONLY `FINAL_INTEGRATION_RECORD.md` (docs-only). The three trees differ ONLY in docs. |
 | Parent chain | `60e6e4e` → `533d318` (hotfix commit) → `3295b14` (GAPS2) → `5c57797` (this carriage). The hotfix content descends from the broader release tree — **this does NOT make the hotfix a merge of the broader release.** |
 | Migration file | `supabase/migrations/20261123120002_auth_user_by_id_revoke_anon.sql` (54 lines) |
 | Migration sha256 | `f92eceea45c54d69517af1084d652b7a2e775e2423883a8699c02507c4567481` |
@@ -315,7 +330,7 @@ folded silently into Path H execution. Two options, coordinator decides:
 |---|---|
 | Candidate branch | `work/preflight-gate-g` @ `60e6e4ec0ff4ba1f0d33fdd8caf69137f88ec5da` (`60e6e4e`), tree `d5db9edd96dd2ac98ccca7bd9de6e90176ec7b40` |
 | Base | `main` @ `23d622d`, tree `78316c03…` |
-| Docs branch | **TBD-pending-Wave-4.** FR-03 must name the **Wave 4 docs branch tip SHA** — that branch is NOT YET BUILT. Exact instruction: when the Wave 4 docs branch exists, FR-03's reply must name its branch name and its tip SHA verbatim (`FR-03: approve merge of <wave-4-docs-branch> @ <tip-SHA>`); a reply naming any other branch or SHA authorizes nothing. Do NOT name `134c619`, `work/preflight-final-docs`, `work/fr40-runbook`, or `work/fr40-final` — none of them is the FR-03 vehicle. The current docs work lives on `work/fr40-final`; it is a reconciliation carrier, not the merge vehicle. |
+| Docs branch | **This branch: `work/fr40-finaldocs`.** FR-03 must name this branch and its tip SHA verbatim (`FR-03: approve merge of work/fr40-finaldocs @ <tip-SHA>`); the tip SHA is recorded in `NEXT_SESSION_HANDOFF.md` §1 and the Wave 4 coordinator delivery. A reply naming any other branch or SHA authorizes nothing. Do NOT name `134c619`, `work/preflight-final-docs`, `work/fr40-runbook`, or `work/fr40-final` — none of them is the FR-03 vehicle. The Wave 4 docs work lives on `work/fr40-finaldocs`; `work/fr40-final` is a reconciliation carrier, not the merge vehicle. |
 | Superseded (do NOT approve) | `ae0e757` / `a61139be…`, `d17a9c7`, `53c7d3b` / `c18a1ff6…`, `df333b8` / `df565822…`, `8dcb9a9`, `9b80d9f`. A generic "ship it" authorizes nothing. |
 | Migrations (2, in order) | 1. `20261123120000_decider_membership_lookup.sql` (44 lines, sha256 `3964d3cfdc0bca141e98ec7f550d9cc15e027deb23f67bfb149f861766ccfc8a`) — SECURITY DEFINER `membership_for_user`, fixes P6-01. 2. `20261123120001_membership_lookup_revoke_anon.sql` (sha256 `7c865b016aac43cabdd3e399cc05b460efd8a784c888745d6725acd76d642294`) — revokes EXECUTE on it from `anon`/`authenticated` (G-B1 fix). |
 | Expected proacl after (`membership_for_user`) | `{postgres, ap_invoice_app, service_role}` — no `anon`, no `authenticated`, no PUBLIC. |
@@ -665,6 +680,9 @@ NOT edited — the old claim was true when written.
 | A-16 | MIG4-01 (monitoring allowlist rejects `20261123120002`) | **RESOLVED on the hotfix tree** (Wave 3 FINAL / GAPS2 `3295b14`): the allowlist fix accepts `{v1+v2-applied, 20261123120002…}` and rejects `20261123120001…` (monitoring tests 8→9, RED 3/6 → GREEN 9/9). The fix lives on the hotfix tree, NOT on `60e6e4e`. Any future fold-in of `02` into the broader release MUST carry the allowlist fix with it, or the broader tree re-introduces MIG4-01. |
 | A-17 | FR-03 docs-branch SHA | **TBD-pending-Wave-4.** FR-03 must name the Wave 4 docs branch tip SHA; that branch is not yet built (§R1). No existing branch SHA satisfies FR-03. |
 | A-15 | **`60db429` tree abbreviation transposed in the carried records** — `FINAL_ROLLBACK_REHEARSAL_DELTA.md:107, :127` and the coordinator state both write `bbbbccbe…` | Correct value (verified by `git rev-parse 60db429^{tree}`): `bbbbccebe4cc50f91dae8bbf04141a3bd7dd33ab` — first 8 chars `bbbbcceb…` (positions 7–8 transposed in the records). The runbook cites the corrected form. The delta doc itself is a carried verification record and is NOT edited here; the revert sequence in it uses commit SHAs (unaffected) and its proof (HEAD `3e508b4`, tree `78316c03…`) is unaffected. |
+| A-18 | **Wave 4 (FINALDOCS, 2026-11-24): three SHAs for Path H, not one** — the Wave 3 runbook named only the file source `5c57797`, leaving the operator to guess which SHA was tested | Path H now states all three wherever it names the candidate (§0, §H1): battery-verified `4d21cad` / `e4ba3cde…` (tested); file source `5c57797` / `3c07117b…` (paste/check/cherry-pick); branch tip `307c548` / `e6030d7f…` (docs-only record). The three trees differ ONLY in docs. |
+| A-19 | **Wave 4 (FINALDOCS, 2026-11-24): FR-03 vehicle is now built** — the Wave 3 runbook said the Wave 4 docs branch was "NOT YET BUILT" | FR-03 now names `work/fr40-finaldocs`; the tip SHA is recorded in `NEXT_SESSION_HANDOFF.md` §1 and the Wave 4 coordinator delivery (a doc inside a commit cannot name that commit's own future SHA — the handoff/push log is the authority for the tip SHA, per the preflight precedent). |
+| A-20 | **Wave 4 (FINALDOCS, 2026-11-24): execution-risk notice on the baseline-verification exec** (call id `call_01a20a80d4f370ff8c82b75f70361b43`) | The notice fired on a read-only `git rev-parse` / `git branch -a` output (SHA strings and branch names; no file delivered). The flagged content was not executed, run, extracted, or sourced, and was not re-run. Recorded in `~/workspace/fr40-final-logs/finaldocs/01-baseline-verification.log` §5 and `FINAL_EXECUTION_LEDGER.md` (Wave 4 incident); reported to the coordinator, who is asked to confirm the scoping. No test, build, install, or hosted action was run in Wave 4. |
 
 ## Appendix B — Evidence index (where every number in this runbook comes from)
 
@@ -697,7 +715,7 @@ NOT edited — the old claim was true when written.
 | FR-41 (a) (Path H) | `FR-41: (a) authorize applying the prepared FR-40 hotfix for auth_user_by_id hosted, via the FR-39 channel, with proacl re-check` |
 | FR-41 (b) (defer to release) | `FR-41: (b) with the FR-02 release` |
 | FR-41 (c) (decline) | `FR-41: (c) decline, accepted risk` |
-| FR-03 (docs branch) | **TBD-pending-Wave-4.** `FR-03: approve merge of <wave-4-docs-branch> @ <tip-SHA>` — the Wave 4 docs branch is NOT YET BUILT; name its branch and tip SHA verbatim when it exists. A reply naming any other branch/SHA authorizes nothing. |
+| FR-03 (docs branch) | **This branch: `work/fr40-finaldocs`.** `FR-03: approve merge of work/fr40-finaldocs @ <tip-SHA>` — the tip SHA is recorded in `NEXT_SESSION_HANDOFF.md` §1 and the Wave 4 coordinator delivery; verify with `git rev-parse work/fr40-finaldocs` before replying. A reply naming any other branch/SHA authorizes nothing. |
 | FR-35 (recorded at Path R smoke time) | `bogus-login probe run, 403 as expected, log lines only, no audit event` |
 
 A generic "ship it" does not authorize any of them. Each approval is a separate

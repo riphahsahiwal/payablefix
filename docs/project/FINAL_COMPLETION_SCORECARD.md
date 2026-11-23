@@ -242,3 +242,55 @@ overall 7,913 / 100 = **79.13 → 79%**; core 689 / 8 = **86.125 →
   off 35; the path moves with it.
 - **FR-04 (Pro + PITR) decided:** unblocks the infra/budget bucket
   and the hosted backup gate's cost question.
+
+---
+
+## MILESTONE SCORECARD — Accelerated Completion (Wave 4, 2026-11-24)
+
+**This section is SEPARATE from the historical weighted scorecard
+above. The weighted scorecard is UNCHANGED: overall 79% (79.13),
+core 86% (86.125), readiness 68% (68.22, software-only), path 61%
+(60.67), executed weights `[15, 10, 10, 8, 8, 10, 10, 5, 10, 5, 4, 5]`.
+Nothing below moves those figures. A milestone is counted only on
+verified evidence — never count planned work as completed, a local
+hotfix as remediated live, a candidate as deployed, or a prepared
+tracker as validation.**
+
+| # | Milestone | Status (Wave 4) | Evidence |
+|---|---|---|---|
+| M-1 | FR-40 hotfix verified-local | **VERIFIED LOCAL** (hosted remediation NOT done) | Migration `20261123120002` (sha256 `f92eceea…`); FR-40 suite 10/10; focused regression 81/0; full API 510/3/0 on `533d318`; Wave 3 battery API 511/3/0, E2E 57/57, Docker + drills PASS on the exact tree `4d21cad` / `e4ba3cde…`; Phase 16 rollback RED→GREEN→RED→GREEN. Hosted proacl is STILL the 5-grantee RED set (last verified read-only 2026-11-23). |
+| M-2 | Engineering gaps completed + verified (this milestone) | **0** | GAPS2: N-13 moved to founder-blocked (fix built + tested), NOT Completed; D-GAPS2-1 allowlist fix closes no register gap. Counts: 37/5/0/31/5/4/12 = 94; 45 actionable; 0 closed in this milestone. |
+| M-3 | Canonical release (final hotfix tree passes mandatory gates) | **YES — local gates only** | `4d21cad` / `e4ba3cde…` passes the mandatory local battery (§11 of `FINAL_TEST_VERIFICATION.md`); Gate D Git rollback proven (`3e508b4` for the broader tree; Phase 16 for the hotfix). Hosted CI never run; hosted gates NOT passed. |
+| M-4 | Production release | **NOT deployed** | `main` @ `23d622d` unchanged; Netlify `6b01eda00da4112d6b93b5c8`; Render `dep-dc0jj5m1egvs7385fp1g` @ `804e36f`; hold ACTIVE. Both verdicts NO-GO. |
+| M-5 | Hosted recovery | **NOT demonstrated** | Local backup/restore drills PASS (synthetic data only). No hosted backup exists; no hosted restore ever performed. FR-01 + FR-04 open. Effective real-data readiness stays **0**. |
+| M-6 | Customer discovery | **0 / 10 interviews** | Tracker EMPTY; 0 contacts, 0 commitments. Plan ready (`FIRST_PAYING_CUSTOMER_PLAN.md` Part I); interviews are founder-led and can begin before production release. |
+| M-7 | Customer validation | **0 / 5** | 0 follow-up interviews; 0 hypotheses tested with real evidence. Tracker EMPTY. |
+| M-8 | Paid pilot | **No commitment** | No pilot agreement, no paid pilot fee, no price (FR-11 open). Pilot package finalized as drafts only (`FIRST_PAYING_CUSTOMER_PLAN.md` Part II); 6–8-week duration subject to founder approval; pricing hypotheses labelled UNAPPROVED. |
+
+### Remainder split — current (corrects the §15 header line)
+
+The header line above ("remaining 21% (eng 4 / founder 13 / customer 2 /
+infra 2)") is the **§15 split**. The CURRENT split, after the GAPS
+(N-12, N-15 → founder-blocked) and GAPS2 (N-13 → founder-blocked)
+bucket moves, is **eng 2 / founder 14 / customer 2 / infra 2**
+(unrounded parts 2.33 / 14.47 / 2.33 / 1.87 = 21.00; rounded parts sum
+to 20 — a rounding artifact, stated honestly in the table above).
+The header line is left as the historical §15 statement; this section
+states the current split. No score was raised for documents alone.
+
+### What would move the milestone scorecard next
+
+- **FR-41 (a) + FR-39 channel, then hosted proacl re-check passes:**
+  M-1 becomes "remediated live"; N-13 closes (first gap closed since
+  the Final 21% program); area 1 recovers.
+- **FR-34 → FR-02 → FR-03 → FR-39 → staged merges → post-merge CI
+  green → migrations applied + proacl re-check → Render redeploy →
+  Netlify publish → smoke:** M-4 becomes "deployed (synthetic demo
+  only)"; M-3's hosted gates close.
+- **FR-01 passes (hosted backup/restore drill):** M-5 becomes
+  "demonstrated"; area 9 (Backup) 40 → ~70+; effective real-data
+  readiness becomes non-zero for the first time.
+- **First verified interview:** M-6 moves off 0/10; area 12 moves
+  off 35.
+- **Signed pilot agreement + paid pilot fee:** M-8 moves to
+  "committed"; the first paying customer exists.
