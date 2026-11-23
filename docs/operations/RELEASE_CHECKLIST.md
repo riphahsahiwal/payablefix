@@ -111,8 +111,16 @@ incident.
 
 ## 7. Post-release verification (before reopening the demo)
 
-Run the hosted smoke test (`docs/hosted-smoke-test.md` §B and §C).
-Minimum, all read-only except the dialog check:
+Run the release smoke in `docs/project/RELEASE_PROCEDURE_21PCT.md`
+§3.2 (steps 1–9, in order). It is the corrected, scoped release smoke —
+read-only plus the founder's own sign-in and the disclosed bogus-login
+probe. Do NOT run `docs/hosted-smoke-test.md` §B and §C wholesale as
+release smoke: §B contains uploads (B4/B5/B6) and a live decision (B8),
+which are state-changing and prohibited by the financial-action hold.
+Those items belong to pilot validation, a separate founder-authorized
+activity — see `RELEASE_PROCEDURE_21PCT.md` §3.0 (S10–S18 excluded).
+Minimum, all read-only except the dialog check and the two disclosed
+log lines from the bogus-login probe:
 
 - [ ] `GET /health` returns `ok` / `db: up` /
       `schema_version: v1+v2-applied` / `llm_provider: none` /

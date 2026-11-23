@@ -37,7 +37,7 @@ the auth users first; memberships from `scripts/pilot-users.template.sql`).
 | # | Check | Expected |
 |---|---|---|
 | B1 | `GET /health` | 200, no auth required |
-| B2 | Login with a wrong password | 401, no token |
+| B2 | Login with a wrong password | 401, no token — **in stub/local mode only**. On hosted (`AUTH_PROVIDER=supabase`) the correct expectation is **403 FORBIDDEN "Password login is disabled"** (the endpoint refuses before any credential is checked; it writes no audit event — see `docs/project/RELEASE_PROCEDURE_21PCT.md` §3.1). A 401 on hosted means the configuration drifted. |
 | B3 | Login with a pilot account, then `GET /api/v1/auth/me` | 200, user + membership; token `aud=authenticated` |
 | B4 | Upload a clean synthetic PDF as the clerk | 202, invoice created, file in bucket under `{tenant_id}/{invoice_id}/{sha}.pdf`; download via the API returns byte-identical content (compare md5) |
 | B5 | Upload the same file again | 409 duplicate (not a second invoice) |

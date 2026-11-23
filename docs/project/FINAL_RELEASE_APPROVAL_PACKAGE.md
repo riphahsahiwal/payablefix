@@ -37,7 +37,25 @@ App code on the combined tree is byte-identical to Candidate A.
 
 **Merge order for the release: B first, then A.** (Docs land
 first with `[skip netlify]` and no publish; code merges second
-as the release merge without the marker.)
+as the release merge without the marker — message only; the
+tree is unaffected by the marker. See
+`RELEASE_PROCEDURE_21PCT.md` §1.3 for why the tested tree's
+merge messages must NOT be copied verbatim.)
+
+**The merge, CI, rollback, and smoke procedures in this
+package are superseded by `RELEASE_PROCEDURE_21PCT.md`
+(Phase 5, 2026-11-23).** That document is the authoritative
+procedure: exact merge commands with the six conflict
+resolutions (§1), CI triggers per step (§1.6), the Netlify-lock
+evidence status and founder-side re-verification check (§1.1),
+the corrected two-revert Git recovery (§2, proven by
+experiment), and the smoke safety audit + corrected smoke
+procedure (§3). The summary below is kept for the approval
+record; where it differs from that document, that document
+governs. In particular: a single `git revert -m 1` does NOT
+restore the pre-release tree for this two-merge release —
+§2.2 (revert A, then B, with tree-hash checks) is the correct
+recovery.
 
 ## Verification evidence (combined tree `53c7d3b`, fresh runs)
 
@@ -72,13 +90,25 @@ deploy** (`CI_GATE_24PCT.md` §6):
 
 1. Merge B, then A, each with a merge commit (never squash,
    never fast-forward); verify tree-equality after each merge
-   (B merge tree == `88fb973a…`; A merge tree == `76ff91b1…`
-   composed on B — re-run `git merge-tree` if `main` moved).
+   (B merge tree == `88fb973a…`; A merge tree == `2cee1781…`;
+   final tree == `c18a1ff6…` — see `RELEASE_PROCEDURE_21PCT.md`
+   §1.2–§1.4 for the exact commands, the six conflict
+   resolutions, and the fresh reproducibility verification).
+   The A merge message must NOT contain `[skip netlify]`
+   (message only — the tree is unaffected).
 2. Wait for the push-triggered runs **on the merge SHA**: CI
    (all 5 jobs: API, Web, Secret scan, Dependency audit, E2E
    smoke) + Docker smoke (real image build + actual start +
-   `/health` + restricted-role check). Any failure or any tree
+   `/health` + restricted-role check + `render-blueprint` job,
+   which arrives with Candidate B). Any failure or any tree
    mismatch = NO-GO: stop, report, do not deploy.
+   **Before any merge, the founder re-verifies the Netlify
+   auto-publishing lock in the dashboard** ("Auto Publishing
+   Locked" badge on deploy `6b01eda00da4112d6b93b5c8`) —
+   `RELEASE_PROCEDURE_21PCT.md` §1.1. Last verified
+   observation was 2026-11-21, NOT freshly re-verified from
+   this environment; `[skip netlify]` is not a substitute for
+   the lock.
 3. Only then: pre-deployment checks (`RELEASE_SEQUENCE_24PCT.md`
    §4 — Render service identity, env vars unchanged, fresh
    Netlify balance read, CORS allow-list noted, tree frozen).
@@ -103,12 +133,19 @@ deploy** (`CI_GATE_24PCT.md` §6):
    log shows "Using Next.js Runtime" and the Functions page
    lists functions — 0 functions means the runtime missed again:
    stop, do not call the release done.
-3. **Post-deployment smoke** (hosted, read-only first): site +
-   `/login` contain the tagline; `/health` re-checked; bogus
-   login 403; CORS preflight from the production origin 200 and
-   refused from an unrelated origin; SELECT-only count
-   verification before and after (no production rows created,
-   modified, or deleted by this release).
+3. **Post-deployment smoke** (hosted, read-only): run
+   `RELEASE_PROCEDURE_21PCT.md` §3.2 in order — site + `/login`
+   contain the tagline; `/health` re-checked; bogus login 403
+   (with its disclosed log-line side effect — no audit event,
+   §3.1); CORS preflight from the production origin 200 and
+   refused from an unrelated origin; CSP headers on `/login`;
+   signed-in reads + approval dialog closed without
+   submitting; SELECT-only count verification before and after
+   (no production rows created, modified, or deleted by this
+   release); audit chain re-verified with zero new events.
+   Financial-action hold stays in force; INV-2026-207
+   untouched. Uploads, decisions, rematching, postings,
+   corrections, and rate-limit probes are NOT in release smoke.
 4. **Record and close:** update `RELEASE_CHECKLIST.md`
    rollback targets to the new deploy IDs; record merge SHA,
    tree hash, CI run IDs + conclusions, Docker smoke run ID,
@@ -137,7 +174,7 @@ deploy** (`CI_GATE_24PCT.md` §6):
 |---|---|---|
 | Web (Netlify) | Deploy `6b01eda00da4112d6b93b5c8` @ `23d622d` | Publish that deploy again from the dashboard (no code change, no new build). |
 | API (Render) | Deploy `dep-dc0jj5m1egvs7385fp1g` @ `804e36f` | Redeploy that prior Render deploy from the dashboard. |
-| Git (merged, not yet deployed) | `git revert -m 1 <merge-sha>` on main | Restores `main` @ `23d622d`'s tree (the pre-release production tree). |
+| Git (merged, not yet deployed) | `git revert -m 1 <A-merge-sha>` FIRST, then `git revert -m 1 <B-merge-sha>` on main (most recent merge first — see `RELEASE_PROCEDURE_21PCT.md` §2) | Reverting only one merge does NOT restore the pre-release tree (proven: reverting A alone leaves all 82 of B's files, tree `88fb973a…`). After both reverts, verify `git rev-parse HEAD^{tree}` == `78316c03…` and `git diff 23d622d HEAD` empty. Wrong order (B first) conflicts on 5 files. |
 | Database | None — no migration in this release | Nothing to roll back. |
 
 **Irreversible operations:** none in the release itself, except
@@ -206,10 +243,17 @@ freshly verified — re-read it first). The docs merge costs 0
 credits. No other spend.
 
 **Q8 — How do we roll back?** Netlify: re-publish
-`6b01eda00da4112d6b93b5c8`. Render: re-redeploy
-`dep-dc0jj5m1egvs7385fp1g`. Git (pre-deploy): `git revert -m 1
-<merge-sha>` restores `main` @ `23d622d`'s tree. Database:
-nothing to roll back (no migration).
+`6b01eda00da4112d6b93b5c8` @ `23d622d` (the RC-3 production
+deploy). Render: re-redeploy `dep-dc0jj5m1egvs7385fp1g` @
+`804e36f`. Git (pre-deploy): revert the A merge first, then
+the B merge (`RELEASE_PROCEDURE_21PCT.md` §2.2) — a single
+revert does NOT restore the pre-release tree for this
+two-merge release. Database: nothing to roll back (no
+migration). (Note: the pre-RC-3 deploys — Netlify
+`6aff0d1555d969c8b6281fa1` @ `e79a952`, Render
+`dep-dbvgqaks728c73e54bb0` @ `e79a952` — are one generation
+older; rolling back to them would also undo RC-3. See
+`RELEASE_PROCEDURE_21PCT.md` §2.4 for the discrepancy flag.)
 
 **Q9 — What is NOT included in this release?** No hosted
 backup or restore (FR-01/FR-04 still owed). No real ERP
