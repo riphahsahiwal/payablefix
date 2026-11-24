@@ -1,3 +1,7 @@
+**Addendum 2026-11-24 (post-Path H):** FR-40 has since been applied hosted and verified — see `FR40_POSTHOTFIX_MILESTONE_RECORD.md`. This report is preserved as written as historical evidence; its pre-application verdicts are not reworded. Hosted application has since been authorized (FR-41 (a) + FR-39 (Path H scope), ~06:29 PKT), executed (~06:32–06:36 PKT), and verified (~06:36–06:38 PKT).
+
+---
+
 # FR-40 Migration Test Report
 
 **Workstream:** FR-40 (P0), PayableFix security-first final completion.
@@ -10,6 +14,10 @@
 10 tests).
 **Logs:** `~/workspace/fr40-final-logs/fr40/` (numbered, full logs to
 files; no `cmd | tail` was used as evidence).
+**Wave 4 (FINALDOCS, 2026-11-24):** updated in place on
+`work/fr40-finaldocs` — Wave 3 battery + MIG4 sequence evidence
+added as §9. No test was re-run in Wave 4 (Rule B: the battery is
+done).
 
 ## 1. TDD red-green record
 
@@ -171,3 +179,89 @@ Evidence against a regression:
   change is one SQL migration + one API test file + four one-line
   list registrations. `mypy` + `ruff` cover the touched Python;
   the migration is exercised by every suite above.
+
+---
+
+## 9. Wave 3 battery + MIG4 sequence evidence (FINALDOCS, 2026-11-24)
+
+No test was re-run in Wave 4 (Rule B: the battery is done). This
+section records the evidence produced after this report was written,
+so the FR-40 test record is complete on the final candidate.
+
+### 9.1 Wave 3 mandatory final battery — on the exact tree `4d21cad` / `e4ba3cde…`
+
+Full record: `FINAL_INTEGRATION_RECORD.md` (§5–§6); logs
+`~/workspace/fr40-final-logs/final/`. The battery ran on the exact
+final tree (verified at the head of the E2E and Docker-build logs).
+
+| Item | Result on `4d21cad` |
+|---|---|
+| API suite | **511 passed / 3 skipped / 0 failed** (42:47, exit 0; 514 collected). Run 1 INTERRUPTED (SIGTERM, VM replacement ~19:59 UTC, ~42% + 14 dots, 0 failures) — not a failure; the clean rerun is the result. Delta vs this report's 510/3/0 on `533d318`: +1 passed = the new GAPS2 monitoring test (8→9). The 10 FR-40 tests are inside the 511. |
+| Web | vitest **145/145**; tsc 0; ESLint 0; `pnpm build` exit 0, 11 routes. |
+| E2E (full suite) | **57/57** (16.9m, exit 0, clean rerun). Run 1 INTERRUPTED (SIGTERM, second VM replacement ~21:50 UTC; at kill 41 passed / 4 failed / 12 never ran — all 4 failures were timeouts under environment slowness; all 4 passed on rerun). |
+| Ruff / mypy / secret scan / pip-audit | All exit 0 / clean (see the package addendum). |
+| npm audit | **BLOCKED** (403 `policy_denied`, exit 1) — never a PASS. |
+| Docker (buildah) | Build exit 0; fail-closed exit 1 + guard; healthy `/health` with `schema_version` = `20261123120002…`; monitoring live ACCEPT + controls; app role confirmed. |
+| Migration compatibility | All **10 migrations** clean in order on an empty scratch DB; re-run idempotent; `schema_migrations` = 10 rows. |
+| Backup + restore drills | Both PASS (21 tables; audit chain intact 137 events; RLS ALL PASS). Local synthetic data only. |
+| Hotfix rollback (Phase 16) | **PASS — RED → GREEN → RED → GREEN** (see §9.3). |
+
+### 9.2 MIG4 sequence evidence — the migration order, proven live
+
+Source: `FINAL_MIGRATION_INVENTORY.md` (MIG4, `e171eb9`), §3/§7;
+logs `~/workspace/fr40-final-logs/mig4/`.
+
+- **Sequence script (82 checks): 82 PASS / 0 FAIL, exit 0**
+  (`02-sequence.log`). Fresh scratch DBs, hosted platform default
+  privileges set per-database before any migration ran, so RED
+  grants arose at CREATE time from `pg_default_acl` exactly as on
+  hosted. Base `auth_user_by_id` RED proacl byte-identical to the
+  fresh hosted value; live `anon` call returned the synthetic
+  user's email (RED demo). After `00`: `membership_for_user` RED,
+  live `anon`/`authenticated` returned the decider's
+  `(approver, 500000)`. After `01` and `02`: both GREEN
+  `{postgres, ap_invoice_app, service_role}`; live `anon` /
+  `authenticated` → `42501`. Idempotent on re-apply.
+- **FR-40 + Gate B suites together: 24 passed / 0 failed, 75.84s**
+  (`03-fr40-gateb-suites.log`).
+- **Focused regression rerun: 67 passed / 0 failed, 455.71s**
+  (`04b-focused-regression-rerun.log`). Note: the FIRST focused run
+  showed 36 passed / 31 errors — every error was a sibling
+  workstream rebuilding `ap_invoice_test` mid-run under a different
+  lock file (the two-lock-file coordination gap, runbook Appendix A
+  A-12). The rerun, held under BOTH locks, passed 67/67 with no
+  errors. The first run's errors were environmental, not product
+  failures, and are not counted as a result.
+- **MIG4-02 (proven live, three times):** the revoke migrations
+  assume the function exists — `01` without `00`, or `02` with
+  `auth_user_by_id` dropped, fails `42883`. This report's §3 wording
+  ("applies cleanly after 20261123120001, on any DB") is narrowed
+  accordingly: it applies cleanly on any DB **where the target
+  function already exists (i.e. after its creating migration, in
+  order)**. Restore after a DROP must re-apply the creating
+  migration first (`20261115130000` for `auth_user_by_id`; `00` for
+  `membership_for_user`), then the revoke — verified live in MIG4 §3.
+
+### 9.3 Phase 16 rollback — RED → GREEN → RED → GREEN (summary)
+
+Log `~/workspace/fr40-final-logs/final/09-phase16-rollback.log`;
+full table in `FINAL_INTEGRATION_RECORD.md` §6. Scratch DB built
+from the 6 hosted migrations (auth stub as scaffolding only, NOT
+recorded); platform roles simulated with the hosted default grants;
+synthetic user so the oracle call had data to return.
+
+- RED baseline: proacl the exact 5-grantee set; anon oracle call
+  SUCCEEDS (vulnerability reproduced on synthetic data).
+- Apply `20261123120002`: proacl the exact 3-grantee set;
+  `schema_migrations` = 7 rows; anon REFUSED (`permission denied`);
+  intended caller `ap_invoice_app` still succeeds.
+- Backout (DROP function + DELETE tracker row, then re-create from
+  `20261115130000` + re-grant platform defaults): proacl the exact
+  5-grantee set again; anon SUCCEEDS again (RED restored).
+- Re-apply `20261123120002`: proacl the exact 3-grantee set again;
+  anon REFUSED again.
+
+**Verdict: PASS.** (The runbook's operational backout (§H5) is the
+one-statement re-grant and reaches the same RED end state without
+dropping the function; the DROP-function backout verified here is
+the Phase 16 procedure.)

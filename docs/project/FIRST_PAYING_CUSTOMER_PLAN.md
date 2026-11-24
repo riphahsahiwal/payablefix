@@ -4,6 +4,14 @@
 and a paid pilot. **Status:** 2026-11-22. **Branch:**
 `work/24pct-customer-readiness` (Final 24% program, workstream CUSTOMER,
 §18 + §19).
+**Wave 4 finalization (M8, FINALDOCS, 2026-11-24, `work/fr40-finaldocs`):**
+this plan is finalized in place — 10-question discovery script (§5.13),
+5-question validation script (§5.14), security-objection FAQ (§5.15),
+buyer qualification checklist (§6.4), invoice-volume assumptions
+(§B-19), in-plan onboarding checklist (§B-20), and the founder checklist
+for the first five conversations (§13). No interview has been conducted;
+no prospect has been contacted; the tracker stays EMPTY. Nothing in the
+Wave 4 additions invents evidence, a price, or a commitment.
 **Standing rule:** the founder leads prospect conversations personally. The
 agent never conducts outreach, contacts a prospect, or interviews a customer.
 Every outreach message in this document is a **DRAFT — NOT SENT**. No
@@ -350,6 +358,66 @@ the problem is established.**
 **A stated number is not willingness to pay.** Willingness to pay is
 evidenced only by a signed pilot agreement and a paid pilot fee.
 
+### 5.13 Ten-question discovery script (M8, Wave 4 — use in this order)
+
+**Use when:** a first discovery conversation has to fit in 20 minutes and
+the role sets in §5.3–§5.5 cannot all be run. These ten questions are drawn
+verbatim from the role sets above — no new question is introduced here. Ask
+in order; do not pitch; do not quote a price; write down their words.
+
+1. "Walk me through the last supplier invoice that caused trouble — what happened?" (§5.2)
+2. "How does an invoice reach you, and what do you check first?" (§5.3)
+3. "How do you check an invoice against the purchase order? Against the goods-received note? Against the contract price?" (§5.3)
+4. "What goes wrong most often — duplicates, price above PO/contract, quantity mismatch, PO not found, tax/total wrong, currency?" (§5.3)
+5. "Tell me about the last duplicate invoice you caught — or one that got through. What happened next?" (§5.3)
+6. "When something doesn't match, what do you do — who do you chase, and how long does it take?" (§5.3)
+7. "What does an exception cost you — in staff time, in late payments, in money paid wrongly?" (§5.4)
+8. "Have you ever paid a duplicate or an overpriced invoice? What did it cost, and what changed afterwards?" (§5.4)
+9. "Who can approve what — are there approval limits? Can someone approve their own work?" (§5.4)
+10. "What would need to be true for you to try a tool on real invoices for a few weeks?" (§5.4)
+
+**Close (do not skip):** "Thank you — is there anything about how invoices
+work here that I haven't asked and should know?" Then score within 24 hours
+(§6) and file the notes template (§10). A "no problem found" answer to
+questions 1–9 is evidence — record it, do not re-ask the question a
+different way to get a better answer.
+
+### 5.14 Five-question validation script (M8, Wave 4 — follow-up interviews)
+
+**Use when:** a prospect scored 16–30 and returns for a follow-up (the 5
+validation interviews). Each question tests one hypothesis from §8. Ask in
+order; record verbatim answers; score against §6.
+
+1. "Since we last spoke, has the invoice problem happened again — what did it cost this time?" (Tests: the problem recurs and has a nameable cost — hypotheses H-1/H-2.)
+2. "If the product flagged exactly the exceptions you described — duplicates, overbilling, quantity mismatches — and nothing else, would your team use it every day?" (Tests: the four-leg match is the right scope — no feature is missing that would block daily use.)
+3. "Who would need to approve a bounded paid pilot, and what would they need to see first?" (Tests: the buyer is reachable and the approval path is real — hypothesis H-6.)
+4. "What security or data-protection requirement would stop a pilot if we could not meet it?" (Tests: the security prerequisites in B-8 are satisfiable or explicitly accepted as gaps.)
+5. "If the pilot measures what you agreed (B-9) and meets them, would you convert to a paid subscription at the fee we agree — yes, no, or what would change your mind?" (Tests: conversion is real, not polite interest. A "yes" here is still not willingness to pay — only a signed agreement + paid fee is.)
+
+**Validation rule:** an interview validates a hypothesis only when the
+answer contains a specific fact (a number, a name, a date, a named
+requirement). "Sounds good" validates nothing.
+
+### 5.15 Security-objection FAQ (M8, Wave 4 — short honest answers)
+
+**Source:** `docs/compliance/FIRST_CUSTOMER_SECURITY_FAQ.md` (P3) is the
+full FAQ; the answers below are the short versions for a first
+conversation. **Never promise a control that does not exist.** If the
+prospect's requirement is not met, say so and record it as a gap (B-8).
+
+| Objection | Honest short answer |
+|---|---|
+| "Where is our data stored, and who can see it?" | Supabase (PostgreSQL) + Render + Netlify, free tiers, region `ap-southeast-1`. Data is tenant-isolated (FORCE RLS, tested); only your tenant's users see your tenant's data. No human at PayableFix reads invoice content. |
+| "Do you have a DPA / privacy terms?" | Drafts exist (DPA, privacy, retention, deletion) — none is agreed yet. They must be agreed before any real data (gate C-4), with counsel review (FR-10). |
+| "What happens to our data if the pilot ends?" | Returned (CSV export, 10,000-row cap) and/or deleted at exit per the agreed terms (B-15/B-16). Nothing is kept by default. |
+| "Is there a backup? What if the database is lost?" | **No hosted backup exists today** (gate G-3, FR-01 open). Local backup/restore drills pass on synthetic data only. A real-data pilot cannot start until the hosted backup gate is met — say this plainly. |
+| "Who approves payments — can the tool pay an invoice by itself?" | Never. The tool flags exceptions and explains them; a human approver decides every exception. No payment execution, no auto-posting to your ERP without human approval, ever. |
+| "Can someone approve their own work?" | No — separation of duties is enforced (an approver cannot approve their own upload). The admin role is broad (FR-38 open); no Admin membership is created until that is decided. |
+| "Do you use our invoices to train AI?" | No. The LLM explains exceptions; it never decides approval, amounts, or permissions, has no write tools, and no document text is logged. The pilot runs with the LLM disabled if you prefer (`LLM_PROVIDER=none` is a supported mode). |
+| "What about scanned invoices / OCR?" | The pilot is text-layer-only (FR-26): text PDFs extract; scanned images extract nothing on hosted. Say this before the pilot, not during it. |
+| "How do we know approvals are recorded?" | Every state change writes a hash-chained audit event in the same transaction; the chain is verifiable (weekly verification, PASS on synthetic data). Audit events are append-only. |
+| "What ERP do you integrate with?" | None in the default pilot scope. Reference data (POs, GRNs, contract prices) is loaded by import; posting to an ERP is human-approved only. The first target ERP is chosen from interview evidence (FR-12) — no vendor is assumed. |
+
 ## 6. Qualification criteria + problem-severity scores
 
 **Authority:** `docs/commercial/PROSPECT_QUALIFICATION_CHECKLIST.md`
@@ -393,6 +461,24 @@ now; record as evidence against the hypothesis.
 interviewee's own words. No evidence for a dimension = 0 and "no evidence".
 Never score on a guess or on politeness. A 30/30 built on "sounds
 interesting" has been scored wrong — re-score with evidence only.
+
+### 6.4 Buyer qualification checklist (M8, Wave 4 — compact, per prospect)
+
+**Authority:** `docs/commercial/PROSPECT_QUALIFICATION_CHECKLIST.md`
+(P3) remains the authority; this checklist is the one-page working
+version for the founder's use. All boxes must be true for a pilot
+invitation (B-7); a failed disqualifier ends the prospect regardless
+of score.
+
+- [ ] **Named buyer:** a finance manager / CFO is identified, reachable, and engaged (not "someone in finance").
+- [ ] **Named problem:** the prospect described a specific recent invoice problem in their own words, with a cost or a delay attached.
+- [ ] **Volume fit:** 50–500 invoices/month with a meaningful exception rate (see §B-19 for the assumption and its limits).
+- [ ] **Reference data exists:** POs + GRNs exist; contract prices maintained or patchy-but-named (scorecard dimension 5 ≥ 2).
+- [ ] **Budget signal:** a budget line, or a named amount paid today for the manual work.
+- [ ] **Buying path named:** who approves a pilot fee, and what they need to see first.
+- [ ] **Security requirements named:** stated explicitly; satisfiable, or explicitly accepted as gaps (B-8).
+- [ ] **No disqualifier:** none of the P3 checklist's disqualifiers applies (e.g. no POs at all, no buyer reachable, security review would block outright).
+- [ ] **Score recorded:** total /30 + problem-severity /9, scored within 24 hours, with verbatim evidence quoted in the notes template.
 
 ## 7. What counts as validation (decision framework)
 
@@ -871,6 +957,40 @@ at the end of it.
 - [ ] No outreach, no invented evidence: the proposal cites only real
       interviews, real scores, and real product behaviour.
 
+## B-19. Invoice-volume assumptions (M8, Wave 4 — labelled, not measured)
+
+**These are planning assumptions, not findings. No interview has tested
+them; the first interviews may break them.**
+
+| Assumption | Value | Why it is assumed | What breaks it |
+|---|---|---|---|
+| Pilot prospect volume | **50–500 invoices/month** | Below 50, the exception volume is too small to measure a month-end effect (M-6); above 500, the pilot's manual reference-data loading does not scale. | A prospect below 50 with a severe duplicate problem is still a valid pilot (measure exceptions, not volume); a prospect above 500 needs a loading plan agreed in advance. |
+| Exception rate | **Meaningful but unquantified** — the prospect must be able to name recent exceptions (duplicates, overbilling, quantity mismatches) | The product's value is exception handling; a prospect with no exceptions has no problem to solve. | A prospect who cannot recall a single exception is disqualified for now (§6.2: 0–3 severity). |
+| Month-end concentration | Exceptions pile up at month-end (the pilot must cover at least one month-end — hence 6–8 weeks) | §5.3 question 7 ("What happens at month-end?") tests this in every interview. | A prospect with flat-through-the-month volume still pilots fine; the duration stays 6–8 weeks for the close-out measurement. |
+| Reference-data completeness | POs + GRNs exist; contract prices maintained or patchy-but-named | Without POs/GRNs the four-leg match has nothing to match against (scorecard dimension 5). | Incomplete reference data is recorded as a pilot risk, not hidden (B-8); a prospect with no POs at all is disqualified. |
+
+**Do not quote these numbers to a prospect as facts about their business.**
+They are the founder's planning ranges; the prospect's real numbers come
+from their answers (§5.8) and are recorded in the tracker.
+
+## B-20. Onboarding checklist (M8, Wave 4 — in-plan summary)
+
+**Authority:** `docs/commercial/ONBOARDING_CHECKLIST.md` (Parts A–F, P3)
+is the full runbook; `docs/compliance/CUSTOMER_ONBOARDING_SECURITY_CHECKLIST.md`
+is the security slice. This is the one-page working version. **No step
+runs until the §9 gates for it are met — the hard real-data stop is
+Stage 3.**
+
+- [ ] **Agreement:** pilot agreement signed (scope B-3, duration B-10, fee set by the founder, success measures B-9 agreed, exit terms B-14/B-16, data terms B-15).
+- [ ] **Gates verified:** DPA/terms agreed (C-4); hosted backup drill passed (G-3); hosted session-expiry verified (G-4); hold-lift decision recorded (G-5, FR-05).
+- [ ] **Tenant:** new tenant created and isolated; tenant-isolation verified for the new tenant before data loads.
+- [ ] **Users:** users created with agreed roles and limits; approver limits set (PKR 500,000 default unless agreed otherwise); SoD verified (approver cannot approve own upload).
+- [ ] **Reference data:** POs, GRNs, contract prices loaded and verified complete enough to match against; gaps recorded as pilot risks.
+- [ ] **Training:** clerk + approver trained separately (demo script B-6, synthetic data first); the unsupported features (B-5) disclosed in training, not discovered live.
+- [ ] **Go-live:** first weekly check-in booked; measures baseline recorded (their current exception-handling time, their current month-end delay).
+- [ ] **Weekly rhythm:** check-in + audit-chain verification weekly; measures reviewed each week; issues logged in writing.
+- [ ] **Close-out:** measures judged against the agreed criteria (B-9); conversion or exit executed (B-14); data returned/deleted per the agreement.
+
 ---
 
 ## 11. Files created by this workstream + related documents
@@ -904,3 +1024,41 @@ at the end of it.
   professional advice).
 - Review and approve this plan and the pilot package terms before any
   prospect sees them.
+
+**Wave 4 (M8, 2026-11-24):** the plan is finalized as above (§5.13–§5.15,
+§6.4, §B-19, §B-20, §13). The open items above are unchanged — none was
+decided in Wave 4. The tracker (`CUSTOMER_VALIDATION_TRACKER.md`) stays
+EMPTY: 0 interviews, 0 contacts, 0 commitments.
+
+---
+
+## 13. Founder checklist — first five conversations (M8, Wave 4)
+
+**Use this before each of the first five discovery interviews. The
+founder leads every conversation personally; the agent never contacts
+a prospect. Interviews can begin before the production release — the
+product is honestly described as a synthetic-data pilot, and no real
+invoice onboarding is available or implied.**
+
+### Before the conversation
+
+- [ ] Prospect chosen from the recruitment criteria (§3) — role, segment, and volume fit checked, not guessed.
+- [ ] Outreach sent is one of the §4 drafts, unedited except for the prospect's name/role/company — no price, no promise, no feature quoted.
+- [ ] The 10-question script (§5.13) is printed/open; the notes template (`docs/commercial/INTERVIEW_NOTES_TEMPLATE.md`) is ready.
+- [ ] Consent wording (§5.1) is ready to read or paraphrase — do not skip it.
+- [ ] Nothing about the product's readiness is overstated: hosted backup does not exist, OCR is text-layer-only, no real ERP integration, no price exists.
+
+### During the conversation
+
+- [ ] Asked the ten questions in order; did not pitch; did not correct their process; did not quote a price; did not promise a feature.
+- [ ] Wrote down their words, not paraphrases — including any problem the product does not solve.
+- [ ] Asked the security question (§5.14 Q4 / §5.10) and recorded the requirement verbatim — did not answer with a promise.
+- [ ] Closed with the open question (§5.13 close) and thanked them; confirmed whether anonymised notes may be used.
+
+### Within 24 hours
+
+- [ ] Notes filed in the template; score completed (§6: total /30 + severity /9) using their words only.
+- [ ] One row added to `CUSTOMER_VALIDATION_TRACKER.md` (§1–§2) — including "no problem found" rows. The P3 evidence tracker updated to agree.
+- [ ] Hypothesis outcomes recorded (§8: Held / Broke — with the verbatim evidence, not a summary).
+- [ ] Decision logged (§4 of the tracker): next step for this prospect (follow-up / pilot preparation / keep / move on) with the reason.
+- [ ] If this was conversation 1–5: after the fifth, re-read §7 (what counts as validation) before deciding whether the segment hypothesis holds — five conversations are the first checkpoint, not a verdict.

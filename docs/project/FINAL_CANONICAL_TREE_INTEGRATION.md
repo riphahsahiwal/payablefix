@@ -24,6 +24,22 @@
   report to the coordinator.
 - The final tree differs from the merge tree ONLY by this record file. No other file differs.
 
+> **Wave 4 addendum (2026-11-23):** this record describes the integration
+> step that produced `4eab8b7` (tree `dbdb344d…`). The canonical release tree
+> has since moved to **`work/preflight-gate-g` @ `60e6e4e`, tree
+> `d5db9edd96dd2ac98ccca7bd9de6e90176ec7b40`** — `4eab8b7` + the Gate G
+> fixes in `60db429` (G-01 monitoring post-deploy value
+> `20261123120000` → `20261123120001`, EXE001, format nit) + the Gate G
+> test-verification record in `60e6e4e`. Nothing else changed
+> (`git diff 4eab8b7..60e6e4e` = exactly those four items, verified by the
+> Gate G2 worker). This record's integration proof (exact B+C union, zero
+> conflicts, checksums) still stands for its step; the current canonical
+> identity is `60e6e4e` / `d5db9edd…` — see `FINAL_RELEASE_GO_NO_GO.md`.
+
+> **Post-hotfix correction (2026-11-24, combined merge):** the canonical release tree has since moved to **`work/posthotfix-candidate` @ `949a5ba`, tree
+> `72223e07…`** — `60e6e4e` + the FR-40 hotfix migration `20261123120002` + post-Path-H doc corrections. The release tree now carries 10 migration files
+> (9 + `02`) and the monitoring allowlist accepts `20261123120002_auth_user_by_id_revoke_anon.sql` post-deploy. The Wave 4 addendum above is the
+> historical record for `60e6e4e`; this note states the current identity.
 ## 3. Merge commits and parents
 
 | Merge | SHA | Parent 1 | Parent 2 |
@@ -72,7 +88,7 @@ migrations — verified by grep (conftest carries them in two lists, lines
 
 | File | Change |
 |---|---|
-| `.github/workflows/monitoring.yml` | +19/−5. Allowlist at lines 69–73 accepts EXACTLY `v1+v2-applied` (pre-deploy) and `20261123120000_decider_membership_lookup.sql` (post-deploy) — verified verbatim. |
+| `.github/workflows/monitoring.yml` | +19/−5. Allowlist at lines 69–73 accepts EXACTLY `v1+v2-applied` (pre-deploy) and `20261123120000_decider_membership_lookup.sql` (post-deploy) — verified verbatim **on `4eab8b7` (Wave 4 correction: G-01 in `60db429` changed the post-deploy value to `20261123120001_membership_lookup_revoke_anon.sql`; the old value is now REJECTED — see `FINAL_MONITORING_COMPATIBILITY_REPORT.md` header note and Gate G §7 / Gate G2 §D4)**. |
 | `apps/api/tests/unit/test_monitoring_workflow.py` | NEW, 143 lines, 7 tests. |
 | `docs/project/FINAL_MONITORING_COMPATIBILITY_REPORT.md` | NEW, 321 lines. |
 
@@ -175,6 +191,11 @@ leave (historical record), not blanket-replace. No fix was attempted here.
 - **Gate D** — rollback rehearsal on THIS exact final tree.
 - Gate G dispositions for the two lint items in §7 (EXE001, format nit).
 - Final-docs worker: the §8 "7 migrations" → 9 update (per-file judgement).
+
+> **Wave 4 resolution (2026-11-23):** done. Live docs corrected to 9
+> migration files in the candidate tree / 6 applied hosted; historical
+> reports labelled, not edited. Per-file table in
+> `FINAL_RELEASE_GO_NO_GO.md` §18.
 
 ## 10. Boundaries respected
 

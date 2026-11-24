@@ -33,7 +33,7 @@ assumed away.
 | Contain | Founder, or agent on founder instruction | Pause the API (Render suspend) and/or unpublish the site (Netlify) — see "Taking the demo offline fast" in the runbook. Containment never deletes anything. |
 | Investigate | Founder-led; agent prepares read-only evidence | Logs, health checks, `git log` on the changed area. Never log credentials, tokens, invoice contents, or personal data while investigating. |
 | Decide the fix | Founder | Every next step for SEV-1; every production change, rollback, restore, or configuration change at any severity. |
-| Verify and reopen | Founder (with the agent's read-only verification) | Hosted smoke test §B and §C re-run; counts verified unchanged by SELECT-only queries; only then is the demo reopened. |
+| Verify and reopen | Founder (with the agent's read-only verification) | Corrected release smoke (`docs/project/RELEASE_PROCEDURE_21PCT.md` §3.2, P5) re-run; counts verified unchanged by SELECT-only queries; only then is the demo reopened. Do NOT run hosted-smoke §B/§C wholesale — §B contains state-changing uploads/decisions, which need separate founder authorisation. |
 | Record | Agent / founder | `PLAN.md`: what happened, when, severity, cause, fix, what would have caught it sooner. If the runbook was wrong, fix the runbook in the same change. |
 
 **Escalation timing:** SEV-1 — tell the founder immediately, before
@@ -125,7 +125,9 @@ procedure is what a future real-data incident will follow.
       `git log` on migrations, API code, RLS tests, storage/download code.
 - [ ] Local verification before reopening: RLS integration tests
       (`test_rls.py`, `test_rls_app_role.py`) must pass; hosted isolation
-      verification (Phase 4 procedure) re-run; smoke test §B and §C.
+      verification (Phase 4 procedure) re-run; corrected release smoke
+      (`docs/project/RELEASE_PROCEDURE_21PCT.md` §3.2, P5) — not §B/§C
+      wholesale.
 - [ ] Record the incident in `PLAN.md` and fix the runbook if it was wrong or
       incomplete.
 - [ ] If a real document was ever exposed (not the case for the synthetic

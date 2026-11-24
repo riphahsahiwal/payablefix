@@ -1,9 +1,14 @@
 # Hosted smoke-test procedure — PayableFix pilot
 
-Prepared 2026-11-15 (Phase 4, priority 4). The pilot is NOT deployed yet,
-so this document separates what is already verified from what needs the
-deployed API and web. Run the sections in order after the deploy; do not
-skip a section because an earlier one passed.
+Prepared 2026-11-15 (Phase 4, priority 4). **Historical note (2026-11-23):
+the opening line below ("the pilot is NOT deployed yet") is the
+2026-11-15 pre-deploy record — the pilot deployed 2026-11-16/17 and RC-3
+is live (`main` @ `23d622d`). Section A is the pre-deploy verification
+record; for the current live state use `docs/operations/
+HEALTH_CHECK_RUNBOOK.md`. Section B/C remain the hosted checks, with the
+P5 corrections applied (B2, and the release-smoke scope — see
+`docs/project/RELEASE_PROCEDURE_21PCT.md` §3.2).** Run the sections in
+order after the deploy; do not skip a section because an earlier one passed.
 
 Project: `ap-invoice-pilot` (ref `aizmwpvdherbyuznpzur`,
 `https://aizmwpvdherbyuznpzur.supabase.co`). All hosted DB reads in this
@@ -29,7 +34,7 @@ Seeded invoice originals: seeded rows have `storage_path = NULL`
 the bucket and their downloads 404 by design. Download verification
 applies to NEW uploads through the API (A9 + B4).
 
-## B. Requires the deployed API (Render `ap-invoice-api`)
+## B. Requires the deployed API (Render `payablefix`)
 
 Run against the deployed API URL with a pilot account (founder creates
 the auth users first; memberships from `scripts/pilot-users.template.sql`).
@@ -37,16 +42,16 @@ the auth users first; memberships from `scripts/pilot-users.template.sql`).
 | # | Check | Expected |
 |---|---|---|
 | B1 | `GET /health` | 200, no auth required |
-| B2 | Login with a wrong password | 401, no token |
+| B2 | Login with a wrong password | 401, no token — **in stub/local mode only**. On hosted (`AUTH_PROVIDER=supabase`) the correct expectation is **403 FORBIDDEN "Password login is disabled"** (the endpoint refuses before any credential is checked; it writes no audit event — see `docs/project/RELEASE_PROCEDURE_21PCT.md` §3.1). A 401 on hosted means the configuration drifted. |
 | B3 | Login with a pilot account, then `GET /api/v1/auth/me` | 200, user + membership; token `aud=authenticated` |
 | B4 | Upload a clean synthetic PDF as the clerk | 202, invoice created, file in bucket under `{tenant_id}/{invoice_id}/{sha}.pdf`; download via the API returns byte-identical content (compare md5) |
 | B5 | Upload the same file again | 409 duplicate (not a second invoice) |
 | B6 | Upload a scanned/image-only PDF (text-layer mode) | 202 + status `failed` + "OCR is not enabled" + `extraction_failed` audit event; nothing auto-approved |
-| B7 | Match outcome on the seeded data | Seeded invoices keep their statuses (11 matched, 9 exception, 1 approved, 1 rejected, 1 posted); no invoice flips without an upload or a decision |
+| B7 | Match outcome on the seeded data | Seeded invoices keep their statuses (11 matched, 9 exception, 1 approved, 1 rejected, 1 posted — the approved invoice *is* the posted one: the seed approves it, then posts it, so 11 + 9 + 1 rejected + 1 posted = 22 seeded); no invoice flips without an upload or a decision |
 | B8 | Decide an open exception as the approver (within limit) | 200, exception `approved`, `exception_decided` audit event, invoice status updates |
 | B9 | Decide as the clerk, and approve above the approver limit | Both 403 |
 | B10 | Cross-tenant download: tenant B user requests tenant A invoice file | 403 or 404, never the file |
-| B11 | Upload/download audit events | Every B4/B6 upload has `invoice_uploaded`; every download is served only through the authenticated endpoint (no public bucket URL works) |
+| B11 | Upload/download audit events | Every B4/B6 upload has `invoice_uploaded`; every download is served only through the authenticated endpoint (no public bucket URL works). In the candidate (C-06) each download also writes an `invoice_downloaded` audit event — in production `23d622d` it does not. |
 | B12 | Re-run `scripts/verify-audit-chain.py` after B4–B10 | `PASS`, event count grown by the new events, chain intact |
 | B13 | Rate limits | 6th login in 60s → 429 (per IP and per email) |
 | B14 | Structured logs on Render | One JSON line per request (request_id, method, path, status); no tokens, filenames, or document text in the logs |

@@ -1,9 +1,17 @@
 # PayableFix — Release checklist
 
 **Scope:** any release to the restricted, synthetic-data-only demo.
-**Status:** 2026-11-22 (refreshed: §1 mandatory full-E2E gate,
-§3 Netlify balance 192.8/300). A release is a founder-approved
-event, not a routine push. Do not merge or deploy automatically.
+**Status:** 2026-11-23 (reconciled Phase 13; Wave 4 update 2026-11-23). A release is a founder-approved event, not a
+routine push. Do not merge or deploy automatically.
+
+**Latest tested tree (post-hotfix, frozen):** `work/posthotfix-candidate` @ `949a5ba7f8976d2e086fb4b3c9697c1efc08d0ac`, tree
+`72223e07d72a051e9c72adc928c40c4653e1e22b` — final battery on the frozen tree (API 512/2/0, web 145/145, E2E 57/57 clean
+rerun, Docker + drills PASS, zero failures). This checklist names that tree; do not release any other tree without re-running the battery on
+it. **Deployment requirements:** separate founder approvals FR-34 (Netlify lock re-verification) → FR-02 (merge + deploy `949a5ba`) →
+FR-03 (merge of the docs branch `work/posthotfix-finaldocs` @ <SHA from the final release report>) → FR-39 (hosted migration authorization —
+BOTH migrations, D-9 channel) → post-merge CI green on the merge SHA → Render redeploy, then Netlify publish (15 credits; balance NOT freshly
+verified — re-read the dashboard first), then the §7 smoke. FR-03 approves the docs branch separately. Nothing here authorizes
+the FR-05 hold lift, real data, or any spend beyond the 15 credits.
 
 ## Before you start
 
@@ -20,21 +28,23 @@ event, not a routine push. Do not merge or deploy automatically.
 
 - [ ] GitHub Actions run on the PR/head commit is green: **API**
       (ruff, mypy, pytest), **Web** (lint, test, build), **Secret
-      scan**. A red run blocks the release — fix it, do not merge
-      around it.
+      scan**, **Dependency audit** (pip-audit), **E2E smoke**
+      (approve/reject + login) — 5 jobs. A red run blocks the release —
+      fix it, do not merge around it. (P8: no safe pre-merge hosted-CI
+      route exists for the exact candidate — a PR also triggers an
+      unapproved Netlify deploy preview — so the post-merge gate is hard:
+      no deploy of any kind until CI passes on the merged tree.)
 - [ ] **MANDATORY E2E GATE (B-06): the full E2E suite passes locally
       before every production publish — no exceptions, not only when
-      the change touches the UI.** CI runs only the 9-spec smoke
-      (F-06); a green CI badge does not prove the journeys work.
-      Last full run: **46/46** on the code candidate `8dcb9a9`
-      (2026-11-22). The suite has since grown to **52 tests**
-      (`playwright test --list`, 2026-11-22, incl. the
-      session-security spec) — the next release's full run must cover
-      all 52, and its log (pass count + run time + commit) is filed
-      in the release package. A red full run blocks the release —
-      fix it, do not merge around it. (History: pre-RC-3, a CSP
-      defect broke 33/39 journeys while smoke was the only CI E2E —
-      exactly what this gate prevents.)
+      the change touches the UI.** CI runs only the smoke specs; a green
+      CI badge does not prove the journeys work.
+      Last full run: **57/57 clean rerun** on the frozen post-hotfix candidate `work/posthotfix-candidate` @ `949a5ba` (final battery,
+      2026-11-24). Prior: 57/57 FIRST run on `60e6e4e` (Gate G2 confirmation, 2026-11-23); 57/57 run 2 on `4eab8b7` (Gate G; run 1
+      interrupted by a runtime restart). History: 57/57 clean rerun on `ae0e757` (Phase 14; first run 55/57 on two navigation timeouts).
+      The suite is 57 specs. A red full run blocks the release — fix it,
+      do not merge around it. (Wave 4 update.)
+      (History: pre-RC-3, a CSP defect broke 33/39 journeys while
+      smoke was the only CI E2E — exactly what this gate prevents.)
 - [ ] If the change renames any UI control, grep `apps/web/e2e/`
       case-insensitively for the old label first (helpers included) —
       a stale selector fails the suite with timeouts, not with a
@@ -67,15 +77,17 @@ event, not a routine push. Do not merge or deploy automatically.
       production publish costs a **flat 15 credits**.
 - [ ] Balance after this publish must stay above zero for the rest
       of the period (current: 192.8/300, verified 2026-11-22 00:42 PKT,
-      period ends Dec 14, 2026; billing lags ~15–30 min, so a
+      period ends Dec 14, 2026; billing lags –15–30 min, so a
       reading less than 30 minutes old is provisional — re-read
       before deciding).
       If it would not, stop and tell the founder — do not publish.
 - [ ] Confirm this release is worth a publish. Docs-only changes do
       **not** get a publish: put `[skip netlify]` in the commit
       message (Netlify-documented; skips that push's build, changes
-      ride on the next unmarked deploy). Never publish solely to
-      ship documentation or tests.
+      ride on the next unmarked deploy). Note: the marker does **not**
+      suppress deploy previews when the push contains application
+      code — PR #4 built previews despite it. It only skips the build
+      for that push. Never publish solely to ship documentation or tests.
 - [ ] Render and Supabase have no per-deploy charge; the check is
       Netlify credits only.
 
@@ -115,12 +127,12 @@ BEFORE the frontend — never publish the frontend against a stale
 backend. Order: (1) Render API live on the expected commit +
 `/health` ok (see §7); (2) only then the Netlify production deploy.
 
-- [ ] Merge with a **merge commit** (not squash) when the branch
-      contains a `[skip netlify]` docs commit — a squash would carry
-      the marker into the merge and skip the release deploy.
 - [ ] Confirm the Render service is Live on the expected commit (if
       the release touched the API) and `GET /health` is ok / db up
       (see §7) — before the frontend publishes.
+- [ ] Merge with a **merge commit** (not squash) when the branch
+      contains a `[skip netlify]` docs commit — a squash would carry
+      the marker into the merge and skip the release deploy.
 - [ ] Watch the Netlify production deploy to Published. Record the
       new deploy ID and the publish time.
 - [ ] Confirm the build log shows "Using Next.js Runtime" and the
@@ -130,14 +142,24 @@ backend. Order: (1) Render API live on the expected commit +
 
 ## 7. Post-release verification (before reopening the demo)
 
-Run the hosted smoke test (`docs/hosted-smoke-test.md` §B and §C).
-Minimum, all read-only except the dialog check:
+Run the release smoke in `docs/project/RELEASE_PROCEDURE_21PCT.md`
+§3.2 (steps 1–9, in order). It is the corrected,
+scoped release smoke — read-only plus the founder's own sign-in and the
+disclosed bogus-login probe. Do NOT run `docs/hosted-smoke-test.md` §B and
+§C wholesale as release smoke: §B contains uploads (B4/B5/B6) and a live
+decision (B8), which are state-changing and prohibited by the
+financial-action hold. Those items belong to pilot validation, a separate
+founder-authorized activity — see `RELEASE_PROCEDURE_21PCT.md` §3.0
+(S10–S18 excluded).
+Minimum, all read-only except the dialog check and the two disclosed
+log lines from the bogus-login probe (the probe writes no hosted audit
+event — P5 §3.1):
 
 - [ ] `GET /health` returns `ok` / `db: up` /
-      `schema_version: <latest migration filename in
-      supabase/migrations/>` (B-04: the exact applied migration, no
-      longer the `v1+v2-applied` heuristic) / `llm_provider: none` /
-      `erp_adapter: mock`.
+      `schema_version` in the allowlist (`v1+v2-applied` while production
+      runs pre-B-04 code; `20261123120002_auth_user_by_id_revoke_anon.sql`
+      after the release deploy (post-hotfix correction — FR-40 added `02`; G-01 moved the value `00`→`01`)) /
+      `llm_provider: none` / `erp_adapter: mock`. (See `MONITORING.md` §2.)
 - [ ] Production login page loads (wordmark + tagline), and
       protected routes redirect to `/login` when signed out.
 - [ ] Approver signs in: role Approver, limit PKR 500,000. Clerk

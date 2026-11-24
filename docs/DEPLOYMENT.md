@@ -21,11 +21,12 @@ bash scripts/db-start.sh   # starts the cluster, creates DBs, applies migrations
 
 # 2. Migrations are applied by scripts/db-migrate.sh (explicit order:
 #    auth stub BEFORE v1 — v1 references auth.users; alphabetical
-#    order is wrong). All 7 migrations are live:
+#    order is wrong). All 9 migrations are live (Wave 4 correction — was 7):
 #    20261114130000_auth_stub, 20261114120000_v1_core_schema,
 #    20261114130001_tenant_settings, 20261114130002_fix_memberships_rls,
 #    20261114130003_explanation_source,
-#    20261115130000_force_rls_app_role, 20261115130001_fix_auth_uid_empty_claims.
+#    20261115130000_force_rls_app_role, 20261115130001_fix_auth_uid_empty_claims,
+#    20261123120000_decider_membership_lookup, 20261123120001_membership_lookup_revoke_anon.
 #    Never edit an applied migration; add a new one and add it to BOTH
 #    db-migrate.sh AND the integration conftest's hardcoded list
 #    (tests/integration/conftest.py). The API connects as the

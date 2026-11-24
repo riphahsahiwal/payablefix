@@ -75,8 +75,8 @@ never be mixed in one session.
 | Merge to `main` | **NO merge to execute** (reconciliation is a separate step, §H6) | YES — staged merges (§R3), then post-merge CI (§R4) |
 | Rollback | **No routine rollback** — re-grant ONLY on separate explicit founder authorization as an emergency (§H5); otherwise none (no code ships) | Deploy rollback first, then 15-revert Git sequence (§R9) |
 | Authorizations needed | **FR-41 (a) + FR-39 channel (scoped to `02` only) — BOTH GIVEN 2026-11-24 ~06:29 PKT (see §H2)** | **FR-34 → FR-02 → FR-03 → FR-39 (both migrations)** in that order |
-| Verdict now | **AUTHORIZED FOR EXECUTION** — FR-41 (a) + FR-39 (Path H scope) GIVEN 2026-11-24 ~06:29 PKT; execute §H2–§H4 only | **NO-GO** (FR-02/FR-03/FR-39/FR-34 outstanding, hosted CI never run) |
-| Closes | G-B2 (`auth_user_by_id` oracle) | G-B1, P6-01, P7, P10, OCR F-1, docker-smoke. G-B2 stays open unless `02` is applied separately. |
+| Verdict now | **EXECUTED 2026-11-24 ~06:32–06:36 PKT** (FR-41 (a) + FR-39 (Path H scope) GIVEN ~06:29 PKT; verified ~06:36–06:38 PKT) — see `FR40_POSTHOTFIX_MILESTONE_RECORD.md`; do NOT re-execute (re-applying `02` is blocked by §H2 step 4) | **NO-GO** (FR-02/FR-03/FR-39/FR-34 outstanding, hosted CI never run) |
+| Closes | G-B2 (`auth_user_by_id` oracle) | G-B1, P6-01, P7, P10, OCR F-1, docker-smoke. G-B2 already closed by Path H (`02` applied hosted 2026-11-24). |
 
 **Decision rule:** If the founder gave FR-41 (a) + the FR-39 channel, execute **Path H
 only** (GIVEN 2026-11-24 ~06:29 PKT — Path H may now execute). If the founder gave FR-34 + FR-02 + FR-03 + FR-39 (both migrations),
@@ -305,7 +305,8 @@ folded silently into Path H execution. Two options, coordinator decides:
   on the `work/fr40-final` tip tree, which is the hotfix line, not a
   `60e6e4e`+`02` tree, so it does not close this). If H6-b is chosen and FR-02
   still names `60e6e4e`, G-B2 stays open hosted after the broader release until
-  a later `02` application.
+  a later `02` application (pre-Path H wording — `02` was applied hosted
+  2026-11-24, so G-B2 is now closed; §R11 governs the new tree).
 
 ## §H7 — Path H prohibitions (read before acting)
 
@@ -412,7 +413,7 @@ match exactly; SHAs must not be expected to match.** After each stage:
 
 ### Stage 3 — P6, P7, P10 merges + P9 port + wiring (reproduces `ae0e757`, tree `a61139be…`)
 
-6. Merge P6 `work/21pct-p6-security` @ `bb61f56` (`--no-ff`).
+6. Merge P6 `work/21pct-p6-security` @ `bb61f56` (`--no-ff`).[^p6-conflict]
 7. Merge P7 `work/21pct-p7-erp` @ `4b1d819` (`--no-ff`).
 8. Merge P10-code `work/21pct-p10-code` @ `ffa7da4` (`--no-ff`). Order P6 → P7
    → P10 is the verified order; do not reorder.
@@ -424,6 +425,17 @@ match exactly; SHAs must not be expected to match.** After each stage:
     **This commit's message must NOT carry `[skip netlify]`** (it is the last
     commit pushed at this stage; all earlier stage commits carry it except the
     Stage-1 A merge — see above).
+    [^p6-conflict]: **P6 can conflict on `ARCHITECTURE.md`.** Steps 6–8 as
+    written state no conflict expectation for P6/P7/P10; that is wrong for
+    P6. In the W6 rehearsal (2026-11-24, `work/posthotfix-rehearsal`) the
+    P6 merge conflicted on `ARCHITECTURE.md` (both-modified — one genuine
+    historical conflict), resolved to the historical P6-merge commit
+    `0e6f54b`'s bytes (`git diff 0e6f54b` 0 lines); the P6 tree gate passed
+    (`5b9b25cc…`). P7 and P10 merged clean in the same rehearsal. If P6
+    conflicts on `ARCHITECTURE.md`, resolve to `0e6f54b`'s bytes and verify
+    the tree gate before proceeding; any other conflicted file, or any
+    conflict at P7/P10, is a STOP — report, do not improvise.
+
 
 ### Stage 4 — Gate B + Gate C integration (reproduces `4eab8b7`, tree `dbdb344d…`)
 
@@ -672,7 +684,7 @@ the tree exactly; wrong order (B first) conflicts on 5 files.
 
 | State | Migration files in tree | Hosted ledger |
 |---|---|---|
-| Now (before either path) | `60e6e4e`: 9 files (no `02`) | 6 rows |
+| Before either path (pre-Path H snapshot, 2026-11-24) | `60e6e4e`: 9 files (no `02`) | 6 rows |
 | After Path H | `60e6e4e` still 9 files (no `02`) | 7 rows (6 + `02`) |
 | After Path R alone | `60e6e4e`: 9 files | 8 rows (6 + `00` + `01`) |
 | After H then R (new tree) | new tree: 10 files (9 + `02`) | 9 rows (6 + `00` + `01` + `02`) |
@@ -729,6 +741,8 @@ NOT edited — the old claim was true when written.
 | A-19 | **Wave 4 (FINALDOCS, 2026-11-24): FR-03 vehicle is now built** — the Wave 3 runbook said the Wave 4 docs branch was "NOT YET BUILT" | FR-03 now names `work/fr40-finaldocs`; the tip SHA is recorded in `NEXT_SESSION_HANDOFF.md` §1 and the Wave 4 coordinator delivery (a doc inside a commit cannot name that commit's own future SHA — the handoff/push log is the authority for the tip SHA, per the preflight precedent). |
 | A-20 | **Wave 4 (FINALDOCS, 2026-11-24): execution-risk notice on the baseline-verification exec** (call id `call_01a20a80d4f370ff8c82b75f70361b43`) | The notice fired on a read-only `git rev-parse` / `git branch -a` output (SHA strings and branch names; no file delivered). The flagged content was not executed, run, extracted, or sourced, and was not re-run. Recorded in `~/workspace/fr40-final-logs/finaldocs/01-baseline-verification.log` §5 and `FINAL_EXECUTION_LEDGER.md` (Wave 4 incident); reported to the coordinator, who is asked to confirm the scoping. No test, build, install, or hosted action was run in Wave 4.
 | A-21 | **Path H corrections (2026-11-24, `work/fr40-pathh-corrections`)** — (1) §H2 step 3 branch-tip check was invalid (`git rev-parse work/fr40-final` resolves to the tip `307c548`, never `5c57797`); replaced with three-commit verification + sha256 from the battery commit `4d21cad`; migration blob `b4570968…` identical on all three commits. (2) `5c57797` / `4d21cad` / `307c548` separated everywhere (A-5/A-6/A-8, §H6, §H1 scratch row, Wave 3 note). (3) Path H `/health` stays `v1+v2-applied` (RC-3 backend has no B-04 reporting — verified in code, `804e36f` `main.py:163-188`); no doc on this branch expected the `02` filename on Path H. (4) Path R `auth_user_by_id` proacl stays the 5-grantee set (checklist §4.3 corrected; the Path R proacl re-check is on `membership_for_user`). (5) H-then-R stop condition added (§R2 step 6, §R5, §R11): Path R as written is invalidated once Path H runs. (6) §H5 re-grant restricted to separate explicit founder authorization as an emergency. (7) CI jobs reconciled to the actual workflow jobs (§R4, checklist §3.2): `ci.yml` 5 (`api`, `web`, `secrets`, `pip-audit`, `e2e-smoke`) + `docker-smoke.yml` 2 (`docker-smoke`, `render-blueprint`); no Migration or Docs job exists. (8) G-B1 corrected to a latent defect (hotfix package Appendix A, runbook §R1). FR-41 (a) + FR-39 (Path H scope) recorded GIVEN 2026-11-24 ~06:29 PKT (§H2, checklist Phase 0). | Corrected in place on this branch. No SQL, candidate, or workflow file changed. | |
+
+| A-22 | **Post-hotfix milestone (2026-11-24, `work/posthotfix-milestone`)** — Path H executed: FR-41 (a) + FR-39 (Path H scope) GIVEN ~06:29 PKT, `02` applied hosted ~06:32–06:36 PKT, verified ~06:36–06:38 PKT (§H4 steps 1–6 pass); G-B2 closed, N-13 closed. Status corrections in place on this branch: top table verdict Path H AUTHORIZED → EXECUTED (do not re-execute); §1.1 hosted count 6 → 7; §1.2 `work/fr40-final` row 6 → 7 (`00` + `01` still NOT applied hosted); §1.2 file list 6 → 7 (+ `02`); §H6-b G-B2 sentence date-scoped as pre-Path H wording; §R11 state-table "Now" row relabelled as the pre-Path H snapshot. §H2 step 4 (pre-application proacl/ledger preflight) is intentionally unchanged — it now correctly STOPs any re-run of Path H. Full record: `FR40_POSTHOTFIX_MILESTONE_RECORD.md`. | Corrected in place on this branch. No SQL, candidate, or workflow file changed. | |
 
 ## Appendix B — Evidence index (where every number in this runbook comes from)
 

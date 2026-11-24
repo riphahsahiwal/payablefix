@@ -13,6 +13,23 @@ use.
 - No deletion procedure exists. No deletion of hosted data has ever been
   performed. The demo's data is synthetic; deleting it would be housekeeping,
   not a privacy act.
+- **No account-deletion flow is specified anywhere in the product** (gap
+  register D-05: "no account-deletion flow is specified here either"). There
+  is **no API endpoint for deleting a user or a membership** — verified
+  against the candidate code (no DELETE route for users/memberships exists).
+  Removing an Auth identity today means the founder removing it in the
+  Supabase dashboard (the same founder-only dashboard path as password
+  resets — see `AUTHENTICATION_MODEL.md`); removing membership rows means a
+  founder-authorised database operation under this procedure. Neither step
+  has ever been performed on the hosted project.
+- **What can actually be deleted today vs what needs a decision:** today,
+  only founder-executed manual steps exist (dashboard Auth removal; scoped
+  row deletion with founder authorisation naming the scope, per Steps 2–5
+  below) — and no deletion of any kind has ever been performed hosted. What
+  needs a decision first: this procedure itself, the retention policy (the
+  audit-events tension), and — for any deletion that must reach audit events
+  — a separately authorised operation on professional advice (audit rows are
+  append-only by trigger and are preserved by default).
 - The audit table is append-only by trigger (BEFORE UPDATE OR DELETE blocks
   edits). Any deletion procedure must work *with* that trigger, not around it.
 - No hosted backup exists, so "delete from backups" is currently a null step
@@ -56,6 +73,10 @@ use.
 
 - Delete Storage objects first, then database rows, in tenant-scoped
   transactions, verifying counts before and after.
+- **Auth identities:** remove the Auth identity in the Supabase dashboard
+  (founder only). There is no API endpoint for this; do not improvise one.
+  Remove the identity *after* the database rows, so the membership rows are
+  gone before the identity they point at — and record both steps.
 - Never delete by broad SQL (`DELETE ... WHERE tenant_id = ...` without first
   selecting and reviewing the rows). List, review, then delete.
 - Never "fix" data by writing to the database outside this procedure.

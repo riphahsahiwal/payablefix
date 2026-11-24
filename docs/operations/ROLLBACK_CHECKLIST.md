@@ -61,8 +61,12 @@ assuming it will work. Never add a payment method to "fix" a pause.
       `dep-dbtscvh42hec73ascn9g` @ `5a32504` with the warning above) → redeploy it.
 - [ ] Wait for healthy. The free service sleeps after ~15 min idle — allow
       for a cold start; use the bounded retries (3 attempts, 90 s apart).
-- [ ] `GET /health` → `ok` / `up` / `v1+v2-applied` / `llm_provider: none` /
-      `erp_adapter: mock`.
+- [ ] `GET /health` → `ok` / `up` / allowlisted `schema_version` /
+      `llm_provider: none` / `erp_adapter: mock`. (Allowlist:
+      `v1+v2-applied` while production runs pre-B-04 code;
+      `20261123120001_membership_lookup_revoke_anon.sql` after the release
+      deploy — Wave 4 correction, G-01. The superseded `20261123120000…`
+      value means the Gate B migration is missing.)
 - [ ] Browser smoke test §B and §C before reopening the demo.
 - [ ] Record the rollback in `PLAN.md` and update `KNOWN_GOOD_DEPLOYMENTS.md`
       if the live deploy changed.
