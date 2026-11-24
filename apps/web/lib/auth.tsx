@@ -104,7 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // NOTE (F3): signing out revokes the refresh token server-side
   // (global scope) and deletes the session from this browser, but an
   // already-issued access JWT stays valid until it expires (Supabase
-  // default 1 hour; 8 hours for stub tokens). The API verifies tokens
+  // default 1 hour; 1 hour for stub tokens). The API verifies tokens
   // statelessly and keeps no revocation list, so a copied token can
   // still call the API inside that window. That is standard JWT
   // behaviour, not something this logout can change.

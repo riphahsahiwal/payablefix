@@ -25,6 +25,29 @@ def get_memberships(conn: psycopg.Connection[Any], user_id: UUID) -> list[dict[s
         return [dict(r) for r in cur.fetchall()]
 
 
+def get_membership_for_user(
+    conn: psycopg.Connection[Any], user_id: UUID, tenant_id: UUID
+) -> dict[str, Any] | None:
+    """One (user, tenant) membership (role + approval limit), or None.
+
+    Cross-user lookup via the SECURITY DEFINER function
+    ``public.membership_for_user`` (migration 20261123120000): a plain
+    SELECT on memberships only ever shows the caller their OWN rows
+    (policy ``memberships_read_own``), so the posting re-check — which
+    validates the *decider's* membership while running under the
+    *poster's* RLS context — cannot use ``get_memberships`` for
+    another user. The function returns exactly that one pair's role +
+    limit, and nothing else.
+    """
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT role, approval_limit FROM public.membership_for_user(%s, %s)",
+            (user_id, tenant_id),
+        )
+        row = cur.fetchone()
+    return dict(row) if row is not None else None
+
+
 def get_tenant_settings_row(
     conn: psycopg.Connection[Any], tenant_id: UUID
 ) -> dict[str, Any] | None:
