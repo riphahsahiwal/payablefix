@@ -97,7 +97,7 @@ verified first (see §R1 note and §R11).
 | `main` | `23d622dcf420fc082e3dcc7e449a59366febf4d6` (`23d622d`), tree `78316c03435ee1f3596e6d9688a68fbd1fe0e468` |
 | Netlify (web) | Deploy `6b01eda00da4112d6b93b5c8` @ `23d622d` (RC-3 production deploy — rollback target, do not overwrite until the release is recorded complete) |
 | Render (API) | Deploy `dep-dc0jj5m1egvs7385fp1g` @ `804e36f` (RC-3 production deploy — rollback target) |
-| Hosted DB | Supabase project `ap-invoice-pilot`, ref `aizmwpvdherbyuznpzur`, region `ap-southeast-1`, plan Free. **7 migrations applied** (6 + `02`, applied 2026-11-24, Path H; see §1.2). `/health` reports `v1+v2-applied` (RC-3 code). |
+| Hosted DB | Supabase project `ap-invoice-pilot`, ref `aizmwpvdherbyuznpzur`, region `ap-southeast-1`, plan Free. **6 migrations applied** (see §1.2). `/health` reports `v1+v2-applied` (RC-3 code). |
 | Hosted data (denominators) | 24 invoices, 15 exceptions (9 open), 6 approvals, 2 memberships, 81 audit events; INV-2026-207 open/undecided. The requirement after any path is *before == after*, not the absolute numbers. |
 | Hold | **Financial-action hold ACTIVE.** No approvals, rejections, rematching, postings, corrections, uploads, or settings changes — by anyone, for any reason — during either path. INV-2026-207 is untouched. |
 | Netlify credits | Last verified **192.8/300** (2026-11-22 00:42 PKT, period Nov 15 – Dec 14, 2026). **NOT freshly verified** — re-read in the dashboard before any publish. Projected ~177.8 after one Path R publish (arithmetic, not a verified balance). Billing lags ~15–30 min; a reading less than 30 minutes old is provisional. |
