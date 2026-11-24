@@ -3,10 +3,23 @@
 # the apt-installed PostgreSQL at 127.0.0.1:5432, see SETUP.md).
 name: CI
 
+# C-09 stage 1 (report-only): the least privilege the jobs need.
+# (monitoring.yml already declares this; ci.yml and docker-smoke.yml
+# did not. A future repo-default change cannot silently widen them.)
+permissions:
+  contents: read
+
 on:
   push:
     branches: [main]
   pull_request:
+  # workflow_dispatch (added 2026-11-22, 24% CI workstream — DRAFT,
+  # not live): lets a future candidate branch be gated on its exact
+  # ref (`gh workflow run ci.yml --ref <branch>`) WITHOUT opening a
+  # PR — opening a PR also builds a Netlify deploy preview, which is
+  # an unapproved side effect when the only goal is CI. No deploy,
+  # no hosted write, no secret: same jobs, same synthetic CI values.
+  workflow_dispatch:
 
 jobs:
   api:
@@ -47,10 +60,27 @@ jobs:
         # but mypy fails instead.
       - name: Ruff
         run: uv run ruff check src tests
+      - name: Ruff format
+        # C-10: formatting is enforced, not just available — `make
+        # format` fixes it, this step fails the build if it drifts.
+        run: uv run ruff format --check src tests
       - name: Mypy
         run: uv run mypy src
       - name: Pytest
-        run: uv run pytest -q
+        # C-09 stage 1 (report-only): coverage is measured and uploaded
+        # as an artifact. NO --cov-fail-under and no gate script runs
+        # here — the numbers never fail the job. Stages 2 (warn) and 3
+        # (block) need the founder decision in
+        # docs/project/PHASE8_CI_COVERAGE_REPORT.md §9.5 first.
+        run: uv run pytest -q --cov=src --cov-report=term-missing --cov-report=xml
+      - name: Upload API coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-coverage
+          # `path` is relative to the repo root (`uses:` steps ignore
+          # the job's working-directory default).
+          path: apps/api/coverage.xml
+          retention-days: 7
 
   web:
     name: Web (lint, test, build)
@@ -73,7 +103,19 @@ jobs:
       - name: Lint
         run: pnpm lint
       - name: Test
-        run: pnpm test
+        # C-09 stage 1 (report-only): coverage is measured and uploaded
+        # as an artifact. No threshold is enforced — see the API job
+        # comment above. @vitest/coverage-v8 is already a dev
+        # dependency, so --coverage needs no new install.
+        run: pnpm test -- --coverage
+      - name: Upload web coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-coverage
+          # `path` is relative to the repo root (`uses:` steps ignore
+          # the job's working-directory default).
+          path: apps/web/coverage/coverage-final.json
+          retention-days: 7
       - name: Build
         run: pnpm build
 

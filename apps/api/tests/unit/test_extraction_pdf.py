@@ -107,6 +107,32 @@ def _write_pdf(path: Path, lines: list[str]) -> None:
     c.save()
 
 
+def test_rotated_pdf_falls_back_to_pymupdf_text(small_dataset: Path, tmp_path: Path) -> None:
+    """A 180-degree-rotated page defeats pdfplumber: it returns the
+    text character-reversed ("83.2120901 :latoT"), so the parse finds
+    no invoice fields. PyMuPDF reads the same page correctly
+    (it honours /Rotate). The extractor must try the next text
+    engine when the first parse finds nothing, instead of failing
+    outright — this is what the RW set's rotated-031..036 cases hit.
+    """
+    import pymupdf
+
+    case = next(c for c in _labels(small_dataset) if c["fault"] == "clean")
+    rotated = tmp_path / "rotated.pdf"
+    with pymupdf.open(small_dataset / case["file"]) as doc:
+        for page in doc:
+            page.set_rotation((page.rotation + 180) % 360)
+        doc.save(rotated)
+    ext = extract_invoice_pdf(rotated)
+    assert ext.method == "text_layer"
+    assert ext.vendor_name == case["vendor"]["name"]
+    assert ext.invoice_number == case["invoice_number"]
+    assert ext.total == Decimal(case["total"])
+    assert ext.tax_total == Decimal(case["tax_total"])
+    assert len(ext.lines) == len(case["lines"])
+    assert ext.lines[0].sku == case["lines"][0]["sku"]
+
+
 def test_garbage_pdf_raises_extraction_error(tmp_path: Path) -> None:
     pdf = tmp_path / "garbage.pdf"
     _write_pdf(

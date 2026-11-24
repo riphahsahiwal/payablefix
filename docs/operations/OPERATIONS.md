@@ -25,7 +25,7 @@ notifications, and runbooks for the failures that matter. It does
 | API | https://payablefix.onrender.com | Live deploy `dep-dbtscvh42hec73ascn9g` @ `5a32504`; Free, Oregon, autoDeploy off |
 | API health | https://payablefix.onrender.com/health | `{"status":"ok","db":"up","schema_version":"v1+v2-applied","llm_provider":"none","erp_adapter":"mock"}` |
 | Database/Auth/Storage | Supabase project `ap-invoice-pilot` (`aizmwpvdherbyuznpzur`), ap-southeast-1, PostgreSQL 17.11 | `ACTIVE_HEALTHY`; Free, spend cap on |
-| Repo | https://github.com/riphahsahiwal/payablefix (private) | `main` @ `145bfd0`; CI green (last 3 runs) |
+| Repo | https://github.com/riphahsahiwal/payablefix (private) | `main` @ `23d622d` (RC-3); CI green (last 3 runs) |
 | Known-good web deploy | Netlify `6afc2e548dc8d7f505a6e0b1` (commit `658e8b7`) | Published 2026-11-17 15:37 PKT; rollback target |
 | Known-good API deploy | Render `dep-dbtscvh42hec73ascn9g` @ `5a32504` | Live since 2026-11-17 03:14 UTC; rollback target |
 
@@ -103,7 +103,7 @@ gaps as of 2026-11-15), `docs/backup-restore.md` (local drill only).
   email (`api/auth.py`).
 - **CI:** GitHub Actions, 3 jobs (API lint/type/test, Web lint/test/
   build, secret scan), runs on push to `main` and on pull requests.
-  Green on the last 3 runs. E2E (40/40) runs locally only, not in CI.
+  Green on the last 3 runs. E2E (46/46 last full run, 2026-11-22) runs locally only, not in CI.
 - **Free-tier safety:** no payment method is on file on Netlify (when
   credits run out, sites pause — they cannot charge). Render has no
   card on file for the free services (over-limit suspends instead of
@@ -129,14 +129,14 @@ gaps as of 2026-11-15), `docs/backup-restore.md` (local drill only).
   unconfirmed.** `render.yaml` declares `/health`, but the live
   service was created manually in the dashboard, not from the
   blueprint. Confirm in the dashboard; do not assume it.
-- **`render.yaml` is stale in places:** it names the service
-  `ap-invoice-api` (live name is `payablefix`) and says the frontend
-  runs on Vercel (it runs on Netlify). Treat it as a blueprint
-  reference, not as the live configuration.
+- **`render.yaml` was corrected 2026-11-22** (it now names the live
+  service `payablefix` and the frontend Netlify). Treat it as a
+  blueprint reference, not as the live configuration — the live
+  service was created manually in the dashboard, not from the
+  blueprint. Confirm in the dashboard; do not assume it.
 
 ## What requires founder approval
 
-- Enabling the scheduled monitoring workflow (and any secret it needs).
 - Any production deploy, rollback, or configuration change.
 - Any backup, restore drill, scratch project, or database work on the
   hosted project.
@@ -161,8 +161,8 @@ gaps as of 2026-11-15), `docs/backup-restore.md` (local drill only).
 4. **Single owner, single point of failure.** Every recovery step
    needs the founder and his dashboard access. There is no second
    operator and no documented credential handover.
-5. **Netlify credit exhaustion pauses the site.** 223.7 of 300 credits
-   remain this period; each production publish costs a flat 15.
+5. **Netlify credit exhaustion pauses the site.** 192.8 of 300 credits
+   remain this period (verified 2026-11-22 00:42 PKT); each production publish costs a flat 15.
    Credits reset Dec 15, 2026. A run of publishes (or a docs push
    that is not skipped) can pause all sites on the account with no
    warning beyond the dashboard.
@@ -171,7 +171,7 @@ gaps as of 2026-11-15), `docs/backup-restore.md` (local drill only).
 
 | Service | Allowance | At the limit | Current use |
 |---|---|---|---|
-| Netlify Free | 300 credits/month; production deploy 15; 1 GB bandwidth 20; 10k requests 2; 1 GB-hour compute 10 | All sites pause until next cycle; no charge possible (no card on file) | 223.7/300 left (period Nov 15 – Dec 14, 2026); 5 production deploys used |
+| Netlify Free | 300 credits/month; production deploy 15; 1 GB bandwidth 20; 10k requests 2; 1 GB-hour compute 10 | All sites pause until next cycle; no charge possible (no card on file) | 192.8/300 left (period Nov 15 – Dec 14, 2026; verified 2026-11-22 00:42 PKT); 5 production deploys used |
 | Render Free | 750 instance-hours/month; 512 MB RAM; 0.1 CPU; 5 GB bandwidth; 500 build minutes | Services suspend for the rest of the month | 4.33/750 hours (Nov 17); service sleeps after ~15 min idle, first request can take minutes to wake |
 | Supabase Free | 500 MB database; 1 GB storage; 5 GB egress; 50k monthly active users; no automatic backups | Project pauses after 7 days without activity; spend cap prevents charges | Within limits; data is kilobytes; spend cap on |
 | GitHub Actions (private repo) | Published free allowance 2,000 minutes/month — confirm in Settings → Billing before enabling scheduled work | Extra minutes are billable (do not enable without checking) | CI only: ~3 runs/week, ~1.5 min per job |
