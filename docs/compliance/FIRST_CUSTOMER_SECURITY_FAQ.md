@@ -2,7 +2,9 @@
 
 **Scope:** short, honest answers for a first conversation with a prospect's
 finance manager, Head of AP, or technical/security reviewer. **Status:**
-2026-11-22.
+2026-11-23 (reconciled Phase 13).
+**DRAFT — pending founder + professional review. Do not send these answers
+to a prospect as agreed terms until reviewed and approved.**
 **Rule:** these answers are the *short* version of
 `SECURITY_QUESTIONNAIRE_RESPONSES.md`. If a prospect asks for more detail,
 use that document — do not improvise a stronger answer.
@@ -34,7 +36,9 @@ assume a vendor.
 **"What happens if something goes wrong?"**
 Decisions are fail-closed: an approver cannot approve above their limit, cannot
 decide their own upload, cannot approve a non-PKR invoice, and zero/negative
-totals are refused. If the audit trail ever fails to verify, we pause the
+totals cannot be approved. (Reject is not gated by those guards — an
+authorised decider may still reject such an invoice; the guards protect
+approval because approval authorises payment.) If the audit trail ever fails to verify, we pause the
 system. Our incident process is documented, and the notification terms for
 your data are set in the pilot agreement — we will not agree them after your
 data arrives.

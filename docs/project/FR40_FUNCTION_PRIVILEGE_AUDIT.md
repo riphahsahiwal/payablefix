@@ -1,7 +1,14 @@
+**Addendum 2026-11-24 (post-Path H):** FR-40 has since been applied hosted and verified — see `FR40_POSTHOTFIX_MILESTONE_RECORD.md`. This report is preserved as written as historical evidence; its pre-application verdicts are not reworded. The G-B2 HIGH is since remediated live: `02` applied hosted 2026-11-24; proacl is now `{postgres, service_role, ap_invoice_app}`.
+
+---
+
 # FR-40 Function Privilege Audit (§2.4)
 
 **Workstream:** FR-40, PayableFix security-first final completion.
 **Branch:** `work/fr40-hotfix` (from `60e6e4e`). **Date:** 2026-11-23.
+**Wave 4 (FINALDOCS, 2026-11-24):** updated in place on
+`work/fr40-finaldocs` — MIG4 §2.4 cross-check + MIG4-03 note added
+as §7. No new finding; no hosted action.
 **Method:** HIGH-confidence findings only (security-review skill).
 Sources: fresh read-only hosted metadata (Supabase Management API,
 `02-hosted-metadata.log`); repo migration files; local dev/test DB
@@ -166,3 +173,70 @@ increase the count.
 3. **Re-check after any hosted migration:** the post-migration
    verification step (package doc §9) should include the proacl
    query for every public function, not just the one changed.
+
+---
+
+## 7. Wave 4 cross-check — MIG4 §2.4 + MIG4-03 (FINALDOCS, 2026-11-24)
+
+**Source:** `FINAL_MIGRATION_INVENTORY.md` (MIG4, `work/fr40-mig4` @
+`e171eb9`), §3 sequence verification (82 checks, 82 PASS, log
+`~/workspace/fr40-final-logs/mig4/02-sequence.log`) + §8 findings.
+No test was re-run in Wave 4 (Rule B).
+
+### 7.1 MIG4 §2.4 cross-check — the two revoked functions, re-verified
+
+MIG4 rebuilt the hosted state from scratch (6 hosted migrations +
+auth stub, platform default privileges set per-database before any
+migration ran, so the RED grants arose at CREATE time from
+`pg_default_acl` exactly as on hosted) and confirmed, by live
+proacl read-back at every stage:
+
+| Function | RED (as created) | GREEN (after its revoke migration) |
+|---|---|---|
+| `public.membership_for_user(uuid, uuid)` | `{postgres, anon, authenticated, service_role, ap_invoice_app}` — live `anon` AND `authenticated` calls returned the decider's `(approver, 500000)` | `{postgres, ap_invoice_app, service_role}` after `20261123120001`; live `anon`/`authenticated` → `42501 permission denied`; app-role + `service_role` still work |
+| `public.auth_user_by_id(uuid)` | `{postgres, anon, authenticated, service_role, ap_invoice_app}` — byte-identical to the fresh hosted value; live `anon` call returned the synthetic user's email | `{postgres, ap_invoice_app, service_role}` after `20261123120002`; live `anon`/`authenticated` → `42501`; app-role + `service_role` still work |
+
+Both findings in §5 above are therefore confirmed by an independent
+sequence test, not only by this workstream's own demos. Idempotency
+(re-apply 00/01/02: both proacls unchanged) and the
+`schema_migrations` trap (bare DROP leaves tracker rows, so a
+re-run of `db-migrate.sh` would SKIP re-applying — correct rollback
+is DROP **plus** `DELETE FROM public.schema_migrations`) were also
+proven live in MIG4 §3. No discrepancy with this audit was found.
+
+### 7.2 MIG4-03 — `auth_user_credential` (observation, not a hosted finding)
+
+On the MIG4 sequence DB, `auth_user_credential(p_email text)` —
+created by `20261115130000` only where the stub `password_hash`
+column exists — carries proacl
+`{postgres, anon, authenticated, service_role, ap_invoice_app}`
+under the simulated hosted defaults. It **does not exist hosted**
+(hosted `pg_proc` lists only `auth_user_by_id` and
+`prevent_audit_mutation`), so there is no hosted exposure today —
+§2.2's verdict ("not a finding") stands unchanged.
+
+The note is strengthened by measurement, not changed in verdict:
+because this function returns **password hashes**, its stakes exceed
+the two revoked functions. If it were ever created hosted (e.g. by
+applying `20261115130000` to a DB with a `password_hash` column)
+without a matching revoke migration, it would inherit the same
+anonymous-execute defect with credential data behind it. Wave 4
+carries forward the MIG4 recommendation: the standing validator
+check proposed in §6 of this audit must cover this function **by
+name**, and any future migration creating a `public` function must
+ship its revoke in the same file or the immediately following one.
+No correction is prepared or bundled here (no genuine exposure
+exists to fix).
+
+### 7.3 What Wave 4 does not change in this audit
+
+- §5 findings table is unchanged: FR40-01 (G-B2) corrective
+  migration prepared locally, hosted application NOT authorized;
+  `membership_for_user` fixed by Gate B; `prevent_audit_mutation`,
+  `auth_user_credential` (local only), `auth.uid()` stub — not
+  findings.
+- No other genuine exposure was found by MIG4 (§8: "No other
+  HIGH-confidence findings"). The validator check (§6.1) and the
+  migration-author checklist (§6.2) remain recommendations, not
+  implemented changes — implementing the validator check belongs
+  with the FR-39 channel decision, not inside this docs workstream.

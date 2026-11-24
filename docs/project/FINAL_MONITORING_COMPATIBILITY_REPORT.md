@@ -8,6 +8,24 @@ branch `work/preflight-gate-c`, from final candidate `ae0e757`.
 **Date:** 2026-11-23. **Status:** DONE — fix implemented, TDD-verified, committed,
 pushed branch-only. No merge, no deploy, no hosted change, $0 spent.
 
+> **Wave 4 correction (2026-11-23, final-docs worker):** this report was
+> written against `ae0e757`, where the newest migration — and therefore the
+> post-deploy `schema_version` — was `20261123120000_decider_membership_lookup.sql`.
+> On the canonical release tree `work/preflight-gate-g` @ `60e6e4e` (tree
+> `d5db9edd…`) the newest migration is `20261123120001_membership_lookup_revoke_anon.sql`
+> (Gate B), and Gate G found the Gate C allowlist still naming the old value
+> (defect **G-01**, fixed in `60db429`, verified live in the Gate G2 battery:
+> live value ACCEPTED, pre-deploy `v1+v2-applied` still ACCEPTED, superseded
+> `20261123120000` now REJECTED). Every post-deploy value in this report is
+> corrected in place below to `20261123120001…`; the Gate C diff in §5 is kept
+> verbatim as the as-committed Gate C diff on `ae0e757` (historical record) and
+> is annotated, not rewritten. The live allowlist is
+> `{v1+v2-applied, 20261123120001_membership_lookup_revoke_anon.sql}` — see
+> `.github/workflows/monitoring.yml` on `60e6e4e`.
+
+> **Post-hotfix correction (2026-11-24, combined merge):** the live allowlist on the release tree is now `{v1+v2-applied, 20261123120002_auth_user_by_id_revoke_anon.sql}`
+> — the FR-40 hotfix added migration `02` (see `.github/workflows/monitoring.yml` on `work/posthotfix-candidate` @ `949a5ba`); `20261123120001…` is now likewise
+> superseded (it means the FR-40 migration is missing). The Wave 4 corrections above describe the `60e6e4e` canonical tree and are preserved as that tree's record.
 ## 1. Baseline re-verified (before starting)
 
 - Main `23d622d` (`23d622dcf420fc082e3dcc7e449a59366febf4d6`).
@@ -72,8 +90,10 @@ print('health OK:', h)
   `status` is `degraded`, and `schema_version` stays at its initial
   `v1-not-applied`. The endpoint never raises.
 - The newest migration in `supabase/migrations/` on the final tree is
-  `20261123120000_decider_membership_lookup.sql` (P6-01), so that
-  filename is the exact expected post-deploy `schema_version`.
+  `20261123120001_membership_lookup_revoke_anon.sql` (Gate B corrective
+  migration; **Wave 4 correction:** Gate C wrote `20261123120000…` here
+  because that was newest on `ae0e757` — G-01/`60db429` moved the value),
+  so that filename is the exact expected post-deploy `schema_version`.
   Verified: `db-migrate.sh` output on the shared test DB lists it as
   "already applied", and `test_health_b04.py` asserts
   `/health` returns exactly `max(filename)` from the tracker.
@@ -99,10 +119,13 @@ print('health OK:', h)
 - Production still runs pre-B-04 code, so it currently reports
   `v1+v2-applied` and the workflow passes today.
 - The moment the release deploys, `/health` will report
-  `20261123120000_decider_membership_lookup.sql` and the workflow's
-  bare equality assertion will fail every scheduled run (4×/day)
-  until someone edits the workflow — i.e. shipping `ae0e757` as-is
-  ships a failing monitoring check. The workflow's own comment
+  `20261123120001_membership_lookup_revoke_anon.sql` (**Wave 4
+  correction:** Gate C wrote `20261123120000…`; G-01 corrected it) and
+  the workflow's bare equality assertion will fail every scheduled run
+  (4×/day) until someone edits the workflow — i.e. shipping `ae0e757`
+  as-is ships a failing monitoring check. (On the canonical tree the
+  fix is already in: the allowlist in `monitoring.yml` accepts the new
+  value — see the header note.) The workflow's own comment
   acknowledged this ("then update it to the filename pattern") but no
   update had been made.
 
@@ -113,7 +136,7 @@ print('health OK:', h)
 | Value | Meaning |
 |---|---|
 | `v1+v2-applied` | Pre-deploy production state (current live backend). |
-| `20261123120000_decider_membership_lookup.sql` | Post-deploy state (newest migration on the final tree). |
+| `20261123120001_membership_lookup_revoke_anon.sql` | Post-deploy state (newest migration on the canonical tree; **Wave 4 correction** — Gate C named `20261123120000…`, superseded by the Gate B migration; G-01, `60db429`). |
 
 ### 3.2 Exact rejected values
 
@@ -121,8 +144,11 @@ print('health OK:', h)
   clean `AssertionError` carrying the full body, instead of a bare
   `KeyError`).
 - Any other filename, including the older B-04 filename
-  `20261115130001_fix_auth_uid_empty_claims.sql` and any future
-  migration filename (e.g. `20261199999999_some_future_migration.sql`).
+  `20261115130001_fix_auth_uid_empty_claims.sql`, the **superseded
+  `20261123120000_decider_membership_lookup.sql`** (Wave 4 / G-01: that
+  value now means the Gate B security migration is missing, so it must
+  FAIL the probe), and any future migration filename (e.g.
+  `20261199999999_some_future_migration.sql`).
 - All legacy heuristic values other than the pre-deploy one:
   `v1-applied`, `v1-not-applied`.
 - Malformed values: empty string, trailing whitespace
@@ -177,7 +203,7 @@ workflow stays valid YAML with its schedule intact.
 | # | Test | Required behaviour |
 |---|---|---|
 | (a) | `test_old_schema_version_accepted_during_transition` | `v1+v2-applied` → exit 0 |
-| (b) | `test_new_schema_version_accepted_after_deploy` | `20261123120000_decider_membership_lookup.sql` → exit 0 |
+| (b) | `test_new_schema_version_accepted_after_deploy` | `20261123120000_decider_membership_lookup.sql` → exit 0 — **as run on `ae0e757`; on the canonical tree the test's `NEW_SCHEMA_VERSION` is `20261123120001_membership_lookup_revoke_anon.sql` (G-01, `60db429`) and a new test `test_superseded_schema_version_rejected` covers the old value** |
 | (c) | `test_missing_schema_version_rejected` | key absent → non-zero |
 | (d) | `test_unknown_schema_version_rejected` | future filename, older filename, `v1-applied`, `v1-not-applied`, `""`, trailing-whitespace value → non-zero |
 | (e) | `test_health_status_failure_rejected` | `status: degraded` → non-zero |
@@ -207,7 +233,10 @@ health behaviour this fix depends on: **2 passed in 12.68 s**
 `~/workspace/preflight-final-logs/gate-c/05-health-b04.log`. This
 independently confirms, against the live test DB on the final tree,
 that `/health` returns `20261123120000_decider_membership_lookup.sql`
-— the exact value the new monitoring assertion accepts.
+— the exact value the new monitoring assertion accepts **on the
+`ae0e757` tree (Wave 4: on the canonical tree the value is
+`20261123120001_membership_lookup_revoke_anon.sql`; the B-04 tests
+still pass — Gate G2 ran them as part of the 501-test suite)**.
 
 ## 5. Exact tree diff introduced by this fix
 
@@ -220,7 +249,9 @@ report. No other file touched.
  apps/api/tests/unit/test_monitoring_workflow.py | new file
 ```
 
-Workflow diff (complete):
+Workflow diff (complete — **Gate C's as-committed diff on `ae0e757`,
+kept verbatim as a historical record; the post-deploy value in it was
+later corrected `20261123120000` → `20261123120001` by G-01 in `60db429`**):
 
 ```diff
 @@ -57,11 +57,20 @@ jobs:

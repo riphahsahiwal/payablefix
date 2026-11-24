@@ -32,8 +32,10 @@ otherwise.
 
 1. **Render logs — skim for repeats.** Look for:
    - Repeated `ApiError 401` lines — unexpected auth failures (see
-     `MONITORING.md` §2 item 5). A few are normal (rate-limit probes, the
-     bogus-login probe expecting 403); a burst from one IP/email is not.
+     `MONITORING.md` §2 item 5). A few 401s can come from expired sessions;
+     a burst from one IP/email is not normal. Note: the bogus-login probe
+     expects **403**, not 401 — a 401 from the probe would mean the
+     configuration drifted, not that the probe is "normal" output.
    - Repeated 500s or database connection errors — if `/health` is also
      failing, this is the incident, not the symptom; follow the runbook.
    - Startup errors or out-of-memory kills — the Render Free service has

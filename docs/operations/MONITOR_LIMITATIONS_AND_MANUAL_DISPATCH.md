@@ -30,12 +30,17 @@ GitHub notification email. There is no paging, no SMS, no on-call rotation.
 1. **Detection window is up to 6 hours.** The check runs 4 times a day. An
    outage between probes is invisible until the next probe — or until a pilot
    user reports it.
-2. **Slots have been delayed or missed.** As of 2026-11-20 the pattern was:
-   the 06:17 UTC slot confirmed as the 5th miss (4h20m late, past the 3h30m
-   window); of the last 6 slots at that point, 4 missed and 2 fired late and
-   passed. A missed slot is not an outage — it is a gap in coverage — but a
-   gap that coincides with an outage means nobody is told. The remedy for a
-   continuing pattern is a founder decision (gate C-9 in
+2. **Slots have been delayed or missed — measured, not anecdotal.**
+   Baseline 2026-11-18 12:17 → 2026-11-22 06:17 UTC (16 slots, B-05 log):
+   **9 covered (56%), 7 missed (44%)**; delays on covered slots 8–343 min
+   (median 62 min); worst gap between probes 15h22m (00:25 → 15:47 on
+   2026-11-19, with the 06:17 slot missed). The log is
+   `docs/operations/MONITORING_SCHEDULE_LOG.md` (in the release candidate);
+   a 1-week observation window runs 2026-11-22 → 2026-11-29, and its
+   verdict is the evidence for judging the D-11 remedy. A missed slot is
+   not an outage — it is a gap in coverage — but a gap that coincides
+   with an outage means nobody is told. The remedy for a continuing
+   pattern is a founder decision (gate C-9 in
    `docs/project/REMAINING_GATES.md`); the workflow itself must not be
    silently "fixed" by an agent.
 3. **GitHub disables scheduled workflows after 60 days without repository

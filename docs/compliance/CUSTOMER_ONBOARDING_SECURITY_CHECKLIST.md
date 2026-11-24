@@ -1,8 +1,11 @@
 # PayableFix — Customer Onboarding Security Checklist
 
 **Scope:** the security steps for onboarding one pilot customer, in order.
-**Status:** 2026-11-22. **Branch:** `work/24pct-customer-readiness` (Final
+**Status:** 2026-11-23 (reconciled Phase 13). **Branch:** `work/24pct-customer-readiness` (Final
 24% program, workstream CUSTOMER, §20).
+**DRAFT — pending founder + professional review. Do not use this checklist
+to onboard a real customer until the pilot agreement and the gates it cites
+are approved.**
 **Relationship to existing documents:** the general onboarding runbook is
 `docs/commercial/ONBOARDING_CHECKLIST.md` (Parts A–F,
 `docs/commercial-readiness` branch). This checklist is the **security slice**
@@ -59,8 +62,12 @@ founder — or onboarding on real data does not proceed.
       (`TENANT_ISOLATION_MODEL.md`, P3.)
 - [ ] **Users created with correct roles and limits** — clerk, approver(s)
       with the agreed approval limit (the demo's PKR 500,000 is the demo's
-      limit, not a customer's), founder/admin. No shared accounts.
-      (`ACCESS_CONTROL_MATRIX.md`, P3.)
+      limit, not a customer's), founder/admin. **Note the API truth: admin
+      is exempt from the approval limit** (it can approve any PKR total,
+      SoD permitting) — so an "agreed limit" for an admin user is not
+      enforced by the API; if the customer expects admin approvals to be
+      limited, that is a founder decision, not a configuration. No shared
+      accounts. (`ACCESS_CONTROL_MATRIX.md`, P3.)
 - [ ] **Segregation of duties confirmed** — the approver cannot decide their
       own upload; the customer names who approves what.
 - [ ] **Credentials handled by the founder only** — no credential is shared

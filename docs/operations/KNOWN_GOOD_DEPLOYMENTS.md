@@ -35,6 +35,8 @@ deduction posted after the release; the 0.1 difference from the expected
    `dep-dc0jj5m1egvs7385fp1g` @ `804e36f`.
 3. `curl https://payablefix.onrender.com/health` → `ok` / `up` /
    `v1+v2-applied` / `llm_provider: none` / `erp_adapter: mock`.
+   (Production value today; the candidate returns the latest migration
+   filename instead — B-04, see `MONITORING.md` §2 item 2.)
 4. `gh run list --branch main --limit 5` → recent runs green.
 5. Any other live deploy = something published that was not the approved
    release — SEV-2 (`INCIDENT_RUNBOOK.md` §8).

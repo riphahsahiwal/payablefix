@@ -1,7 +1,8 @@
 # PayableFix — Tenant-Isolation Model
 
-**Scope:** the product as built (production `main` @ `23d622d`, RC-3).
-**Status:** 2026-11-22. This document describes the model as implemented and
+**Scope:** the product as built (production `main` @ `23d622d`, RC-3;
+candidate `work/21pct-final-combined` @ `df333b8` where noted).
+**Status:** 2026-11-23 (reconciled Phase 13). This document describes the model as implemented and
 tested locally and verified live in Phase 4/5 — it does not claim isolation
 has been re-verified on every release.
 
@@ -18,7 +19,7 @@ but the API must still reject the request.
 
 | Layer | Control | Evidence |
 |---|---|---|
-| Database — RLS policies | Per-table policies restricting rows to the caller's tenant | `supabase/migrations/` (7 migrations); `FORCE RLS` on all 20 tenant tables |
+| Database — RLS policies | Per-table policies restricting rows to the caller's tenant | `supabase/migrations/` (9 migration files — Wave 4 correction, was 7); `FORCE RLS` on all 20 tenant tables |
 | Database — role | API connects as `ap_invoice_app`, a restricted role with only the grants it needs | `scripts/db-create-app-role.sql`; `/health` `db: up` proves the app role can connect and query |
 | Application — tenant scoping | Every repo query is tenant-scoped; every new table ships with RLS and a test (repo rule) | Integration tests `test_rls.py`, `test_rls_app_role.py` — pass in the full suite |
 | Application — API enforcement | Decision, posting, and file endpoints check tenant + role + SoD + limit server-side | SoD/limit tests; E2E SoD case (approver blocked on his own upload) |
@@ -32,8 +33,12 @@ but the API must still reject the request.
   bucket is private by design and the smoke test's negative check is the
   evidence that unauthenticated access fails — do not describe the bucket
   setting itself as verified.
-- `/health`'s `schema_version` is a table-existence heuristic, not a
-  migration-version read.
+- `/health`'s `schema_version` on **production** (`804e36f`, old code) is a
+  table-existence heuristic (`v1+v2-applied`), not a migration-version read.
+  In the **candidate** (B-04) it is the latest filename recorded in
+  `public.schema_migrations` — the exact applied schema — with the heuristic
+  only as a fallback when the tracker table is absent. Do not read the
+  production value as proof of which migrations applied.
 - Hosted isolation was verified live in Phase 4/5 (before the demo opened).
   It is not re-probed live on every release — a live cross-tenant probe with
   pilot credentials is forbidden; isolation is re-verified by CI tests and
