@@ -418,14 +418,6 @@ def test_replay_of_stored_posted_row_does_not_call_adapter(client, tokens, monke
     draft, no second invoice_posted event. The adapter raising here
     would prove a blind re-send.
 
-    Phase 7: the replay also reconciles the divergent state — the
-    invoice was still ``approved`` when the stored row said
-    ``posted``, so the replay flips it to ``posted`` and writes the
-    one ``invoice_posted`` event (marked ``reconciled``) in the
-    same transaction. A replay must never return "posted" while the
-    invoice row still says "approved" (was §10.1 open gap in
-    docs/erp/ERP_INTEGRATION_REQUIREMENTS.md).
-
     NOTE (mock boundary): the mock cannot produce a true
     unknown-outcome — its insert lives in the posting transaction,
     so a raised adapter rolls it back. This test inserts the posted
@@ -455,10 +447,7 @@ def test_replay_of_stored_posted_row_does_not_call_adapter(client, tokens, monke
     assert resp.json()["replayed"] is True
     assert resp.json()["draft_id"] == "MOCK-OUTOFBAND"
     assert calls == [], calls
-    # Reconcile: the stored draft existed but the invoice was still
-    # 'approved' — the replay flips it and writes the one event.
-    assert _invoice_status(client, tokens, invoice_id) == "posted"
-    assert _audit_event_count("invoice_posted", UUID(invoice_id)) == 1
+    assert _audit_event_count("invoice_posted", UUID(invoice_id)) == 0
     assert _erp_posting_count() == 1
 
 

@@ -1,7 +1,6 @@
 # ERP Integration Requirements — Founder's First-Customer Checklist
 
-> **Status:** 2026-11-22, Final 24% workstream ERP, branch `work/24pct-erp`;
-> updated 2026-11-23, Final 21% Phase 7, branch `work/21pct-p7-erp`.
+> **Status:** 2026-11-22, Final 24% workstream ERP, branch `work/24pct-erp`.
 > No real ERP is connected. The only adapter is the mock, which posts
 > to our own database. Nothing in this document authorizes a real
 > connection — that needs a founder decision for a specific customer
@@ -14,19 +13,9 @@
 > pinned by tests on this branch
 > (`apps/api/tests/integration/test_erp_posting.py`,
 > `test_p1_reliability.py`, `test_concurrency.py`,
-> `test_erp_24pct.py`, `test_erp_p7.py`, and the posting re-check tests in
+> `test_erp_24pct.py`, and the posting re-check tests in
 > `test_reliability.py`). Where a behaviour exists only for the mock,
 > it says so. Do not quote mock behaviour as provider behaviour.
->
-> Phase 7 changes (2026-11-23): the divergent replay state (§10.1)
-> is CLOSED — a replay of a stored `posted` row now reconciles an
-> invoice still `approved` (flips it to `posted` + writes the
-> `invoice_posted` event, marked `"reconciled": true`, in the same
-> transaction); a whitespace-only `Idempotency-Key` is now 400. New
-> tests in `test_erp_p7.py`; `test_replay_of_stored_posted_row_does_not_call_adapter`
-> now asserts the reconcile. Full detail:
-> `docs/erp/PHASE7_ERP_VERIFICATION.md` (incl. the N-06 / O-1
-> idempotency-key founder decision, FR-P7-01).
 
 ## 0. What exists today (mock only)
 
@@ -47,10 +36,8 @@
   failure-recording connection); a timeout fails fast with 503
   `ERP_POSTING_LOCK_TIMEOUT` and records no failed attempt.
 - The mock cannot time out, cannot produce a true unknown outcome
-  (provider committed, response lost), and has no `void_draft`.
-  `get_draft_status` (reconcile) and `health_check` exist on the
-  mock (C-07) but answer from the mock's own store; a real adapter
-  must implement them against the provider. Those are
+  (provider committed, response lost), and has no
+  `get_draft_status`, `void_draft`, or `health_check`. Those are
   real-adapter requirements below, not implemented behaviour.
 
 ## 1. Provider selection — MUST (any miss disqualifies)
@@ -90,7 +77,7 @@
 
 - [ ] Failure classes are provider-independent: transient (timeout, connection error, provider 5xx / 429 — retryable with the same key) vs permanent (provider 4xx other than rate limiting, auth, validation — never re-attempted; a human fixes the cause first). Adapters signal failure by raising `ERPAdapterError(code, message, transient=…)`; any other exception is classified transient (`ERP_ADAPTER_ERROR`).
 - [ ] **Reconcile before retry — the unknown-outcome rule.** A timeout after the provider may have committed is never blind-retried. First call `get_draft_status` with the same idempotency key: if the provider holds the draft, record it as a replay and stop; only if the provider holds nothing may the request be sent again, with the same key. The mock cannot produce this case (its insert lives in the posting transaction, so a raised adapter rolls it back); the service-level pre-check (an existing `posted` row replays without calling the adapter) is the mock's equivalent, pinned by `test_replay_of_stored_posted_row_does_not_call_adapter`.
-- [ ] **Crash between database commit and external response.** Our `erp_postings` insert, invoice status flip, and `invoice_posted` audit event commit atomically in one transaction. If the response to the client is then lost, the client's retry with the same key replays the stored draft. **Phase 7 (2026-11-23): the divergent case is now closed locally** — if a `posted` row exists while the invoice is still `approved` (the real-adapter shape of provider-committed/local-not-committed), the replay flips the invoice to `posted` and writes the `invoice_posted` event (marked `"reconciled": true`) in the same transaction instead of returning "posted" while the invoice says "approved" (see `services/erp_posting.py::_reconcile_posted_invoice`, pinned by `test_erp_p7.py`). For a real adapter, the reconcile step above must also handle the case where the provider committed but our transaction did not: reconcile must record the provider-held draft, flip the invoice to `posted`, and write the audit event atomically — a replay must never return "posted" while the invoice row still says "approved".
+- [ ] **Crash between database commit and external response.** Our `erp_postings` insert, invoice status flip, and `invoice_posted` audit event commit atomically in one transaction. If the response to the client is then lost, the client's retry with the same key replays the stored draft. For a real adapter, the reconcile step above must also handle the case where the provider committed but our transaction did not: reconcile must record the provider-held draft, flip the invoice to `posted`, and write the audit event atomically — a replay must never return "posted" while the invoice row still says "approved". (Observed gap in the mock's synthetic divergent state; see §9.)
 - [ ] **No automatic in-request retry.** Retries are deliberate human actions reusing the stored key. A bounded automatic retry (at most 3 attempts per posting action including the first, exponential backoff with jitter, e.g. 1 s / 2 s / 4 s, transient only, same key) belongs in a future background worker that holds neither the invoice row lock nor a pooled request connection — that worker does not exist yet and is not authorized here. Holding the lock through backoff sleeps starves the 5-connection pool.
 - [ ] A retry re-runs the full approval re-check (current total / currency / decider limit, segregation of duties, rejected exceptions) before touching the provider.
 - [ ] A failed posting never changes the invoice status (it stays `approved`) and never writes a `posted` row. Every attempt writes an audit event (`invoice_posting_failed` with error code, transient flag, attempt count) in the same transaction as its `erp_postings` row, so the chain shows what was tried, not just what worked. If recording itself fails, the posting still fails with 502 — a failure to record never masks the failure (but then the attempt is visible only in the 502 response, not in the audit trail — see §9).
@@ -142,7 +129,7 @@ Verified by code reading + concurrency tests on this branch:
 
 ## 10. Known gaps / open items (not blockers for the mock, blockers for a real adapter)
 
-1. **Divergent replay state (synthetic only) — CLOSED Phase 7 (2026-11-23, `work/21pct-p7-erp`).** If a `posted` row exists while the invoice is still `approved` — impossible through the mock flow (same transaction), producible only out-of-band — a replay now flips the invoice to `posted` and writes the `invoice_posted` event (`"reconciled": true`) in the same transaction. Restricted to status `approved`; a `posted` invoice replays unchanged and other statuses are left for an operator. Pinned by `test_erp_p7.py` (`test_replay_of_divergent_posted_row_reconciles_invoice_status`, `test_adapter_level_replay_also_reconciles_invoice_status`) and the updated `test_replay_of_stored_posted_row_does_not_call_adapter`.
+1. **Divergent replay state (synthetic only).** If a `posted` row exists while the invoice is still `approved` — impossible through the mock flow (same transaction), producible only out-of-band — a replay returns the stored draft but does not flip the invoice status or write `invoice_posted`. The real-adapter reconcile step (§4) must close this: record draft + flip status + audit atomically.
 2. **Failed-record loss.** If `record_posting_failure` itself fails (e.g. its 5 s lock timeout fires), the attempt is visible only in the 502 response; no audit event exists. A real adapter's operator runbook must treat an unrecorded 502 as "unknown — reconcile before retry".
 3. **No statement_timeout on the posting path** (§5).
 4. **No "Retry posting" UI action** reusing the stored key (§3).

@@ -366,7 +366,7 @@ def post_invoice(
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> dict[str, object]:
     """Post an approved invoice as a draft to the ERP adapter."""
-    if not idempotency_key or not idempotency_key.strip():
+    if not idempotency_key:
         raise ApiError("VALIDATION_ERROR", "Idempotency-Key header is required.", 400)
     try:
         with get_conn() as conn:
