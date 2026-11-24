@@ -368,8 +368,8 @@ Regression suites re-run after the fix:
 
 ## 9. Hosted application procedure (proposal)
 
-1. Founder authorizes FR-40 hosted application (one-line reply —
-   see §11) AND the FR-39 migration channel decision.
+1. Founder authorizes FR-41 (a) hosted application (one-line reply —
+   see §11) AND the FR-39 (Path H scope) migration channel decision. **Both GIVEN 2026-11-24 ~06:29 PKT (exact wordings in §11).**
 2. Apply `20261123120002_auth_user_by_id_revoke_anon.sql` through the
    decided channel (SQL Editor, Option A, as specified in
    `docs/project/FINAL_HOSTED_MIGRATION_PROCEDURE.md`).
@@ -394,10 +394,7 @@ Regression suites re-run after the fix:
   recorded pre-fix proacl in §1.1). No data migration, no code
   change, no redeploy is involved — the backout is a single
   statement, reversible in seconds.
-* **When to back out:** only if a legitimate caller is discovered
-  failing with `permission denied for function auth_user_by_id`
-  after the migration (none is known; see §5). The old backend does
-  not need the grants, so backout is not needed for a code rollback.
+* **When to back out:** re-granting EXECUTE to `anon`/`authenticated` RESTORES the vulnerability (G-B2). It is NOT a routine or automatic rollback. It is permitted ONLY on separate explicit founder authorization as an emergency measure, when a legitimate caller is proven failing with `permission denied for function auth_user_by_id` after the migration (none is known; see §5). Without that separate authorization, there is NO rollback for Path H: no code ships, so there is nothing to roll back to. The old backend does not need the grants, so backout is not needed for a code rollback.
 * **Recovery if the migration itself fails mid-apply:** the file is
   two guarded `REVOKE` statements inside `DO` blocks; a failure
   leaves the ACL in its prior state (revokes are atomic per
@@ -408,13 +405,11 @@ Regression suites re-run after the fix:
 
 ## 11. Exact founder authorization required
 
-1. **FR-40 hosted application: APPROVE applying
-   `20261123120002_auth_user_by_id_revoke_anon.sql` to the hosted
-   Supabase project `ap-invoice-pilot`
-   (`aizmwpvdherbyuznpzur`)** — one line. (Preparation locally is
-   already approved; application is NOT yet authorized.)
-2. **FR-39 migration channel** (separate decision): which hosted
-   channel applies it (SQL Editor Option A, as Gate B verified).
+1. **FR-41 (a) hosted application — GIVEN 2026-11-24 ~06:29 PKT:**
+   `FR-41: (a) authorize applying the prepared FR-40 hotfix for auth_user_by_id hosted, via the FR-39 channel, with proacl re-check`
+2. **FR-39 (Path H scope) — GIVEN 2026-11-24 ~06:29 PKT:**
+   `FR-39 (Path H scope): authorize applying ONLY 20261123120002_auth_user_by_id_revoke_anon.sql hosted, via (a) SQL Editor, with proacl re-check`
+   (SQL Editor Option A, as Gate B verified.) The two approvals are separate decisions; neither bundles FR-02/FR-03.
 3. NOT required for this fix: no merge, no deploy, no Netlify
    publish, no spending, no hold lift, no production data change.
 
@@ -439,7 +434,7 @@ Regression suites re-run after the fix:
 **Verdict: YES — as a targeted security hotfix, independently
 deployable and verifiable, with zero authentication disruption by
 the evidence below. It is NOT a substitute for the broader release
-(G-B1 stays open hosted until `20261123120001` is applied; the
+(G-B1 is a LATENT defect, not a live hosted exposure — `membership_for_user` does not exist hosted yet; it becomes live only if `20261123120000` is applied without `20261123120001`, and Path R closes it by applying them in order; the
 FR-02/FR-03 release HOLD is unaffected).**
 
 Dependency evidence:
@@ -526,9 +521,7 @@ Logs: `~/workspace/fr40-final-logs/final/`. Full record:
 
 - The migration, its sha256, its registration, and its backout (§10)
   are unchanged. The hosted application procedure (§9) is unchanged.
-- **Hosted application is still NOT authorized** (FR-41 (a) + FR-39
-  channel outstanding). The standalone-hotfix verdict (Appendix A)
-  stands as "deployable, verifiable, reversible — not authorized".
+- **Hosted application is now AUTHORIZED for Path H execution:** FR-41 (a) + FR-39 (Path H scope) GIVEN 2026-11-24 ~06:29 PKT (exact wordings in §11; operator procedure in the runbook §H2–§H4). The standalone-hotfix verdict (Appendix A) stands as "deployable, verifiable, reversible" — the authorization that was outstanding is now given. Path R remains NO-GO.
 - The broader-release Git rollback proof `3e508b4` stands (the
   `60e6e4e` tree is unchanged; not redone).
 - MIG4-01 is RESOLVED on the hotfix tree (GAPS2 allowlist fix

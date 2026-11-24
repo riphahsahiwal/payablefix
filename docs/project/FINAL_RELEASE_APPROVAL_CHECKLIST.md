@@ -17,8 +17,7 @@ on an old verification. Re-verify at the time you run it.**
   coordinator delivery — a doc inside a commit cannot name that
   commit's own future SHA).
 
-**Current verdicts (2026-11-24): BOTH NO-GO.** This checklist is
-the path to GO; it does not claim GO.
+**Current verdicts: Path H AUTHORIZED — FR-41 (a) + FR-39 (Path H scope) GIVEN 2026-11-24 ~06:29 PKT. Path R: NO-GO.** This checklist is the path to GO for Path R; it does not claim GO.
 
 ---
 
@@ -26,8 +25,8 @@ the path to GO; it does not claim GO.
 
 | # | Check | Exact authorization wording | Stop if |
 |---|---|---|---|
-| 0.1 | **FR-41 (a)** — hotfix application authorized (Path H only) | `FR-41: (a) authorize applying the prepared FR-40 hotfix for auth_user_by_id hosted, via the FR-39 channel, with proacl re-check` | No one-line reply from the founder. A "yes" to preparing it is NOT approval to apply it. |
-| 0.2 | **FR-39** — hosted migration channel authorized | `FR-39: authorize applying [02 only / both migrations in order] hosted via [chosen channel], with proacl re-check` | Channel not named, or migration list not exact. |
+| 0.1 | **FR-41 (a)** — hotfix application authorized (Path H only) | `FR-41: (a) authorize applying the prepared FR-40 hotfix for auth_user_by_id hosted, via the FR-39 channel, with proacl re-check` — **GIVEN 2026-11-24 ~06:29 PKT** | Reply text does not match verbatim. A "yes" to preparing it is NOT approval to apply it. |
+| 0.2 | **FR-39** — hosted migration channel authorized | Path H scope: `FR-39 (Path H scope): authorize applying ONLY 20261123120002_auth_user_by_id_revoke_anon.sql hosted, via (a) SQL Editor, with proacl re-check` — **GIVEN 2026-11-24 ~06:29 PKT**. Path R scope (both migrations) is a SEPARATE decision and is NOT given. | Channel not named, or migration list not exact. |
 | 0.3 | **FR-34** — Netlify lock re-verified (founder dashboard action, pre-merge) | `FR-34: Netlify lock verified [date + time] — Auto Publishing Locked on 6b01eda00da4112d6b93b5c8` | Lock not re-verified today. Last verification was 2026-11-21 ~01:41–01:43 PKT — STALE. |
 | 0.4 | **FR-02** — app release authorized (Path R only) | `FR-02: approve merge + deploy of 60e6e4e (Gate G + G2 verified, rollback proven)` | Not approved 2026-11-23 ~14:33 PKT. Still NOT approved. |
 | 0.5 | **FR-03** — docs release authorized | `FR-03: approve merge of work/fr40-finaldocs @ <tip-SHA>` | Tip SHA not confirmed from the push log. |
@@ -64,7 +63,7 @@ them into one authorization.
 | # | Check | How to verify | Stop if |
 |---|---|---|---|
 | 3.1 | GitHub CI runs on the merge SHA | CI run appears for the merge commit on `main` | No run appears — `workflow_dispatch` cannot gate the first merge; CI triggers are push-to-main + PRs only. |
-| 3.2 | **All 7 required jobs green** | API, Web, E2E, Docker, Security, Migration, Docs — all green on the merge SHA | Any job red, skipped, or missing. Hosted CI has NEVER run on any candidate tree — do not claim it green until this run is green. |
+| 3.2 | **All 7 required jobs green** | `ci.yml` (5): `api` (API — ruff, mypy, pytest), `web` (Web — lint, test, build), `secrets` (Secret scan), `pip-audit` (Dependency audit — pip-audit), `e2e-smoke` (E2E smoke — login, approve, reject); `docker-smoke.yml` (2): `docker-smoke` (Docker build and start), `render-blueprint` (Render blueprint references check). All green on the merge SHA. (The old list — API, Web, E2E, Docker, Security, Migration, Docs — was wrong: there is NO Migration job and NO Docs job in either workflow.) | Any job red, skipped, or missing. Hosted CI has NEVER run on any candidate tree — do not claim it green until this run is green. |
 | 3.3 | Branch protection re-check | Required-checks enforcement re-tested (it 403'd in preflight) | Still unenforceable — record it; the CI result above is the gate, not the protection setting. |
 
 ---
@@ -75,9 +74,9 @@ them into one authorization.
 |---|---|---|---|
 | 4.1 | Channel is the FR-39-authorized channel | Named in the FR-39 reply | Channel differs from the authorization. |
 | 4.2 | Migrations applied in order | Path R: `20261123120000…` then `20261123120001…`. Path H: `20261123120002…` only. | Wrong order, wrong file, or a file applied twice. |
-| 4.3 | **proacl re-check** | `auth_user_by_id` proacl = `{postgres, ap_invoice_app, service_role}` after application (Path R) | `anon`/`authenticated` still present (Path R) — the G-B2 oracle is still open. Roll back. |
-| 4.4 | `/health` schema version | Path R: `schema_version` = `20261123120001…`. Path H: still `v1+v2-applied` (the `02` migration does not change the version string). | Any other value. |
-| 4.5 | Monitoring allowlist | Path R: `20261123120001…` accepted; Path H: `20261123120002…` accepted (GAPS2 fix 002) | Monitoring rejects the new value — the allowlist fix is not live. |
+| 4.3 | **proacl re-check** | Path H: `auth_user_by_id` proacl = `{postgres, ap_invoice_app, service_role}` after applying `02`. Path R: `auth_user_by_id` proacl REMAINS the 5-grantee set `{postgres, anon, authenticated, service_role, ap_invoice_app}` (`02` is NOT part of Path R) — the Path R proacl re-check is on `membership_for_user` = `{postgres, ap_invoice_app, service_role}`. | Path H: `anon`/`authenticated` still present — the G-B2 oracle is still open; roll back per runbook §H5 (separate authorization). Path R: `membership_for_user` still shows `anon`/`authenticated` — the G-B1 fix did not land. |
+| 4.4 | `/health` schema version | Path R (alone): `schema_version` = `20261123120001…`. Path H: still `v1+v2-applied` (the RC-3 backend has no B-04 filename reporting; the `02` migration does not change the version string). **If Path H ran first, Path R as written must NOT run — after H-then-R the value is `20261123120002…` (new backend reports the max applied migration filename); see runbook §R11.** | Any other value. |
+| 4.5 | Monitoring allowlist | Path R (alone): `20261123120001…` accepted. Path H: the live probe (monitoring.yml on `main`) asserts exactly `v1+v2-applied` — UNCHANGED (no backend ships, so the `02` value never appears on Path H; the 02-accepting allowlist lives on the hotfix tree only). After H-then-R: `20261123120002…` must be accepted — the new tree must carry the GAPS2 allowlist fix (runbook §R11). | Monitoring rejects the live value. |
 
 ---
 
@@ -106,7 +105,7 @@ them into one authorization.
 | # | Check | How to verify | Stop if |
 |---|---|---|---|
 | 7.1 | Git rollback (Path R) | Revert the staged merges in reverse order; `main` tree returns to `78316c03…` (pre-release tree). Gate D proof: 15 reverts, 0 conflicts, on `3e508b4`. | Revert conflicts — do not force-push; escalate to the coordinator. |
-| 7.2 | Migration rollback (Path H) | Follow `FR40_SECURITY_HOTFIX_PACKAGE.md` §6 (revoke first, verify `anon`/`authenticated` gone from the proacl, re-apply only on re-authorization). | proacl still shows `anon`/`authenticated` after revoke — the oracle is still open; escalate. |
+| 7.2 | Migration rollback (Path H) | **No routine rollback.** Re-grant (`FR40_SECURITY_HOTFIX_PACKAGE.md` §10) ONLY on separate explicit founder authorization as an emergency when a legitimate caller is proven failing with `permission denied for function auth_user_by_id`; it restores the vulnerability. Otherwise there is no rollback (no code ships). If the migration itself failed mid-apply, re-run the idempotent file. | Re-grant performed without separate authorization — escalate. proacl still shows `anon`/`authenticated` after a re-applied revoke — the oracle is still open; escalate. |
 | 7.3 | Hosted state | Netlify re-publish from the pre-release commit if a publish went out; Render redeploy to the pre-release deployment | Any step unverified — record exactly what is live and what is not. |
 | 7.4 | Record | Write the rollback into `FINAL_EXECUTION_LEDGER.md` with SHAs, times, and what failed | No record — an unrecorded rollback is an unverified state. |
 
