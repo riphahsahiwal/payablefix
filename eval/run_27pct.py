@@ -85,11 +85,16 @@ def main() -> int:
     ap.add_argument("--cases", default="")
     ap.add_argument("--tag", default="")
     ap.add_argument("--out", default=str(DEFAULT_OUT))
+    ap.add_argument("--probes-only", action="store_true",
+                    help="run only the failure probes (no cases); the "
+                    "report carries cases: [] and is tagged -probes")
     args = ap.parse_args()
     dataset = Path(args.dataset)
     engines = [e.strip() for e in args.engines.split(",") if e.strip()]
     labels = json.loads((dataset / "labels.json").read_text())
     cases = labels["cases"]
+    if args.probes_only:
+        cases = []
     if args.cases:
         wanted = set(args.cases.split(","))
         cases = [c for c in cases if c["case_id"] in wanted]
@@ -125,10 +130,19 @@ def main() -> int:
         {"OCR_ENGINE": "paddleocr"},
         ["--dataset", str(dataset), "--mode", "probe_paddleocr"]))
     probes.append(_run_worker(
-        {"OCR_ENGINE": "tesseract"},
-        ["--dataset", str(dataset), "--mode", "probe_large"]))
+        {"OCR_ENGINE": "bogus-engine"},
+        ["--dataset", str(dataset), "--mode", "probe_unknown_engine"]))
+    for eng in engines:
+        # Oversized-scan probe, once per engine (it used to hardcode
+        # Tesseract, so the RapidOCR ceiling was never measured).
+        probes.append(_run_worker(
+            {"OCR_ENGINE": eng},
+            ["--dataset", str(dataset), "--mode", "probe_large",
+             "--engine", eng]))
     for p in probes:
-        print(f"PROBE {p.get('mode')}: {p.get('result')} "
+        eng_note = f" [{p['engine']}]" if p.get("engine") else ""
+        outcome = p.get("result") or f"WORKER-ERROR: {p.get('error', '')[:120]}"
+        print(f"PROBE {p.get('mode')}{eng_note}: {outcome} "
               f"{p.get('message', '')[:120]} {p.get('secs', '')}s", flush=True)
 
     # ---- aggregation, per category per engine -------------------------
@@ -171,6 +185,8 @@ def main() -> int:
     total_false_approvals = sum(a["false_approvals"] for a in agg.values())
     stamp = date.today().isoformat()
     suffix = f"-{args.tag}" if args.tag else ""
+    if args.probes_only:
+        suffix += "-probes"
     payload = {
         "dataset": labels["dataset_version"], "seed": labels["seed"],
         "cases": len(cases), "engines": engines,
@@ -196,12 +212,15 @@ def main() -> int:
     lines = [f"# OCR eval extension — 27% program ({stamp}{suffix})", "",
              f"Dataset `{labels['dataset_version']}`, seed {labels['seed']}, "
              f"{len(cases)} scanned synthetic cases, engines: {', '.join(engines)}.",
+             "Probes-only re-run: no cases were run here; the full case "
+             "results live in the companion report with the same tag."
+             if args.probes_only else
              f"Per-category results {_cell_n_label(agg)}. A blended accuracy is "
              "deliberately NOT reported: one strong layout must not hide "
              "a weak one.", "",
-             "| Category | Engine | Field recall | Line recall | False approvals "
+             "| Category | Engine | n | Field recall | Line recall | False approvals "
              "| False exceptions | Errors | Mean s | p95 s | Max RSS MB |",
-             "|---|---|---|---|---|---|---|---|---|---|"]
+             "|---|---|---|---|---|---|---|---|---|---|---|"]
     for (cat, eng), a in sorted(agg.items()):
         fr = a["fields_m"] / a["fields_t"] if a["fields_t"] else 0
         lr = a["lines_m"] / a["lines_t"] if a["lines_t"] else 0
@@ -209,7 +228,7 @@ def main() -> int:
         p95_s = f"{_p95(a['secs']):.1f}" if a["secs"] else "—"
         rss = str(max(a["rss"])) if a["rss"] else "—"
         lines.append(
-            f"| {cat} | {eng} | {fr:.3f} | {lr:.3f} | "
+            f"| {cat} | {eng} | {a['n']} | {fr:.3f} | {lr:.3f} | "
             f"{a['false_approvals']}/{a['faulty_n']} | "
             f"{a['false_exceptions']}/{a['clean_n']} | {a['errors']} | "
             f"{mean_s} | {p95_s} | {rss} |")
@@ -218,7 +237,9 @@ def main() -> int:
               "(must be 0).**",
               "", "## Failure probes", ""]
     for p in probes:
-        lines.append(f"- `{p.get('mode')}`: **{p.get('result')}**"
+        engine_note = f" [{p['engine']}]" if p.get("engine") else ""
+        outcome = p.get("result") or f"WORKER-ERROR: {p.get('error', '')[:200]}"
+        lines.append(f"- `{p.get('mode')}`{engine_note}: **{outcome}**"
                      f"{' — ' + str(p.get('message', ''))[:200] if p.get('message') else ''}"
                      f"{' — ' + str(p.get('secs')) + 's' if p.get('secs') is not None else ''}")
     (out_dir / f"27pct-ocr-{stamp}{suffix}.md").write_text("\n".join(lines) + "\n",
