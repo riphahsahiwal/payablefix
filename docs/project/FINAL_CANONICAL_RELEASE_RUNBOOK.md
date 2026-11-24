@@ -110,12 +110,10 @@ verified first (see §R1 note and §R11).
 | Hosted, after Path R | — | 8 (6 + `00` + `01`) |
 | Hosted, after Path H then Path R | — | 9 (6 + `00` + `01` + `02`) |
 
-The 7 hosted-applied files (verified read-only 2026-11-24): `20261114120000_v1_core_schema.sql`,
+The 6 hosted-applied files (verified read-only 2026-11-23): `20261114120000_v1_core_schema.sql`,
 `20261114130001_tenant_settings.sql`, `20261114130002_fix_memberships_rls.sql`,
 `20261114130003_explanation_source.sql`, `20261115130000_force_rls_app_role.sql`,
-`20261115130001_fix_auth_uid_empty_claims.sql` (all applied 2026-11-15 13:16–13:17 UTC),
-plus `20261123120002_auth_user_by_id_revoke_anon.sql` (applied 2026-11-24 ~06:32–06:36 PKT,
-Path H). `20261123120000` / `20261123120001` are still NOT applied hosted.
+`20261115130001_fix_auth_uid_empty_claims.sql` (all applied 2026-11-15 13:16–13:17 UTC).
 
 ### §1.3 Rules that apply to both paths
 
