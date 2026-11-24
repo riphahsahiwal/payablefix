@@ -1,8 +1,9 @@
 # PayableFix — Release checklist
 
 **Scope:** any release to the restricted, synthetic-data-only demo.
-**Status:** 2026-11-18. A release is a founder-approved event, not a
-routine push. Do not merge or deploy automatically.
+**Status:** 2026-11-22 (refreshed: §1 mandatory full-E2E gate,
+§3 Netlify balance 192.8/300). A release is a founder-approved
+event, not a routine push. Do not merge or deploy automatically.
 
 ## Before you start
 
@@ -21,9 +22,19 @@ routine push. Do not merge or deploy automatically.
       (ruff, mypy, pytest), **Web** (lint, test, build), **Secret
       scan**. A red run blocks the release — fix it, do not merge
       around it.
-- [ ] If the change touches the UI, the full E2E suite passes locally
-      (last full run: 40/40). E2E does not run in CI, so a green CI
-      badge does not prove the journeys work — run it by hand.
+- [ ] **MANDATORY E2E GATE (B-06): the full E2E suite passes locally
+      before every production publish — no exceptions, not only when
+      the change touches the UI.** CI runs only the 9-spec smoke
+      (F-06); a green CI badge does not prove the journeys work.
+      Last full run: **46/46** on the code candidate `8dcb9a9`
+      (2026-11-22). The suite has since grown to **52 tests**
+      (`playwright test --list`, 2026-11-22, incl. the
+      session-security spec) — the next release's full run must cover
+      all 52, and its log (pass count + run time + commit) is filed
+      in the release package. A red full run blocks the release —
+      fix it, do not merge around it. (History: pre-RC-3, a CSP
+      defect broke 33/39 journeys while smoke was the only CI E2E —
+      exactly what this gate prevents.)
 - [ ] If the change renames any UI control, grep `apps/web/e2e/`
       case-insensitively for the old label first (helpers included) —
       a stale selector fails the suite with timeouts, not with a
@@ -55,7 +66,10 @@ routine push. Do not merge or deploy automatically.
 - [ ] Check the Netlify credit balance (Billing → General). Each
       production publish costs a **flat 15 credits**.
 - [ ] Balance after this publish must stay above zero for the rest
-      of the period (current: 223.7/300, period ends Dec 14, 2026).
+      of the period (current: 192.8/300, verified 2026-11-22 00:42 PKT,
+      period ends Dec 14, 2026; billing lags ~15–30 min, so a
+      reading less than 30 minutes old is provisional — re-read
+      before deciding).
       If it would not, stop and tell the founder — do not publish.
 - [ ] Confirm this release is worth a publish. Docs-only changes do
       **not** get a publish: put `[skip netlify]` in the commit
@@ -84,11 +98,11 @@ Before publishing, write down the rollback target. If the release
 goes wrong, this is what gets redeployed — no searching during an
 incident.
 
-- [ ] **Web rollback target:** Netlify deploy `6afc2e548dc8d7f505a6e0b1`
-      (commit `658e8b7`, published 2026-11-17 15:37 PKT). Update this
+- [ ] **Web rollback target:** Netlify deploy `6b01eda00da4112d6b93b5c8`
+      (commit `23d622d`, published 2026-11-22 ~00:19 PKT). Update this
       line after every successful release.
-- [ ] **API rollback target:** Render deploy `dep-dbtscvh42hec73ascn9g`
-      (@ `5a32504`, live since 2026-11-17 03:14 UTC). Update this line
+- [ ] **API rollback target:** Render deploy `dep-dc0jj5m1egvs7385fp1g`
+      (@ `804e36f`, live since 2026-11-21 ~11:27 PKT). Update this line
       after every successful API release.
 - [ ] The rollback is a dashboard redeploy of that deploy — never a
       new commit, never an environment-variable change unless the bad
@@ -96,17 +110,23 @@ incident.
 
 ## 6. Merge and publish (founder-approved step)
 
+**API first:** the backend is published and verified healthy
+BEFORE the frontend — never publish the frontend against a stale
+backend. Order: (1) Render API live on the expected commit +
+`/health` ok (see §7); (2) only then the Netlify production deploy.
+
 - [ ] Merge with a **merge commit** (not squash) when the branch
       contains a `[skip netlify]` docs commit — a squash would carry
       the marker into the merge and skip the release deploy.
+- [ ] Confirm the Render service is Live on the expected commit (if
+      the release touched the API) and `GET /health` is ok / db up
+      (see §7) — before the frontend publishes.
 - [ ] Watch the Netlify production deploy to Published. Record the
       new deploy ID and the publish time.
 - [ ] Confirm the build log shows "Using Next.js Runtime" and the
       Functions page lists functions. 0 functions means the runtime
       missed again (the 2026-11-16 incident) — stop and fix it
       before calling the release done.
-- [ ] Confirm the Render service is Live on the expected commit (if
-      the release touched the API).
 
 ## 7. Post-release verification (before reopening the demo)
 
@@ -114,7 +134,9 @@ Run the hosted smoke test (`docs/hosted-smoke-test.md` §B and §C).
 Minimum, all read-only except the dialog check:
 
 - [ ] `GET /health` returns `ok` / `db: up` /
-      `schema_version: v1+v2-applied` / `llm_provider: none` /
+      `schema_version: <latest migration filename in
+      supabase/migrations/>` (B-04: the exact applied migration, no
+      longer the `v1+v2-applied` heuristic) / `llm_provider: none` /
       `erp_adapter: mock`.
 - [ ] Production login page loads (wordmark + tagline), and
       protected routes redirect to `/login` when signed out.

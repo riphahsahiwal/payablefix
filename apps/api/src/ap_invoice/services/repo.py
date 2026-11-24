@@ -25,6 +25,29 @@ def get_memberships(conn: psycopg.Connection[Any], user_id: UUID) -> list[dict[s
         return [dict(r) for r in cur.fetchall()]
 
 
+def get_membership_for_user(
+    conn: psycopg.Connection[Any], user_id: UUID, tenant_id: UUID
+) -> dict[str, Any] | None:
+    """One (user, tenant) membership (role + approval limit), or None.
+
+    Cross-user lookup via the SECURITY DEFINER function
+    ``public.membership_for_user`` (migration 20261123120000): a plain
+    SELECT on memberships only ever shows the caller their OWN rows
+    (policy ``memberships_read_own``), so the posting re-check — which
+    validates the *decider's* membership while running under the
+    *poster's* RLS context — cannot use ``get_memberships`` for
+    another user. The function returns exactly that one pair's role +
+    limit, and nothing else.
+    """
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT role, approval_limit FROM public.membership_for_user(%s, %s)",
+            (user_id, tenant_id),
+        )
+        row = cur.fetchone()
+    return dict(row) if row is not None else None
+
+
 def get_tenant_settings_row(
     conn: psycopg.Connection[Any], tenant_id: UUID
 ) -> dict[str, Any] | None:
@@ -233,10 +256,7 @@ def get_prior_invoiced_qty(
             " GROUP BY pl.id",
             (po_id, tenant_id, exclude_invoice_id, po_number),
         )
-        return {
-            str(row["po_line_id"]): Decimal(str(row["invoiced_qty"]))
-            for row in cur.fetchall()
-        }
+        return {str(row["po_line_id"]): Decimal(str(row["invoiced_qty"])) for row in cur.fetchall()}
 
 
 def get_invoice_with_lines(
@@ -305,7 +325,11 @@ def delete_open_exceptions_and_matches(
 ) -> None:
     """Remove open exceptions + match results for re-matching an invoice.
 
-    Decided exceptions are history and are kept.
+    Decided exceptions are history and are kept — and so are the
+    match results they still reference (``exceptions.match_result_id``
+    is a foreign key). Deleting every match result used to 500 a
+    correction of an approved invoice (or any invoice with a decided
+    exception) with a foreign-key violation (P0 verification).
     """
     with conn.cursor() as cur:
         cur.execute(
@@ -314,8 +338,12 @@ def delete_open_exceptions_and_matches(
             (tenant_id, invoice_id),
         )
         cur.execute(
-            "DELETE FROM public.match_results WHERE tenant_id = %s AND invoice_id = %s",
-            (tenant_id, invoice_id),
+            "DELETE FROM public.match_results m"
+            " WHERE m.tenant_id = %s AND m.invoice_id = %s"
+            " AND NOT EXISTS (SELECT 1 FROM public.exceptions e"
+            " WHERE e.tenant_id = %s AND e.invoice_id = %s"
+            " AND e.match_result_id = m.id)",
+            (tenant_id, invoice_id, tenant_id, invoice_id),
         )
 
 

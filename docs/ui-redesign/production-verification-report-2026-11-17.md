@@ -184,6 +184,11 @@ deploy was published. **Production is still the verified deploy
 `6afc2e548dc8d7f505a6e0b1` (commit `658e8b7`)**, re-confirmed live at 16:55 PKT:
 the site loads, redirects to `/login`, and shows the wordmark and tagline.
 Netlify credits at 16:55 PKT: **223.7 / 300** (Free, $0.00), down from 238.9
-at 15:37 PKT — a 15.2-credit drop with no new published deploy to explain it;
-the cause is not established from the dashboard, and the balance is still
-$0.00 with 223.7 credits left for the period (Nov 15 – Dec 14).
+at 15:37 PKT. **Explained 2026-11-17 ~18:17 PKT (follow-up findings report):**
+Netlify charges a flat 15 credits per production deploy; the drop is the
+15:37 PKT publish of deploy `6afc2e54` (15 credits) plus ~0.2 credits of
+fractional usage. The 238.9 reading was taken just before that charge posted.
+The two docs-only deploys (4:54 PM, 4:56 PM) were Canceled with the build
+skipped and cost nothing. Period total used 76.3 = 5 production deploys (75)
++ requests 0.3 + compute 0.8 + bandwidth 0.2; there is no build-minutes
+credit line.

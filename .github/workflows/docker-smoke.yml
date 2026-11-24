@@ -14,18 +14,28 @@
 # deployment: the database is the CI Postgres service, the role
 # password is a synthetic CI-only value, and the image is tagged
 # locally and never pushed.
+# TRIGGERS (changed 2026-11-22, 24% CI workstream — DRAFT, not live):
+# the old `paths` filter (apps/api/** + migrations/scripts/lockfiles)
+# is GONE. It silently skipped this gate for any merge whose files
+# fell outside the list, and the list had already needed widening
+# once (candidate 8dcb9a9 added migrations, the migrate/role scripts
+# and pyproject/uv.lock). Any future file the image build or the
+# startup steps read that is not listed would silently skip the
+# gate again — the filter is a recurring coverage risk, not a
+# one-time fix. The run costs ~1.5 min of free GitHub runner time,
+# so it now runs on every PR and every push to main, exactly like
+# ci.yml. `workflow_dispatch` is added so a future candidate branch
+# can be gated on its exact ref (`gh workflow run docker-smoke.yml
+# --ref <branch>`) WITHOUT opening a PR — opening a PR also builds
+# a Netlify deploy preview, which is an unapproved side effect when
+# the only goal is CI.
 name: Docker smoke
 
 on:
   push:
     branches: [main]
-    paths:
-      - "apps/api/**"
-      - ".github/workflows/docker-smoke.yml"
   pull_request:
-    paths:
-      - "apps/api/**"
-      - ".github/workflows/docker-smoke.yml"
+  workflow_dispatch:
 
 jobs:
   docker-smoke:
@@ -114,7 +124,13 @@ jobs:
           body=$(curl -fsS http://127.0.0.1:8000/health)
           echo "$body" | grep -q '"status":"ok"'
           echo "$body" | grep -q '"db":"up"'
-          echo "$body" | grep -q 'v1+v2-applied'
+          # B-04 (Candidate A): schema_version is the exact applied
+          # migration filename (e.g. 20261115130001_....sql), not the
+          # old v1+v2-applied heuristic. The B/main assertion MUST NOT
+          # be used on any tree containing B-04: db-migrate.sh records
+          # public.schema_migrations, so /health returns a filename
+          # and the old grep fails the gate on a healthy container.
+          echo "$body" | grep -Eq '"schema_version":"[0-9]{14}_[a-z0-9_]+\.sql"'
 
       - name: Container must connect as the restricted role
         # The DATABASE_URL the container runs on must resolve to the
@@ -141,3 +157,31 @@ jobs:
       - name: Stop the container
         if: always()
         run: docker rm -f ap-invoice-api-ci || true
+
+  render-blueprint:
+    name: Render blueprint references check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate render.yaml references
+        # render.yaml is applied in the Render dashboard, never read
+        # by the container — so no Docker or CI job has ever checked
+        # it. A wrong dockerfilePath, healthCheckPath or plan here
+        # fails only at deploy time. This job checks the references
+        # the blueprint makes into the repo; it does NOT verify the
+        # dashboard-applied values (live service name, env vars, the
+        # actual Render deploy) — those stay manual pre-redeploy
+        # checks in docs/project/RELEASE_SEQUENCE_24PCT.md.
+        # Service name is deliberately NOT asserted: the live
+        # service is `payablefix`, the blueprint says
+        # `ap-invoice-api` — that mismatch is a dashboard fact, not
+        # a repo error, and asserting it here would fail every run.
+        run: |
+          set -euo pipefail
+          grep -q '^    dockerfilePath: apps/api/Dockerfile$' render.yaml
+          test -f apps/api/Dockerfile
+          grep -q '^    dockerContext: \.$' render.yaml
+          grep -q '^    healthCheckPath: /health$' render.yaml
+          grep -q '^    plan: free$' render.yaml
+          grep -q '^    autoDeploy: false$' render.yaml
+          echo "render.yaml references OK (dockerfilePath, dockerContext, healthCheckPath, plan, autoDeploy)"
