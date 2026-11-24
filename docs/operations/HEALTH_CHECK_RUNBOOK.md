@@ -51,14 +51,6 @@ outage.**
    consecutive failures = incident (SEV-2), not a cold start.
 4. `schema_version` other than `v1+v2-applied` = migrations did not all apply —
    treat as an incident, not a warning.
-5. **Post-deploy note (read before the release lands, not after):** the
-   expectations above hold while the current RC-3 code is serving. Once
-   the release deploys, `/health` reports the exact applied migration
-   filename (`20261123120002_auth_user_by_id_revoke_anon.sql` on the
-   release tree) instead of `v1+v2-applied` (B-04) — from that deploy
-   onward, expect the filename; a `v1+v2-applied` reading then means the
-   OLD code is still serving, and any older filename means a migration
-   did not apply. Do not declare an incident on the filename alone.
 5. `llm_provider` anything other than `none`, or `erp_adapter` anything other
    than `mock`, means the service is running with the wrong environment —
    SEV-2, contain (pause the API) and tell the founder.

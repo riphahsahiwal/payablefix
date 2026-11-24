@@ -350,10 +350,7 @@ application, the demo, or any billing — it only stops the probes.
 1. Open the three dashboards; record Netlify credits, Render hours,
    Supabase usage in the weekly note (a line in `PLAN.md` is enough).
 2. `curl https://payablefix.onrender.com/health` — confirm `ok` /
-   `up` / `<latest migration filename>` / `mock` — `v1+v2-applied` is
-   correct only while the current RC-3 code is still serving; after the
-   release deploys, the exact migration filename is the expectation
-   (B-04), and an older filename means a migration did not apply.
+   `up` / `v1+v2-applied` / `mock`.
 3. `curl https://payablefix.netlify.app/login` — confirm 200.
 4. Run `scripts/verify-audit-chain.py` — confirm PASS.
 5. `gh run list --branch main --limit 5` — confirm green.

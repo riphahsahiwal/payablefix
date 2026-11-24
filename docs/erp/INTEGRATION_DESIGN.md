@@ -269,7 +269,7 @@ test plan lists the tests that will pin it.
 
 ### Retry policy (bounded, always)
 
-- At most **3 attempts** per posting action, including the first — **for automatic retries by the future background worker only** (see `ERP_INTEGRATION_REQUIREMENTS.md` §4: the bounded automatic retry belongs in a worker that holds neither the invoice row lock nor a pooled request connection; that worker does not exist yet and is not authorized here). Human manual retries are uncapped and audited, and there is no automatic in-request retry today — so ratifying this number must name that scope (FR-31 / C-07; the unscoped wording is D-ERP-1, fixed here).
+- At most **3 attempts** per posting action, including the first.
 - Exponential backoff with jitter between attempts (for example,
   1s, 2s, 4s with jitter). The exact delays are tuned per provider.
 - Retries use the **same idempotency key** and only for transient
