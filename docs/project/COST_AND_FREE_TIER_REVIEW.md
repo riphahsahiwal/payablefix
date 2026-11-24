@@ -169,8 +169,10 @@ verification, per the RC-2/RC-3 pattern.
 ## 6. Supabase — Free-tier limits relevant to the pilot
 
 Project `ap-invoice-pilot` (`aizmwpvdherbyuznpzur`), ap-southeast-1,
-**Free, `ACTIVE_HEALTHY`, spend cap on**, 7 migrations applied, schema
-`v1+v2-applied` (RC-3 record). Limits below are Supabase's published Free
+**Free, `ACTIVE_HEALTHY`, spend cap on**, 7 migrations applied hosted
+(6 per Gate B read-only check 2026-11-23 + `20261123120002` applied
+2026-11-24, Path H),
+schema `v1+v2-applied` (RC-3 record; pre-B-04 code). Limits below are Supabase's published Free
 plan (pricing page, Nov 2026), cross-checked against the project's own
 `COLD_START_AND_RESOURCE_LIMITS.md` / `INFRASTRUCTURE_AND_SUBPROCESSORS.md`
 — matching on every line.

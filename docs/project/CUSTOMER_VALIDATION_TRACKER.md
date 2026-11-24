@@ -1,8 +1,9 @@
 # PayableFix — Customer Validation Tracker
 
 **Scope:** the single record of what customer evidence exists for the First
-Paying Customer program. **Status:** 2026-11-22. **Branch:**
-`work/24pct-customer-readiness` (Final 24% program, workstream CUSTOMER,
+Paying Customer program. **Status:** 2026-11-24 (Wave 4 FINALDOCS).
+**Branch:** `work/fr40-finaldocs` (final docs branch; prior branch
+`work/24pct-customer-readiness`, Final 24% program, workstream CUSTOMER,
 §18).
 
 ## ⚠ STATUS: ZERO VERIFIED INTERVIEWS
@@ -12,7 +13,9 @@ commitments, prices, demand findings, or willingness-to-pay findings exist.**
 
 - **Verified real interviews to date: 0** — 0 discovery, 0 follow-up.
 - The plan for 10 discovery + 5 follow-up interviews is in
-  `FIRST_PAYING_CUSTOMER_PLAN.md` (§3). It is a **plan, not done**.
+  `FIRST_PAYING_CUSTOMER_PLAN.md` (§3, with the Wave 4-finalized
+  10-question discovery script §5.13 and 5-question validation script
+  §5.14). It is a **plan, not done**.
 - **Every real-response field in this tracker is EMPTY.** The tables below
   contain no rows, no names, no quotes, no scores, and no numbers from any
   real person or company.
@@ -172,3 +175,18 @@ evidence exists.*
 - `docs/commercial/BUYER_HYPOTHESES.md`,
   `PROSPECT_QUALIFICATION_CHECKLIST.md`
   (`docs/commercial-readiness` branch).
+
+---
+
+## Wave 4 confirmation (FINALDOCS, 2026-11-24) — still EMPTY
+
+**Re-verified in Wave 4: 0 interviews, 0 contacts, 0 commitments. All
+response fields remain EMPTY (the two "No rows" markers above are
+unchanged).** No row was added, no name, quote, score, or number from
+any real person or company exists in this tracker. The M8 finalization
+(`FIRST_PAYING_CUSTOMER_PLAN.md` §5.13–§5.15, §6.4, §B-19, §B-20, §13)
+adds interview scripts and checklists only — scripts are not evidence.
+Interviews can begin before the production release (founder-led; the
+product honestly described as a synthetic-data pilot); the first row is
+added only after a real, founder-led interview, with notes filed and
+the scorecard completed, per "How to add a row" above.

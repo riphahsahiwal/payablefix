@@ -1,143 +1,177 @@
-# Hosted session-expiry check (D-15) — founder-performed script
+# Hosted session-expiry check — step-by-step script (D-15 / G-4)
 
-**Status: script only — the check itself is NOT done.** It needs the
-founder's hands in his own browser (the agent browser cannot delete
-cookies, and the founder types the pilot credentials himself — the
-agent never holds pilot passwords). Local regression tests exist
-(`apps/web/e2e/session-expiry.spec.ts`, merged 2026-11-22, C-04);
-this script is the hosted counterpart that proves the same behaviour
-against production. B-02 (protected routes) and B-11 (CORS live
-value) can ride in the same session.
+**Status:** PREP ONLY — the script is written; the check itself is
+founder-blocked (FR-19). Do NOT run this against hosted on agent
+initiative. The founder performs it in his own browser, or
+explicitly authorizes an agent session to run it.
+**Time:** ~10 minutes of founder time + a 1-hour wait (the Supabase
+access-token lifetime) that needs no attention.
+**Read-only:** the check observes; it changes no configuration, no
+data, and no session except the private-window sign-in it creates
+for the probe (which the founder may close afterwards).
 
-## What "expiry" means here (read before running)
+## What it proves
 
-Production uses Supabase Auth. The browser holds an access token
-(short-lived, ~1 h) plus a refresh token. The app restores the
-session on load (`sb.auth.getSession()` in `apps/web/lib/auth.tsx`)
-and Supabase **refreshes the access token automatically** while the
-refresh token is valid — so merely waiting past the access-token
-expiry does NOT log the user out; the session survives by design.
-True expiry is observed only when the session itself is gone:
+- **B-01 (P0):** an expired hosted access token is actually
+  rejected by the API, and a protected route stops serving data
+  on a stale session.
+- **B-02 (rides along):** the session cookie carries the `Secure`
+  flag in a real browser on HTTPS.
+- **B-11 (rides along):** the hosted CORS setting rejects a
+  cross-origin call from a non-allowed origin.
 
-- **Path A (revocation):** sign the user out server-side (Supabase
-  dashboard → Authentication → Users → the pilot user → Sign out),
-  which revokes the refresh token; or
-- **Path B (browser-side):** delete the session from browser storage
-  (DevTools → Application → Cookies + Local Storage → delete the
-  Supabase session entries and the `ap_token` cookie), which is what
-  the local regression tests simulate with an expired token.
+Local regression tests for the same behaviour exist
+(`apps/web/e2e/session-expiry.spec.ts`, C-04, 5 specs, merged on
+the combined tree) — this script is the hosted counterpart, not a
+replacement.
 
-In both paths the expected outcome is the same: the app treats the
-user as unauthenticated — the token is cleared and protected routes
-redirect to `/login`. A failed session restore, or a 401 from
-`GET /auth/me`, must never leave a signed-in-looking shell.
+## Background the founder needs (one paragraph)
+
+Hosted runs Supabase Auth: access tokens live 1 hour, refresh
+tokens renew them silently (`autoRefreshToken`). So "the session
+persisted past 1 hour" is EXPECTED (the refresh token did its
+job) and is not a failure. The failure this check hunts is the
+opposite: a token whose `exp` has passed being ACCEPTED anyway —
+by the API, or by a protected page that serves data without a
+valid token. To test that cleanly, the script captures the access
+token, waits past its expiry, and replays the OLD token against
+the API from a context that cannot refresh it.
 
 ## Prerequisites
 
-- Founder signed in to the Supabase dashboard (project
-  `ap-invoice-pilot`) in one tab; the production site
-  (https://payablefix.netlify.app) in another.
-- Pilot credentials at hand (typed by the founder, never shared).
-- A clock: note the time of each step (PKT) in the results table.
+- Founder signed in to the pilot in his normal browser (do NOT
+  sign out of any account for this check).
+- A private/incognito window for the probe sign-in (keeps the
+  probe session separate from the founder's main session).
+- DevTools open in the private window (F12 → Console +
+  Application tabs).
+- A terminal with `curl` for the API replay (or DevTools Console
+  `fetch` — either works; `curl` keeps the replay out of the
+  browser's refresh path entirely).
 
 ## Steps
 
-### 1. Sign in and record the session (5 min)
+### 1. Sign in (private window) and record the token expiry — T0
 
-1. Open https://payablefix.netlify.app/login and sign in as the
-   Approver pilot user. Expect: the dashboard loads, role Approver,
-   limit PKR 500,000.00.
-2. Open DevTools → Application → Cookies → `payablefix.netlify.app`
-   and note the `ap_token` cookie's presence. (It is a session
-   cookie with no expiry of its own — the session's lifetime is the
-   token's `exp` inside the JWT, read in the next sub-step.)
-3. In DevTools → Console, decode the token's expiry (reading the
-   payload needs no secret; the cookie is set via `document.cookie`,
-   so it is JS-readable):
-   `JSON.parse(atob(document.cookie.split('ap_token=')[1].split('.')[1]))`
-   — record the `exp` value and convert it to a time
-   (`new Date(exp * 1000)`). Record it in the table as "token exp".
+1. In the private window, open https://payablefix.netlify.app and
+   sign in as either pilot user.
+2. Open DevTools → Application → Cookies →
+   `https://payablefix.netlify.app`. Find the Supabase session
+   cookie (`sb-<project-ref>-auth-token`) and the `ap_token`
+   cookie. Record:
+   - `ap_token` present? (yes/no)
+   - `Secure` flag on each cookie? (yes/no — this is the B-02
+     read-back; on HTTPS it must be yes)
+   - `SameSite` value on each cookie (expect `Lax`)
+3. In DevTools → Console, run:
+   `JSON.parse(atob(document.cookie.split('; ').find(c => c.startsWith('ap_token=')).split('=')[1].split('.')[1]))`
+   — that is the access-token payload (a JWT; decoding it needs
+   no secret). Record the `exp` claim as a clock time (UTC+5) and
+   the `sub` (user id, first 8 chars only — never paste a full
+   token into any record).
+   - T0 (sign-in time, PKT): ____
+   - `exp` (PKT): ____ (expect T0 + ~1 hour)
+4. Copy the FULL access-token value into the terminal (not into
+   any shared doc): in the Console,
+   `copy(document.cookie.split('; ').find(c => c.startsWith('ap_token=')).split('=')[1])`
+   then in the terminal `OLD_TOKEN=$(pbpaste)` (macOS) or paste
+   into `OLD_TOKEN='...'` manually. The token value must never be
+   written to a file, a chat message, or this record — it lives
+   only in the terminal's memory for step 3.
 
-### 2. API probe with the live token (2 min, optional but recommended)
+### 2. Use the app normally until past `exp` (wait, no action)
 
-4. In a terminal, call the API with the live token (copy it from the
-   cookie in DevTools — the founder's own session token, never
-   stored or shared):
-   `curl -s https://payablefix.onrender.com/api/v1/auth/me -H "Authorization: Bearer <token>"`
-   Expect: HTTP 200 with the user's email and memberships. Record
-   the status.
+- Keep the private window open (or close it — the token value is
+  already captured in the terminal). No action is needed until
+  the clock passes `exp`.
+- Note: the app will silently refresh its session during this
+  window. That is expected and does not affect step 3, because
+  step 3 replays the OLD token, which no refresh can rescue.
 
-### 3. Expire the session — Path A (revocation, preferred)
+### 3. Replay the OLD token against the API — expect 401
 
-5. In the Supabase dashboard tab: Authentication → Users → the
-   Approver pilot user → **Sign out** (revokes all refresh tokens
-   for that user). Note the time.
-6. Return to the production tab and reload `/invoices`.
-   Expect: redirect to `/login`, the sign-in form is shown, no
-   dashboard/invoice content renders. The `ap_token` cookie must be
-   gone (DevTools → Application → Cookies).
-7. Repeat the API probe from step 4 with the same (now revoked)
-   token. Expect: HTTP 401. Record the status.
+After the clock has passed `exp` (at least 5 minutes past, to
+clear clock-skew doubt), in the terminal:
 
-### 3-alt. Expire the session — Path B (browser-side, if Path A is unavailable)
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' \
+  -H "Authorization: Bearer $OLD_TOKEN" \
+  https://payablefix.onrender.com/api/v1/invoices
+```
 
-5'. In the production tab: DevTools → Application → Storage → **Clear
-   site data** (or delete the Supabase `sb-*-auth-token` entries in
-   Local Storage and the `ap_token` cookie by hand). Note the time.
-6'. Reload `/invoices`. Expect: the same redirect to `/login` and
-   no app content, as in step 6.
-7'. Repeat the API probe with the old token. Expect: HTTP 401
-   (the token is expired or the session is gone server-side only if
-   the refresh token was also revoked — if the API still returns
-   200, the access token had not expired yet; wait past its `exp`
-   from step 3 and retry).
+Record the status code and the time (PKT):
 
-### 4. Natural-expiry observation (optional, 1 h+ — run only if the founder wants it)
+- Expected: **401** (expired token rejected).
+- **FAIL if 200** (or any 2xx): an expired token is still
+  accepted — stop, record the exact time + status, and report it
+  as a B-01 failure. Do not proceed to step 4 as if it passed.
 
-8. Sign in again, leave the tab open, and do nothing for longer
-   than the access-token lifetime (the `exp` recorded in step 3).
-   Then click to `/invoices` (or reload).
-   Expect: the session **survives** — the dashboard loads without
-   asking for credentials. This is correct behaviour (Supabase
-   refresh), not a failure: it proves the refresh path works. If
-   the app instead drops to `/login`, record it as a finding (the
-   refresh path is broken), not as a pass.
+Then confirm a CURRENT token still works (sanity — proves the
+API itself is up and the 401 above is about expiry, not an
+outage): in the private window's Console,
+`fetch('https://payablefix.onrender.com/api/v1/invoices', {headers: {Authorization: 'Bearer ' + document.cookie.split('; ').find(c => c.startsWith('ap_token=')).split('=')[1]}}).then(r => r.status)`
+— expect 200 (or 401 only if the session genuinely expired
+without refresh, which would itself be a finding — record it).
 
-### 5. Restore and finish
+### 4. Protected route on the stale session — expect redirect
 
-9. Sign in again as the Approver (and the Clerk, if the session was
-   revoked for both — only revoke the user under test). Confirm the
-   dashboard loads for each. The pilot is usable again.
-10. Fill in the results table below and file it: paste it into the
-    Founder Action Queue or the next progress entry, with the date.
+1. In the private window, open a protected route directly:
+   https://payablefix.netlify.app/invoices (or the app home
+   `https://payablefix.netlify.app/`).
+   - Expected: the page loads normally (the live session
+     refreshed) OR redirects to `/login` if the refresh failed.
+     Record which happened. A redirect here is NOT a failure by
+     itself — it means the refresh path did not renew; note it
+     and check step 3's sanity call to tell the two apart.
+2. To test the stale-session path specifically: open a NEW
+   private window, paste the OLD token into `ap_token` via the
+   Console (`document.cookie = 'ap_token=' + '<old-token>' +
+   '; path=/; SameSite=Lax'`) — or simply reuse the step-3
+   terminal result, which is the authoritative API-side proof —
+   and open a protected route. Expected: redirect to `/login`
+   and no invoice data rendered. Record the outcome.
 
-## Results table (fill in during the check)
+### 5. CORS probe (B-11, rides along)
 
-| Step | Time (PKT) | Observed | Expected | Pass? |
-|---|---|---|---|---|
-| 1. Sign-in, dashboard loads | | | Approver dashboard, limit PKR 500,000.00 | |
-| 1. Token `exp` recorded | | exp = | (record only) | — |
-| 2. API `/auth/me` with live token | | HTTP ___ | 200 | |
-| 3/3'. Session expired (A/B) | | | | — |
-| 6/6'. Reload `/invoices` | | | Redirect to `/login`, sign-in form, no app content, cookie gone | |
-| 7/7'. API probe with old token | | HTTP ___ | 401 | |
-| 8. Natural expiry (optional) | | | Session survives via refresh (dashboard loads) | |
-| 9. Sign-in restored | | | Dashboard loads again | |
+In a tab on an UNRELATED origin (e.g. https://example.com),
+DevTools → Console:
 
-## Pass criteria
+```js
+fetch('https://payablefix.onrender.com/api/v1/invoices', {mode: 'cors'})
+  .then(r => 'UNEXPECTED: ' + r.status)
+  .catch(e => 'rejected: ' + e.message)
+```
 
-The check passes only if steps 6/6' **and** 7/7' both match
-expected: the app redirects to `/login` with no app content, the
-token is cleared, and the old token gets a 401 from the API. A
-redirect without the API 401 (or vice versa) is a finding, not a
-pass — record exactly what happened.
+Record the outcome:
 
-## If anything fails
+- Expected: the request is rejected (no
+  `Access-Control-Allow-Origin` for `example.com`) — a CORS
+  error in the console.
+- **FAIL if the response succeeds with data:** the API accepts
+  cross-origin calls from an arbitrary origin — record the exact
+  response status and report it as a B-11 failure.
 
-- Note the exact observed behaviour, the time, and the role used.
-- Do not retry by signing in and out repeatedly — the login rate
-  limit (5 logins/60 s per IP) will 429 further attempts; wait a
-  minute between tries.
-- The check itself changes nothing in the product: revoking a
-  pilot session only signs that pilot user out; signing in again
-  restores access. No invoice, decision, or audit data is touched.
+## Recording the result
+
+Append a dated entry to this file (or to the release package)
+with: date/time (PKT), pilot user role used, T0, `exp`, step-3
+status, step-4 outcome, B-02 flags, B-11 outcome, and PASS/FAIL
+per item. Suggested one-line verdict:
+
+`HOSTED-SESSION-CHECK 2026-__-__ : B-01 <PASS|FAIL> (old token -> <status> at <time> PKT); B-02 <PASS|FAIL> (Secure=<yes|no>); B-11 <PASS|FAIL> (<outcome>).`
+
+## What this script does NOT do
+
+- It does not sign anyone out, revoke any token, change any
+  setting, or touch any data. The private-window probe session
+  can be closed (or left to expire) afterwards.
+- It does not test token revocation after sign-out (no revocation
+  list exists — D-10/FR-16) or the refresh-token lifetime; those
+  are separate decisions.
+- It does not authorize any agent to run it. An agent run needs
+  the founder's explicit authorization for that session (FR-19
+  option (b)).
+
+## Result log
+
+_No hosted check has been performed yet. The first entry goes here._

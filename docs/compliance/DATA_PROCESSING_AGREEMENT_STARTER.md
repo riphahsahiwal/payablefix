@@ -90,10 +90,13 @@ data — not a clause to hide.
   without `unsafe-eval` in production.
 - Audit: hash-chained, append-only audit trail; every state change in the
   same transaction.
-- **Stated gaps (must not be omitted):** no JWT revocation; no MFA/SSO; no
-  HttpOnly/SSR session handling; hosted session expiry unverified (gate G-4);
-  no hosted backup (gate G-3); no penetration test; no certifications.
-  A DPA that omits known gaps misleads the customer.
+- **Stated gaps (must not be omitted):** no access-token revocation list
+  (sign-out revokes the refresh token server-side; membership removal blocks
+  a live token immediately — P6 §1 row 3); no MFA/SSO; no HttpOnly/SSR
+  session handling (the migration is a future architectural decision — P6
+  §2, founder approval required as a separate workstream); hosted session
+  expiry unverified (gate G-4); no hosted backup (gate G-3); no penetration
+  test; no certifications. A DPA that omits known gaps misleads the customer.
 
 ### 8. Breach notification
 
