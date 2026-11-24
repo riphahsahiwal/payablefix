@@ -118,7 +118,6 @@ def _apply_migrations() -> None:
             "20261115130000_force_rls_app_role.sql",
             "20261115130001_fix_auth_uid_empty_claims.sql",
             "20261123120000_decider_membership_lookup.sql",
-            "20261123120001_membership_lookup_revoke_anon.sql",
         ):
             cur.execute((MIGRATIONS / name).read_text())
         # Record the same tracking db-migrate.sh uses, so a later
@@ -138,7 +137,6 @@ def _apply_migrations() -> None:
             "20261115130000_force_rls_app_role.sql",
             "20261115130001_fix_auth_uid_empty_claims.sql",
             "20261123120000_decider_membership_lookup.sql",
-            "20261123120001_membership_lookup_revoke_anon.sql",
         ):
             cur.execute(
                 "INSERT INTO public.schema_migrations (filename) VALUES (%s)"
