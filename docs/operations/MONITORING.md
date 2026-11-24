@@ -59,9 +59,11 @@ without a paid monitor. Do not tell a pilot user — or a future customer
   200 with `{"status":"ok","db":"up","schema_version":<allowlisted>,
   "llm_provider":"none","erp_adapter":"mock"}` — allowlisted values:
   `v1+v2-applied` (production today, pre-B-04 code) or
-  `20261123120001_membership_lookup_revoke_anon.sql` (post-deploy
-  canonical tree; Wave 4 correction — Gate C + G-01; the superseded
-  `20261123120000…` value means the Gate B migration is missing).
+  `20261123120002_auth_user_by_id_revoke_anon.sql` (post-deploy
+  canonical tree; post-Path H correction — the `02` file is the max
+  applied migration). The superseded `20261123120001…` value is
+  rejected by the new monitoring allowlist; the superseded
+  `20261123120000…` value means the Gate B migration is missing.
 - **What each field means:** `status: ok` = service up *and* database
   reachable; `degraded` = service up but database down;
   `db: up/down` = the app-role database connection;
@@ -368,8 +370,8 @@ application, the demo, or any billing — it only stops the probes.
    Supabase usage in the weekly note (a line in `PLAN.md` is enough).
 2. `curl https://payablefix.onrender.com/health` — confirm `ok` /
    `up` / allowlisted `schema_version` (`v1+v2-applied` while production
-   runs pre-B-04 code; `20261123120001_membership_lookup_revoke_anon.sql`
-   after the release deploy — Wave 4 correction, G-01) / `mock`.
+   runs pre-B-04 code; `20261123120002_auth_user_by_id_revoke_anon.sql`
+   after the release deploy — post-Path H correction) / `mock`.
 3. `curl https://payablefix.netlify.app/login` — confirm 200.
 4. Run `scripts/verify-audit-chain.py` — confirm PASS.
 5. `gh run list --branch main --limit 5` — confirm green.

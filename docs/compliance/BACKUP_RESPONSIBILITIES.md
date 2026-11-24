@@ -24,7 +24,7 @@ is backed up. It is not.
   re-created by running the seed scripts — re-seeding restores seed data, not
   the pilot's work).
 - The full audit history (81 events) — there is no copy anywhere.
-- The 2 live-uploaded invoices beyond the 22 seeded (hosted 24 = seed 22 + 2).
+- The 2 invoices hosted beyond the 22 seeded (hosted count was 24 at the 2026-11-22 read; the +2 over seed is NOT evidenced from local data alone — do not cite a cause, e.g. "2 live uploads", without a fresh hosted read establishing it).
 - The mock posting records.
 
 What would **not** be lost: the code, the migrations, the docs, and the

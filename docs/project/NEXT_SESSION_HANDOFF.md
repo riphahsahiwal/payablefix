@@ -15,6 +15,24 @@ implementation + test history; read
 `FINAL_RELEASE_APPROVAL_CHECKLIST.md` for the one concise
 operator-ready checklist.
 
+> **Update — Final combined release sequence (2026-11-24, T4, `work/finalunblock-finaldocs`):**
+> The final release sequence supersedes the `60e6e4e` wording in this file.
+> Application candidate is now `work/posthotfix-candidate` @
+> `949a5ba7f8976d2e086fb4b3c9697c1efc08d0ac` (tree `72223e07…`, battery
+> GREEN: API 512/2/0, web 145/145, E2E 57/57); FR-02 names that SHA
+> (checklist Gate 2). Docs vehicle is now `work/finalunblock-finaldocs`
+> @ SHA per the coordinator's final release report (FR-03 names that
+> branch/SHA, not `work/posthotfix-finaldocs` @ `e682fad` and not
+> `work/fr40-finaldocs`). Release lands as exactly two merges — app
+> merge first (token-free `--no-ff`, tree `72223e07…`), docs merge
+> second (`(docs-only) [skip netlify]`, docs-only resolution) — and
+> rolls back as exactly 2 reverts, docs merge first (T1 rehearsal:
+> zero conflicts; wrong order conflicts on 51 files). Post-release
+> `/health` is `20261123120002…`, ledger 9 rows. §1's "Canonical
+> release tree" row (`60e6e4e`) and §2's FR-02 wording below are the
+> superseded record; read the head above as current. Governing docs:
+> runbook §F, checklist Gates 1–15.
+>
 > **Update — FR-40 post-hotfix milestone (2026-11-24, `work/posthotfix-milestone`):**
 > FR-41 (a) + FR-39 (Path H scope) GIVEN 2026-11-24 ~06:29 PKT; migration
 > `20261123120002` applied hosted via SQL Editor ~06:32–06:36 PKT; parent

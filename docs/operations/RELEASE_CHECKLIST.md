@@ -157,8 +157,8 @@ event — P5 §3.1):
 
 - [ ] `GET /health` returns `ok` / `db: up` /
       `schema_version` in the allowlist (`v1+v2-applied` while production
-      runs pre-B-04 code; `20261123120001_membership_lookup_revoke_anon.sql`
-      after the release deploy — Wave 4 correction, G-01) /
+      runs pre-B-04 code; `20261123120002_auth_user_by_id_revoke_anon.sql`
+      after the release deploy — post-Path H correction) /
       `llm_provider: none` / `erp_adapter: mock`. (See `MONITORING.md` §2.)
 - [ ] Production login page loads (wordmark + tagline), and
       protected routes redirect to `/login` when signed out.

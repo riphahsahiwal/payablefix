@@ -64,8 +64,10 @@ assuming it will work. Never add a payment method to "fix" a pause.
 - [ ] `GET /health` → `ok` / `up` / allowlisted `schema_version` /
       `llm_provider: none` / `erp_adapter: mock`. (Allowlist:
       `v1+v2-applied` while production runs pre-B-04 code;
-      `20261123120001_membership_lookup_revoke_anon.sql` after the release
-      deploy — Wave 4 correction, G-01. The superseded `20261123120000…`
+      `20261123120002_auth_user_by_id_revoke_anon.sql` after the release
+      deploy — post-Path H correction (the `02` file is the max applied
+      migration; the superseded `20261123120001…` value is rejected by
+      the new monitoring allowlist). The superseded `20261123120000…`
       value means the Gate B migration is missing.)
 - [ ] Browser smoke test §B and §C before reopening the demo.
 - [ ] Record the rollback in `PLAN.md` and update `KNOWN_GOOD_DEPLOYMENTS.md`

@@ -14,7 +14,7 @@ upload, or ERP posting) is ever performed as a health check. $0 budget.
 |---|---|---|
 | Web | https://payablefix.netlify.app | Netlify deploy `6b01eda00da4112d6b93b5c8` @ `23d622d`, published 2026-11-22 ~00:19 PKT |
 | API | https://payablefix.onrender.com | Render deploy `dep-dc0jj5m1egvs7385fp1g` @ `804e36f` (backend unchanged by RC-3) |
-| API health | https://payablefix.onrender.com/health | `{"status":"ok","db":"up","schema_version":"v1+v2-applied","llm_provider":"none","erp_adapter":"mock"}` — production value today (pre-B-04 code); after the release deploy expect `20261123120001_membership_lookup_revoke_anon.sql` (Wave 4 correction, G-01) |
+| API health | https://payablefix.onrender.com/health | `{"status":"ok","db":"up","schema_version":"v1+v2-applied","llm_provider":"none","erp_adapter":"mock"}` — production value today (pre-B-04 code); after the release deploy expect `20261123120002_auth_user_by_id_revoke_anon.sql` (post-Path H correction — the `02` file is the max applied migration) |
 | Database/Auth/Storage | Supabase project `ap-invoice-pilot` (`aizmwpvdherbyuznpzur`), ap-southeast-1, PostgreSQL 17.11 | `ACTIVE_HEALTHY`; Free, spend cap on |
 | Repo | https://github.com/riphahsahiwal/payablefix (private) | `main` @ `23d622d`; post-merge CI run 44939877740, all 5 jobs success |
 | Hosted data (read-only, 2026-11-22) | — | 24 invoices, 15 exceptions (9 open), 6 approvals, 2 memberships, 81 audit events; INV-2026-207 open/undecided |
@@ -46,8 +46,8 @@ outage.**
 1. `curl -s --max-time 60 https://payablefix.onrender.com/health`
 2. Expect HTTP 200 and `status: ok`, `db: up`, `schema_version` in the
    allowlist (`v1+v2-applied` while production runs pre-B-04 code;
-   `20261123120001_membership_lookup_revoke_anon.sql` after the release
-   deploy — Wave 4 correction, G-01), `llm_provider: none`,
+   `20261123120002_auth_user_by_id_revoke_anon.sql` after the release
+   deploy — post-Path H correction), `llm_provider: none`,
    `erp_adapter: mock`. (See `MONITORING.md` §2.)
 3. If it times out or fails: wait 90 seconds and retry. **Bounded retries: at
    most 3 attempts, 90 seconds apart, 60-second timeout each.** Three
