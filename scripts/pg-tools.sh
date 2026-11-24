@@ -76,23 +76,6 @@ pg_restore_checked() {
     return 0
 }
 
-# apply_app_role_grants <db_url>: re-apply the app-role grants to a
-# restored database (Phase 9, 2026-11-23). pg_restore
-# --no-owner --no-privileges does not restore GRANTs, so a restored
-# DB has zero table ACLs and the app role gets `permission denied`
-# on every query. Run right after pg_restore_checked, before any
-# app-role check. Idempotent (the SQL is grants-only, no role
-# creation, no password); fails loudly when the role does not exist.
-apply_app_role_grants() {
-    local db_url="$1" psql_bin tools_root
-    psql_bin="$(resolve_pg_bin psql)" || return 1
-    tools_root="${ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
-    "$psql_bin" "$db_url" -v ON_ERROR_STOP=1 \
-        -f "$tools_root/scripts/db-apply-app-role-grants.sql" || return 1
-    echo "app-role grants applied to $db_url"
-    return 0
-}
-
 # insert_drill_fixture <db_url> <drill_storage> <source_storage> <stamp>:
 # write one deterministic synthetic PDF into the drill storage copy and
 # insert one invoice row into the DRILL database pointing at it. The

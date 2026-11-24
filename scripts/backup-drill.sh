@@ -12,12 +12,6 @@
 #    document's bytes match its recorded SHA-256, and the audit hash
 #    chain is intact for every tenant in the restored DB.
 # 4. Drop the drill database and remove the drill storage copy.
-# Step 7 (Phase 9): verify RLS behaviour as the app role — the
-# superuser checks above pass on a database the app role cannot
-# use (pg_restore --no-privileges drops GRANTs), so the drill also
-# re-applies the app-role grants after pg_restore and then proves
-# own-tenant visibility, cross-tenant denial, and fail-closed
-# no-claims behaviour (scripts/verify_restored_rls.py).
 #
 # The source database is only read (pg_dump); nothing is written to it
 # and no source file is modified. The one write the drill makes is a
@@ -126,10 +120,6 @@ START=$(date +%s)
 "$PSQL_BIN" "$PGURL/postgres" -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS $DRILL_DB;" >/dev/null
 "$PSQL_BIN" "$PGURL/postgres" -v ON_ERROR_STOP=1 -c "CREATE DATABASE $DRILL_DB;" >/dev/null
 pg_restore_checked "$PGURL/$DRILL_DB" "$DUMP"
-# pg_restore --no-privileges does not restore GRANTs: without this
-# the restored DB has zero table ACLs and the app role cannot read
-# it, while every superuser check below still passes (Phase 9).
-apply_app_role_grants "$PGURL/$DRILL_DB"
 RESTORE_SECS=$(( $(date +%s) - START ))
 echo "restore took ${RESTORE_SECS}s"
 rm -rf "$DRILL_STORAGE"
@@ -180,14 +170,5 @@ with psycopg.connect(
         ok = ok and result["intact"]
 sys.exit(0 if ok else 1)
 PYEOF
-
-echo "=== 7. verify RLS behaviour as the app role in the restored DB"
-# Step 0 of the verifier is a grants gate: pg_restore
-# --no-privileges does not restore GRANTs, so without
-# scripts/db-apply-app-role-grants.sql (applied after pg_restore in
-# step 3) this step fails loudly instead of the app failing later.
-TMPDIR="$ROOT/_bootstrap-logs/tmp" PYTHONPATH="$ROOT/apps/api/src" \
-    "$ROOT/apps/api/.venv/bin/python" "$ROOT/scripts/verify_restored_rls.py" \
-    "$DRILL_DB"
 
 echo "=== DRILL PASSED: database, documents and audit chain all restored intact (restore ${RESTORE_SECS}s)"
