@@ -409,7 +409,7 @@ match exactly; SHAs must not be expected to match.** After each stage:
 
 ### Stage 3 — P6, P7, P10 merges + P9 port + wiring (reproduces `ae0e757`, tree `a61139be…`)
 
-6. Merge P6 `work/21pct-p6-security` @ `bb61f56` (`--no-ff`).
+6. Merge P6 `work/21pct-p6-security` @ `bb61f56` (`--no-ff`).[^p6-conflict]
 7. Merge P7 `work/21pct-p7-erp` @ `4b1d819` (`--no-ff`).
 8. Merge P10-code `work/21pct-p10-code` @ `ffa7da4` (`--no-ff`). Order P6 → P7
    → P10 is the verified order; do not reorder.
@@ -421,6 +421,17 @@ match exactly; SHAs must not be expected to match.** After each stage:
     **This commit's message must NOT carry `[skip netlify]`** (it is the last
     commit pushed at this stage; all earlier stage commits carry it except the
     Stage-1 A merge — see above).
+
+    [^p6-conflict]: **P6 can conflict on `ARCHITECTURE.md`.** Steps 6–8 as
+    written state no conflict expectation for P6/P7/P10; that is wrong for
+    P6. In the W6 rehearsal (2026-11-24, `work/posthotfix-rehearsal`) the
+    P6 merge conflicted on `ARCHITECTURE.md` (both-modified — one genuine
+    historical conflict), resolved to the historical P6-merge commit
+    `0e6f54b`'s bytes (`git diff 0e6f54b` 0 lines); the P6 tree gate passed
+    (`5b9b25cc…`). P7 and P10 merged clean in the same rehearsal. If P6
+    conflicts on `ARCHITECTURE.md`, resolve to `0e6f54b`'s bytes and verify
+    the tree gate before proceeding; any other conflicted file, or any
+    conflict at P7/P10, is a STOP — report, do not improvise.
 
 ### Stage 4 — Gate B + Gate C integration (reproduces `4eab8b7`, tree `dbdb344d…`)
 
