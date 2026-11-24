@@ -15,6 +15,24 @@ implementation + test history; read
 `FINAL_RELEASE_APPROVAL_CHECKLIST.md` for the one concise
 operator-ready checklist.
 
+> **Update — FR-40 post-hotfix milestone (2026-11-24, `work/posthotfix-milestone`):**
+> FR-41 (a) + FR-39 (Path H scope) GIVEN 2026-11-24 ~06:29 PKT; migration
+> `20261123120002` applied hosted via SQL Editor ~06:32–06:36 PKT; parent
+> independently re-verified read-only ~06:36–06:38 PKT (proacl
+> `{postgres, service_role, ap_invoice_app}`, ledger 7 rows incl. `02`,
+> `/health` still `v1+v2-applied`, counts unchanged 24 / 15 / 9 open / 6 / 2 / 81,
+> approver smoke passed). **G-B2 CLOSED; N-13 CLOSED** (first gap closed since the
+> Final 21% program); area 1 recovers 92 → 93, overall stays **79%** rounded
+> (79.28), readiness 68% → **69%**; counts Completed 37 → **38**,
+> Founder-blocked 31 → **30**, actionable 45 → **44**; open decisions 40 → **39**
+> (FR-41 closed). Path H is DONE — do not re-execute. Path R stays **NO-GO**
+> (FR-02/FR-03 not approved, FR-34 outstanding, hosted CI never run); Path R as
+> written is invalidated by Path H having run first (runbook §R11) and needs a
+> new integrated tree. Hold stays **ACTIVE**. Full record:
+> `FR40_POSTHOTFIX_MILESTONE_RECORD.md`. §2/§5 below are corrected in place
+> for the authorization + blocker state; §3/§4/§7 remain the Wave 4
+> pre-application snapshot.
+
 ## §1 — Where everything is (branches, SHAs, trees)
 
 | Ref | Branch | HEAD | Tree |
@@ -77,7 +95,8 @@ operator-ready checklist.
 - **Path H (standalone FR-40 hotfix):** `work/fr40-final` @ `4d21cad`
   (tree `e4ba3cde…`, battery-verified; file source `5c57797`, tree
   `3c07117b…`; branch tip `307c548`, docs-only). FR-41 (a) + FR-39
-  channel (scoped to `02` only). No merge, no deploy, no publish, $0.
+  channel (scoped to `02` only) — GIVEN + EXECUTED 2026-11-24 (see the
+  update block at the top). No merge, no deploy, no publish, $0.
 - **App release (Path R):** `work/preflight-gate-g` @ `60e6e4e`
   (tree `d5db9edd…`). FR-02: `approve merge + deploy of 60e6e4e
   (Gate G + G2 verified, rollback proven)`.
@@ -85,16 +104,19 @@ operator-ready checklist.
   push log + coordinator delivery). FR-03: `approve merge of
   work/fr40-finaldocs @ <tip-SHA>`.
 - **Hosted migrations:** FR-39, separate from FR-02 — BOTH files,
-  in order, via the chosen channel, with the proacl re-check.
+  in order, via the chosen channel, with the proacl re-check. (Path H
+  scope decided + executed 2026-11-24; BOTH-files scope still open.)
 - Do NOT approve `d17a9c7`, `53c7d3b`, `df333b8`, or `ae0e757` as
   the release — the canonical tree supersedes them. Do NOT approve
   `9b80d9f`, `134c619`, `work/preflight-final-docs`,
   `work/fr40-runbook`, or `work/fr40-final` as the docs — this branch
   supersedes them. A generic "ship it" does not authorise the
   release. **FR-02/FR-03 were NOT approved** (founder 2026-11-23
-  ~14:33 PKT; release HOLD). **FR-41 (a) + FR-39 channel were NOT
-  approved** (founder 2026-11-23 20:28 PKT: FR-40 prepare-locally
-  approved, apply-hosted not yet authorized).
+  ~14:33 PKT; release HOLD). **FR-41 (a) + FR-39 (Path H scope) GIVEN
+  2026-11-24 ~06:29 PKT and EXECUTED ~06:32–06:36 PKT** (see the update
+  block at the top); FR-39 both-migrations scope still NOT given.
+  (Founder 2026-11-23 20:28 PKT: FR-40 prepare-locally approved — the
+  apply-hosted half has since been authorized and executed.)
 
 ## §3 — Scorecard (final, preflight re-issue + Wave 4 milestone scorecard)
 
@@ -153,8 +175,11 @@ and `~/workspace/fr40-final-logs/finaldocs/01-baseline-verification.log`
 
 **Batch A first (dominates immediate release preparation):**
 
-1. **FR-41 (a)** — apply the prepared FR-40 hotfix hosted (standalone):
-   `FR-41: (a) authorize applying the prepared FR-40 hotfix for auth_user_by_id hosted, via the FR-39 channel, with proacl re-check`.
+1. **FR-41 (a)** — DONE 2026-11-24: GIVEN ~06:29 PKT, applied hosted
+   ~06:32–06:36 PKT, verified ~06:36–06:38 PKT. G-B2 closed; N-13 closed.
+   No longer a blocker — see `FR40_POSTHOTFIX_MILESTONE_RECORD.md`.
+   (Authorization wording was:
+   `FR-41: (a) authorize applying the prepared FR-40 hotfix for auth_user_by_id hosted, via the FR-39 channel, with proacl re-check`.)
 2. **FR-39** — hosted migration authorization (channel; BOTH migrations
    for Path R, `02` only for Path H scope).
 3. **FR-34** — Netlify lock re-verification (founder dashboard
@@ -178,7 +203,7 @@ option each: `FOUNDER_DECISION_REGISTER.md` §1A.
 6. **FR-35** — smoke acknowledgment at smoke time: `bogus-login
    probe run, 403 as expected, log lines only, no audit event`.
 
-40 open decisions total (FR-01–FR-41, FR-25 closed). Full register:
+39 open decisions total (FR-01–FR-41, FR-25 + FR-41 closed). Full register:
 `docs/project/FOUNDER_DECISION_REGISTER.md`. **Do NOT bundle
 hosted migrations, money, deployment, and lifting the hold into
 one authorization.**

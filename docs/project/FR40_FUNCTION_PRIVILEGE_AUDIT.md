@@ -1,3 +1,7 @@
+**Addendum 2026-11-24 (post-Path H):** FR-40 has since been applied hosted and verified — see `FR40_POSTHOTFIX_MILESTONE_RECORD.md`. This report is preserved as written as historical evidence; its pre-application verdicts are not reworded. The G-B2 HIGH is since remediated live: `02` applied hosted 2026-11-24; proacl is now `{postgres, service_role, ap_invoice_app}`.
+
+---
+
 # FR-40 Function Privilege Audit (§2.4)
 
 **Workstream:** FR-40, PayableFix security-first final completion.

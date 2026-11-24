@@ -1,3 +1,7 @@
+**Addendum 2026-11-24 (post-Path H):** FR-40 has since been applied hosted and verified — see `FR40_POSTHOTFIX_MILESTONE_RECORD.md`. This report is preserved as written as historical evidence; its pre-application verdicts are not reworded. The Path H verdict is superseded: Path H was executed 2026-11-24. Path R remains NO-GO.
+
+---
+
 # Final Release GO / NO-GO — PayableFix (Preflight, Wave 4 + Runbook, 2026-11-23)
 
 **Date:** 2026-11-23 (Wave 3 FINAL reconciliation 2026-11-24; Wave 4

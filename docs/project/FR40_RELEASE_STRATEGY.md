@@ -1,3 +1,7 @@
+**Addendum 2026-11-24 (post-Path H):** FR-40 has since been applied hosted and verified — see `FR40_POSTHOTFIX_MILESTONE_RECORD.md`. This report is preserved as written as historical evidence; its pre-application verdicts are not reworded. Strategy A's Path H has since been executed (FR-41 (a) + FR-39 (Path H scope) given ~06:29 PKT; applied ~06:32–06:36 PKT). Path R remains NO-GO.
+
+---
+
 # FR-40 Release Strategy — standalone hotfix (A) vs broader release (B)
 
 **Workstream:** RUNBOOK, PayableFix security-first final completion (Phases 3 + 5).

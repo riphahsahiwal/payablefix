@@ -1,3 +1,7 @@
+**Addendum 2026-11-24 (post-Path H):** FR-40 has since been applied hosted and verified — see `FR40_POSTHOTFIX_MILESTONE_RECORD.md`. This report is preserved as written as historical evidence; its pre-application verdicts are not reworded. Package H has since been executed 2026-11-24 (G-B2 closed). Package R remains NO-GO.
+
+---
+
 # PayableFix — Final Release Approval Package ("Final 21%" program)
 
 **Date:** 2026-11-23. **Status: AWAITING FOUNDER APPROVAL — nothing

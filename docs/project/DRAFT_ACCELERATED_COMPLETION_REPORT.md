@@ -1,3 +1,7 @@
+**Addendum 2026-11-24 (post-Path H):** FR-40 has since been applied hosted and verified — see `FR40_POSTHOTFIX_MILESTONE_RECORD.md`. This report is preserved as written as historical evidence; its pre-application verdicts are not reworded. Item (15)'s GO conditions are now met (FR-41 (a) + FR-39 channel given; `02` applied hosted; proacl re-checked; `/health` still `v1+v2-applied`; smoke passed); item (16), the broader release, is still NO-GO.
+
+---
+
 # PAYABLEFIX — ACCELERATED COMPLETION AND RELEASE DECISION REPORT
 
 **Program:** PayableFix — Accelerated Completion (founder directive

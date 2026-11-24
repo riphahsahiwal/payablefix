@@ -1,3 +1,7 @@
+**Addendum 2026-11-24 (post-Path H):** FR-40 has since been applied hosted and verified — see `FR40_POSTHOTFIX_MILESTONE_RECORD.md`. This report is preserved as written as historical evidence; its pre-application verdicts are not reworded. G-B2 is since CLOSED: the recommended fix was applied hosted 2026-11-24 and the post-application proacl re-check passed (§6 criterion met).
+
+---
+
 # Final Migration Security Review — `membership_for_user` (Gate B)
 
 **Program:** PayableFix FINAL PRE-RELEASE VERIFICATION, Gate B.

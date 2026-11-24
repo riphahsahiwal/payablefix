@@ -150,12 +150,15 @@ STOP — do not apply.
    `ap-invoice-pilot`, status `ACTIVE_HEALTHY` (dashboard, or
    Management API `GET /v1/projects/{ref}`).
 2. **Migration state:** `SELECT filename FROM public.schema_migrations
-   ORDER BY filename;` must show exactly the 6 files in §1 and must
-   **not** contain either file from §0. (Or run
+   ORDER BY filename;` must show exactly the 6 files in §1 — plus, after
+   Path H executed 2026-11-24, `20261123120002_auth_user_by_id_revoke_anon.sql`
+   (7 rows total) — and must **not** contain either file from §0. (Or run
    `bash scripts/validate-hosted-supabase.sh --check-only` with
    `HOSTED_DATABASE_URL`, `SUPABASE_URL`,
    `HOSTED_SUPABASE_CONFIRM=yes` — it reports both new files as
-   MISSING and the drift guard must pass.)
+   MISSING and the drift guard must pass.) Any other row count is a STOP.
+   Note: Path R as written must NOT run after Path H (runbook §R11) —
+   this procedure's `00`/`01` application needs the new integrated tree.
 3. **Function absent:** `SELECT count(*) FROM pg_proc WHERE
    proname = 'membership_for_user' AND pronamespace =
    'public'::regnamespace;` must return `0`. If it returns `1`, the
@@ -254,10 +257,14 @@ declared applied.
    SELECT proacl FROM pg_proc WHERE proname = 'auth_user_by_id'
      AND pronamespace = 'public'::regnamespace;
    ```
-   Record the result. It is expected to still show
+   Record the result. Before 2026-11-24 it was expected to still show
    `anon`/`authenticated` until the separate G-B2 corrective migration
-   is approved and applied — this check monitors it, it does not block
-   this migration.
+   was approved and applied; that migration (`02`) was applied hosted
+   2026-11-24 (Path H, FR-41 (a) + FR-39 (Path H scope)), so the proacl
+   should now be the 3-grantee set `{postgres, ap_invoice_app,
+   service_role}` — if `anon`/`authenticated` is present, the G-B2 fix
+   has regressed; STOP and report. This check monitors the fix, it does
+   not block this migration.
 5. **Owner:** the function owner must be `postgres` (the applying
    role). If it is anything else, the SECURITY DEFINER bypass runs as
    that role — stop and report.
@@ -329,8 +336,9 @@ Consequences of rolling back:
 ## 10. What this procedure deliberately does not cover
 
 - **G-B2** (`auth_user_by_id` anon/authenticated EXECUTE): monitored
-  in §7.4, fixed only by a separate corrective migration + founder
-  decision.
+  in §7.4; fixed 2026-11-24 by the separate corrective migration `02`
+  (Path H, FR-41 (a) + FR-39 (Path H scope) — see
+  `FR40_POSTHOTFIX_MILESTONE_RECORD.md`). §7.4 now verifies the fix holds.
 - **FR-01 hosted backup/restore:** no hosted backup exists; see §4.6.
 - **The new-backend deploy itself:** this procedure covers the
   database migration only. The deploy has its own release approval.

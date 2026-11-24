@@ -1,3 +1,7 @@
+**Addendum 2026-11-24 (post-Path H):** FR-40 has since been applied hosted and verified — see `FR40_POSTHOTFIX_MILESTONE_RECORD.md`. This report is preserved as written as historical evidence; its pre-application verdicts are not reworded. Hosted application has since been authorized (FR-41 (a) + FR-39 (Path H scope), ~06:29 PKT), executed (~06:32–06:36 PKT), and verified (~06:36–06:38 PKT).
+
+---
+
 # FR-40 Migration Test Report
 
 **Workstream:** FR-40 (P0), PayableFix security-first final completion.

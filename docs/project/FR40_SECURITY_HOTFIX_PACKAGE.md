@@ -3,13 +3,16 @@
 **Workstream:** FR-40 (P0, first priority), PayableFix security-first final
 completion. **Branch:** `work/fr40-hotfix` (from canonical candidate
 `60e6e4e`, tree `d5db9edd…`). **Status:** FINAL — all local verification
-complete; no hosted action has occurred.
+complete; **FR-40 APPLIED HOSTED 2026-11-24 ~06:32–06:36 PKT** (Path H
+executed — see `FR40_POSTHOTFIX_MILESTONE_RECORD.md`). No hosted action
+occurred in this workstream (read-only queries only — §12).
 **Wave 4 (FINALDOCS, 2026-11-24):** this file is updated in place on
 `work/fr40-finaldocs` (from `work/fr40-runbook` @ `d30157b`) with the
 final hotfix candidate SHA/tree, the Wave 3 battery results, and the
 Phase 16 rollback verification — see the Wave 4 addendum at the end.
-No hosted action has occurred; FR-40 hosted application is still NOT
-authorized.
+FR-41 (a) + FR-39 (Path H scope) GIVEN 2026-11-24 ~06:29 PKT (§11);
+Path H executed ~06:32–06:36 PKT and verified ~06:36–06:38 PKT — see
+`FR40_POSTHOTFIX_MILESTONE_RECORD.md`.
 
 ## 1. Finding and evidence
 
@@ -428,6 +431,9 @@ Regression suites re-run after the fix:
   `mcp-service@ap-invoice.internal` fixture from the repo seed).
 * Nothing was merged to `main` and no PR was opened. The branch
   `work/fr40-hotfix` was pushed branch-only with `[skip netlify]`.
+* Scope note (2026-11-24): this section confirms only what THIS workstream
+  did. The hosted application itself happened after this package, under
+  FR-41 (a) + FR-39 (Path H scope) — see `FR40_POSTHOTFIX_MILESTONE_RECORD.md`.
 
 ## Appendix A — Standalone $0 security hotfix: independently deployable?
 
@@ -474,10 +480,11 @@ Dependency evidence:
 6. **Backout is one statement** (§10) and the change touches no
    data, so a standalone hotfix carries no rollback-data risk.
 
-What still gates it (procedural, not technical): FR-40 hosted
+What gated it (procedural, not technical — now satisfied): FR-40 hosted
 application (founder one-line approval, §11.1) and the FR-39
-migration channel decision (§11.2). Until both are given, the
-hotfix stays local-only — deployable does not mean authorized.
+migration channel decision (§11.2). Both were given 2026-11-24 ~06:29 PKT
+and the hotfix was applied hosted ~06:32–06:36 PKT — see
+`FR40_POSTHOTFIX_MILESTONE_RECORD.md`.
 
 ---
 

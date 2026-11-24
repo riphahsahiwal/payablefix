@@ -65,6 +65,20 @@ coordinator delivery). FR-41 is the operative hotfix-application decision
 in Batch A (FR-40's prepare half was approved 2026-11-23 20:28; its
 apply-hosted half lives in FR-41). No decision was closed, added, or
 re-worded in Wave 4 except FR-03's vehicle.
+**Update (Post-hotfix milestone, 2026-11-24, `work/posthotfix-milestone`):**
+**39 open decisions (FR-01–FR-41, FR-25 + FR-41 closed). FR-41 (a) GIVEN
+2026-11-24 ~06:29 PKT** (`FR-41: (a) authorize applying the prepared FR-40
+hotfix for auth_user_by_id hosted, via the FR-39 channel, with proacl
+re-check`) **+ EXECUTED ~06:32–06:36 PKT** (migration `20261123120002`
+applied hosted via SQL Editor; verified read-only ~06:36–06:38 PKT —
+proacl `{postgres, service_role, ap_invoice_app}`, ledger 7 rows incl. `02`,
+`/health` still `v1+v2-applied`, counts unchanged, approver smoke passed).
+**FR-39 (Path H scope) GIVEN 2026-11-24 ~06:29 PKT** (`FR-39 (Path H scope):
+authorize applying ONLY 20261123120002_auth_user_by_id_revoke_anon.sql
+hosted, via (a) SQL Editor, with proacl re-check`) **+ executed with it;
+the both-migrations scope is still open. G-B2 CLOSED; N-13 CLOSED.**
+FR-41 (b) ("with the FR-02 release") was NOT given. Full record:
+`FR40_POSTHOTFIX_MILESTONE_RECORD.md`.
 **Status:** the single consolidated register of every decision only
 the founder can make. It supersedes the decision lists in
 `FOUNDER_ACTION_PLAN.md`, `REMAINING_GATES.md`, and
@@ -121,8 +135,8 @@ contradiction resolution) and `docs/ocr/OCR_EVAL_27PCT.md`
 
 | # | ID | Decision | Why it is here |
 |---|---|---|---|
-| 1 | FR-41 (FR-40 hotfix application) | Standalone security hotfix: apply the prepared `auth_user_by_id` revoke hosted — the live unauthenticated id/email oracle on the hosted pilot TODAY (proacl verified 2026-11-23). FR-40 prepare-locally APPROVED 2026-11-23 20:28; this is the still-open apply-hosted half, separate from FR-02/FR-39/FR-05 |
-| 2 | FR-39 (D-9 / N-14) | Hosted migration authorization — channel choice for BOTH migrations | NEW (Wave 4). Without a channel, neither migration can reach hosted and the P6-01 fix cannot ship; the new backend 500s on every ERP post without them. Separate from FR-02 by design — never bundled with deployment approval |
+| 1 | FR-41 (FR-40 hotfix application) | Standalone security hotfix: apply the prepared `auth_user_by_id` revoke hosted — the live unauthenticated id/email oracle on the hosted pilot (proacl was the 5-grantee set, verified 2026-11-23). FR-40 prepare-locally APPROVED 2026-11-23 20:28. **GIVEN 2026-11-24 ~06:29 PKT + EXECUTED ~06:32–06:36 PKT — CLOSED** (proacl now `{postgres, service_role, ap_invoice_app}`; G-B2 closed, N-13 closed — see `FR40_POSTHOTFIX_MILESTONE_RECORD.md`), separate from FR-02/FR-39/FR-05 |
+| 2 | FR-39 (D-9 / N-14) | Hosted migration authorization — channel choice for BOTH migrations. **Path H scope (`02` only) GIVEN 2026-11-24 ~06:29 PKT + executed; BOTH-migrations scope still open.** Without a channel, neither `00` nor `01` can reach hosted and the P6-01 fix cannot ship; the new backend 500s on every ERP post without them. Separate from FR-02 by design — never bundled with deployment approval |
 | 3 | FR-34 (P5) | Netlify lock re-verification (founder-side, pre-merge) | The lock — not `[skip netlify]` — is what prevents an unapproved publish |
 | 4 | FR-02 (D-07a/M-5) | Approve the canonical tree `60e6e4e` (merge + deploy) — Gate G + G2 verified, rollback proven | Ships P6-01 admin-post fix, P7 ERP fixes, P10 N-11 fix, OCR F-1 fix, docker-smoke re-resolution + two new migrations; production still runs pre-fix code |
 | 5 | FR-03 (D-07b/M-5) | Approve docs branch `work/fr40-finaldocs` (merge) | Makes the repo the source of truth; unblocks every later review |
@@ -160,7 +174,7 @@ contradiction resolution) and `docs/ocr/OCR_EVAL_27PCT.md`
 | 37 | FR-23 (D-13/C-10) | Old Render service `ap-invoice-api` fate | Stale failed service invites a misdirected redeploy |
 | 38 | FR-28 | Security-disclosure contact route (approve before publishing) | The draft process cannot be published without it |
 | 39 | FR-29 (C-14) | Explainer checkpoint: fix the doc or build the review step | The architecture doc and the product disagree about explanations |
-| 40 | FR-40 (G-B2 / N-13) | Authorize the corrective migration — prepare-locally APPROVED 2026-11-23 20:28; the still-open apply-hosted half is FR-41 (row 1) | Record row: the exposure is tracked here, the open ask lives in FR-41 so the hotfix is never bundled into FR-02/FR-39/FR-05 |
+| 40 | FR-40 (G-B2 / N-13) | Authorize the corrective migration — prepare-locally APPROVED 2026-11-23 20:28; the apply-hosted half was FR-41 (row 1) — GIVEN + executed 2026-11-24; G-B2 closed, N-13 closed | Record row: the exposure is tracked here, the open ask lives in FR-41 so the hotfix is never bundled into FR-02/FR-39/FR-05 |
 **Decided items (§3) are not in this order — they are closed and
 are not re-asked.**
 
@@ -168,7 +182,8 @@ are not re-asked.**
 
 ## §1A — Decision batches (Wave 4 FINALDOCS, 2026-11-24) — execution order
 
-**This section orders the same 40 open decisions (§1, §2) into three
+**This section orders the same decisions (§1, §2) — 39 open + FR-41 closed
+(given + executed 2026-11-24) — into three
 batches. It adds no decision, closes none, and approves nothing. Each
 item carries ONE recommended option (taken from its §2 entry), its
 cost/consequences, and its exact authorization wording. A
@@ -182,15 +197,16 @@ a precondition for Batch A.**
 ### Batch A — Before the security fix / general release (dominates immediate release preparation)
 
 **Only Batch A dominates immediate release preparation.** Answer these
-first, in this order. FR-41 and FR-39 are the two that close the live
-oracle; FR-34 is the hard pre-merge precondition; FR-02/FR-03 are the
+first, in this order. FR-41 closed the live oracle (GIVEN + executed
+2026-11-24); FR-39's Path H scope is decided with it — its both-migrations
+scope remains open; FR-34 is the hard pre-merge precondition; FR-02/FR-03 are the
 two release approvals.
 
 | # | ID | Recommended option | Cost / consequences | Exact authorization wording |
 |---|---|---|---|---|
-| A-1 | FR-41 — apply the prepared FR-40 hotfix hosted (standalone) | **(a) Authorize the standalone hotfix application** — apply `20261123120002` hosted via the FR-39 channel, in the exact verified form (sha256 `f92eceea…`, no edits), then proacl re-check + `/health` check. | $0. Smallest hosted change that closes a live unauthenticated id/email oracle; independently verifiable (proacl read-back) and reversible (one-statement re-grant). If declined (c), the oracle stays live indefinitely; if deferred to the release (b), it stays live for as long as the release is held. | `FR-41: (a) authorize applying the prepared FR-40 hotfix for auth_user_by_id hosted, via the FR-39 channel, with proacl re-check` |
-| A-2 | FR-40 — corrective migration for the live oracle (record row) | **(a) — already approved for the prepare half** (2026-11-23 20:28). No new reply needed for preparation. The still-open apply-hosted half IS FR-41 (A-1 above) — answer there, not here. | $0. The fix is built, tested (10/10, 511/3/0 on `4d21cad`), and independently deployable. Treating this entry as approval to apply would be wrong — the apply authorization lives in FR-41. | `FR-41: (a) authorize applying the prepared FR-40 hotfix for auth_user_by_id hosted, via the FR-39 channel, with proacl re-check` (see FR-41) |
-| A-3 | FR-39 — hosted migration channel | **(a) SQL Editor** — authorize applying `20261123120000` + `20261123120001` hosted, in order, with proacl re-check. (For the Path H scope: authorize applying ONLY `20261123120002` hosted, via (a) SQL Editor, with proacl re-check.) | $0. Only channel that works as written today; manual paste + hand-recorded tracker rows (a typo in the tracker row breaks `/health`'s schema_version read). Option (b) (fix apply mode first) is real engineering with its own verification and should not hold the release hostage. Without a channel, neither migration can reach hosted and the new backend 500s on every ERP post without them. | `FR-39: (a) SQL Editor — authorize applying 20261123120000 + 20261123120001 hosted, in order, with proacl re-check` (Path H scope: `FR-39 (Path H scope): authorize applying ONLY 20261123120002_auth_user_by_id_revoke_anon.sql hosted, via (a) SQL Editor, with proacl re-check`) |
+| A-1 | FR-41 — apply the prepared FR-40 hotfix hosted (standalone) | **(a) Authorize the standalone hotfix application — GIVEN 2026-11-24 ~06:29 PKT, EXECUTED ~06:32–06:36 PKT** — apply `20261123120002` hosted via the FR-39 channel, in the exact verified form (sha256 `f92eceea…`, no edits), then proacl re-check + `/health` check. G-B2 closed; N-13 closed (see `FR40_POSTHOTFIX_MILESTONE_RECORD.md`). | $0. Smallest hosted change that closes a live unauthenticated id/email oracle; independently verifiable (proacl read-back) and reversible (one-statement re-grant). If declined (c), the oracle stays live indefinitely; if deferred to the release (b), it stays live for as long as the release is held. | `FR-41: (a) authorize applying the prepared FR-40 hotfix for auth_user_by_id hosted, via the FR-39 channel, with proacl re-check` |
+| A-2 | FR-40 — corrective migration for the live oracle (record row) | **(a) — already approved for the prepare half** (2026-11-23 20:28). No new reply needed for preparation. The apply-hosted half WAS FR-41 (A-1 above) — GIVEN + executed 2026-11-24; G-B2 closed, N-13 closed. | $0. The fix is built, tested (10/10, 511/3/0 on `4d21cad`), and independently deployable. Treating this entry as approval to apply would be wrong — the apply authorization lives in FR-41. | `FR-41: (a) authorize applying the prepared FR-40 hotfix for auth_user_by_id hosted, via the FR-39 channel, with proacl re-check` (see FR-41) |
+| A-3 | FR-39 — hosted migration channel | **(a) SQL Editor** — authorize applying `20261123120000` + `20261123120001` hosted, in order, with proacl re-check. (For the Path H scope: authorize applying ONLY `20261123120002` hosted, via (a) SQL Editor, with proacl re-check — **Path H scope GIVEN 2026-11-24 ~06:29 PKT + EXECUTED ~06:32–06:36 PKT**; both-migrations scope still open.) | $0. Only channel that works as written today; manual paste + hand-recorded tracker rows (a typo in the tracker row breaks `/health`'s schema_version read). Option (b) (fix apply mode first) is real engineering with its own verification and should not hold the release hostage. Without a channel, neither migration can reach hosted and the new backend 500s on every ERP post without them. | `FR-39: (a) SQL Editor — authorize applying 20261123120000 + 20261123120001 hosted, in order, with proacl re-check` (Path H scope: `FR-39 (Path H scope): authorize applying ONLY 20261123120002_auth_user_by_id_revoke_anon.sql hosted, via (a) SQL Editor, with proacl re-check`) |
 | A-4 | FR-34 — Netlify lock re-verification (founder-side, pre-merge) | **(a) Verify now, immediately before the FR-02 merges** — dashboard → site `payablefix` → Deploys: the published deploy `6b01eda00da4112d6b93b5c8` must show "Auto Publishing Locked" + "Publishing is locked to this deploy"; record badge state + time. (b) is the stop condition, not an option to waive. | $0; a few minutes in the dashboard. Skipping it risks an unapproved publish of the release build — the one failure mode the whole release procedure is built to prevent. Last verified 2026-11-21 ~01:41–01:43 PKT — NOT fresh. | `FR-34: Netlify lock verified [date + time] — Auto Publishing Locked on 6b01eda00da4112d6b93b5c8` |
 | A-5 | FR-02 — approve the code release (`60e6e4e`) | **(a) Approve merge + deploy of `60e6e4e`** (Gate G + G2 verified, rollback proven). Splitting merge from deploy only delays the fixes reaching production. | $0 money; 15 Netlify credits for the publish (balance NOT freshly verified — re-read first; last 192.8/300 on 2026-11-22). Does NOT cover applying the migrations hosted (FR-39) and does NOT lift the hold (FR-05). | `FR-02: approve merge + deploy of 60e6e4e (Gate G + G2 verified, rollback proven)` |
 | A-6 | FR-03 — approve the docs release (this branch) | **(a) Approve merge of `work/fr40-finaldocs`** at its tip SHA (PR #8 and the session-expiry tests are separate later approvals — do not bundle them). | $0; 0 Netlify credits (merge message carries `[skip netlify]`). Makes the repo the source of truth; unblocks every later review. A reply naming any other branch or SHA authorizes nothing. | `FR-03: approve merge of work/fr40-finaldocs @ <tip-SHA>` (tip SHA per `NEXT_SESSION_HANDOFF.md` §1 + coordinator delivery) |
@@ -250,10 +266,11 @@ representation no customer uses.**
 | C-24 | FR-37 — rotated / skewed documents | **(c) Defer** — the failure mode is safe, hosted OCR is off anyway (FR-26), and a pre-pass is real image-processing work with its own eval burden; build it when a prospect's scans demand it. | $0 for the decision; (b) is a scoped engineering change + eval re-run. | `FR-37: (c) defer deskew pre-pass until a prospect's scans demand it` |
 | C-25 | FR-14 — disposition of INV-2026-207 | **(a) or (d) — decide it under the FR-06 policy once set;** do not close a real invoice as won't-fix without a policy to cite. | $0. Untidy, not dangerous — but every open-exception audit must explain it. | `FR-14: (d) defer to FR-06` |
 
-**Batch counts: A = 6 entries (FR-41, FR-40, FR-39, FR-34, FR-02,
+**Batch counts: A = 6 entries (FR-41 now CLOSED — given + executed
+2026-11-24, 5 still open; FR-40, FR-39, FR-34, FR-02,
 FR-03) · B = 9 entries (FR-01, FR-04, FR-05, FR-16, FR-19, FR-38,
-FR-10, FR-27, FR-13) · C = 25 entries (all remaining) · total 40
-open decisions (FR-01–FR-41, FR-25 closed).** FR-40 appears in
+FR-10, FR-27, FR-13) · C = 25 entries (all remaining) · total 39
+open decisions (FR-01–FR-41, FR-25 + FR-41 closed).** FR-40 appears in
 Batch A as a record row because its prepare half is approved and
 its apply half lives in FR-41; counting it separately would
 double-count the decision. The §1 priority order (§1 table) is
@@ -2228,6 +2245,16 @@ ordering for Wave 4.
 
 ### FR-39 — Hosted migration authorization: pick the application channel for BOTH release migrations (D-9 / N-14)
 
+- **Update (Post-hotfix milestone, 2026-11-24): Path H scope GIVEN + executed.**
+  `FR-39 (Path H scope): authorize applying ONLY
+  20261123120002_auth_user_by_id_revoke_anon.sql hosted, via (a) SQL Editor,
+  with proacl re-check` — GIVEN 2026-11-24 ~06:29 PKT; `02` applied hosted
+  ~06:32–06:36 PKT and verified ~06:36–06:38 PKT. **The both-migrations
+  scope (`00` + `01`) is still open** — no channel authorization for it has
+  been given, and neither file is applied hosted. Hosted ledger is now 7 rows
+  (6 + `02`); the "6 migrations applied" figure in the body below is the
+  2026-11-23 read-only check. Full record:
+  `FR40_POSTHOTFIX_MILESTONE_RECORD.md`.
 - **What you must decide:** which channel applies the two release
   migrations to the hosted project `ap-invoice-pilot`, and authorize
   that application — as a decision SEPARATE from FR-02 (deployment
@@ -2294,6 +2321,15 @@ ordering for Wave 4.
 
 ### FR-40 — Authorize the corrective migration for the live `auth_user_by_id` oracle (G-B2 / N-13)
 
+- **Update (Post-hotfix milestone, 2026-11-24): the apply-hosted half is
+  DONE.** FR-41 (a) GIVEN 2026-11-24 ~06:29 PKT; migration `20261123120002`
+  applied hosted ~06:32–06:36 PKT; parent re-verified read-only ~06:36–06:38
+  PKT — proacl `{postgres, service_role, ap_invoice_app}`, ledger 7 rows
+  incl. `02`, `/health` still `v1+v2-applied`, counts unchanged, approver
+  smoke passed. **G-B2 CLOSED; N-13 CLOSED.** The "NOT YET AUTHORIZED"
+  split ruling below is superseded for the apply half; the prepare half
+  (APPROVED 2026-11-23 20:28) stands as recorded. Full record:
+  `FR40_POSTHOTFIX_MILESTONE_RECORD.md`.
 - **Founder ruling (2026-11-23 20:28 PKT, recorded verbatim from the
   Security-first final completion master directive): prepare the
   security correction locally = APPROVED; apply the correction to
@@ -2368,8 +2404,20 @@ ordering for Wave 4.
   the G-B2 corrective migration".)
 - **Reply with:** `FR-41: (a) authorize applying the prepared FR-40 hotfix for auth_user_by_id hosted, via the FR-39 channel, with proacl re-check` (see FR-41 below).
 
-### FR-41 — Authorize applying the prepared FR-40 corrective migration hosted, as a STANDALONE security hotfix (G-B2 / N-13)
+### FR-41 — Authorize applying the prepared FR-40 corrective migration hosted, as a STANDALONE security hotfix (G-B2 / N-13) — CLOSED (Post-hotfix milestone, 2026-11-24)
 
+- **Status: CLOSED, no founder reply needed.** Option (a) GIVEN 2026-11-24
+  ~06:29 PKT — `FR-41: (a) authorize applying the prepared FR-40 hotfix for
+  auth_user_by_id hosted, via the FR-39 channel, with proacl re-check` —
+  and EXECUTED ~06:32–06:36 PKT: migration `20261123120002` applied hosted
+  via SQL Editor (Option A, runbook §H3), "Success. No rows returned",
+  tracking INSERT done; parent independently re-verified read-only
+  ~06:36–06:38 PKT (runbook §H4 steps 1–6 all pass — proacl
+  `{postgres, service_role, ap_invoice_app}`, ledger 7 rows incl. `02`,
+  `/health` still `v1+v2-applied`, counts unchanged 24 / 15 / 9 open / 6 / 2 /
+  81, approver smoke passed). **G-B2 CLOSED; N-13 CLOSED.** FR-41 (b) was NOT
+  given. This entry is kept as the record; do not re-ask it. Full record:
+  `FR40_POSTHOTFIX_MILESTONE_RECORD.md`.
 - **What you must decide:** whether to apply the FR-40 corrective
   migration — the guarded revoke of `anon` + `authenticated` EXECUTE
   on `auth_user_by_id`, prepared locally on `work/fr40-hotfix` under
@@ -2564,8 +2612,10 @@ ordering for Wave 4.
    it names internal SHAs, service IDs, and draft positions that
    must not be shared outside the team.
 
-**Counts:** 40 open decisions (FR-01–FR-41, FR-25 closed) · 6 decided (§3) ·
+**Counts:** 39 open decisions (FR-01–FR-41, FR-25 + FR-41 closed) · 6 decided (§3) ·
 36 reconciliation rows (§4) · 13 superseded/dropped with reason (§5).
+(Post-hotfix milestone 2026-11-24: −1 open (FR-41 given + executed, G-B2
+closed); FR-39 Path H scope given + executed, both-migrations scope still open.)
 (FR-40 GAPS initial pass: +1 open (FR-41, split from FR-40 — FR-40's
 prepare half APPROVED 2026-11-23 20:28, apply-hosted half now FR-41);
 §1 re-prioritized by actual risk (FR-41/FR-40 first, then FR-39, FR-34,
