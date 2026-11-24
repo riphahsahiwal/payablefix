@@ -80,6 +80,13 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     llm_provider: str = "none"
     erp_adapter: str = "mock"
+    # ERP adapter timeouts (seconds per attempt; ADAPTER_CONTRACT §5
+    # proposed defaults: connect 5 s, read 30 s). The mock adapter
+    # makes no network call, so it ignores them; a real adapter MUST
+    # honor them and surface a timeout as a transient ERPAdapterError
+    # (ERP_TIMEOUT) — never silently retry inside the request.
+    erp_connect_timeout_seconds: float = 5.0
+    erp_read_timeout_seconds: float = 30.0
     supabase_url: str = "http://127.0.0.1:54321"
     # Who issues access tokens: "stub" (local dev/test only — the
     # password login in api/auth.py) or "supabase" (hosted). Hosted
@@ -102,7 +109,13 @@ class Settings(BaseSettings):
     supabase_service_role_key: str = ""
     storage_dir: str = str(_ROOT / "storage" / "invoice-originals")
     jwt_secret: str = _DEFAULT_JWT_SECRET
-    jwt_expiry_hours: int = 8
+    # Stub-provider access-token lifetime, 1 h — the same as the
+    # Supabase access-token lifetime the hosted deployment uses, so a
+    # stolen stub token is worth at most an hour (Phase 6: was 8 h).
+    # The stub has no refresh flow: after expiry the user signs in
+    # again. Supabase mode ignores this (GoTrue manages its own
+    # 1 h access tokens + rotating refresh tokens).
+    jwt_expiry_hours: int = 1
     # OCR engine for scanned PDFs / images. "rapidocr" (default) runs the
     # PP-OCR models locally via ONNX Runtime (rapidocr-onnxruntime).
     # "tesseract" runs the system tesseract binary (apt tesseract-ocr);
@@ -116,6 +129,11 @@ class Settings(BaseSettings):
     # deterministic parser and matching rules apply, and low OCR scores
     # cap field confidence so uncertain fields force human review.
     ocr_engine: str = "rapidocr"
+    # Tesseract page-segmentation mode (C-11(d) tuning knob). Default 6
+    # (uniform text block) is the measured value from the 2026-11-15
+    # comparison; no other PSM has eval evidence behind it, so tuning
+    # to another value is a future eval run, not a config guess.
+    tesseract_psm: int = 6
     # runs on :3000 locally; production sets this to the deployed web
     # origin(s), comma-separated, e.g. "https://app.example.com".
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"

@@ -16,7 +16,7 @@ API/RULES/DESIGN/TESTING) outrank this contract where they conflict.
 - **Supabase Auth/Storage are NOT available locally.** Local-dev
   equivalents (documented deviations, Supabase-compatible schema):
   - Auth: local JWT (HS256, `JWT_SECRET` in `.env`, dev default
-    `dev-only-secret-change-me`, 8 h expiry) + an `auth` schema stub —
+    `dev-only-secret-change-me`, 1 h expiry) + an `auth` schema stub —
     see §1. When real Supabase runs, drop the stub migration and use
     Supabase Auth; the tables and RLS policies are unchanged.
   - Storage: local disk `storage/invoice-originals/` (gitignored),

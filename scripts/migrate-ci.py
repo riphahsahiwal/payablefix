@@ -31,6 +31,9 @@ MIGRATIONS = (
     "20261114130003_explanation_source.sql",
     "20261115130000_force_rls_app_role.sql",
     "20261115130001_fix_auth_uid_empty_claims.sql",
+    "20261123120000_decider_membership_lookup.sql",
+    "20261123120001_membership_lookup_revoke_anon.sql",
+    "20261123120002_auth_user_by_id_revoke_anon.sql",
 )
 
 

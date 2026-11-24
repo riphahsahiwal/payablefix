@@ -21,9 +21,7 @@ def _upload(client, tokens, monkeypatch, number: str, qty: str, price: str = "10
     monkeypatch.setattr(
         invoice_service,
         "_extract_file",
-        lambda path, ext: extraction_dict(
-            qty=qty, unit_price=price, invoice_number=number
-        ),
+        lambda path, ext: extraction_dict(qty=qty, unit_price=price, invoice_number=number),
     )
     resp = upload_invoice(
         client,
@@ -56,9 +54,7 @@ def test_second_invoice_over_consumed_po_flagged(client, tokens, monkeypatch):
     detail = _detail(client, tokens, second)
     assert detail["status"] == "exception"
     assert "QTY_EXCEEDS_GRN" in _reason_codes(detail)
-    finding = next(
-        e for e in detail["exceptions"] if e["reason_code"] == "QTY_EXCEEDS_GRN"
-    )
+    finding = next(e for e in detail["exceptions"] if e["reason_code"] == "QTY_EXCEEDS_GRN")
     assert finding["evidence"]["prior_invoiced_qty"] == "60"
     assert finding["evidence"]["cumulative_qty"] == "120"
     assert finding["evidence"]["qty_received"] == "100"
