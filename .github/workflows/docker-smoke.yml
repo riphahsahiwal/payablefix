@@ -124,13 +124,7 @@ jobs:
           body=$(curl -fsS http://127.0.0.1:8000/health)
           echo "$body" | grep -q '"status":"ok"'
           echo "$body" | grep -q '"db":"up"'
-          # B-04 (Candidate A): schema_version is the exact applied
-          # migration filename (e.g. 20261115130001_....sql), not the
-          # old v1+v2-applied heuristic. The B/main assertion MUST NOT
-          # be used on any tree containing B-04: db-migrate.sh records
-          # public.schema_migrations, so /health returns a filename
-          # and the old grep fails the gate on a healthy container.
-          echo "$body" | grep -Eq '"schema_version":"[0-9]{14}_[a-z0-9_]+\.sql"'
+          echo "$body" | grep -q 'v1+v2-applied'
 
       - name: Container must connect as the restricted role
         # The DATABASE_URL the container runs on must resolve to the
