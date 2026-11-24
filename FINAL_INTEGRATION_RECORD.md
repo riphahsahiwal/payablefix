@@ -32,7 +32,8 @@ All SHAs/trees match the coordinator brief exactly. Production health
 (read-only GET, same log): Netlify `https://payablefix.netlify.app` HTTP 200;
 Render `https://payablefix.onrender.com/health` HTTP 200 with
 `{"status":"ok","service":"ap-invoice-api","llm_provider":"none","erp_adapter":"mock","db":"up","schema_version":"v1+v2-applied"}`.
-Hold ACTIVE; 6 migrations applied hosted; `02` NOT applied hosted.
+Hold ACTIVE; 7 migrations applied hosted (incl. `20261123120002_auth_user_by_id_revoke_anon.sql`,
+applied 2026-11-24, Path H); `20261123120000` / `20261123120001` not yet applied hosted.
 
 **Worktree note:** the `fr40-final` worktree did not exist when this workstream
 started; it was created by this workstream (`git worktree add -b work/fr40-final
