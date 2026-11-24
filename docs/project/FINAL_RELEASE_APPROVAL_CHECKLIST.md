@@ -1,6 +1,6 @@
 # PayableFix — Release Approval Checklist (operator-ready)
 
-**Branch:** `work/posthotfix-finaldocs`. **Status:** 2026-11-24 (Wave 4
+**Branch:** `work/fr40-finaldocs`. **Status:** 2026-11-24 (Wave 4
 FINALDOCS). **Purpose:** the ONE concise checklist an operator
 follows to release. It is not a report and not a plan — every line
 is a check with a stop condition. **Do not tick a box on memory or
@@ -12,10 +12,10 @@ on an old verification. Re-verify at the time you run it.**
   `5c57797`, tree `3c07117b…`; branch tip `307c548`, docs-only).
 - **Path R** (broader release): app candidate
   `work/preflight-gate-g` @ `60e6e4e`, tree `d5db9edd…`.
-- **Docs:** this branch, `work/posthotfix-finaldocs` (exact documentation
-  SHA is the FR-03 approval item, recorded in the final release report at
-  freeze time — a doc inside a commit cannot name that commit's own future
-  SHA).
+- **Docs:** this branch, `work/fr40-finaldocs` (tip SHA per the
+  push log `~/workspace/fr40-final-logs/finaldocs/` + the Wave 4
+  coordinator delivery — a doc inside a commit cannot name that
+  commit's own future SHA).
 
 **Current verdicts: Path H AUTHORIZED — FR-41 (a) + FR-39 (Path H scope) GIVEN 2026-11-24 ~06:29 PKT. Path R: NO-GO.** This checklist is the path to GO for Path R; it does not claim GO.
 
@@ -29,7 +29,7 @@ on an old verification. Re-verify at the time you run it.**
 | 0.2 | **FR-39** — hosted migration channel authorized | Path H scope: `FR-39 (Path H scope): authorize applying ONLY 20261123120002_auth_user_by_id_revoke_anon.sql hosted, via (a) SQL Editor, with proacl re-check` — **GIVEN 2026-11-24 ~06:29 PKT**. Path R scope (both migrations) is a SEPARATE decision and is NOT given. | Channel not named, or migration list not exact. |
 | 0.3 | **FR-34** — Netlify lock re-verified (founder dashboard action, pre-merge) | `FR-34: Netlify lock verified [date + time] — Auto Publishing Locked on 6b01eda00da4112d6b93b5c8` | Lock not re-verified today. Last verification was 2026-11-21 ~01:41–01:43 PKT — STALE. |
 | 0.4 | **FR-02** — app release authorized (Path R only) | `FR-02: approve merge + deploy of 60e6e4e (Gate G + G2 verified, rollback proven)` | Not approved 2026-11-23 ~14:33 PKT. Still NOT approved. |
-| 0.5 | **FR-03** — docs release authorized | `FR-03: approve merge of work/posthotfix-finaldocs @ <SHA from the final release report>` | Exact documentation SHA not recorded in the final release report at freeze time. |
+| 0.5 | **FR-03** — docs release authorized | `FR-03: approve merge of work/fr40-finaldocs @ <tip-SHA>` | Tip SHA not confirmed from the push log. |
 
 **Batch B and Batch C are NOT part of this checklist** — FR-01/FR-04/
 FR-05 (hosted recovery, spend, hold lift) are separate decisions

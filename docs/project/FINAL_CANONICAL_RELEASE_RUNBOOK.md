@@ -33,12 +33,9 @@ execute from them**.
 > paste, check, and cherry-pick, because a runbook cannot name its own
 > future SHA); **branch tip `307c548` / tree `e6030d7f…`** (adds ONLY
 > `FINAL_INTEGRATION_RECORD.md`, docs-only). The three trees differ ONLY
-> in docs. FR-03 now names the current docs vehicle,
-> `work/posthotfix-finaldocs` (branch-name only — the exact documentation
-> SHA is the FR-03 approval item, recorded in the final release report at
-> freeze time; no SHA is embedded here because the docs branch will take
-> at least one more commit). The Wave 4 vehicle (`work/fr40-finaldocs`)
-> is superseded. Both verdicts stay NO-GO.
+> in docs. FR-03 now names this branch, `work/fr40-finaldocs`; the tip
+> SHA is recorded in `NEXT_SESSION_HANDOFF.md` §1 and the Wave 4
+> coordinator delivery. Both verdicts stay NO-GO.
 >
 > **Path H corrections (2026-11-24, `work/fr40-pathh-corrections`):** the three Path H SHAs are separated everywhere — battery-verified `4d21cad` / `e4ba3cde…` (tested), file source `5c57797` / `3c07117b…` (paste/check/cherry-pick the file bytes), branch tip `307c548` / `e6030d7f…` (docs-only record). The old §H2 step 3 check (`git rev-parse work/fr40-final` must be `5c57797…`) was WRONG — a branch name resolves to its tip (`307c548`), never to the file-source commit — and is VOID. **FR-41 (a) + FR-39 (Path H scope) were GIVEN 2026-11-24 ~06:29 PKT** (exact wordings in §H2) — Path H is authorized for execution; Path R remains NO-GO. §H5 re-grant is now restricted (separate explicit authorization only). Running Path H first INVALIDATES Path R as written — see §R11; do not run Path R unchanged after Path H.
 
@@ -108,7 +105,7 @@ verified first (see §R1 note and §R11).
 |---|---|---|
 | `main` @ `23d622d` | 7 | 6 of them (the local-dev auth stub `20261114130000_auth_stub.sql` is correctly NOT applied hosted; hosted uses real Supabase Auth) |
 | `work/preflight-gate-g` @ `60e6e4e` (Path R tree) | 9 (7 + `20261123120000` + `20261123120001`) | 6 (the 2 new ones are NOT applied hosted) |
-| `work/fr40-final` @ `5c57797` (Path H file source) | 10 (9 + `20261123120002`) | 7 (the 2 new ones `00` + `01` are NOT applied hosted; `02` applied hosted 2026-11-24) |
+| `work/fr40-final` @ `5c57797` (Path H file source) | 10 (9 + `20261123120002`) | 6 (the 3 new ones are NOT applied hosted) |
 | Hosted, after Path H | — | 7 (6 + `02`) |
 | Hosted, after Path R | — | 8 (6 + `00` + `01`) |
 | Hosted, after Path H then Path R | — | 9 (6 + `00` + `01` + `02`) |
@@ -334,7 +331,7 @@ folded silently into Path H execution. Two options, coordinator decides:
 |---|---|
 | Candidate branch | `work/preflight-gate-g` @ `60e6e4ec0ff4ba1f0d33fdd8caf69137f88ec5da` (`60e6e4e`), tree `d5db9edd96dd2ac98ccca7bd9de6e90176ec7b40` |
 | Base | `main` @ `23d622d`, tree `78316c03…` |
-| Docs branch | **The FR-03 vehicle is `work/posthotfix-finaldocs`** (branch-name only — the exact documentation SHA is the FR-03 approval item, recorded in the final release report at freeze time; no SHA is embedded here because the docs branch will take at least one more commit). FR-03 must name this branch and that recorded SHA verbatim (`FR-03: approve merge of work/posthotfix-finaldocs @ <SHA from the final release report>`); a reply naming any other branch or SHA authorizes nothing. Do NOT name `134c619`, `work/preflight-final-docs`, `work/fr40-runbook`, or `work/fr40-final` — none of them is the FR-03 vehicle. This candidate branch (`work/posthotfix-candidate`) is the FR-02 release tree, not the FR-03 docs vehicle. |
+| Docs branch | **The FR-03 vehicle is `work/fr40-finaldocs` @ `827345e39555c365d5c27ef43fc2d1c259d7d3bd` (`827345e`)** — tip verified on origin 2026-11-24. FR-03 must name this branch and tip SHA verbatim (`FR-03: approve merge of work/fr40-finaldocs @ 827345e`); a reply naming any other branch or SHA authorizes nothing. Do NOT name `134c619`, `work/preflight-final-docs`, `work/fr40-runbook`, or `work/fr40-final` — none of them is the FR-03 vehicle. This candidate branch (`work/posthotfix-candidate`) is the FR-02 release tree, not the FR-03 docs vehicle. |
 | Superseded (do NOT approve) | `ae0e757` / `a61139be…`, `d17a9c7`, `53c7d3b` / `c18a1ff6…`, `df333b8` / `df565822…`, `8dcb9a9`, `9b80d9f`. A generic "ship it" authorizes nothing. |
 | Migrations (2, in order) | 1. `20261123120000_decider_membership_lookup.sql` (44 lines, sha256 `3964d3cfdc0bca141e98ec7f550d9cc15e027deb23f67bfb149f861766ccfc8a`) — SECURITY DEFINER `membership_for_user`, fixes P6-01. 2. `20261123120001_membership_lookup_revoke_anon.sql` (sha256 `7c865b016aac43cabdd3e399cc05b460efd8a784c888745d6725acd76d642294`) — revokes EXECUTE on it from `anon`/`authenticated` (G-B1 fix). G-B1 is a LATENT defect, not a live hosted exposure: `membership_for_user` does not exist hosted yet — it becomes a live exposure only if `00` is applied without `01`. Path R closes it by applying `00` then `01` in order. |
 | Expected proacl after (`membership_for_user`) | `{postgres, ap_invoice_app, service_role}` — no `anon`, no `authenticated`, no PUBLIC. |
@@ -764,7 +761,7 @@ NOT edited — the old claim was true when written.
 | FR-41 (a) (Path H) | `FR-41: (a) authorize applying the prepared FR-40 hotfix for auth_user_by_id hosted, via the FR-39 channel, with proacl re-check` |
 | FR-41 (b) (defer to release) | `FR-41: (b) with the FR-02 release` |
 | FR-41 (c) (decline) | `FR-41: (c) decline, accepted risk` |
-| FR-03 (docs branch) | **`work/posthotfix-finaldocs`** (branch-name only — the exact documentation SHA is the FR-03 approval item, recorded in the final release report at freeze time; no SHA is embedded here because the docs branch will take at least one more commit). `FR-03: approve merge of work/posthotfix-finaldocs @ <SHA from the final release report>` — name the branch and the recorded SHA verbatim. A reply naming any other branch/SHA authorizes nothing. |
+| FR-03 (docs branch) | **`work/fr40-finaldocs` @ `827345e`** (tip verified on origin 2026-11-24). `FR-03: approve merge of work/fr40-finaldocs @ 827345e` — name the branch and tip SHA verbatim. A reply naming any other branch/SHA authorizes nothing. |
 | FR-35 (recorded at Path R smoke time) | `bogus-login probe run, 403 as expected, log lines only, no audit event` |
 
 A generic "ship it" does not authorize any of them. Each approval is a separate
