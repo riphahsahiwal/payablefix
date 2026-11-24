@@ -75,6 +75,12 @@ jobs:
         run: uv run pytest -q --cov=src --cov-report=term-missing --cov-report=xml
       - name: Upload API coverage
         uses: actions/upload-artifact@v4
+        # Release fallback (2026-11-24): artifact upload is
+        # best-effort. A quota/egress failure here must not fail the
+        # job — coverage generation (the pytest step above) and every
+        # test/lint/type gate stay mandatory. Only the upload itself
+        # is nonblocking.
+        continue-on-error: true
         with:
           name: api-coverage
           # `path` is relative to the repo root (`uses:` steps ignore
@@ -110,6 +116,10 @@ jobs:
         run: pnpm test -- --coverage
       - name: Upload web coverage
         uses: actions/upload-artifact@v4
+        # Release fallback (2026-11-24): see the API upload above —
+        # the upload is best-effort; lint, tests, and the Build step
+        # below stay mandatory.
+        continue-on-error: true
         with:
           name: web-coverage
           # `path` is relative to the repo root (`uses:` steps ignore
