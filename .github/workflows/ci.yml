@@ -7,13 +7,6 @@ on:
   push:
     branches: [main]
   pull_request:
-  # workflow_dispatch (added 2026-11-22, 24% CI workstream — DRAFT,
-  # not live): lets a future candidate branch be gated on its exact
-  # ref (`gh workflow run ci.yml --ref <branch>`) WITHOUT opening a
-  # PR — opening a PR also builds a Netlify deploy preview, which is
-  # an unapproved side effect when the only goal is CI. No deploy,
-  # no hosted write, no secret: same jobs, same synthetic CI values.
-  workflow_dispatch:
 
 jobs:
   api:
