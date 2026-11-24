@@ -1,7 +1,7 @@
 """Local JWT authentication (local-dev equivalent of Supabase Auth).
 
 Passwords are PBKDF2-HMAC-SHA256 hashes (stdlib ``hashlib``, per-user
-salt, 210k iterations). Tokens are HS256 JWTs, 8 h expiry, payload
+salt, 210k iterations). Tokens are HS256 JWTs, 1 h expiry, payload
 ``{sub: user_id, email}``. In hosted environments (``auth_provider``
 ``supabase``) this stub is disabled: ``decode_token`` verifies
 Supabase-issued tokens via ``supabase_auth`` instead, and the login
@@ -105,7 +105,16 @@ def decode_token(token: str) -> dict[str, Any]:
             detail={"code": "UNAUTHENTICATED", "message": "Invalid or expired token."},
         )
     try:
-        payload: dict[str, Any] = jwt.decode(token, settings.jwt_secret, algorithms=[ALGORITHM])
+        payload: dict[str, Any] = jwt.decode(
+            token,
+            settings.jwt_secret,
+            algorithms=[ALGORITHM],
+            # Require the claims create_token always sets: without
+            # this, PyJWT accepts a token with no exp at all, and a
+            # token minted without an expiry would stay valid forever
+            # (P0). The Supabase path already requires exp/sub/aud/iss.
+            options={"require": ["exp", "sub"]},
+        )
     except jwt.PyJWTError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

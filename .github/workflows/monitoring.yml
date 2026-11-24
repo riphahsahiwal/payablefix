@@ -57,7 +57,30 @@ jobs:
           h = json.load(open('/tmp/health.json'))
           assert h['status'] == 'ok', h
           assert h['db'] == 'up', h
-          assert h['schema_version'] == 'v1+v2-applied', h
+          # Transitional (Gate C, preflight; corrected Gate G): /health
+          # reports the exact applied migration filename since B-04, so
+          # the post-deploy value is the newest migration filename
+          # while pre-deploy production still reports the old heuristic
+          # value. Accept EXACTLY these two known states — nothing
+          # else — so the probe passes both before and after the deploy
+          # but still fails on any unexpected, missing, or malformed
+          # schema value. Gate G correction: the post-deploy value was
+          # 20261123120000 (P6-01) on the Gate C tree, but Gate B added
+          # 20261123120001, which is now the newest migration — a live
+          # /health on this tree reports it, and the old value would
+          # mean the Gate B security migration is missing, so it must
+          # now FAIL the probe. GAPS2 correction (same defect class,
+          # FR-40): the FR-40 hotfix added 20261123120002, which is
+          # now the newest migration — a live /health on this tree
+          # reports it, and the Gate B value would mean the FR-40
+          # security migration is missing, so it must now FAIL the
+          # probe. Follow-up once the deploy is confirmed live:
+          # narrow this to the filename only.
+          accepted_schema_versions = {
+              "v1+v2-applied",  # pre-deploy (current production)
+              "20261123120002_auth_user_by_id_revoke_anon.sql",  # post-deploy
+          }
+          assert h.get("schema_version") in accepted_schema_versions, h
           assert h['llm_provider'] == 'none', h
           assert h['erp_adapter'] == 'mock', h
           print('health OK:', h)
