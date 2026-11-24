@@ -124,7 +124,8 @@ except where the candidate runbook's own §R11 corrects its §R:
 |---|---|
 | **Check** | Netlify dashboard (site `payablefix` → Deploys) shows the published deploy `6b01eda00da4112d6b93b5c8` with the **"Auto Publishing Locked"** badge and the text **"Publishing is locked to this deploy"**. |
 | **Verify** | Founder-side dashboard action, pre-merge. Exact reply: `FR-34: Netlify lock verified [date + time] — Auto Publishing Locked on 6b01eda00da4112d6b93b5c8`. Record badge state + date/time in the execution ledger. |
-| **STOP** | Badge absent; publishing locked to a different deploy; or not re-verified today. Last verified observation was 2026-11-21 ~01:41–01:43 PKT — STALE. `[skip netlify]` is NOT a substitute for the lock (it controls whether a build runs, not whether publishing is locked). |
+| **Status — PASSED 2026-11-24** | FR-34 recorded PASSED 2026-11-24. Founder's own dashboard check 2026-11-24 confirmed: published deploy `6b01eda00da4112d6b93b5c8` — MATCH; Auto Publishing Locked — YES; remaining credits 192.6/300. Agent read-only dashboard check the same day 17:50 PKT agreed on all three (deploy `6b01eda…` @ main `23d622d`, badge "Auto Publishing Locked", text "Publishing is locked to this deploy.", credits 192.6/300, expiring Dec 15, 2026). Nothing published, deployed, unlocked, or triggered. This satisfies Gate 1 for 2026-11-24. If execution runs on a later day, re-verify fresh before proceeding — a passed Gate 1 does not carry across days. |
+| **STOP** | Badge absent; publishing locked to a different deploy; or not re-verified on the execution day. Verified fresh 2026-11-24 (see Status above). `[skip netlify]` is NOT a substitute for the lock (it controls whether a build runs, not whether publishing is locked). |
 
 ### Gate 2 — Founder approves the new exact application SHA (FR-02)
 
