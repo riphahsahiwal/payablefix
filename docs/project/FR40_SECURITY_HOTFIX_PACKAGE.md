@@ -362,8 +362,8 @@ Regression suites re-run after the fix:
 
 ## 9. Hosted application procedure (proposal)
 
-1. Founder authorizes FR-41 (a) hosted application (one-line reply —
-   see §11) AND the FR-39 (Path H scope) migration channel decision. **Both GIVEN 2026-11-24 ~06:29 PKT (exact wordings in §11).**
+1. Founder authorizes FR-40 hosted application (one-line reply —
+   see §11) AND the FR-39 migration channel decision.
 2. Apply `20261123120002_auth_user_by_id_revoke_anon.sql` through the
    decided channel (SQL Editor, Option A, as specified in
    `docs/project/FINAL_HOSTED_MIGRATION_PROCEDURE.md`).
@@ -388,7 +388,10 @@ Regression suites re-run after the fix:
   recorded pre-fix proacl in §1.1). No data migration, no code
   change, no redeploy is involved — the backout is a single
   statement, reversible in seconds.
-* **When to back out:** re-granting EXECUTE to `anon`/`authenticated` RESTORES the vulnerability (G-B2). It is NOT a routine or automatic rollback. It is permitted ONLY on separate explicit founder authorization as an emergency measure, when a legitimate caller is proven failing with `permission denied for function auth_user_by_id` after the migration (none is known; see §5). Without that separate authorization, there is NO rollback for Path H: no code ships, so there is nothing to roll back to. The old backend does not need the grants, so backout is not needed for a code rollback.
+* **When to back out:** only if a legitimate caller is discovered
+  failing with `permission denied for function auth_user_by_id`
+  after the migration (none is known; see §5). The old backend does
+  not need the grants, so backout is not needed for a code rollback.
 * **Recovery if the migration itself fails mid-apply:** the file is
   two guarded `REVOKE` statements inside `DO` blocks; a failure
   leaves the ACL in its prior state (revokes are atomic per
@@ -399,11 +402,13 @@ Regression suites re-run after the fix:
 
 ## 11. Exact founder authorization required
 
-1. **FR-41 (a) hosted application — GIVEN 2026-11-24 ~06:29 PKT:**
-   `FR-41: (a) authorize applying the prepared FR-40 hotfix for auth_user_by_id hosted, via the FR-39 channel, with proacl re-check`
-2. **FR-39 (Path H scope) — GIVEN 2026-11-24 ~06:29 PKT:**
-   `FR-39 (Path H scope): authorize applying ONLY 20261123120002_auth_user_by_id_revoke_anon.sql hosted, via (a) SQL Editor, with proacl re-check`
-   (SQL Editor Option A, as Gate B verified.) The two approvals are separate decisions; neither bundles FR-02/FR-03.
+1. **FR-40 hosted application: APPROVE applying
+   `20261123120002_auth_user_by_id_revoke_anon.sql` to the hosted
+   Supabase project `ap-invoice-pilot`
+   (`aizmwpvdherbyuznpzur`)** — one line. (Preparation locally is
+   already approved; application is NOT yet authorized.)
+2. **FR-39 migration channel** (separate decision): which hosted
+   channel applies it (SQL Editor Option A, as Gate B verified).
 3. NOT required for this fix: no merge, no deploy, no Netlify
    publish, no spending, no hold lift, no production data change.
 
@@ -428,7 +433,7 @@ Regression suites re-run after the fix:
 **Verdict: YES — as a targeted security hotfix, independently
 deployable and verifiable, with zero authentication disruption by
 the evidence below. It is NOT a substitute for the broader release
-(G-B1 is a LATENT defect, not a live hosted exposure — `membership_for_user` does not exist hosted yet; it becomes live only if `20261123120000` is applied without `20261123120001`, and Path R closes it by applying them in order; the
+(G-B1 stays open hosted until `20261123120001` is applied; the
 FR-02/FR-03 release HOLD is unaffected).**
 
 Dependency evidence:
@@ -472,54 +477,3 @@ What still gates it (procedural, not technical): FR-40 hosted
 application (founder one-line approval, §11.1) and the FR-39
 migration channel decision (§11.2). Until both are given, the
 hotfix stays local-only — deployable does not mean authorized.
-
----
-
-## Wave 4 addendum (FINALDOCS, 2026-11-24) — final candidate, battery, rollback
-
-**Branch:** `work/fr40-finaldocs` (from `work/fr40-runbook` @ `d30157b`).
-This addendum is the only Wave 4 change to this package (plus the header
-line above). The body above is the FR-40 workstream's record, unchanged.
-
-### Final candidate — three SHAs, three roles (do not conflate them)
-
-| Role | Commit | Tree | What it is |
-|---|---|---|---|
-| **Battery-verified final hotfix candidate** | `work/fr40-final` @ `4d21cadcbaec4612cf1650f51052d8eb794df227` (`4d21cad`) | `e4ba3cde0f36648cdbddeaa3a584887b6dddc58a` | The tree the mandatory final battery ran on (§5 of `FINAL_INTEGRATION_RECORD.md`). **This is the tested one.** |
-| File source (hotfix content commit) | `work/fr40-final` @ `5c5779746b55c82b63b19f0c9ab8eccc609773f1` (`5c57797`) | `3c07117b089ec99ddc58fbe88ed01441419420d4` | Carriage commit: docs-line files from `work/fr40-runbook` @ `d30157b` + D-ERP-2 fix. The runbook's Path H names this commit because a runbook cannot name its own future SHA. |
-| Branch tip (record only) | `work/fr40-final` @ `307c54870459c1c13468c88d44ecc03e10dda5bd` (`307c548`) | `e6030d7fcdb516dcf92ad4be24bc8252ca63fec3` | Adds ONLY `FINAL_INTEGRATION_RECORD.md` (docs-only). The three trees differ ONLY in docs. |
-
-Parent chain: `60e6e4e` → `533d318` (hotfix commit) → `3295b14`
-(GAPS2) → `5c57797` → `4d21cad` → `307c548`. The migration file is
-byte-identical on all of them (sha256 `f92eceea…` — verify before any
-use; the runbook §H2 step 3 check is the operator's check).
-
-### Wave 3 mandatory final battery (on the exact tree `4d21cad` / `e4ba3cde…`)
-
-Logs: `~/workspace/fr40-final-logs/final/`. Full record:
-`FINAL_INTEGRATION_RECORD.md` (§5–§6). No battery item failed.
-
-| Item | Result |
-|---|---|
-| API suite | **511 passed / 3 skipped / 0 failed** (42:47, exit 0; 514 collected). Run 1 INTERRUPTED (SIGTERM, VM replacement ~19:59 UTC, ~42%, 0 failures) — not a failure; clean rerun is the result. +1 passed vs 510 on `533d318` = the new GAPS2 monitoring test (8→9). |
-| Web | vitest **145/145** (23 files); tsc 0 errors; ESLint 0; `pnpm build` exit 0, 11 routes. |
-| E2E | **57/57** (16.9m, exit 0, clean rerun). Run 1 INTERRUPTED (SIGTERM, second VM replacement ~21:50 UTC; at kill 41 passed / 4 failed / 12 never ran — all 4 failures were timeouts under environment slowness; all 4 passed on rerun, so they were environmental, not app defects). |
-| Lint / types / secrets / deps | ruff check + format exit 0; mypy 0 issues / 42 files; secret scan (CI patterns) 0 matches; pip-audit "No known vulnerabilities found". |
-| npm audit | **BLOCKED** — `pnpm audit` → 403 `policy_denied` on the npm audit endpoint, exit 1. Recorded as BLOCKED, never a PASS. (NPM workstream alternate audit: 11 advisories / 12 findings, CONDITIONAL; prod postcss 2 HIGH + 2 moderate not exploitable.) |
-| Docker (buildah) | Build exit 0 (image `ce3abcc976da…`, 561 MB); fail-closed exit 1 + guard; healthy `/health` ok with `schema_version` = `20261123120002_auth_user_by_id_revoke_anon.sql` (exactly the expected post-hotfix value); monitoring snippet live ACCEPT + controls; app role `ap_invoice_app`, not superuser, no `bypassrls`. |
-| Migration compatibility | All **10 migrations** apply cleanly in order on an empty scratch DB; re-run idempotent; `schema_migrations` = 10 rows, max `20261123120002…`. |
-| Local backup + restore drills | Both PASS, exit 0 (21 tables; dump sha256 `82ef49d5…`; audit chain intact 137 events; RLS ALL PASS). Local synthetic data only — NOT a hosted restore. |
-| Hotfix rollback, Phase 16 | **PASS — RED → GREEN → RED → GREEN** (scratch DB from the 6 hosted migrations; proacl exact at every step; anon refused in both GREEN states; intended caller unaffected). See `FINAL_INTEGRATION_RECORD.md` §6 and `FINAL_ROLLBACK_REHEARSAL.md` (Wave 4 addendum). |
-
-### What this addendum does NOT change
-
-- The migration, its sha256, its registration, and its backout (§10)
-  are unchanged. The hosted application procedure (§9) is unchanged.
-- **Hosted application is now AUTHORIZED for Path H execution:** FR-41 (a) + FR-39 (Path H scope) GIVEN 2026-11-24 ~06:29 PKT (exact wordings in §11; operator procedure in the runbook §H2–§H4). The standalone-hotfix verdict (Appendix A) stands as "deployable, verifiable, reversible" — the authorization that was outstanding is now given. Path R remains NO-GO.
-- The broader-release Git rollback proof `3e508b4` stands (the
-  `60e6e4e` tree is unchanged; not redone).
-- MIG4-01 is RESOLVED on the hotfix tree (GAPS2 allowlist fix
-  `3295b14`: accepts `{v1+v2-applied, 20261123120002…}`, rejects
-  `20261123120001…`). Any future fold-in of `02` into the broader
-  release MUST carry the allowlist fix with it — it lives on the
-  hotfix tree, NOT on `60e6e4e`.
