@@ -1,3 +1,7 @@
+**Addendum 2026-11-24 (post-Path H):** FR-40 has since been applied hosted and verified — see `FR40_POSTHOTFIX_MILESTONE_RECORD.md`. This report is preserved as written as historical evidence; its pre-application verdicts are not reworded. N-13 is since closed; area 1 is 93 (79.28, still 79% rounded) and readiness is 69%. The recommendation remains NO-GO for the broader release (§23).
+
+---
+
 # PAYABLEFIX — FINAL PRE-RELEASE VERIFICATION AND REMAINING-WORK REPORT
 
 **DRAFT — for the coordinator to verify and deliver as the final

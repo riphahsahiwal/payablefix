@@ -72,8 +72,8 @@ never be mixed in one session.
 | Merge to `main` | **NO merge to execute** (reconciliation is a separate step, §H6) | YES — staged merges (§R3), then post-merge CI (§R4) |
 | Rollback | **No routine rollback** — re-grant ONLY on separate explicit founder authorization as an emergency (§H5); otherwise none (no code ships) | Deploy rollback first, then 15-revert Git sequence (§R9) |
 | Authorizations needed | **FR-41 (a) + FR-39 channel (scoped to `02` only) — BOTH GIVEN 2026-11-24 ~06:29 PKT (see §H2)** | **FR-34 → FR-02 → FR-03 → FR-39 (both migrations)** in that order |
-| Verdict now | **AUTHORIZED FOR EXECUTION** — FR-41 (a) + FR-39 (Path H scope) GIVEN 2026-11-24 ~06:29 PKT; execute §H2–§H4 only | **NO-GO** (FR-02/FR-03/FR-39/FR-34 outstanding, hosted CI never run) |
-| Closes | G-B2 (`auth_user_by_id` oracle) | G-B1, P6-01, P7, P10, OCR F-1, docker-smoke. G-B2 stays open unless `02` is applied separately. |
+| Verdict now | **EXECUTED 2026-11-24 ~06:32–06:36 PKT** (FR-41 (a) + FR-39 (Path H scope) GIVEN ~06:29 PKT; verified ~06:36–06:38 PKT) — see `FR40_POSTHOTFIX_MILESTONE_RECORD.md`; do NOT re-execute (re-applying `02` is blocked by §H2 step 4) | **NO-GO** (FR-02/FR-03/FR-39/FR-34 outstanding, hosted CI never run) |
+| Closes | G-B2 (`auth_user_by_id` oracle) | G-B1, P6-01, P7, P10, OCR F-1, docker-smoke. G-B2 already closed by Path H (`02` applied hosted 2026-11-24). |
 
 **Decision rule:** If the founder gave FR-41 (a) + the FR-39 channel, execute **Path H
 only** (GIVEN 2026-11-24 ~06:29 PKT — Path H may now execute). If the founder gave FR-34 + FR-02 + FR-03 + FR-39 (both migrations),
@@ -87,14 +87,14 @@ verified first (see §R1 note and §R11).
 
 ## §1 — Common ground (both paths)
 
-### §1.1 Production state (unchanged until a path executes)
+### §1.1 Production state (Path H executed 2026-11-24; Path R not executed)
 
 | Layer | Current production value |
 |---|---|
 | `main` | `23d622dcf420fc082e3dcc7e449a59366febf4d6` (`23d622d`), tree `78316c03435ee1f3596e6d9688a68fbd1fe0e468` |
 | Netlify (web) | Deploy `6b01eda00da4112d6b93b5c8` @ `23d622d` (RC-3 production deploy — rollback target, do not overwrite until the release is recorded complete) |
 | Render (API) | Deploy `dep-dc0jj5m1egvs7385fp1g` @ `804e36f` (RC-3 production deploy — rollback target) |
-| Hosted DB | Supabase project `ap-invoice-pilot`, ref `aizmwpvdherbyuznpzur`, region `ap-southeast-1`, plan Free. **6 migrations applied** (see §1.2). `/health` reports `v1+v2-applied` (RC-3 code). |
+| Hosted DB | Supabase project `ap-invoice-pilot`, ref `aizmwpvdherbyuznpzur`, region `ap-southeast-1`, plan Free. **7 migrations applied** (6 + `02`, applied hosted 2026-11-24; see §1.2). `/health` reports `v1+v2-applied` (RC-3 code). |
 | Hosted data (denominators) | 24 invoices, 15 exceptions (9 open), 6 approvals, 2 memberships, 81 audit events; INV-2026-207 open/undecided. The requirement after any path is *before == after*, not the absolute numbers. |
 | Hold | **Financial-action hold ACTIVE.** No approvals, rejections, rematching, postings, corrections, uploads, or settings changes — by anyone, for any reason — during either path. INV-2026-207 is untouched. |
 | Netlify credits | Last verified **192.8/300** (2026-11-22 00:42 PKT, period Nov 15 – Dec 14, 2026). **NOT freshly verified** — re-read in the dashboard before any publish. Projected ~177.8 after one Path R publish (arithmetic, not a verified balance). Billing lags ~15–30 min; a reading less than 30 minutes old is provisional. |
@@ -105,15 +105,16 @@ verified first (see §R1 note and §R11).
 |---|---|---|
 | `main` @ `23d622d` | 7 | 6 of them (the local-dev auth stub `20261114130000_auth_stub.sql` is correctly NOT applied hosted; hosted uses real Supabase Auth) |
 | `work/preflight-gate-g` @ `60e6e4e` (Path R tree) | 9 (7 + `20261123120000` + `20261123120001`) | 6 (the 2 new ones are NOT applied hosted) |
-| `work/fr40-final` @ `5c57797` (Path H file source) | 10 (9 + `20261123120002`) | 6 (the 3 new ones are NOT applied hosted) |
+| `work/fr40-final` @ `5c57797` (Path H file source) | 10 (9 + `20261123120002`) | 7 (the 2 new ones `00` + `01` are NOT applied hosted; `02` applied hosted 2026-11-24) |
 | Hosted, after Path H | — | 7 (6 + `02`) |
 | Hosted, after Path R | — | 8 (6 + `00` + `01`) |
 | Hosted, after Path H then Path R | — | 9 (6 + `00` + `01` + `02`) |
 
-The 6 hosted-applied files (verified read-only 2026-11-23): `20261114120000_v1_core_schema.sql`,
+The 7 hosted-applied files (6 verified read-only 2026-11-23 + `02` applied hosted 2026-11-24): `20261114120000_v1_core_schema.sql`,
 `20261114130001_tenant_settings.sql`, `20261114130002_fix_memberships_rls.sql`,
 `20261114130003_explanation_source.sql`, `20261115130000_force_rls_app_role.sql`,
-`20261115130001_fix_auth_uid_empty_claims.sql` (all applied 2026-11-15 13:16–13:17 UTC).
+`20261115130001_fix_auth_uid_empty_claims.sql` (all applied 2026-11-15 13:16–13:17 UTC),
+`20261123120002_auth_user_by_id_revoke_anon.sql` (applied 2026-11-24 ~06:32–06:36 PKT, Path H).
 
 ### §1.3 Rules that apply to both paths
 
@@ -300,7 +301,8 @@ folded silently into Path H execution. Two options, coordinator decides:
   on the `work/fr40-final` tip tree, which is the hotfix line, not a
   `60e6e4e`+`02` tree, so it does not close this). If H6-b is chosen and FR-02
   still names `60e6e4e`, G-B2 stays open hosted after the broader release until
-  a later `02` application.
+  a later `02` application (pre-Path H wording — `02` was applied hosted
+  2026-11-24, so G-B2 is now closed; §R11 governs the new tree).
 
 ## §H7 — Path H prohibitions (read before acting)
 
@@ -667,7 +669,7 @@ the tree exactly; wrong order (B first) conflicts on 5 files.
 
 | State | Migration files in tree | Hosted ledger |
 |---|---|---|
-| Now (before either path) | `60e6e4e`: 9 files (no `02`) | 6 rows |
+| Before either path (pre-Path H snapshot, 2026-11-24) | `60e6e4e`: 9 files (no `02`) | 6 rows |
 | After Path H | `60e6e4e` still 9 files (no `02`) | 7 rows (6 + `02`) |
 | After Path R alone | `60e6e4e`: 9 files | 8 rows (6 + `00` + `01`) |
 | After H then R (new tree) | new tree: 10 files (9 + `02`) | 9 rows (6 + `00` + `01` + `02`) |
@@ -724,6 +726,8 @@ NOT edited — the old claim was true when written.
 | A-19 | **Wave 4 (FINALDOCS, 2026-11-24): FR-03 vehicle is now built** — the Wave 3 runbook said the Wave 4 docs branch was "NOT YET BUILT" | FR-03 now names `work/fr40-finaldocs`; the tip SHA is recorded in `NEXT_SESSION_HANDOFF.md` §1 and the Wave 4 coordinator delivery (a doc inside a commit cannot name that commit's own future SHA — the handoff/push log is the authority for the tip SHA, per the preflight precedent). |
 | A-20 | **Wave 4 (FINALDOCS, 2026-11-24): execution-risk notice on the baseline-verification exec** (call id `call_01a20a80d4f370ff8c82b75f70361b43`) | The notice fired on a read-only `git rev-parse` / `git branch -a` output (SHA strings and branch names; no file delivered). The flagged content was not executed, run, extracted, or sourced, and was not re-run. Recorded in `~/workspace/fr40-final-logs/finaldocs/01-baseline-verification.log` §5 and `FINAL_EXECUTION_LEDGER.md` (Wave 4 incident); reported to the coordinator, who is asked to confirm the scoping. No test, build, install, or hosted action was run in Wave 4.
 | A-21 | **Path H corrections (2026-11-24, `work/fr40-pathh-corrections`)** — (1) §H2 step 3 branch-tip check was invalid (`git rev-parse work/fr40-final` resolves to the tip `307c548`, never `5c57797`); replaced with three-commit verification + sha256 from the battery commit `4d21cad`; migration blob `b4570968…` identical on all three commits. (2) `5c57797` / `4d21cad` / `307c548` separated everywhere (A-5/A-6/A-8, §H6, §H1 scratch row, Wave 3 note). (3) Path H `/health` stays `v1+v2-applied` (RC-3 backend has no B-04 reporting — verified in code, `804e36f` `main.py:163-188`); no doc on this branch expected the `02` filename on Path H. (4) Path R `auth_user_by_id` proacl stays the 5-grantee set (checklist §4.3 corrected; the Path R proacl re-check is on `membership_for_user`). (5) H-then-R stop condition added (§R2 step 6, §R5, §R11): Path R as written is invalidated once Path H runs. (6) §H5 re-grant restricted to separate explicit founder authorization as an emergency. (7) CI jobs reconciled to the actual workflow jobs (§R4, checklist §3.2): `ci.yml` 5 (`api`, `web`, `secrets`, `pip-audit`, `e2e-smoke`) + `docker-smoke.yml` 2 (`docker-smoke`, `render-blueprint`); no Migration or Docs job exists. (8) G-B1 corrected to a latent defect (hotfix package Appendix A, runbook §R1). FR-41 (a) + FR-39 (Path H scope) recorded GIVEN 2026-11-24 ~06:29 PKT (§H2, checklist Phase 0). | Corrected in place on this branch. No SQL, candidate, or workflow file changed. | |
+
+| A-22 | **Post-hotfix milestone (2026-11-24, `work/posthotfix-milestone`)** — Path H executed: FR-41 (a) + FR-39 (Path H scope) GIVEN ~06:29 PKT, `02` applied hosted ~06:32–06:36 PKT, verified ~06:36–06:38 PKT (§H4 steps 1–6 pass); G-B2 closed, N-13 closed. Status corrections in place on this branch: top table verdict Path H AUTHORIZED → EXECUTED (do not re-execute); §1.1 hosted count 6 → 7; §1.2 `work/fr40-final` row 6 → 7 (`00` + `01` still NOT applied hosted); §1.2 file list 6 → 7 (+ `02`); §H6-b G-B2 sentence date-scoped as pre-Path H wording; §R11 state-table "Now" row relabelled as the pre-Path H snapshot. §H2 step 4 (pre-application proacl/ledger preflight) is intentionally unchanged — it now correctly STOPs any re-run of Path H. Full record: `FR40_POSTHOTFIX_MILESTONE_RECORD.md`. | Corrected in place on this branch. No SQL, candidate, or workflow file changed. | |
 
 ## Appendix B — Evidence index (where every number in this runbook comes from)
 

@@ -60,7 +60,7 @@ note.)
 
 | # | Area | Weight | Before (21%, `ae0e757`) | Now (preflight, `60e6e4e`) | Δ | Evidence for the change (or why unchanged) |
 |---|---|---|---|---|---|---|
-| 1 | Financial security | 15 | 93 | **92** | −1 | Gate B found TWO HIGH function-ACL findings in the credited P6-01 fix surface: G-B1 (`membership_for_user` invocable by hosted `anon`/`authenticated` via PostgREST RPC — fixed by corrective migration `20261123120001`, 14/14 tests) and G-B2 (pre-existing sibling `auth_user_by_id` ALREADY carries `anon`+`authenticated` EXECUTE on the hosted pilot today — a live unauthenticated id/email oracle, NOT fixed, separate founder-authorized step FR-40 / N-13). The §11 "no HIGH" verdict is SUPERSEDED for this surface. P6-01 itself still fixed and verified. Residuals: `ap_token` not HttpOnly (FR-16), no JWT revocation (1h window accepted). |
+| 1 | Financial security | 15 | 93 | **93** | 0 | Gate B found TWO HIGH function-ACL findings in the credited P6-01 fix surface. G-B1 (`membership_for_user` invocable by hosted `anon`/`authenticated` via PostgREST RPC — fixed by corrective migration `20261123120001`, 14/14 tests) is built + verified locally but still unapplied hosted and unmerged — and the function does not exist hosted yet, so it has no live exposure; tracked by N-12, still founder-blocked. G-B2 (pre-existing sibling `auth_user_by_id`, a live unauthenticated id/email oracle) is **REMEDIATED LIVE 2026-11-24** (post-hotfix milestone): migration `20261123120002` applied hosted via SQL Editor ~06:32–06:36 PKT (FR-41 (a) + FR-39 (Path H scope) given ~06:29 PKT), proacl re-checked `{postgres, service_role, ap_invoice_app}`, `/health` still `v1+v2-applied`, counts unchanged, approver smoke passed; **N-13 CLOSED** — first gap closed since the Final 21% program (full record: `FR40_POSTHOTFIX_MILESTONE_RECORD.md`). Area 1 recovers 92 → 93 per the milestone scorecard's pre-written rule. The §11 "no HIGH" verdict remains SUPERSEDED as a historical statement about that review's coverage of the function-ACL surface. P6-01 itself still fixed and verified. Residuals: `ap_token` not HttpOnly (FR-16), no JWT revocation (1h window accepted). |
 | 2 | Auth & sessions | 10 | 76 | **76** | 0 | No change. Stub JWT expiry 1h (P6, verified); RateLimiter stale-key pruning. Residuals: no revocation, client-side-only route protection is not the real boundary (server-side is), `ap_token` not HttpOnly. Hosted session-expiry check (FR-19) still never run. |
 | 3 | Matching | 10 | 90 | 90 | 0 | No matching change in this program. FR-32 (vendor-consistency leg) and FR-33 (repaired-PO signal) still undecided. |
 | 4 | OCR | 10 | 87 | 87 | 0 | No OCR change in this program. Scan accuracy still below the production gates (overbilling recall 0.75 Tesseract / 0.5833 RapidOCR vs 0.95 gate); 0 false auto-approvals in 508 case-runs does NOT prove zero real-world risk; neither engine fits the Render free tier honestly (Tesseract ~600 MB, RapidOCR ≥ 1 GB vs ~512 MB); `_repair_ocr_po_number` exists on the final tree (OCR-only, fallback 0.85) but NOT on `8dcb9a9`; hosted OCR stays off; pilot stays on the text layer. |
@@ -121,23 +121,28 @@ closer.
 ## Remaining work — 21% split
 
 94 gaps total (§15 register, `docs/project/FINAL_REMAINING_GAPS.md`):
-Completed 37, Implemented-not-tested 5, Still missing locally 1,
+Completed 38, Implemented-not-tested 5, Still missing locally 0,
 Founder-blocked 30, Customer-blocked 5, Infra/budget-blocked 4,
-No-longer-necessary 12. **Actionable: 45** (5 + 1 + 30 + 5 + 4).
+No-longer-necessary 12. **Actionable: 44** (5 + 0 + 30 + 5 + 4).
 Two gaps moved in the FR-40 GAPS initial pass (N-12, N-15:
 implemented-not-tested → founder-blocked — verified on the integrated
 tree `60e6e4e`, nothing left except founder/hosted steps); one gap moved
 in the FR-40 GAPS2 pass (N-13: still missing → founder-blocked — fix built
 + tested on `533d318`, nothing left except FR-41 + FR-39 channel + hosted
-proacl re-check); 0 gaps fully closed since the Final 21% program.
+proacl re-check). **Post-hotfix milestone 2026-11-24: N-13 CLOSED** (first
+gap closed since the Final 21% program — FR-41 (a) + FR-39 (Path H scope)
+given, `02` applied hosted, proacl re-checked); Completed 37 → **38**,
+Founder-blocked 31 → **30**. (The counts line above previously carried the
+GAPS 1/30 split; the GAPS2 baseline was 0/31 — corrected here, then the
+closure applied.)
 
 | Bucket | Gaps | Share of 45 actionable | 21% split (unrounded) | Rounded | What blocks it |
 |---|---|---|---|---|---|
-| Engineering | 5 (implemented-not-tested; N-13 moved to founder-blocked in GAPS2) | 5/45 | 5/45 × 21 = 2.33 | 2 | B-05 (window verdict owed 2026-11-29), B-07/C-17 (hosted CI run), C-02/C-03 (post-merge verification/closure) |
-| Founder | 31 | 31/45 | 31/45 × 21 = 14.47 | 14 | 31 Founder-blocked gaps incl. N-13 (G-B2 fix built + tested on `533d318`; hosted application needs FR-41 + FR-39 channel), FR-01 (hosted backup/restore), FR-02 (release `60e6e4e`), FR-03 (docs, this branch), FR-39 (hosted migration channel, D-9), FR-40/FR-41 (G-B2 hotfix prepare/apply), FR-04 (Pro + PITR), FR-05 (hold), FR-16 (`ap_token` HttpOnly), FR-30 (ERP retry policy), FR-32/FR-33 (F-1/F-2), FR-38 (admin-role scope) |
-| Customer | 5 | 5/45 | 5/45 × 21 = 2.33 | 2 | 5 Customer-blocked gaps — 0 verified interviews; §17 plan ready, tracker empty |
-| Infra / budget | 4 | 4/45 | 4/45 × 21 = 1.87 | 2 | 4 Infra/budget-blocked gaps — hosted backup/Pro/PITR cost, hosted CI, Render free-tier limits |
-| **Total** | **45** | — | **21.0** | **20** | **Rounded parts sum to 20 — rounding artifact (unrounded parts sum to 21.00); see the GAPS2 note below.** |
+| Engineering | 5 (implemented-not-tested) | 5/44 | 5/44 × 21 = 2.39 | 2 | B-05 (window verdict owed 2026-11-29), B-07/C-17 (hosted CI run), C-02/C-03 (post-merge verification/closure) |
+| Founder | 30 | 30/44 | 30/44 × 21 = 14.32 | 14 | 30 Founder-blocked gaps incl. FR-01 (hosted backup/restore), FR-02 (release `60e6e4e`), FR-03 (docs, this branch), FR-39 (hosted migration channel, D-9 — Path R scope still open; Path H scope decided + executed 2026-11-24), FR-04 (Pro + PITR), FR-05 (hold), FR-16 (`ap_token` HttpOnly), FR-30 (ERP retry policy), FR-32/FR-33 (F-1/F-2), FR-38 (admin-role scope). N-13 (G-B2) CLOSED 2026-11-24 — no longer in this bucket. |
+| Customer | 5 | 5/44 | 5/44 × 21 = 2.39 | 2 | 5 Customer-blocked gaps — 0 verified interviews; §17 plan ready, tracker empty |
+| Infra / budget | 4 | 4/44 | 4/44 × 21 = 1.91 | 2 | 4 Infra/budget-blocked gaps — hosted backup/Pro/PITR cost, hosted CI, Render free-tier limits |
+| **Total** | **44** | — | **21.0** | **20** | **Rounded parts sum to 20 — rounding artifact (unrounded parts sum to 21.00); see the GAPS2 note below.** |
 
 ## Reconciling the Final 21% scorecard vs this re-issue
 
@@ -214,6 +219,45 @@ overall 7,913 / 100 = **79.13 → 79%**; core 689 / 8 = **86.125 →
   this section states the current split. No score was raised for
   documents alone.
 
+## Re-verification — FR-40 post-hotfix milestone (2026-11-24, area 1 recovers)
+
+Full record: `FR40_POSTHOTFIX_MILESTONE_RECORD.md`. FR-41 (a) + FR-39 (Path H
+scope) GIVEN 2026-11-24 ~06:29 PKT; migration `20261123120002` applied hosted
+via SQL Editor ~06:32–06:36 PKT ("Success. No rows returned", ledger INSERT
+done); parent independently re-verified read-only ~06:36–06:38 PKT — runbook
+§H4 steps 1–6 all pass (proacl `{postgres, service_role, ap_invoice_app}`,
+ledger 7 rows incl. `02`, `/health` still `v1+v2-applied`, counts unchanged
+24 / 15 / 9 open / 6 / 2 / 81, approver smoke passed). N-13 CLOSED against its
+acceptance criterion; G-B2 CLOSED against Gate B §6.
+
+The sums were re-run in Python with the executed weights
+`[15, 10, 10, 8, 8, 10, 10, 5, 10, 5, 4, 5]` and the area scores
+`[93, 76, 90, 87, 82, 92, 89, 81, 40, 71, 94, 35]` (area 1 only moves):
+overall 7,928 / 100 = **79.28 → 79%** (UNCHANGED rounded; was 79.13);
+core 690 / 8 = **86.25 → 86%** (UNCHANGED rounded); readiness 3,085 / 45 =
+**68.56 → 69%** (was 68.22 → 68% — moves, because area 1 is a readiness
+input; effective real-data readiness stays **0** until FR-01 passes); path
+(79 + 35 + 69) / 3 = 183 / 3 = **61.0 → 61%** (UNCHANGED rounded).
+- Area 1 recovers 92 → 93 — the live HIGH (G-B2) is closed by independent
+  hosted read-back, and G-B1 has no live hosted exposure (the function does
+  not exist hosted yet; its fix is built + tested, still unapplied/unmerged,
+  tracked by N-12 which stays founder-blocked). This follows this document's
+  own milestone rule ("FR-41 (a) + FR-39 channel, then hosted proacl re-check
+  passes: M-1 becomes 'remediated live'; N-13 closes; area 1 recovers") and
+  restores the level credited in the Final 21% program — it does not exceed it.
+  Counter-reading, recorded honestly: the "What would move the score next"
+  section splits the recovery as "part" (FR-39 + both migrations) and "the
+  rest" (FR-40). If the coordinator rules the single point required BOTH
+  events, area 1 reverts to 92 (overall 79.28 → 79.13, still 79% rounded;
+  readiness 69% → 68%). The overall headline is 79% under either reading.
+- Areas 2–12 unchanged. The remainder split moves only because one gap closed
+  (N-13 → Completed): actionable 45 → **44**; eng 2 / founder 14 / customer 2 /
+  infra 2 rounded (unrounded 2.39 / 14.32 / 2.39 / 1.91 = 21.00; parts sum to
+  20 — rounding artifact). Counts: 38/5/0/30/5/4/12 = 94.
+- M-1 is now "remediated live"; M-2 is 1 (N-13 — first gap closed since the
+  Final 21% program). No score was raised for documents alone: the move rests
+  on the hosted remediation + independent proacl read-back.
+
 ## Readiness is not permission
 
 - **Readiness 68% (software-only)** measures the code, tests, docs,
@@ -236,8 +280,12 @@ overall 7,913 / 100 = **79.13 → 79%**; core 689 / 8 = **86.125 →
 - **FR-39 (hosted migration channel) + both migrations applied
   hosted:** the P6-01 fix actually reaches production; area 1
   recovers part of its −1 once the hosted proacl re-check passes.
-- **FR-40 (G-B2 corrective migration) built + applied hosted:**
-  the live id/email oracle closes; area 1 recovers the rest.
+- **FR-40 (G-B2 corrective migration) built + applied hosted — DONE 2026-11-24:**
+  the live id/email oracle closed (proacl re-checked `{postgres,
+  service_role, ap_invoice_app}`); area 1 recovered 92 → 93. The FR-39 +
+  both-migrations item above still stands for G-B1/N-12 (migration `01`
+  still unapplied hosted). See the post-hotfix re-verification section
+  below for the recovery rule and its counter-reading.
 - **First verified interview:** area 12 (Customer validation) moves
   off 35; the path moves with it.
 - **FR-04 (Pro + PITR) decided:** unblocks the infra/budget bucket
@@ -258,10 +306,10 @@ tracker as validation.**
 
 | # | Milestone | Status (Wave 4) | Evidence |
 |---|---|---|---|
-| M-1 | FR-40 hotfix verified-local | **VERIFIED LOCAL** (hosted remediation NOT done) | Migration `20261123120002` (sha256 `f92eceea…`); FR-40 suite 10/10; focused regression 81/0; full API 510/3/0 on `533d318`; Wave 3 battery API 511/3/0, E2E 57/57, Docker + drills PASS on the exact tree `4d21cad` / `e4ba3cde…`; Phase 16 rollback RED→GREEN→RED→GREEN. Hosted proacl is STILL the 5-grantee RED set (last verified read-only 2026-11-23). |
-| M-2 | Engineering gaps completed + verified (this milestone) | **0** | GAPS2: N-13 moved to founder-blocked (fix built + tested), NOT Completed; D-GAPS2-1 allowlist fix closes no register gap. Counts: 37/5/0/31/5/4/12 = 94; 45 actionable; 0 closed in this milestone. |
+| M-1 | FR-40 hotfix verified-local | **REMEDIATED LIVE** (2026-11-24) | Migration `20261123120002` (sha256 `f92eceea…`); FR-40 suite 10/10; focused regression 81/0; full API 510/3/0 on `533d318`; Wave 3 battery API 511/3/0, E2E 57/57, Docker + drills PASS on the exact tree `4d21cad` / `e4ba3cde…`; Phase 16 rollback RED→GREEN→RED→GREEN. **Applied hosted 2026-11-24 ~06:32–06:36 PKT** (SQL Editor, Option A; FR-41 (a) + FR-39 (Path H scope) given ~06:29 PKT); **verified ~06:36–06:38 PKT**: proacl `{postgres, service_role, ap_invoice_app}` (anon + authenticated gone), ledger 7 rows incl. `02`, `/health` still `v1+v2-applied`, counts unchanged (24 / 15 / 9 open / 6 / 2 / 81), approver smoke passed. N-13 CLOSED. Full record: `FR40_POSTHOTFIX_MILESTONE_RECORD.md`. |
+| M-2 | Engineering gaps completed + verified (this milestone) | **1** | **N-13 CLOSED 2026-11-24** — first gap closed since the Final 21% program (FR-41 (a) + FR-39 (Path H scope) given; `02` applied hosted; proacl re-checked). D-GAPS2-1 allowlist fix closes no register gap. Counts: 38/5/0/30/5/4/12 = 94; 44 actionable. |
 | M-3 | Canonical release (final hotfix tree passes mandatory gates) | **YES — local gates only** | `4d21cad` / `e4ba3cde…` passes the mandatory local battery (§11 of `FINAL_TEST_VERIFICATION.md`); Gate D Git rollback proven (`3e508b4` for the broader tree; Phase 16 for the hotfix). Hosted CI never run; hosted gates NOT passed. |
-| M-4 | Production release | **NOT deployed** | `main` @ `23d622d` unchanged; Netlify `6b01eda00da4112d6b93b5c8`; Render `dep-dc0jj5m1egvs7385fp1g` @ `804e36f`; hold ACTIVE. Both verdicts NO-GO. |
+| M-4 | Production release | **NOT deployed** | `main` @ `23d622d` unchanged; Netlify `6b01eda00da4112d6b93b5c8`; Render `dep-dc0jj5m1egvs7385fp1g` @ `804e36f`; hold ACTIVE. Path H verdict superseded (executed 2026-11-24); Path R verdict still NO-GO. |
 | M-5 | Hosted recovery | **NOT demonstrated** | Local backup/restore drills PASS (synthetic data only). No hosted backup exists; no hosted restore ever performed. FR-01 + FR-04 open. Effective real-data readiness stays **0**. |
 | M-6 | Customer discovery | **0 / 10 interviews** | Tracker EMPTY; 0 contacts, 0 commitments. Plan ready (`FIRST_PAYING_CUSTOMER_PLAN.md` Part I); interviews are founder-led and can begin before production release. |
 | M-7 | Customer validation | **0 / 5** | 0 follow-up interviews; 0 hypotheses tested with real evidence. Tracker EMPTY. |
@@ -272,17 +320,26 @@ tracker as validation.**
 The header line above ("remaining 21% (eng 4 / founder 13 / customer 2 /
 infra 2)") is the **§15 split**. The CURRENT split, after the GAPS
 (N-12, N-15 → founder-blocked) and GAPS2 (N-13 → founder-blocked)
-bucket moves, is **eng 2 / founder 14 / customer 2 / infra 2**
+bucket moves, was **eng 2 / founder 14 / customer 2 / infra 2**
 (unrounded parts 2.33 / 14.47 / 2.33 / 1.87 = 21.00; rounded parts sum
 to 20 — a rounding artifact, stated honestly in the table above).
+Post-hotfix milestone 2026-11-24 (N-13 → Completed): actionable 45 → 44;
+unrounded parts now 2.39 / 14.32 / 2.39 / 1.91 = 21.00; rounded split
+unchanged at eng 2 / founder 14 / customer 2 / infra 2 (parts sum to 20 —
+same rounding artifact; see the post-hotfix re-verification section).
+**Post-hotfix milestone (2026-11-24):** N-13 closed, so the actionable
+set is 44 and the unrounded parts are 2.39 / 14.32 / 2.39 / 1.91 = 21.00;
+the rounded split is unchanged (eng 2 / founder 14 / customer 2 / infra 2,
+parts sum to 20 — rounding artifact). Counts: 38/5/0/30/5/4/12 = 94.
 The header line is left as the historical §15 statement; this section
 states the current split. No score was raised for documents alone.
 
 ### What would move the milestone scorecard next
 
-- **FR-41 (a) + FR-39 channel, then hosted proacl re-check passes:**
-  M-1 becomes "remediated live"; N-13 closes (first gap closed since
-  the Final 21% program); area 1 recovers.
+- **DONE 2026-11-24 — FR-41 (a) + FR-39 channel, then hosted proacl re-check passes:**
+  M-1 is now "remediated live"; N-13 closed (first gap closed since
+  the Final 21% program); area 1 recovered 92 → 93. See the post-hotfix
+  re-verification section below and `FR40_POSTHOTFIX_MILESTONE_RECORD.md`.
 - **FR-34 → FR-02 → FR-03 → FR-39 → staged merges → post-merge CI
   green → migrations applied + proacl re-check → Render redeploy →
   Netlify publish → smoke:** M-4 becomes "deployed (synthetic demo

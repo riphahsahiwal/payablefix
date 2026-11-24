@@ -1,3 +1,7 @@
+**Addendum 2026-11-24 (post-Path H):** FR-40 has since been applied hosted and verified — see `FR40_POSTHOTFIX_MILESTONE_RECORD.md`. This report is preserved as written as historical evidence; its pre-application verdicts are not reworded. Hosted is now 7 applied (`02` added 2026-11-24); `00` and `01` are still NOT applied hosted.
+
+---
+
 # Final Migration Inventory — PayableFix (MIG4, Phase 4)
 
 **Workstream:** MIG4, PayableFix security-first final completion, Phase 4 —

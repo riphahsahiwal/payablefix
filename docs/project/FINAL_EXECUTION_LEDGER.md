@@ -614,3 +614,48 @@ verified 2026-11-21 ~01:41–01:43 PKT — NOT re-verified since.
   and the coordinator delivery (a doc inside a commit cannot name
   that commit's own future SHA — the handoff/push log is the
   authority for the tip SHA, per the preflight precedent).
+
+---
+
+## Post-hotfix milestone — Path H executed + verified (2026-11-24, `work/posthotfix-milestone`)
+
+**Runbook §H4 step 7 record.** FR-41 (a) + FR-39 (Path H scope) GIVEN
+2026-11-24 ~06:29 PKT (exact wordings in `FR40_POSTHOTFIX_MILESTONE_RECORD.md`
+§2 / runbook §H2 steps 1–2). Migration
+`20261123120002_auth_user_by_id_revoke_anon.sql` applied hosted via the
+Supabase SQL Editor (Option A, runbook §H3), session as `postgres`, project
+`ap-invoice-pilot` (`aizmwpvdherbyuznpzur`), ~06:32–06:36 PKT: paste + run →
+"Success. No rows returned"; tracking INSERT into
+`public.schema_migrations` done (ledger 7 rows incl. `02`).
+
+| Item | Value |
+|---|---|
+| File | `supabase/migrations/20261123120002_auth_user_by_id_revoke_anon.sql` (54 lines; file source `work/fr40-final` @ `5c57797`, battery-verified `4d21cad`) |
+| sha256 | `f92eceea45c54d69517af1084d652b7a2e775e2423883a8699c02507c4567481` |
+| Blob | `b4570968b2f9cba083528c2431343083d709ba93` |
+| Channel | Supabase SQL Editor, Option A (runbook §H3) |
+| Pre proacl (`auth_user_by_id`) | `{postgres, anon, authenticated, service_role, ap_invoice_app}` (5-grantee RED set) |
+| Post proacl (`auth_user_by_id`) | `{postgres, service_role, ap_invoice_app}` — `anon` + `authenticated` gone |
+| `/health` | ok, `schema_version` `v1+v2-applied` (unchanged — RC-3 backend has no B-04 filename reporting) |
+| Smoke | Read-only approver smoke passed: dashboard 24 invoices / 9 open exceptions, list 24, detail loads, no errors, no financial action; Netlify `/login` 200 |
+| Counts after | Unchanged: 24 invoices / 15 exceptions (9 open) / 6 approvals / 2 memberships / 81 audit events; INV-2026-207 still open (status `exception`) |
+| Verification | Parent independently re-verified read-only ~06:36–06:38 PKT — runbook §H4 steps 1–6 all pass (step 5 as a met precondition; see limits below) |
+| Outcome | **G-B2 CLOSED; N-13 CLOSED** (runbook §H4 step 7 satisfied). First gap closed since the Final 21% program. |
+
+Limits (as in the milestone record §4/§8): step 3's `/auth/me` 200 status was
+not separately quoted — the smoke result (dashboard + list + detail loading)
+is the evidence recorded; step 5's next scheduled monitoring probe run has
+not yet been observed — the precondition holds (`/health` is unchanged at
+`v1+v2-applied`, which is exactly what the probe asserts). Neither is a
+closure criterion.
+
+No merge, no deploy, no Netlify publish, $0, no Netlify credits spent. The
+financial-action hold stays **ACTIVE** (FR-05 not given). Path R stays
+**NO-GO**; Path R as written is invalidated by Path H having run first
+(runbook §R11) and needs a new integrated tree — do not re-apply `02`.
+
+No `PLAN.md` line was added: `PLAN.md` carries no FR-40 section (it is the
+2026-11-14–18 product plan, untouched by Wave 4). The §H4 step 7 record
+lives here + in `FR40_POSTHOTFIX_MILESTONE_RECORD.md`, which is the docs
+line's execution record. No hosted check and no test suite was run by this
+workstream (docs only; parent owns hosted state).

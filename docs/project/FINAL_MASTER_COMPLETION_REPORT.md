@@ -1,3 +1,7 @@
+**Addendum 2026-11-24 (post-Path H):** FR-40 has since been applied hosted and verified — see `FR40_POSTHOTFIX_MILESTONE_RECORD.md`. This report is preserved as written as historical evidence; its pre-application verdicts are not reworded. N-13 is since closed (first gap closed since the Final 21% program); area 1 is 93 and readiness is 69%. The broader release remains NO-GO.
+
+---
+
 # PayableFix — Final Master Completion Report ("Final 21%" program)
 
 **Date:** 2026-11-23. **Program:** close the final 21% from the
