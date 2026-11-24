@@ -121,11 +121,7 @@ def _verify_approval_still_valid(
       must not trust the invoice status plus the latest approval
       alone, or a rejected invoice could be posted from an
       inconsistent state);
-    - the decider must still hold a membership in this tenant
-      (looked up through the SECURITY DEFINER
-      ``public.membership_for_user`` — a plain memberships SELECT
-      under the poster's RLS context only ever shows the poster's
-      own rows, so it cannot see the decider's; Phase 6);
+    - the decider must still hold a membership in this tenant;
     - the F1 guards, applied to the *current* total/currency and the
       decider's *current* limit: missing total, zero/negative/
       non-finite total, missing or unsupported currency, missing
@@ -174,7 +170,8 @@ def _verify_approval_still_valid(
             "An exception on this invoice was rejected; a rejected invoice cannot be posted.",
             status=403,
         )
-    membership = repo.get_membership_for_user(conn, row["decided_by"], tenant_id)
+    memberships = repo.get_memberships(conn, row["decided_by"])
+    membership = next((m for m in memberships if m["tenant_id"] == tenant_id), None)
     if membership is None:
         raise PostingError(
             "FORBIDDEN",

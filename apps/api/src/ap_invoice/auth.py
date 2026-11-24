@@ -1,7 +1,7 @@
 """Local JWT authentication (local-dev equivalent of Supabase Auth).
 
 Passwords are PBKDF2-HMAC-SHA256 hashes (stdlib ``hashlib``, per-user
-salt, 210k iterations). Tokens are HS256 JWTs, 1 h expiry, payload
+salt, 210k iterations). Tokens are HS256 JWTs, 8 h expiry, payload
 ``{sub: user_id, email}``. In hosted environments (``auth_provider``
 ``supabase``) this stub is disabled: ``decode_token`` verifies
 Supabase-issued tokens via ``supabase_auth`` instead, and the login

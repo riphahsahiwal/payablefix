@@ -109,13 +109,7 @@ class Settings(BaseSettings):
     supabase_service_role_key: str = ""
     storage_dir: str = str(_ROOT / "storage" / "invoice-originals")
     jwt_secret: str = _DEFAULT_JWT_SECRET
-    # Stub-provider access-token lifetime, 1 h — the same as the
-    # Supabase access-token lifetime the hosted deployment uses, so a
-    # stolen stub token is worth at most an hour (Phase 6: was 8 h).
-    # The stub has no refresh flow: after expiry the user signs in
-    # again. Supabase mode ignores this (GoTrue manages its own
-    # 1 h access tokens + rotating refresh tokens).
-    jwt_expiry_hours: int = 1
+    jwt_expiry_hours: int = 8
     # OCR engine for scanned PDFs / images. "rapidocr" (default) runs the
     # PP-OCR models locally via ONNX Runtime (rapidocr-onnxruntime).
     # "tesseract" runs the system tesseract binary (apt tesseract-ocr);

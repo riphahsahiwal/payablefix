@@ -135,7 +135,7 @@ Web app is online-only. Cache: TanStack Query for lists; static assets via the N
 
 | Mode | When | How it works |
 |---|---|---|
-| Stub | Local dev/test (`AUTH_PROVIDER=stub`) | `POST /api/v1/auth/login` checks the password against the local `auth.users` stub table and returns a JWT valid 1 h. Refused at startup in hosted environments (`APP_ENV` production/staging/pilot). |
+| Stub | Local dev/test (`AUTH_PROVIDER=stub`) | `POST /api/v1/auth/login` checks the password against the local `auth.users` stub table and returns a JWT valid 8 h. Refused at startup in hosted environments (`APP_ENV` production/staging/pilot). |
 | Supabase | Hosted (`AUTH_PROVIDER=supabase`) | The API verifies Supabase Auth JWTs itself (HS256 via secret, or ES256 via the project's JWKS — signature, expiry, audience, issuer). Password login on the API is disabled and returns **403 FORBIDDEN** ("Password login is disabled: sign in through Supabase Auth"). Sign-in happens in the browser through supabase-js. |
 
 ### Tokens — JavaScript-readable cookies, no HttpOnly; CSP added (F2)
@@ -147,12 +147,13 @@ This is the F2 finding (Medium), partly fixed. State it plainly:
 - The cookies authenticate only to the web origin. The API is a different origin (Render) and receives the token only in the `Authorization` header; the browser sends no credentials mode to the API.
 - **Security headers exist on the web app since F2** (merged 2026-11-19 as PR #4, `security/f2-headers` @ `ea0015b`, deployed on `main` @ `23d622d`): `apps/web/next.config.ts` sets `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, and `Permissions-Policy` on every route. The CSP is **interim**: it allows `'unsafe-inline'` (Next.js needs it for its own inline scripts/styles without a nonce setup) and `'unsafe-eval'` **in development only** — `next dev` serves eval-based sourcemaps, so a production-strict policy breaks hydration and the E2E suite (RC-3 candidate fix `c8f0544`, verified by a Playwright probe). Production keeps the strict policy (no `unsafe-eval`). The full nonce-based CSP is a follow-up, not this change. The **API sets no security headers** of its own (only `X-Request-ID` plus CORS); its responses are JSON consumed by the web app, not rendered as pages.
 - **No XSS vector was found** (zero `dangerouslySetInnerHTML` / `innerHTML` / `eval` in the web app; React escapes rendered text). That is why F2 is Medium, not a blocker. The risk is future code: if an XSS hole ever appears, a stolen refresh token yields fresh access tokens indefinitely until revoked. The real fix is Supabase SSR HttpOnly cookies — a deliberate architecture change with its own review, not a quick patch. The `Secure` flag and the CSP above are the smaller first steps, done; HttpOnly remains open.
-- Token lifetimes: Supabase access tokens use Supabase's default (3,600 s; the hosted project's Auth setting was not read). Stub tokens last 1 h (shortened from 8 h in Phase 6, 2026-11-23); stub mode requires re-login after expiry. The refresh token is long-lived and rotates under `autoRefreshToken: true`.
+- Token lifetimes: Supabase access tokens use Supabase's default (3,600 s; the hosted project's Auth setting was not read). Stub tokens last 8 h. The refresh token is long-lived and rotates under `autoRefreshToken: true`.
 - **There is no Next.js middleware** for session refresh. No `middleware.ts` exists. Session refresh is handled by supabase-js in the browser.
 
 ### Roles and permissions
 
 Roles (`admin`, `ap_clerk`, `approver`, `viewer`) live in `memberships`; the API enforces them and RLS enforces tenant scope. The frontend's role checks are informational only — the backend is the authority.
+
 | Action | clerk | approver | admin | viewer |
 |---|---|---|---|---|
 | Upload invoice | ✔ | ✔ | ✔ | ✘ |
@@ -170,7 +171,7 @@ Roles (`admin`, `ap_clerk`, `approver`, `viewer`) live in `memberships`; the API
 
 `logout()` (`apps/web/lib/auth.tsx`) clears the `ap_token` cookie and the UI state synchronously, then calls `sb.auth.signOut()` with the default `global` scope. If that remote sign-out fails (offline, timeout, server error), it now falls back to a **local-scope** sign-out and then removes the session directly — the F3 fix (local-scope fallback, then direct session removal), merged as PR #4 and deployed on `main` @ `23d622d`. Before the fix, a failed remote sign-out left the local session in place and the next page load silently re-authenticated the user (the old code comment claiming otherwise was wrong).
 
-Issued JWTs stay valid until expiry even after a successful sign-out (1 h Supabase / 1 h stub). The API verifies tokens statelessly; there is no revocation list. Document this limitation; do not claim instantaneous revocation.
+Issued JWTs stay valid until expiry even after a successful sign-out (1 h Supabase / 8 h stub). The API verifies tokens statelessly; there is no revocation list. Document this limitation; do not claim instantaneous revocation.
 
 ### Rate limiting
 

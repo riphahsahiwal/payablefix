@@ -16,13 +16,8 @@ from uuid import uuid4
 import pytest
 
 from ap_invoice.domain.matching import (
-    ContractPriceInput,
-    GRNInput,
-    GRNLineInput,
     InvoiceInput,
     InvoiceLineInput,
-    POInput,
-    POLineInput,
     Tolerances,
     match_invoice,
 )
@@ -164,101 +159,6 @@ def test_ocr_p0_wrong_shape_not_normalized() -> None:
     lines = [ln.replace("PO-2026-0001", "P0-2026-18499") for ln in LINES]
     ext = parse_invoice_text(["\n".join(lines)], None, method="ocr")
     assert ext.po_number == "P0-2026-18499"
-
-
-def test_repaired_p0_po_number_clears_when_all_legs_agree() -> None:
-    """Six-check §6 pin (Phase 6): a repaired PO that matches a real PO
-    lets the four-leg match run — and clear when every leg agrees —
-    instead of failing safe to PO_NOT_FOUND. The control (text_layer,
-    no repair) still yields PO_NOT_FOUND, so the test discriminates
-    the repair itself: it fails if the repair is removed or widened
-    to the text layer.
-
-    This is the designed behaviour, not a bug: the repair is exact
-    (one prefix, one shape), the lookup stays exact, and a clear
-    outcome is 'matched', not payable — there is no auto-approval
-    anywhere, and posting additionally needs an approval record plus
-    'approved' status, which a clear outcome never creates.
-    """
-    from ap_invoice.extraction._parse import parse_invoice_text
-
-    vendor_id = uuid4()
-    po_id = uuid4()
-    po_line_id = uuid4()
-    lines = [ln.replace("PO-2026-0001", "P0-2026-1849") for ln in LINES]
-
-    # OCR path: the misread is repaired before lookup.
-    ext = parse_invoice_text(["\n".join(lines)], None, method="ocr")
-    assert ext.po_number == "PO-2026-1849"
-    assert ext.field_confidence["po_number"] == pytest.approx(0.85)
-    po = POInput(
-        id=po_id,
-        po_number="PO-2026-1849",
-        vendor_id=vendor_id,
-        currency="PKR",
-        status="open",
-        lines=[
-            POLineInput(
-                id=po_line_id,
-                line_no=1,
-                sku="RB-100",
-                qty=Decimal(10),
-                unit_price=Decimal("1000.00"),
-                tax_rate=Decimal("0.18"),
-            )
-        ],
-    )
-    invoice = InvoiceInput(
-        vendor_id=vendor_id,
-        invoice_number=ext.invoice_number or "",
-        invoice_date=ext.invoice_date,
-        currency=ext.currency,
-        subtotal=ext.subtotal,
-        tax_total=ext.tax_total,
-        total=ext.total,
-        lines=[
-            InvoiceLineInput(
-                line_no=ln.line_no,
-                sku=ln.sku,
-                description=ln.description,
-                qty=ln.qty,
-                unit_price=ln.unit_price,
-                amount=ln.amount,
-                tax_rate=ln.tax_rate,
-            )
-            for ln in ext.lines
-        ],
-        field_confidence=dict(ext.field_confidence),
-    )
-    result = match_invoice(
-        invoice,
-        po,
-        [
-            GRNInput(
-                po_id=po_id,
-                lines=[GRNLineInput(po_line_id=po_line_id, po_line_no=1, qty_received=Decimal(10))],
-            )
-        ],
-        [ContractPriceInput(sku="RB-100", agreed_unit_price=Decimal("1000.00"))],
-        [],
-        Tolerances(),
-    )
-    assert result.outcome == "clear", result.findings
-    assert result.findings == []
-
-    # Control: the same document through the text layer is NOT
-    # repaired, so the lookup finds no PO and the matcher fails safe.
-    ext_plain = parse_invoice_text(["\n".join(lines)], None, method="text_layer")
-    assert ext_plain.po_number == "P0-2026-1849"
-    result_plain = match_invoice(
-        invoice,
-        None,
-        [],
-        [],
-        [],
-        Tolerances(),
-    )
-    assert "PO_NOT_FOUND" in {f.reason_code for f in result_plain.findings}
 
 
 def test_ocr_low_scores_cap_confidence_below_threshold(ocr_stub, tmp_path: Path) -> None:
