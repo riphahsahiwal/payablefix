@@ -1,143 +1,118 @@
-# PayableFix — Executive Summary (Final 27% program)
+# PayableFix — Executive Summary (Final 21% program)
 
-**Date:** 2026-11-22. Full evidence in
-`MASTER_27_PERCENT_EXECUTION_REPORT.md` (33 sections) and
-`COMPLETION_SCORECARD.md` (same weights and method as the 2026-11-18
+**Date:** 2026-11-23. Full evidence in
+`FINAL_MASTER_COMPLETION_REPORT.md` (16 sections) and
+`FINAL_COMPLETION_SCORECARD.md` (same weights and method as the 24%
 scorecard).
 
 ## The numbers, exactly
 
-- **% at start: 73%.**
-- **% now: 76%.** (75% at the end of the 27% program; +1 after the
-  OPEN-1 resolution below.)
-- **% remaining: 24%.**
-- **The remainder splits into: implementable engineering 13 points /
-  founder authorization 7 points / real customer evidence 4 points.**
-  (GAP-count basis: of the 51 actionable gaps, engineering is 28,
-  founder authorization 15, customer evidence 8. Class F — 11 gaps —
-  is deferred by design and is not part of the 24%. OPEN-1, a founder
-  gap, is now closed.)
+- **% at start of this program: 79%.**
+- **% now: 79% — UNCHANGED.** (73% at the start of the 27% program;
+  75% at its end; 76% after the OPEN-1 resolution; 79% after the
+  24% program; 79% now.)
+- **% remaining: 21%.**
+- **The remainder splits into: implementable engineering 3 points /
+  founder authorization 14 points / real customer evidence 3 points /
+  infrastructure/budget 2 points.**
+  (GAP-count basis: of the 40 still-open actionable gaps, engineering
+  is 5 Implemented-not-tested items, founder authorization 26,
+  customer evidence 5, infrastructure/budget 4. The 12
+  no-longer-necessary gaps are deferred by design and are not part
+  of the 21%. The founder share grew because the engineering share
+  shrank: P6/P7/P10 fixes are now verified on the integrated final
+  tree, while the founder-blocked set barely moved — and gained one
+  new decision, FR-38.)
 
-The supporting figures moved with it: core software 81% → **83%**;
-real-customer readiness 62% → **65%** (software completeness only —
-see the caveat below); path to the first paying customer 55% →
-**58%**.
+The supporting figures: core software 86% (unchanged);
+real-customer readiness 68% → **69%** (software completeness only —
+see the caveat below); path to the first paying customer **61%**
+(unchanged).
 
 **Caveat that matters more than any of these numbers:** real-customer
 readiness for real financial data is effectively **0** until the
-hosted backup gate is met (no hosted backup exists). The 65% measures
+hosted backup gate is met (no hosted backup exists). The 69% measures
 how much of the software exists, never whether it may touch real
 invoices.
 
 ## What happened
 
-The founder ordered the final 27% closed in one program, on 2026-11-22,
-locally, on isolated branches, with nothing merged, deployed, or
-charged without his separate approval. That is what happened. Five
-workstreams ran (P0 security, P1 reliability/ERP/recovery/CI, P2
-OCR/frontend/demo/policy, P3 commercial/ops/compliance, DOCS
-metrics/perf/sweep), a 78-gap matrix classified the whole remainder
-(A15/B11/C17/D16/E8/F11), and two release candidates were built and
-fully verified locally — one for code, one for docs.
+The founder ordered the final 21% closed in one program, on
+2026-11-22, locally, on isolated branches, with nothing merged,
+deployed, or charged without his separate approval. That is what
+happened. Nine workstreams ran (release procedure, security, ERP,
+CI/coverage, backup, gaps, founder register, customer, legal),
+plus integration, final integration, the E2E rerun, and final
+docs. The program integrated Candidate A, Candidate B, the OCR
+fix, P6, P7, and P10-code into one final tree —
+`work/21pct-final-integrated` @ `ae0e757` (tree `a61139be…`) —
+that passed the full verification battery green: API 479/2/0,
+web vitest 145/145, **clean full E2E rerun 57/57**, Docker green,
+8-migration backup/restore drills PASS with step 7. It reconciled
+the release package, the gap matrix (89 gaps), the decision
+register (37 open), the customer plan, and the legal corrections
+into a 14-document final deliverables set.
 
-## The three things that matter most
+**Why the overall did not move:** seven areas rose +1 each, but
+the weighted gain is only 0.62 points — 78.76 → 79.38, both
+rounding to 79%. The program closed genuine engineering gaps
+without closing any of the gates that actually block a first
+paying customer: hosted backup/restore (FR-01), the release
+approvals (FR-02/FR-03), hosted CI, and customer evidence
+(0 interviews). The tree got better; the customer is no closer.
 
-1. **The code is finished and the last decision is made.** Four security
-   defects were found and fixed with test proof (a rejected invoice
-   could be resurrected to approved; a posting could go through over a
-   rejection; tokens without expiry were accepted; correcting an
-   approved invoice crashed). Failed postings are now recorded,
-   audited, and retryable. The one open rule — whether an approved
-   invoice may be corrected — was decided by the founder on
-   2026-11-22: **approved means locked (Option A)**. The corrected
-   code (`rc/27pct-code-candidate-a` @ `8dcb9a9`) passes the full
-   test suite green (346/3/0 API, 137/137 web, 46/46 E2E) and needs
-   only the founder's approval naming `8dcb9a9` to merge and deploy.
-2. **The documentation release is ready now.** A documentation-only
-   candidate (65 files, no code changes at all) passed every check —
-   the product's test suites return exactly today's numbers
-   (314 passed, 3 skipped, 0 failed) because nothing in the code
-   changed. It needs only the founder's approval naming commit
-   `0b51182`.
-3. **The backup gap narrowed but did not close.** A restore was
-   successfully tested on a local test database (data, files, and the
-   audit trail all came back intact). The hosted backup itself — the
-   binary gate for any real customer data — still needs the founder's
-   authorization, and there is no free slot to test a restore into
-   (the $25/month Pro tier, or an alternative, is a founder decision).
+## The three things that matter
 
-## Numbers
+1. **The final tree is green and releasable-as-a-plan.**
+   `ae0e757` passed everything locally, including the clean 57/57
+   E2E rerun that settled the 55/57 first run. The release
+   procedure is re-pointed at it, the rollback targets are the
+   RC-3 production deploys (coordinator ruling D-8), and the
+   staged merge sequence has its tree gates. What is missing is
+   not evidence — it is the founder's three one-line approvals
+   (FR-34 lock, FR-02 `ae0e757`, FR-03 `9b80d9f`) and the
+   post-merge hosted CI run.
+2. **The single biggest step to a first paying customer is still
+   hosted backup/restore (FR-01).** Local drills pass; hosted DR
+   does not exist. Until it passes, effective real-data readiness
+   is 0 and the hold stays — whatever the 69% says. FR-04 (Pro)
+   carries a corrected price picture: PITR is a $100/mo add-on,
+   NOT included in Pro $25/mo.
+3. **Customer evidence is still zero.** 0 verified interviews, 0
+   contacts, 0 commitments. The 10+5 plan is ready and the tracker
+   is empty. No document, test, or drill in this program counts
+   as a customer.
 
-- API: **336 passed / 3 skipped / 0 failed** (P0 branch);
-  **322 / 1 / 3** (P1 branch — the 1 is a deleted scratch probe);
-  **342 / 1 / 3** (code candidate — the 1 was OPEN-1, now resolved);
-  **314 / 3 / 0** (docs candidate — exactly the current version's
-  numbers); **346 / 3 / 0** (Option A candidate @ `8dcb9a9` — green).
-  Coverage 89% (3,039 statements), suite grown 274 → 321 tests.
-- Web: 129–137 passed depending on the branch (137/137 on the code
-  and Option A candidates); coverage 79.88% statements.
-- E2E: **46 / 46** (code and Option A candidates); **39 / 39** (docs candidate).
-- OCR: Tesseract 34/34 (fields 0.903), RapidOCR 17/17 (fields 0.941),
-  **0 false auto-approvals on both engines**.
-- Spend: **$0**. Nothing merged, nothing deployed, nothing published.
-  Netlify credits still 192.8/300 (last verified 2026-11-22 00:42 PKT;
-  not re-read during this program).
-- Completion (recalculated, arithmetic in the scorecard): full product
-  **76%**, core software **83%**, real-customer readiness **65%**
-  (software only; effectively 0 for real data until the backup gate
-  is met), path to first paying customer **58%**.
+## Exact actions to the first paying customer
 
-## The exact actions to the first paying customer
+1. Founder: `FR-34: Netlify lock verified [date + time] — Auto
+   Publishing Locked on 6b01eda00da4112d6b93b5c8` (dashboard
+   action, pre-merge).
+2. Founder: `FR-02: approve merge + deploy of ae0e757 (Phase 14
+   re-confirmed)`.
+3. Founder: `FR-03: approve merge of 9b80d9f; vehicle = candidate
+   (PR #6 superseded)`.
+4. Operator: scratch-reproduce the staged merge sequence from
+   `main` @ `23d622d` and require tree equality at each stage
+   gate (`c18a1ff6…` → `df565822…` → `a61139be…`); then merge
+   per `RELEASE_PROCEDURE_21PCT.md` §§1.2–1.9.
+5. Operator: name the hosted migration channel for
+   `20261123120000_decider_membership_lookup.sql` (D-9 — the
+   channel is still unspecified); apply migration-first, then
+   Render, then Netlify; run post-merge CI (hard gate) and the
+   release smoke.
+6. Founder: `bogus-login probe run, 403 as expected, log lines
+   only, no audit event` (FR-35, recorded at smoke time).
+7. Founder: FR-01 (hosted backup/restore) — then FR-04, FR-38,
+   and the hold lift (FR-05).
 
-1. **OPEN-1 — DECIDED 2026-11-22 (Option A):** approved invoices are
-   locked for direct corrections. Implemented + verified green on
-   `rc/27pct-code-candidate-a` @ `8dcb9a9`.
-2. **Approve the documentation merge** (branch `rc/27pct-docs-candidate`,
-   commit `0b51182`) — green now, docs-only.
-3. **Approve the code merge and deploy** naming `8dcb9a9` (branch
-   `rc/27pct-code-candidate-a`) — the re-test after the ruling is
-   already done and green (346/3/0 API, 137/137 web, 46/46 E2E).
-4. **Authorize the first hosted backup + restore test** and set the
-   recovery targets (draft: no more than 24 hours of data lost, back
-   within 48 hours) — the binary gate.
-5. **Decide the money rules** (currencies, credit notes), **set the
-   price**, and **approve the pilot terms** (with a professional
-   review of the drafts).
-6. **Lead the customer interviews** (10 + 5) and **choose the first
-   accounting system** from what you hear.
-7. **Lift the hosted hold** — only after the above, and verification —
-   then run the first paid pilot: one company, one approver, up to two
-   clerks, four weeks.
+A generic "ship it" does not authorise the release. Each approval
+is a separate one-line reply naming the exact commit.
 
-## What stays prohibited until the mandatory gates are met
+## What this program did NOT do
 
-- **Real customer data, real invoices, real postings to an accounting
-  system, real money.** The hosted pilot stays synthetic-only (two
-  pilot users, mock system only). The financial-action hold stays in
-  force until you explicitly lift it.
-- **Merging or deploying either release candidate** without your
-  approval naming the exact version — the code candidate needs
-  approval naming `8dcb9a9`; the docs candidate needs approval
-  naming `0b51182`.
-- **Running a hosted backup, restore, or test** without your
-  authorization.
-- **Approving any non-Pakistani-rupee invoice or any zero/negative
-  invoice** — the safety rules block these for everyone, including
-  admin, until the money rules (item 5 above) are decided. The
-  US-dollar invoice INV-2026-207 (USD 342,694.42) stays open and
-  undecided.
-- **Any spending** — the $0 rule stands until the first paying
-  customer, unless you explicitly approve it (the $25/month database
-  tier in step 4 is a decision, not an approval).
-- **Any customer contact by the team** — you lead all prospect
-  conversations.
-- **Presenting the compliance drafts as policy** — the data-processing,
-  privacy, retention, and deletion documents are drafts needing
-  professional review; they must not be shown to a customer as agreed
-  terms.
-
-OPEN-1 is decided and the code candidate is green and ready for your
-approval naming `8dcb9a9`. Until you approve a merge, the code stays
-on its branch, the hosted pilot keeps running the released version
-(RC-3), the hold stays in force, and the open US-dollar invoice stays
-open.
+No merge into `main`. No deploy, no publish, no Netlify or Render
+settings change. No production Supabase change. No production
+secrets/env change. No hosted financial action. No real customer
+data. No external accounts. No prospect/customer contact. **$0
+spent. Production unchanged.**

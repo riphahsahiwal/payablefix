@@ -33,14 +33,13 @@ execute from them**.
 > paste, check, and cherry-pick, because a runbook cannot name its own
 > future SHA); **branch tip `307c548` / tree `e6030d7f…`** (adds ONLY
 > `FINAL_INTEGRATION_RECORD.md`, docs-only). The three trees differ ONLY
-> in docs. FR-03 now names the current docs vehicle,
-> `work/posthotfix-finaldocs` (branch-name only — the exact documentation
-> SHA is the FR-03 approval item, recorded in the final release report at
-> freeze time; no SHA is embedded here because the docs branch will take
-> at least one more commit). The Wave 4 vehicle (`work/fr40-finaldocs`)
-> is superseded. Both verdicts stay NO-GO.
+> in docs. FR-03 now names this branch, `work/fr40-finaldocs`; the tip
+> SHA is recorded in `NEXT_SESSION_HANDOFF.md` §1 and the Wave 4
+> coordinator delivery. Both verdicts stay NO-GO.
 >
 > **Path H corrections (2026-11-24, `work/fr40-pathh-corrections`):** the three Path H SHAs are separated everywhere — battery-verified `4d21cad` / `e4ba3cde…` (tested), file source `5c57797` / `3c07117b…` (paste/check/cherry-pick the file bytes), branch tip `307c548` / `e6030d7f…` (docs-only record). The old §H2 step 3 check (`git rev-parse work/fr40-final` must be `5c57797…`) was WRONG — a branch name resolves to its tip (`307c548`), never to the file-source commit — and is VOID. **FR-41 (a) + FR-39 (Path H scope) were GIVEN 2026-11-24 ~06:29 PKT** (exact wordings in §H2) — Path H is authorized for execution; Path R remains NO-GO. §H5 re-grant is now restricted (separate explicit authorization only). Running Path H first INVALIDATES Path R as written — see §R11; do not run Path R unchanged after Path H.
+
+> **Final combined sequence (2026-11-24, T4, `work/finalunblock-finaldocs`): §F governs execution.** Path R as written (§R1–§R10, the `60e6e4e` staged sequence) is superseded for execution — §F states the two-merge sequence, the 2-revert rollback, and the corrected FR-02/FR-03 wordings. Path H stays EXECUTED (do not re-execute; do not re-apply `02`).
 
 **Nothing in this runbook merges, deploys, publishes, spends, or authorizes anything
 by itself.** Every step requires the founder approvals named in its own path
@@ -57,6 +56,44 @@ another document is resolved in favour of this runbook; the contradiction is
 listed in Appendix A.
 
 ---
+
+## §F — Final combined release sequence (2026-11-24; GOVERNS execution)
+
+**Status: this section supersedes §R1–§R10 (Path R as written) for execution.**
+Path R as written reproduces the superseded `60e6e4e` tree and must NOT be
+executed. §R1–§R10 below remain as the historical record of Path R as written
+on that tree; where they contradict this section, this section governs. §R11's
+H-then-R analysis is discharged by the integrated tree below — its "Exact final
+release tree: None exists yet" is closed by `949a5ba` (see the dated note in
+§R11). Path H stays EXECUTED (do not re-execute; do not re-apply `02`).
+
+| Item | Value |
+|---|---|
+| Application candidate (frozen) | `work/posthotfix-candidate` @ `949a5ba7f8976d2e086fb4b3c9697c1efc08d0ac`, tree `72223e07d72a051e9c72adc928c40c4653e1e22b` — mandatory final battery GREEN on the exact tree: API 512/2/0, web 145/145, E2E 57/57, Docker + drills PASS; npm audit BLOCKED |
+| Documentation vehicle | `work/finalunblock-finaldocs` @ SHA per the coordinator's final release report (this branch; verify with `git rev-parse work/finalunblock-finaldocs` before merging). Supersedes `work/posthotfix-finaldocs` @ `e682fad` and `work/fr40-finaldocs` as the FR-03 vehicle. |
+| Base | `main` @ `23d622d`, tree `78316c03435ee1f3596e6d9688a68fbd1fe0e468` |
+| Combined rehearsal (proof only) | `work/finalunblock-combined` @ `04aa9ed747bbdad7d2cc16093ecba3f40b7adf88`, tree `f16d1d55ac2081e0f2bcf70e9b61360b5d400dd9` — app merge `37f2df5` then docs merge of `e682fad`, 29 conflicts, all docs-only. This tree is the rehearsal proof for the `e682fad` docs side, NOT the final tree: the docs tip has since moved to this branch, so the final combined tree is recomputed at execution (the app-merge tree stays `72223e07…`). |
+| Post-release `/health` | `20261123120002_auth_user_by_id_revoke_anon.sql` (max applied filename); ledger 9 rows (6 baseline + `02` + `00` + `01`). `20261123120001…` is superseded and rejected by the monitoring allowlist. |
+| Post-merge CI | 7 jobs, all `success` + `completed`, on the app-merge SHA: `ci.yml` `api`, `web`, `secrets`, `pip-audit`, `e2e-smoke`; `docker-smoke.yml` `docker-smoke`, `render-blueprint`. Verified against the combined-tree workflows, byte-identical to the candidate's (T1). No Migration job, no Docs job. Hosted CI has NEVER run. |
+| Dependency risk | See `docs/security/DEPENDENCY_RISK_ASSESSMENT.md` + `docs/security/OSV_FOLLOWUP_POSTCSS.md`. Updated residual risk (the addendum governs; T5 §6 is superseded): postcss@8.4.31 in the production closure carries 4 advisories (GHSA-6g55, GHSA-r28c, GHSA-qx2v, GHSA-fxqj; fixed 8.5.10–8.5.23), build-time-only with repo-owned-CSS exposure, no known runtime exploit path in this app; minimatch@10.2.6 GHSA-g3hv dev-only; tslib@2.8.1 clean; npm audit stays BLOCKED (never a PASS). No dependency upgrade into the frozen candidate. The founder accepts this statement for THIS release only. |
+
+### §F.1 — Merge sequence (exactly two merges, in this order, no PR; checklist Gate 5)
+
+1. **App merge FIRST (the triggering push).** `git merge --no-ff work/posthotfix-candidate -m "final: merge post-hotfix candidate work/posthotfix-candidate @ 949a5ba7f8976d2e086fb4b3c9697c1efc08d0ac"` — message must contain NEITHER `[skip netlify]` NOR `[skip ci]`. Verify `git rev-parse HEAD^{tree}` = `72223e07d72a051e9c72adc928c40c4653e1e22b` and `git diff 949a5ba HEAD` EMPTY. Record the merge SHA. `--no-ff` is mandatory: a fast-forward would put marked commit `949a5ba` itself on `main` and Netlify would skip the build. Docs-first breaks Gate 5: the app merge would then need docs-conflict resolution and the tree would NOT equal `72223e07…`.
+2. **Build verification (before the docs merge).** Netlify builds exactly ONE production deploy for the app-merge push (the lock keeps it unpublished — 0 production-deploy credits while locked; only the manual publish costs 15). Operator confirms in the dashboard: a new deploy entry for `main` at the app-merge SHA (short SHA + exact message + timestamp); build log shows production context, `Using Next.js Runtime - v5.x.x`, `pnpm build` compiled successfully with the 11-route table; Functions page lists functions (count > 0 — 0 functions = STOP); the Published marker is STILL on `6b01eda00da4112d6b93b5c8` with the "Auto Publishing Locked" badge. Full operator checklist: `~/workspace/finalunblock-logs/t3-netlify/NETLIFY_BUILD_TRIGGER_CORRECTION.md` §4.
+3. **Docs merge SECOND (must NOT trigger a build).** Only after step 2 passes: `git merge --no-ff work/finalunblock-finaldocs -m "final: merge docs work/finalunblock-finaldocs @ <SHA-from-final-release-report> (docs-only) [skip netlify]"` — SHA confirmed with `git rev-parse work/finalunblock-finaldocs` immediately before merging; if it does not equal the SHA in the final release report: STOP. Resolution is docs-only: verify `git diff <app-merge-SHA> HEAD -- apps supabase .github` EMPTY. Record the docs-merge SHA. After pushing, confirm NO new deploy entry appeared in Netlify (the token suppresses the build); if one did: STOP and report.
+4. **No other push to `main`** between the app merge and the publish decision except the marked docs merge. Any unmarked push triggers a NEW production build of the then-current tree. Do NOT use dashboard "Trigger deploy" / "Retry deploy" as a substitute for the merge push, and do NOT unlock auto-publishing at any point.
+
+### §F.2 — Rollback for the combined tree (exactly 2 reverts, docs first; checklist Gate 15)
+
+Deploy rollback first (Netlify re-publish `6b01eda00da4112d6b93b5c8` @ `23d622d`; Render re-redeploy `dep-dc0jj5m1egvs7385fp1g` @ `804e36f`; verify `/health` + smoke after each), then Git recovery on `main` as new revert commits (never rewrite history, never force-push), in this order:
+
+```bash
+git revert --no-edit -m 1 <docs-merge-SHA>   # most recent first
+git revert --no-edit -m 1 <app-merge-SHA>    # then the app merge
+```
+
+Hard checks: after the docs revert, tree == `72223e07…`; after the app revert, tree == `78316c03…` and `git diff 23d622d HEAD` EMPTY. Proven in the T1 rehearsal (`~/workspace/finalunblock-logs/t1-combined-merge/rollback.log`): both reverts zero conflicts; wrong order (app merge first) conflicts on 51 files. **The FR-40 DB fix survives every Git/deployment rollback:** the `02` row stays in `schema_migrations` and `auth_user_by_id` stays restricted — DB state, not Git state. Re-grant ONLY on separate explicit founder authorization as an emergency (it restores the vulnerability). The 15-revert sequence in §R9 below is the historical recovery for the superseded `60e6e4e` tree only — do NOT execute it on the combined tree.
 
 ## §0 — Path selection (read first, pick one)
 
@@ -75,8 +112,8 @@ never be mixed in one session.
 | Merge to `main` | **NO merge to execute** (reconciliation is a separate step, §H6) | YES — staged merges (§R3), then post-merge CI (§R4) |
 | Rollback | **No routine rollback** — re-grant ONLY on separate explicit founder authorization as an emergency (§H5); otherwise none (no code ships) | Deploy rollback first, then 15-revert Git sequence (§R9) |
 | Authorizations needed | **FR-41 (a) + FR-39 channel (scoped to `02` only) — BOTH GIVEN 2026-11-24 ~06:29 PKT (see §H2)** | **FR-34 → FR-02 → FR-03 → FR-39 (both migrations)** in that order |
-| Verdict now | **AUTHORIZED FOR EXECUTION** — FR-41 (a) + FR-39 (Path H scope) GIVEN 2026-11-24 ~06:29 PKT; execute §H2–§H4 only | **NO-GO** (FR-02/FR-03/FR-39/FR-34 outstanding, hosted CI never run) |
-| Closes | G-B2 (`auth_user_by_id` oracle) | G-B1, P6-01, P7, P10, OCR F-1, docker-smoke. G-B2 stays open unless `02` is applied separately. |
+| Verdict now | **EXECUTED 2026-11-24 ~06:32–06:36 PKT** (FR-41 (a) + FR-39 (Path H scope) GIVEN ~06:29 PKT; verified ~06:36–06:38 PKT) — see `FR40_POSTHOTFIX_MILESTONE_RECORD.md`; do NOT re-execute (re-applying `02` is blocked by §H2 step 4) | **NO-GO** (FR-02/FR-03/FR-39/FR-34 outstanding, hosted CI never run) |
+| Closes | G-B2 (`auth_user_by_id` oracle) | G-B1, P6-01, P7, P10, OCR F-1, docker-smoke. G-B2 already closed by Path H (`02` applied hosted 2026-11-24). |
 
 **Decision rule:** If the founder gave FR-41 (a) + the FR-39 channel, execute **Path H
 only** (GIVEN 2026-11-24 ~06:29 PKT — Path H may now execute). If the founder gave FR-34 + FR-02 + FR-03 + FR-39 (both migrations),
@@ -90,14 +127,14 @@ verified first (see §R1 note and §R11).
 
 ## §1 — Common ground (both paths)
 
-### §1.1 Production state (unchanged until a path executes)
+### §1.1 Production state (Path H executed 2026-11-24; Path R not executed)
 
 | Layer | Current production value |
 |---|---|
 | `main` | `23d622dcf420fc082e3dcc7e449a59366febf4d6` (`23d622d`), tree `78316c03435ee1f3596e6d9688a68fbd1fe0e468` |
 | Netlify (web) | Deploy `6b01eda00da4112d6b93b5c8` @ `23d622d` (RC-3 production deploy — rollback target, do not overwrite until the release is recorded complete) |
 | Render (API) | Deploy `dep-dc0jj5m1egvs7385fp1g` @ `804e36f` (RC-3 production deploy — rollback target) |
-| Hosted DB | Supabase project `ap-invoice-pilot`, ref `aizmwpvdherbyuznpzur`, region `ap-southeast-1`, plan Free. **7 migrations applied** (6 + `02`, applied 2026-11-24, Path H; see §1.2). `/health` reports `v1+v2-applied` (RC-3 code). |
+| Hosted DB | Supabase project `ap-invoice-pilot`, ref `aizmwpvdherbyuznpzur`, region `ap-southeast-1`, plan Free. **7 migrations applied** (6 + `02`, applied hosted 2026-11-24; see §1.2). `/health` reports `v1+v2-applied` (RC-3 code). |
 | Hosted data (denominators) | 24 invoices, 15 exceptions (9 open), 6 approvals, 2 memberships, 81 audit events; INV-2026-207 open/undecided. The requirement after any path is *before == after*, not the absolute numbers. |
 | Hold | **Financial-action hold ACTIVE.** No approvals, rejections, rematching, postings, corrections, uploads, or settings changes — by anyone, for any reason — during either path. INV-2026-207 is untouched. |
 | Netlify credits | Last verified **192.8/300** (2026-11-22 00:42 PKT, period Nov 15 – Dec 14, 2026). **NOT freshly verified** — re-read in the dashboard before any publish. Projected ~177.8 after one Path R publish (arithmetic, not a verified balance). Billing lags ~15–30 min; a reading less than 30 minutes old is provisional. |
@@ -113,12 +150,11 @@ verified first (see §R1 note and §R11).
 | Hosted, after Path R | — | 8 (6 + `00` + `01`) |
 | Hosted, after Path H then Path R | — | 9 (6 + `00` + `01` + `02`) |
 
-The 7 hosted-applied files (verified read-only 2026-11-24): `20261114120000_v1_core_schema.sql`,
+The 7 hosted-applied files (6 verified read-only 2026-11-23 + `02` applied hosted 2026-11-24): `20261114120000_v1_core_schema.sql`,
 `20261114130001_tenant_settings.sql`, `20261114130002_fix_memberships_rls.sql`,
 `20261114130003_explanation_source.sql`, `20261115130000_force_rls_app_role.sql`,
 `20261115130001_fix_auth_uid_empty_claims.sql` (all applied 2026-11-15 13:16–13:17 UTC),
-plus `20261123120002_auth_user_by_id_revoke_anon.sql` (applied 2026-11-24 ~06:32–06:36 PKT,
-Path H). `20261123120000` / `20261123120001` are still NOT applied hosted.
+`20261123120002_auth_user_by_id_revoke_anon.sql` (applied 2026-11-24 ~06:32–06:36 PKT, Path H).
 
 ### §1.3 Rules that apply to both paths
 
@@ -305,7 +341,8 @@ folded silently into Path H execution. Two options, coordinator decides:
   on the `work/fr40-final` tip tree, which is the hotfix line, not a
   `60e6e4e`+`02` tree, so it does not close this). If H6-b is chosen and FR-02
   still names `60e6e4e`, G-B2 stays open hosted after the broader release until
-  a later `02` application.
+  a later `02` application (pre-Path H wording — `02` was applied hosted
+  2026-11-24, so G-B2 is now closed; §R11 governs the new tree).
 
 ## §H7 — Path H prohibitions (read before acting)
 
@@ -328,13 +365,21 @@ folded silently into Path H execution. Two options, coordinator decides:
 
 # PATH R — Broader release
 
+> **SUPERSEDED FOR EXECUTION (2026-11-24, §F).** Path R as written below
+> (§R1–§R10) reproduces the superseded `60e6e4e` tree on the pre-Path H
+> 6-migration ledger and must NOT be executed — Path H has run (ledger 7
+> rows), so every Path-R-alone value in it (candidate `60e6e4e`,
+> `/health` `20261123120001…`, 8-row ledger, 15-revert rollback) is
+> invalid for this release. The section remains as the historical record
+> of Path R as written. Execute §F instead (checklist Gates 1–15).
+
 ## §R1 — Path R identity (the ONLY values for this path)
 
 | Item | Value |
 |---|---|
 | Candidate branch | `work/preflight-gate-g` @ `60e6e4ec0ff4ba1f0d33fdd8caf69137f88ec5da` (`60e6e4e`), tree `d5db9edd96dd2ac98ccca7bd9de6e90176ec7b40` |
 | Base | `main` @ `23d622d`, tree `78316c03…` |
-| Docs branch | **The FR-03 vehicle is `work/posthotfix-finaldocs`** (branch-name only — the exact documentation SHA is the FR-03 approval item, recorded in the final release report at freeze time; no SHA is embedded here because the docs branch will take at least one more commit). FR-03 must name this branch and that recorded SHA verbatim (`FR-03: approve merge of work/posthotfix-finaldocs @ <SHA from the final release report>`); a reply naming any other branch or SHA authorizes nothing. Do NOT name `134c619`, `work/preflight-final-docs`, `work/fr40-runbook`, or `work/fr40-final` — none of them is the FR-03 vehicle. This candidate branch (`work/posthotfix-candidate`) is the FR-02 release tree, not the FR-03 docs vehicle. |
+| Docs branch | **This branch: `work/finalunblock-finaldocs`.** FR-03 must name this branch and its tip SHA verbatim (`FR-03: approve merge of work/finalunblock-finaldocs @ <tip-SHA>`); the tip SHA is recorded in the coordinator's final release report — verify with `git rev-parse work/finalunblock-finaldocs` before replying. A reply naming any other branch or SHA authorizes nothing. Do NOT name `134c619`, `work/preflight-final-docs`, `work/fr40-runbook`, `work/fr40-final`, `work/posthotfix-finaldocs` @ `e682fad` (superseded vehicle), or `work/fr40-finaldocs` — none of them is the FR-03 vehicle. (2026-11-24 T4 correction: was `work/fr40-finaldocs`.) |
 | Superseded (do NOT approve) | `ae0e757` / `a61139be…`, `d17a9c7`, `53c7d3b` / `c18a1ff6…`, `df333b8` / `df565822…`, `8dcb9a9`, `9b80d9f`. A generic "ship it" authorizes nothing. |
 | Migrations (2, in order) | 1. `20261123120000_decider_membership_lookup.sql` (44 lines, sha256 `3964d3cfdc0bca141e98ec7f550d9cc15e027deb23f67bfb149f861766ccfc8a`) — SECURITY DEFINER `membership_for_user`, fixes P6-01. 2. `20261123120001_membership_lookup_revoke_anon.sql` (sha256 `7c865b016aac43cabdd3e399cc05b460efd8a784c888745d6725acd76d642294`) — revokes EXECUTE on it from `anon`/`authenticated` (G-B1 fix). G-B1 is a LATENT defect, not a live hosted exposure: `membership_for_user` does not exist hosted yet — it becomes a live exposure only if `00` is applied without `01`. Path R closes it by applying `00` then `01` in order. |
 | Expected proacl after (`membership_for_user`) | `{postgres, ap_invoice_app, service_role}` — no `anon`, no `authenticated`, no PUBLIC. |
@@ -356,8 +401,9 @@ folded silently into Path H execution. Two options, coordinator decides:
    locked to a different deploy: **STOP — do not merge.** `[skip netlify]` is NOT
    a substitute for the lock (it controls whether a build runs, not whether
    publishing is locked).
-2. **FR-02 approved naming `60e6e4e` exactly:**
-   `FR-02: approve merge + deploy of 60e6e4e (Gate G + G2 verified, rollback proven)`
+2. **FR-02 approved naming the frozen candidate `949a5ba` exactly (see §F / checklist Gate 2):**
+   `FR-02: approve merge + deploy of 949a5ba7f8976d2e086fb4b3c9697c1efc08d0ac (post-hotfix integrated tree 72223e07…, mandatory final battery GREEN on the exact tree: API 512/2/0, web 145/145, E2E 57/57, Docker + drills + rollback PASS; npm audit BLOCKED)`
+   (2026-11-24 T4 correction: was `FR-02: approve merge + deploy of 60e6e4e (Gate G + G2 verified, rollback proven)` — `60e6e4e` is superseded; a reply naming it authorizes nothing.) FR-02 authorizes merging the exact candidate above; the merge SHA itself is only knowable AFTER the merge — FR-02 is conditional on post-merge CI passing on the resulting merge SHA (§R4 / checklist Gate 6).
    FR-02 does NOT cover applying the migrations hosted (that is FR-39) and does
    NOT lift the hold (that is FR-05).
 3. **FR-03 approved naming the docs branch tip SHA** (see §R1).
@@ -412,7 +458,7 @@ match exactly; SHAs must not be expected to match.** After each stage:
 
 ### Stage 3 — P6, P7, P10 merges + P9 port + wiring (reproduces `ae0e757`, tree `a61139be…`)
 
-6. Merge P6 `work/21pct-p6-security` @ `bb61f56` (`--no-ff`).
+6. Merge P6 `work/21pct-p6-security` @ `bb61f56` (`--no-ff`).[^p6-conflict] (P6 may conflict on `ARCHITECTURE.md` — see footnote; P7/P10 merged clean.)
 7. Merge P7 `work/21pct-p7-erp` @ `4b1d819` (`--no-ff`).
 8. Merge P10-code `work/21pct-p10-code` @ `ffa7da4` (`--no-ff`). Order P6 → P7
    → P10 is the verified order; do not reorder.
@@ -424,6 +470,17 @@ match exactly; SHAs must not be expected to match.** After each stage:
     **This commit's message must NOT carry `[skip netlify]`** (it is the last
     commit pushed at this stage; all earlier stage commits carry it except the
     Stage-1 A merge — see above).
+
+    [^p6-conflict]: **P6 can conflict on `ARCHITECTURE.md`.** Steps 6–8 as
+    written state no conflict expectation for P6/P7/P10; that is wrong for
+    P6. In the W6 rehearsal (2026-11-24, `work/posthotfix-rehearsal`) the
+    P6 merge conflicted on `ARCHITECTURE.md` (both-modified — one genuine
+    historical conflict), resolved to the historical P6-merge commit
+    `0e6f54b`'s bytes (`git diff 0e6f54b` 0 lines); the P6 tree gate passed
+    (`5b9b25cc…`). P7 and P10 merged clean in the same rehearsal. If P6
+    conflicts on `ARCHITECTURE.md`, resolve to `0e6f54b`'s bytes and verify
+    the tree gate before proceeding; any other conflicted file, or any
+    conflict at P7/P10, is a STOP — report, do not improvise.
 
 ### Stage 4 — Gate B + Gate C integration (reproduces `4eab8b7`, tree `dbdb344d…`)
 
@@ -451,7 +508,7 @@ match exactly; SHAs must not be expected to match.** After each stage:
 
 Wait for the push-triggered runs **on the merge SHA**. Full procedure:
 `docs/project/FINAL_CI_RELEASE_GATE.md`. Required: **7 jobs, all
-`success` + `completed`** — CI (`ci.yml`) 5 jobs: `api` (API — ruff, mypy, pytest), `web` (Web — lint, test, build), `secrets` (Secret scan), `pip-audit` (Dependency audit — pip-audit), `e2e-smoke` (E2E smoke — login, approve, reject) + Docker smoke (`docker-smoke.yml`) 2 jobs: `docker-smoke` (Docker build and start), `render-blueprint` (Render blueprint references check). Job names verified against the workflow files on `60e6e4e` (2026-11-24). There is NO Migration job and NO Docs job in either workflow. Any other
+`success` + `completed`** — CI (`ci.yml`) 5 jobs: `api` (API — ruff, mypy, pytest), `web` (Web — lint, test, build), `secrets` (Secret scan), `pip-audit` (Dependency audit — pip-audit), `e2e-smoke` (E2E smoke — login, approve, reject) + Docker smoke (`docker-smoke.yml`) 2 jobs: `docker-smoke` (Docker build and start), `render-blueprint` (Render blueprint references check). Job names verified against the workflow files on the combined tree `work/finalunblock-combined` @ `04aa9ed` (2026-11-24, T1 — byte-identical to the candidate's tested workflows; the docs branch's workflow edits do not survive into the combined tree). There is NO Migration job and NO Docs job in either workflow. Any other
 conclusion (`failure`, `cancelled`, `skipped`) or a missing job fails the gate.
 **Any failure or any tree mismatch = NO-GO: stop, report, do not deploy.**
 
@@ -529,10 +586,14 @@ applied `02`, the list has 7 — record that, do NOT re-apply `02`, and **STOP t
    publishing (last verified 192.8/300, 2026-11-22 — NOT fresh). If the balance
    would not stay above zero after the publish, stop and tell the founder — do
    not publish. Projected ~177.8 after one publish (arithmetic, not verified).
+   The locked build itself costs **0 production-deploy credits** (only the
+   manual publish costs 15; failed deploys are not metered) — see §F.1 step 2.
 2. **Manual publish** (after Render is verified in §R6): publish the built
    deploy for the merged `main` head from the dashboard (auto-publishing stays
-   LOCKED — FR-34, §R2 step 1). Confirm the build log shows "Using Next.js
-   Runtime" and the Functions page lists functions — 0 functions means the
+   LOCKED — FR-34, §R2 step 1). In the final combined sequence the built deploy
+   is the one for the **app-merge** head (§F.1 step 1); the docs merge lands
+   after the build is verified and must NOT trigger a build. Confirm the build
+   log shows "Using Next.js Runtime" and the Functions page lists functions — 0 functions means the
    runtime missed again: stop, do not call the release done. Cost: **15
    credits**.
 3. Post-deployment smoke (§R8), then record and close.
@@ -602,52 +663,59 @@ re-open.)
 **Irreversible operations:** none in the release itself, except the 15 Netlify
 credits once published (not refunded if the publish is later rolled back).
 
-### Git recovery — 15 reverts, reverse order (proven, Gate D delta)
+### Git recovery — exactly 2 reverts, docs merge first (proven, T1; checklist Gate 15)
 
-Do it on `main`, as new revert commits (never rewrite `main`'s history, never
-force-push). Revert in strict reverse chronological order — most recent first.
-**Proven: all 15 applied cleanly on the first attempt, zero conflicts, tree
-restored to `78316c03…` (proof HEAD `3e508b4`, `git diff 23d622d` empty).**
-Verify the tree after each step against the known stage trees (§R3); stop at
-the first unexpected conflict (`git revert --abort`, report, let the coordinator
-decide — a wrong manual resolution silently ships a tree nobody tested).
+**SUPERSEDES the 15-revert sequence below for this release (2026-11-24, T4).**
+The release lands as exactly two merges on `main` (app merge, then docs merge
+— §F.1). Do it on `main`, as new revert commits (never rewrite `main`'s history, never
+force-push). Revert in strict reverse chronological order — most recent first,
+i.e. the **docs merge first, then the app merge**. **Proven: both reverts applied
+cleanly on the first attempt, zero conflicts** — revert docs → tree `72223e07…`
+(the app-merge tree); revert app → tree `78316c03…` (pre-release `main`'s tree)
+(`~/workspace/finalunblock-logs/t1-combined-merge/rollback.log`). **Wrong order
+(app merge first) PROVEN to conflict on 51 files** — never revert the app merge
+first. Verify the tree after each step; stop at the first unexpected conflict
+(`git revert --abort`, report, let the coordinator decide — a wrong manual
+resolution silently ships a tree nobody tested).
 
 ```bash
-git revert --no-edit 60e6e4ec0ff4ba1f0d33fdd8caf69137f88ec5da
-git revert --no-edit 60db429aa23bacd0a7224b1a732c2b88a74ce99d
-git revert --no-edit 4eab8b700bdc5892c758241d1a509b216705992f
-git revert --no-edit -m 1 d8822b3b6766fd32318d90fa35530731b20198bb
-git revert --no-edit -m 1 2141e0d292900560369e082c47b30994c2b9c804
-git revert --no-edit ae0e7578feff51ba3de1221680e831e5313e48db
-git revert --no-edit db595c5d2c546cf2f29e9a96da307920edaed9a7
-git revert --no-edit -m 1 aa333d8724233985c7d17e0844b649db06fbfddc
-git revert --no-edit -m 1 5b32e05eb4683c2460fcdaf762f0c0353b942d5d
-git revert --no-edit -m 1 0e6f54b62b1e3ece689d5209bd9c3933f37d383e
-git revert --no-edit df333b826075e6598d159912e736d162558dea28
-git revert --no-edit -m 1 f484010d32a9df31eecdc99deb1bfe93ee48ce48
-git revert --no-edit 4ffdd185ceb1bde1adde2e8f5410948c5be31508
-git revert --no-edit -m 1 1001c4fc6e9a5e28dded5f89162a49141bf4c7b5
-git revert --no-edit -m 1 072f3dc2f93ea9f0b773277072dba6595bd24560
+git revert --no-edit -m 1 <docs-merge-SHA>   # most recent first
+git revert --no-edit -m 1 <app-merge-SHA>    # then the app merge
 ```
 
 **Hard check at the end:** `git rev-parse HEAD^{tree}` must equal
 `78316c03435ee1f3596e6d9688a68fbd1fe0e468` (pre-release `main`'s tree);
 `git diff 23d622d HEAD` must be EMPTY. Then `git push origin main`. Git recovery
 alone is **not** a rollback if the release was deployed — see the deploy table
-above. (Why 15 reverts, not 118: each merge revert undoes that merge's whole
-side branch wholesale; reverting all 118 commits would double-revert shared
-commits and fail. Full record: `FINAL_ROLLBACK_REHEARSAL_DELTA.md`.)
+above.
+
+**The FR-40 DB fix survives this rollback:** the `02` row stays in
+`schema_migrations` and `auth_user_by_id` stays restricted — DB state, not Git
+state (see §F.2). Re-grant ONLY on separate explicit founder authorization as
+an emergency (it restores the vulnerability).
 
 **Why the single-revert error must not be repeated:** reverting only one of
-several merge commits leaves the other merges' content in place (proven by
-experiment: reverting ONLY the A merge left tree `88fb973a…` = the B tree, 82
-files differing from pre-release `main`). Two-revert (A first, then B) restored
-the tree exactly; wrong order (B first) conflicts on 5 files.
+the two merge commits leaves the other merge's content in place — reverting
+only the app merge not only leaves the docs merge in place, it conflicts (51
+files, proven above). The docs-first two-revert is the whole recovery.
+
+#### Historical note — 15-revert sequence for the superseded `60e6e4e` tree (DO NOT EXECUTE)
+
+The 15 first-parent reverts (Gate D delta, proof HEAD `3e508b4`, zero conflicts,
+tree restored to `78316c03…`) were the recovery for the §R3 staged sequence on
+the superseded `60e6e4e` tree as-is on the 6-migration ledger. That sequence
+does NOT cover the combined tree (different tree, different ledger, different
+merge sequence) and must NOT be executed on it. The full 15-command list is
+preserved in the historical record `FINAL_ROLLBACK_REHEARSAL_DELTA.md` (not
+reproduced here, so no operator mistakes it for the live procedure). (Why 15
+reverts, not 118: each merge revert undoes that merge's whole side branch
+wholesale; reverting all 118 commits would double-revert shared commits and
+fail.)
 
 ## §R10 — Path R prohibitions
 
 - **Do not approve `ae0e757`, `d17a9c7`, `53c7d3b`, `df333b8`, or `9b80d9f` as
-  the release.** All are superseded. FR-02 names `60e6e4e` only.
+  the release.** All are superseded. FR-02 names `949a5ba7f8976d2e086fb4b3c9697c1efc08d0ac` only (see §F / checklist Gate 2); a reply naming `60e6e4e` authorizes nothing.
 - **Do not bundle FR-02, FR-03, FR-39, or FR-05 into one reply.** Hosted
   migrations, money, deployment, and lifting the hold are never one
   authorization.
@@ -672,7 +740,7 @@ the tree exactly; wrong order (B first) conflicts on 5 files.
 
 | State | Migration files in tree | Hosted ledger |
 |---|---|---|
-| Now (before either path) | `60e6e4e`: 9 files (no `02`) | 6 rows |
+| Before either path (pre-Path H snapshot, 2026-11-24) | `60e6e4e`: 9 files (no `02`) | 6 rows |
 | After Path H | `60e6e4e` still 9 files (no `02`) | 7 rows (6 + `02`) |
 | After Path R alone | `60e6e4e`: 9 files | 8 rows (6 + `00` + `01`) |
 | After H then R (new tree) | new tree: 10 files (9 + `02`) | 9 rows (6 + `00` + `01` + `02`) |
@@ -698,6 +766,7 @@ the tree exactly; wrong order (B first) conflicts on 5 files.
 ### Exact final release tree
 
 - **None exists yet.** The new integrated tree (`60e6e4e` + `02` + GAPS2 monitoring allowlist fix) must be built and verified locally under separate authorization, with the mandatory final battery (API, web, E2E 57/57, Docker, backup/restore drills) run on the EXACT new tree — the `4d21cad` battery does not transfer (different tree) and the `60e6e4e` Gate G2 battery does not cover `02`. FR-02 must name the new tree's exact SHA; a reply naming `60e6e4e` after Path H authorizes nothing.
+- **Update (2026-11-24, T4 — this paragraph is now discharged): the integrated tree EXISTS — `work/posthotfix-candidate` @ `949a5ba7f8976d2e086fb4b3c9697c1efc08d0ac`, tree `72223e07d72a051e9c72adc928c40c4653e1e22b` (10 migration files incl. `02`; GAPS2 monitoring allowlist fix carried — allowlist accepts `{v1+v2-applied, 20261123120002…}`, rejects `20261123120001…`).** Mandatory final battery GREEN on the exact tree: API 512/2/0, web 145/145, E2E 57/57, Docker + drills PASS; npm audit BLOCKED. Combined merge rehearsed (T1): app merge `37f2df5` then docs merge `04aa9ed`, 29 conflicts, all docs-only; 2-revert rollback proven. See §F for the governing sequence. The "None exists yet" sentence above is the pre-integration record.
 
 ---
 
@@ -712,7 +781,7 @@ NOT edited — the old claim was true when written.
 | A-2 | Approval package §12 + GO/NO-GO §7 item 1: `docs/recovery/PR9_COVERAGE_CHECK.md` "exists only on the code line … does NOT exist on this docs branch" | The file now EXISTS on this branch — carried verbatim from `60e6e4e` (71 lines, byte-identical) by the GAPS merge (`8f4ca03`). Its line 65 still says GitHub Actions is billing-blocked (false — CI run 45000173314 succeeded 2026-11-22, re-verified live 2026-11-23). Lines 1–71 are NOT edited (verbatim carry); a dated correction footer is appended to the file, and the correction is recorded here and in GO/NO-GO §7. |
 | A-3 | Approval package §2/§3/§11/§14/§15/§16/§22 written against `ae0e757` with inline Wave-4 correction notes ("read the correction as current") | Dangerous for an operator under pressure. This runbook is now the operator's source: each path states its own SHA/tree/migration sequence/health value/merge sequence/CI gate/publish step/rollback with no inline supersession. The approval package is retained as the approval record, with a §0 two-package header + §27 Package H added. |
 | A-4 | "All nine migrations are live" (Wave-4 correction of `DEPLOYMENT.md:24`) | Now TEN files in the repo on the hotfix line (`60e6e4e`: 9; `533d318`: 10; `5c57797`: 10); SIX applied hosted (unchanged). Per-branch counts: §1.2. Never state one migration count for all branches. |
-| A-5 | Obsolete release-candidate names as current (`ae0e757`, `8dcb9a9`, `d17a9c7`) | Superseded. Current: Path R `60e6e4e` / `d5db9edd…`; Path H battery-verified `4d21cad` / `e4ba3cde…` (file source `5c57797` / `3c07117b…`, branch tip `307c548` / `e6030d7f…`; built on `533d318` / `77d565a6…`). Resolved tree `d0df86b9…` (scratch) is SUPERSEDED by the real chain (Wave 3 FINAL) — never cite it as current. |
+| A-5 | Obsolete release-candidate names as current (`ae0e757`, `8dcb9a9`, `d17a9c7`) | Superseded. Current: Path R `60e6e4e` / `d5db9edd…`; Path H battery-verified `4d21cad` / `e4ba3cde…` (file source `5c57797` / `3c07117b…`, branch tip `307c548` / `e6030d7f…`; built on `533d318` / `77d565a6…`). Resolved tree `d0df86b9…` (scratch) is SUPERSEDED by the real chain (Wave 3 FINAL) — never cite it as current. (2026-11-24 T4: this row's "Current: Path R `60e6e4e`" is itself now superseded — see A-23; current is `949a5ba` / `72223e07…`, §F.) |
 | A-6 | GO/NO-GO B-6: "FR-40 fix not built — authorize FR-40; engineering builds the corrective migration" | BUILT: `work/fr40-final` — battery-verified @ `4d21cad` / `e4ba3cde…` (file source `5c57797`, carried from `work/fr40-hotfix` @ `533d318`: full API 510/3/0, FR-40 suite 10/10, E2E auth 17/17; mandatory final battery on the final tree in `FINAL_INTEGRATION_RECORD.md`). The blocker is now authorization (FR-41 + FR-39), not construction. B-6 reworded in the updated GO/NO-GO. |
 | A-7 | GO/NO-GO §6: "39 open decisions (FR-01–FR-40, FR-25 closed)" | **40 open** (FR-01–FR-41, FR-25 closed) after the GAPS merge (FR-41 created on `work/fr40-gaps`). |
 | A-8 | Register FR-40 tradeoffs: "adding it to `60e6e4e` would invalidate the Gate D rollback proof and the Gate G confirmation battery" (stated without the follow-on) | Still true — and now precise: the FR-40 content exists on `work/fr40-final` (battery-verified `4d21cad` / `e4ba3cde…`; file source `5c57797`, carried from `533d318`) with its own API evidence (510/3/0) and the Wave 3 FINAL mandatory battery on the final tree (see `FINAL_INTEGRATION_RECORD.md`). Any future FR-02 tree including `02` needs that confirmation on the exact tree. Recorded in `FR40_RELEASE_STRATEGY.md` §6.5 and runbook §H6. |
@@ -730,6 +799,10 @@ NOT edited — the old claim was true when written.
 | A-20 | **Wave 4 (FINALDOCS, 2026-11-24): execution-risk notice on the baseline-verification exec** (call id `call_01a20a80d4f370ff8c82b75f70361b43`) | The notice fired on a read-only `git rev-parse` / `git branch -a` output (SHA strings and branch names; no file delivered). The flagged content was not executed, run, extracted, or sourced, and was not re-run. Recorded in `~/workspace/fr40-final-logs/finaldocs/01-baseline-verification.log` §5 and `FINAL_EXECUTION_LEDGER.md` (Wave 4 incident); reported to the coordinator, who is asked to confirm the scoping. No test, build, install, or hosted action was run in Wave 4.
 | A-21 | **Path H corrections (2026-11-24, `work/fr40-pathh-corrections`)** — (1) §H2 step 3 branch-tip check was invalid (`git rev-parse work/fr40-final` resolves to the tip `307c548`, never `5c57797`); replaced with three-commit verification + sha256 from the battery commit `4d21cad`; migration blob `b4570968…` identical on all three commits. (2) `5c57797` / `4d21cad` / `307c548` separated everywhere (A-5/A-6/A-8, §H6, §H1 scratch row, Wave 3 note). (3) Path H `/health` stays `v1+v2-applied` (RC-3 backend has no B-04 reporting — verified in code, `804e36f` `main.py:163-188`); no doc on this branch expected the `02` filename on Path H. (4) Path R `auth_user_by_id` proacl stays the 5-grantee set (checklist §4.3 corrected; the Path R proacl re-check is on `membership_for_user`). (5) H-then-R stop condition added (§R2 step 6, §R5, §R11): Path R as written is invalidated once Path H runs. (6) §H5 re-grant restricted to separate explicit founder authorization as an emergency. (7) CI jobs reconciled to the actual workflow jobs (§R4, checklist §3.2): `ci.yml` 5 (`api`, `web`, `secrets`, `pip-audit`, `e2e-smoke`) + `docker-smoke.yml` 2 (`docker-smoke`, `render-blueprint`); no Migration or Docs job exists. (8) G-B1 corrected to a latent defect (hotfix package Appendix A, runbook §R1). FR-41 (a) + FR-39 (Path H scope) recorded GIVEN 2026-11-24 ~06:29 PKT (§H2, checklist Phase 0). | Corrected in place on this branch. No SQL, candidate, or workflow file changed. | |
 
+| A-22 | **Post-hotfix milestone (2026-11-24, `work/posthotfix-milestone`)** — Path H executed: FR-41 (a) + FR-39 (Path H scope) GIVEN ~06:29 PKT, `02` applied hosted ~06:32–06:36 PKT, verified ~06:36–06:38 PKT (§H4 steps 1–6 pass); G-B2 closed, N-13 closed. Status corrections in place on this branch: top table verdict Path H AUTHORIZED → EXECUTED (do not re-execute); §1.1 hosted count 6 → 7; §1.2 `work/fr40-final` row 6 → 7 (`00` + `01` still NOT applied hosted); §1.2 file list 6 → 7 (+ `02`); §H6-b G-B2 sentence date-scoped as pre-Path H wording; §R11 state-table "Now" row relabelled as the pre-Path H snapshot. §H2 step 4 (pre-application proacl/ledger preflight) is intentionally unchanged — it now correctly STOPs any re-run of Path H. Full record: `FR40_POSTHOTFIX_MILESTONE_RECORD.md`. | Corrected in place on this branch. No SQL, candidate, or workflow file changed. | |
+| A-23 | **Final combined release sequence (2026-11-24, T4, `work/finalunblock-finaldocs`)** — Path R as written (§R1–§R10, staged reproduction of superseded `60e6e4e`) must NOT be executed: FR-02 still named `60e6e4e` (§R2 step 2, Appendix C); §R9 was the 15-revert recovery for the superseded tree; checklist Gate 15 covered the app merge only; FR-03 named `work/fr40-finaldocs`. | New §F governs execution: app candidate `949a5ba` / tree `72223e07…`, docs vehicle `work/finalunblock-finaldocs` @ SHA per final release report; exactly two merges (app first, token-free `--no-ff`, tree `72223e07…`; docs second, `(docs-only) [skip netlify]`, docs-only resolution); 7 CI jobs verified on the combined-tree workflows (byte-identical to the candidate's); rollback is exactly 2 reverts, docs merge first (T1 rehearsal: zero conflicts; wrong order conflicts on 51 files); post-release `/health` is `20261123120002…`, ledger 9 rows. §R11 "None exists yet" is discharged (integrated tree exists). §R1–§R10 remain as the historical Path R record. |
+| A-24 | **Dependency risk (2026-11-24, T5 + coordinator addendum)** — OSV 7 findings, all dev-only, plus the unqueried production-closure versions. The battery/T5 statement "production runtime deps clean" was verified ONLY for the versions actually queried; postcss@8.4.31 (production closure, dep of next) was never queried and carries 4 GHSAs. | Corrected: `docs/security/DEPENDENCY_RISK_ASSESSMENT.md` + `docs/security/OSV_FOLLOWUP_POSTCSS.md` placed on this branch; the addendum's updated residual-risk statement governs (postcss@8.4.31: 4 advisories, build-time-only / repo-owned-CSS exposure, no known runtime exploit path in this app; minimatch@10.2.6 GHSA-g3hv dev-only; tslib@2.8.1 clean; npm audit stays BLOCKED). The superseded "production deps clean" claim is NOT repeated in the runbook or checklist. No dependency upgrade into the frozen candidate. | |
+
 ## Appendix B — Evidence index (where every number in this runbook comes from)
 
 | Claim | Evidence |
@@ -738,14 +811,17 @@ NOT edited — the old claim was true when written.
 | Migration `02` sha256 `f92eceea…` | `sha256sum` on `533d318` + on the resolved scratch tree (identical) |
 | Migration `02` blob identical on `4d21cad` / `5c57797` / `307c548` (`b4570968…`); sha256 `f92eceea…` from `4d21cad` | `git ls-tree` + `git show 4d21cad:<path> | sha256sum` (this workstream, 2026-11-24) |
 | `/health` `schema_version`: `60e6e4e` = max applied migration filename (`main.py:197-229`); `804e36f` = table heuristic `v1+v2-applied` (`main.py:163-188`) | `git show` on both commits (this workstream, 2026-11-24) |
-| CI jobs (7): `ci.yml` `api` / `web` / `secrets` / `pip-audit` / `e2e-smoke`; `docker-smoke.yml` `docker-smoke` / `render-blueprint` | `git show 60e6e4e:.github/workflows/{ci,docker-smoke}.yml` (this workstream, 2026-11-24) |
+| CI jobs (7): `ci.yml` `api` / `web` / `secrets` / `pip-audit` / `e2e-smoke`; `docker-smoke.yml` `docker-smoke` / `render-blueprint` | Workflows on the combined tree `work/finalunblock-combined` @ `04aa9ed`, verified byte-identical to the candidate's (T1, 2026-11-24) |
 | Migrations `00` sha256 `3964d3cf…`, `01` sha256 `7c865b01…` | Gate B record, carried in the approval package §9 |
 | Hosted 6 applied, proacl 5-grantee set, project ref | Gate B read-only checks 2026-11-23 + FR-40 hotfix package §1.1 (Management API read-only metadata) |
 | Hosted app never calls `auth_user_by_id` | `git grep` on `23d622d`/`60e6e4e`/`533d318` + `render.yaml` AUTH_PROVIDER=supabase (this workstream) |
 | Migration `02` independent of `00`/`01` | `grep -c membership_for_user` = 0; hosted-state demo log `06b` (hotfix package §6) |
 | Full API 510/3/0 on `533d318`; E2E auth 17/17 | FR-40 hotfix package §6 (logs `~/workspace/fr40-final-logs/fr40/`); mandatory final battery on the exact final tree in `FINAL_INTEGRATION_RECORD.md` (logs `~/workspace/fr40-final-logs/final/`) |
 | Gate G2 battery on `60e6e4e` (501/2/0, E2E 57/57) | `FINAL_TEST_VERIFICATION_CONFIRMATION.md` |
-| Gate D rollback proof (15 reverts, zero conflicts) | `FINAL_ROLLBACK_REHEARSAL_DELTA.md` (proof HEAD `3e508b4`) |
+| Gate D rollback proof (15 reverts, zero conflicts) | `FINAL_ROLLBACK_REHEARSAL_DELTA.md` (proof HEAD `3e508b4`) — covers the SUPERSEDED `60e6e4e` tree only; see §F.2 / §R9 for the combined tree |
+| Combined merge + 2-revert rollback proof (T1) | `work/finalunblock-combined` @ `04aa9ed`, tree `f16d1d55…` (app merge `37f2df5`, tree `72223e07…`; docs merge of `e682fad`; 29 conflicts, all docs-only); rollback rehearsal `~/workspace/finalunblock-logs/t1-combined-merge/rollback.log` (docs revert → `72223e07…`, app revert → `78316c03…`, zero conflicts; wrong order conflicts on 51 files) |
+| Netlify build-trigger correction (T3) | `~/workspace/finalunblock-logs/t3-netlify/NETLIFY_BUILD_TRIGGER_CORRECTION.md` — locked build 0 credits, publish 15 credits; `[skip netlify]` governed by the head commit; merge order app-first/docs-second; operator verification checklist §4 |
+| Dependency risk (T5 + addendum) | `docs/security/DEPENDENCY_RISK_ASSESSMENT.md` + `docs/security/OSV_FOLLOWUP_POSTCSS.md` (this branch) — OSV 7 findings dev-only; postcss@8.4.31 4 GHSAs build-time-only; npm audit BLOCKED |
 | Gate A reproduction (10/10 stages) | `FINAL_STAGED_MERGE_REPRODUCTION.md` |
 | Resolved standalone tree `d0df86b9…`, 10/10 | SUPERSEDED (Wave 3 FINAL) by the real chain `60e6e4e` → `533d318` → `3295b14` → `5c57797`. Scratch worktree + logs `~/workspace/fr40-final-logs/runbook/01-scratch-cherrypick-resolution.log`, `03-fr40-tests-resolved-tree-clean.log` (history only). |
 | CI run 45000173314 success | `gh run list` (this workstream, 2026-11-23) |
@@ -758,13 +834,13 @@ NOT edited — the old claim was true when written.
 | Decision | Exact reply |
 |---|---|
 | FR-34 (Path R pre-merge, founder-side) | `FR-34: Netlify lock verified [date + time] — Auto Publishing Locked on 6b01eda00da4112d6b93b5c8` |
-| FR-02 (Path R) | `FR-02: approve merge + deploy of 60e6e4e (Gate G + G2 verified, rollback proven)` |
+| FR-02 (Path R) | `FR-02: approve merge + deploy of 949a5ba7f8976d2e086fb4b3c9697c1efc08d0ac (post-hotfix integrated tree 72223e07…, mandatory final battery GREEN on the exact tree: API 512/2/0, web 145/145, E2E 57/57, Docker + drills + rollback PASS; npm audit BLOCKED)` — (2026-11-24 T4 correction: was `FR-02: approve merge + deploy of 60e6e4e (Gate G + G2 verified, rollback proven)`; `60e6e4e` is superseded.) FR-02 authorizes merging the exact candidate; the merge SHA is only knowable after the merge — FR-02 is conditional on post-merge CI passing on the resulting merge SHA. |
 | FR-39 (Path R, both migrations) | `FR-39: (a) SQL Editor — authorize applying 20261123120000 + 20261123120001 hosted, in order, with proacl re-check` |
 | FR-39 (Path H scope, `02` only) | `FR-39 (Path H scope): authorize applying ONLY 20261123120002_auth_user_by_id_revoke_anon.sql hosted, via (a) SQL Editor, with proacl re-check` |
 | FR-41 (a) (Path H) | `FR-41: (a) authorize applying the prepared FR-40 hotfix for auth_user_by_id hosted, via the FR-39 channel, with proacl re-check` |
 | FR-41 (b) (defer to release) | `FR-41: (b) with the FR-02 release` |
 | FR-41 (c) (decline) | `FR-41: (c) decline, accepted risk` |
-| FR-03 (docs branch) | **`work/posthotfix-finaldocs`** (branch-name only — the exact documentation SHA is the FR-03 approval item, recorded in the final release report at freeze time; no SHA is embedded here because the docs branch will take at least one more commit). `FR-03: approve merge of work/posthotfix-finaldocs @ <SHA from the final release report>` — name the branch and the recorded SHA verbatim. A reply naming any other branch/SHA authorizes nothing. |
+| FR-03 (docs branch) | **This branch: `work/finalunblock-finaldocs`.** `FR-03: approve merge of work/finalunblock-finaldocs @ <tip-SHA>` — the tip SHA is recorded in the coordinator's final release report; verify with `git rev-parse work/finalunblock-finaldocs` before replying. A reply naming any other branch/SHA authorizes nothing. (2026-11-24 T4 correction: was `work/fr40-finaldocs`; `work/posthotfix-finaldocs` @ `e682fad` is superseded as the vehicle.) |
 | FR-35 (recorded at Path R smoke time) | `bogus-login probe run, 403 as expected, log lines only, no audit event` |
 
 A generic "ship it" does not authorize any of them. Each approval is a separate

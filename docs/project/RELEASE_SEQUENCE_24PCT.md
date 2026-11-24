@@ -190,11 +190,16 @@ Founder dashboard action (`autoDeploy: false`, so this is manual):
    (bounded retries for cold starts — Render free tier sleeps):
    ```
    curl -fsS https://payablefix.onrender.com/health
-   # require: {"status":"ok","db":"up","schema_version":"v1+v2-applied",
+   # require: {"status":"ok","db":"up","schema_version":<allowlisted>,
    #           "llm_provider":"none","erp_adapter":"mock"}
+   # allowlisted schema_version (Gate C + G-01, Wave 4 correction —
+   # the old bare `v1+v2-applied` expectation was stale since B-04):
+   #   `v1+v2-applied` (pre-deploy production) OR
+   #   `20261123120001_membership_lookup_revoke_anon.sql` (post-deploy).
+   # The superseded `20261123120000…` value = STOP (Gate B migration missing).
    ```
-   `db` must be `up` and `schema_version` must be
-   `v1+v2-applied`. Any other value = stop, do not proceed to
+   `db` must be `up` and `schema_version` must be one of the two
+   allowlisted values above. Any other value = stop, do not proceed to
    Netlify.
 3. Read-only smoke against the live API (no writes, no financial
    action): `GET /health` as above; confirm a bogus login is

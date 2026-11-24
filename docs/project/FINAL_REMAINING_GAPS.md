@@ -300,6 +300,32 @@ format --check` clean on the changed test file. **Milestone-scorecard inputs:**
 engineering gaps completed + verified in this milestone: **0** (N-13 moved to
 founder-blocked, not Completed; the D-GAPS2-1 fix closes no register gap — it
 corrects a new defect in N-15's area on this unmerged branch).
+
+**Update — FR-40 post-hotfix milestone (2026-11-24, this workstream
+`work/posthotfix-milestone`, base `work/fr40-pathh-corrections` @ `d6170fa`):**
+FR-41 (a) + FR-39 (Path H scope) GIVEN 2026-11-24 ~06:29 PKT (exact wordings
+in the runbook §H2); migration `20261123120002` applied hosted via the SQL
+Editor ~06:32–06:36 PKT ("Success. No rows returned", ledger INSERT done);
+parent independently re-verified read-only ~06:36–06:38 PKT — runbook §H4
+steps 1–6 all pass (proacl `{postgres, service_role, ap_invoice_app}`, ledger
+7 rows incl. `02`, `/health` still `v1+v2-applied`, counts unchanged 24 / 15 /
+9 open / 6 / 2 / 81, approver smoke passed). **One gap closes: N-13
+(Founder-blocked → Completed + verified)** — the first gap closed since the
+Final 21% program; G-B2 is closed with it. Counts are now: Completed +
+verified **38**, Implemented-not-tested 5, Still missing locally 0,
+Founder-blocked **30**, Customer-blocked 5, Infra/budget-blocked 4,
+No-longer-necessary 12. **Total 94 (unchanged).** The actionable set is now
+**44**. The remainder split is eng 2 / founder 14 / customer 2 / infra 2
+rounded (unrounded 2.39 / 14.32 / 2.39 / 1.91 = 21.00; parts sum to 20 —
+rounding artifact). **Scores:** area 1 recovers 92 → 93 on the live
+remediation (see `FINAL_COMPLETION_SCORECARD.md` post-hotfix re-verification
+section for the rule and its counter-reading); overall stays **79%** rounded
+(79.13 → 79.28), core stays **86%**, readiness moves 68% → **69%**, path stays
+**61%**. Full evidence, criteria match, and limits:
+`FR40_POSTHOTFIX_MILESTONE_RECORD.md`. No other gap changes status in this
+pass. No test suite was run (docs only); no hosted check was run by this
+workstream (parent owns hosted state).
+
 **Per-gap dispositions (45 actionable):**
 
 | Gap | Start → Final | Change / evidence (this tree `533d318`, unless noted) | Remaining dependency |
@@ -372,14 +398,14 @@ P2 blocks a smooth first-customer experience; P3 hygiene.
 **Effort:** XS < 0.5 day · S 0.5–2 days · M 3–5 days · L 1–2 weeks · XL > 2 weeks
 (local engineering time only).
 
-## Summary — counts by status (94 gaps; updated FR-40 GAPS2, Milestone 2, 2026-11-23/24)
+## Summary — counts by status (94 gaps; updated FR-40 post-hotfix milestone, 2026-11-24)
 
 | Status | Count | IDs |
 |---|---|---|
-| Completed + verified | 37 | A-01–A-15 (15), B-04, B-06, B-08, B-09, B-10, C-01, C-04, C-05, C-06, C-08, C-10, C-11, C-12, C-13, C-15, C-16, N-02, N-03, N-04, N-05, N-07, N-11 |
+| Completed + verified | 38 | A-01–A-15 (15), B-04, B-06, B-08, B-09, B-10, C-01, C-04, C-05, C-06, C-08, C-10, C-11, C-12, C-13, C-15, C-16, N-02, N-03, N-04, N-05, N-07, N-11, N-13 |
 | Implemented, not sufficiently tested | 5 | B-05, B-07, C-02, C-03, C-17 |
 | Still missing, locally implementable | 0 | — |
-| Blocked by founder permission | 31 | B-01, B-02, B-03, B-11, C-07, C-09, C-14, D-01, D-02, D-03, D-04, D-05, D-06, D-07, D-09, D-10, D-11, D-12, D-13, D-14, D-15, N-01, N-06, N-08, N-09, N-10, N-12, N-13, N-14, N-15, N-16 |
+| Blocked by founder permission | 30 | B-01, B-02, B-03, B-11, C-07, C-09, C-14, D-01, D-02, D-03, D-04, D-05, D-06, D-07, D-09, D-10, D-11, D-12, D-13, D-14, D-15, N-01, N-06, N-08, N-09, N-10, N-12, N-14, N-15, N-16 |
 | Blocked by external customer evidence | 5 | E-01, E-02, E-03, E-04, E-08 |
 | Blocked by infrastructure or budget | 4 | D-16, E-05, E-06, E-07 |
 | No longer necessary for first paying customer | 12 | D-08, F-01–F-11 |
@@ -395,8 +421,8 @@ P2 blocks a smooth first-customer experience; P3 hygiene.
 | D — founder approval | 16 | 0 | 0 | 0 | 14 | 0 | 1 | 1 |
 | E — customer / third party | 8 | 0 | 0 | 0 | 0 | 5 | 3 | 0 |
 | F — not needed for first customer | 11 | 0 | 0 | 0 | 0 | 0 | 0 | 11 |
-| N — new in this reconciliation + P10 + §15 | 16 | 6 | 0 | 0 | 10 | 0 | 0 | 0 |
-| **Total** | **94** | **37** | **5** | **0** | **31** | **5** | **4** | **12** |
+| N — new in this reconciliation + P10 + §15 | 16 | 7 | 0 | 0 | 9 | 0 | 0 | 0 |
+| **Total** | **94** | **38** | **5** | **0** | **30** | **5** | **4** | **12** |
 
 **Remainder arithmetic (FR-40 GAPS initial pass):** the overall completion
 stays **79%** (rounded). No gap fully closed; two gaps moved from
@@ -541,6 +567,12 @@ update above; the scorecard carries the same re-verification note.
 | N-06 | Evidence extended, no status change | O-2/O-3 re-verified fixed on this tree: login-timing tests 2/2 pass (log 03), vitest security-headers 5/5 pass (log 05). Still founder-blocked — FR-30 policy owed. |
 | E-08 | Discrepancy found, no status change | The real-data validation protocol does NOT exist on this tree (exists on `work/fr40-gaps` — docs-line carriage gap, D-GAPS2-3). Still customer-blocked. |
 
+## What changed in the FR-40 post-hotfix milestone (1 closure, 0 reclassifications)
+
+| Gap | Old → New | Reason (evidence) |
+|---|---|---|
+| N-13 | Blocked by founder permission → **Completed + verified** | FR-41 (a) + FR-39 (Path H scope) GIVEN 2026-11-24 ~06:29 PKT; migration `20261123120002` applied hosted via SQL Editor ~06:32–06:36 PKT; parent re-verified read-only ~06:36–06:38 PKT — proacl `{postgres, service_role, ap_invoice_app}`, ledger 7 rows incl. `02`, `/health` still `v1+v2-applied`, counts unchanged, approver smoke passed. Meets the acceptance criterion and runbook §H4 step 7. **First gap closed since the Final 21% program.** Full record: `FR40_POSTHOTFIX_MILESTONE_RECORD.md`. |
+
 ## Acceptance criteria (FR-40 GAPS initial pass, 2026-11-23)
 
 Objective, testable close-out criteria for every one of the 45 actionable
@@ -558,7 +590,7 @@ answer is recorded AND the named follow-up is executed and evidenced.
 | C-02 | PR #6 merged (merge commit, `[skip netlify]`); post-merge check confirms no app code moved; secret scan clean | Merge SHA + post-merge check record | Founder approval FR-03 |
 | C-03 | Every open draft PR (#3, #6, #7, #8, #9, #10, #11, #14) merged or closed as superseded with the reason recorded; #9 closed as superseded per 21bdfc3; #7 Q32 corrected at merge; #10 fixes 6–9 applied (done in this pass) | PR states + merge SHAs + closure reasons | Founder approvals FR-03 / D-07 |
 | C-17 | Same as B-07 (option (a) every-push trigger or (b) image-identity job, implemented + proven by a CI run) | CI run ID + conclusion | Merge + post-merge CI |
-| N-13 | Corrective migration built + tested locally on `work/fr40-hotfix` @ `533d318` (migration `20261123120002`, registered in all 4 lists, regression test 10/10 with red/green demonstrated, focused re-run 10/10 on the GAPS2 tree — log 03); hosted proacl re-checked as `{postgres, ap_invoice_app, service_role}` | Branch SHA + test log + hosted proacl read-back | Build: DONE (`533d318`). Hosted application: new FR-41 + FR-39 channel — NOT yet authorized. Owner: `work/fr40-hotfix` (build); Founder (hosted application) |
+| N-13 | Corrective migration built + tested locally on `work/fr40-hotfix` @ `533d318` (migration `20261123120002`, registered in all 4 lists, regression test 10/10 with red/green demonstrated, focused re-run 10/10 on the GAPS2 tree — log 03); hosted proacl re-checked as `{postgres, ap_invoice_app, service_role}` | Branch SHA + test log + hosted proacl read-back | **CLOSED 2026-11-24.** Build: DONE (`533d318`). Hosted application: FR-41 (a) + FR-39 (Path H scope) GIVEN 2026-11-24 ~06:29 PKT; applied hosted ~06:32–06:36 PKT; proacl re-checked `{postgres, service_role, ap_invoice_app}`. Owner: `work/fr40-hotfix` (build); Founder (hosted application — done). |
 
 ### Founder — 30 gaps
 
@@ -1219,17 +1251,19 @@ B-07 (trigger extended, see C-17); C-01 (OCR branch head advanced `ef86cbf` → 
 - **Files:** `supabase/migrations/20261123120001_membership_lookup_revoke_anon.sql`, `scripts/migrate-ci.py`, `scripts/validate-hosted-supabase.sh`, `scripts/db-migrate.sh`, `apps/api/tests/integration/conftest.py`, `apps/api/tests/integration/test_gateb_membership_lookup.py`. **Risk:** as Evidence — an unauthenticated authorization-data oracle the moment the P6-01 migration reaches hosted without the corrective file; plus a CI smoke failure on the release candidate. **Required:** merge the Gate B branch (or carry its two files + registration + tests into the canonical tree); apply BOTH migrations hosted in order (file 2 never before file 1) via the D-9 channel (N-14); re-check the hosted proacl after application (must be `{postgres, ap_invoice_app, service_role}`). **Tests:** the 14 Gate B tests (already green on the branch); post-application hosted proacl read-back. **Depends on:** N-14 (hosted channel) for the hosted half; D-07 (merge approval). **Blocker:** founder merge approval + D-9 channel decision + founder-authorized hosted application. **Next action:** integration worker carries the Gate B files into the canonical tree; founder decides the channel (N-14), then authorizes the hosted application. **Owner:** Engineering (integration); Founder (channel + hosted application).
 
 ## N-13 — `auth_user_by_id` invocable by `anon`/`authenticated` hosted (Gate B G-B2, pre-existing, Preflight §15)
-- **Status:** Still missing, locally implementable. **Priority:** P0.
+- **Status:** **Completed + verified — CLOSED 2026-11-24 (post-hotfix milestone).** **Priority:** P0.
 - **Evidence:** Gate B audit (`FINAL_MIGRATION_SECURITY_REVIEW.md` §6): the sibling SECURITY DEFINER function `auth_user_by_id` (migration `20261115130000`, on `main` since 2026-11-15) ALREADY carries `anon` + `authenticated` EXECUTE on the hosted pilot today — proacl verified read-only 2026-11-23: `{postgres=X, anon=X, authenticated=X, service_role=X, ap_invoice_app=X}`. Its file revokes only from PUBLIC (`:119`) and grants only to `ap_invoice_app` (`:151`) — the same pattern as N-12. Through PostgREST RPC, an unauthenticated caller can pass any user UUID and receive that user's `(id, email)` — an id/email oracle over `auth.users`, bypassing the deliberate "no SELECT on `auth.users` for the app role" design. (`auth_user_credential`, which returns `password_hash`, does NOT exist hosted — its creation is guarded on the stub-only `password_hash` column — so no credential oracle exists.) This function is NOT mentioned anywhere in the prior 89-gap register — the finding is new to this register, though the exposure predates it. The §11 security/financial review's "no HIGH-confidence vulnerability" verdict does NOT cover this surface: its F-14 row took the revoke-from-PUBLIC at face value and never checked the hosted proacl.
 - **Fix shape (specified, NOT implemented here):** a new migration revoking EXECUTE on `auth_user_by_id` from `anon` and `authenticated` (same guarded pattern as `20261123120001`), registered in all four lists, with a regression test and a post-application proacl re-check. The API's own use (`api/deps.py:71`, as `ap_invoice_app`) is unaffected by that revoke. Gate B designated this a separate founder-authorized step, so this workstream documents it rather than writing the migration — the coordinator/founder authorizes the step, then it is small, safe, local, and testable.
 - **Files (when built):** new `supabase/migrations/2026…_auth_user_by_id_revoke_anon.sql`, the four registration lists, a regression test mirroring Gate B test 10. **Risk:** a live unauthenticated id/email oracle on the hosted pilot today; user UUIDs + emails are the keys to targeted phishing and to the N-12 oracle's pair inputs. **Required:** authorize + build the corrective migration (as above) + register + test; apply hosted via the D-9 channel (N-14); re-check the hosted proacl. **Tests:** regression test (simulated hosted grants → migration → ACL `{postgres, ap_invoice_app, service_role}`); hosted proacl read-back. **Depends on:** N-14 (hosted channel) for the hosted half; founder authorization for the step itself. **Blocker:** founder authorizes the corrective step (per Gate B) + the hosted application. **Next action:** founder authorizes; engineering builds the migration + test on a branch. **Owner:** Founder (authorization); Engineering (build).
 - **Update (FR-40 GAPS — initial pass):** verified STILL MISSING on `60e6e4e` — no revoke migration for `auth_user_by_id` exists (`git ls-tree` on the canonical tree: no matching file; migration log shows no such commit). Owned by the FR-40 hotfix workstream (`work/fr40-hotfix`, worktree `fr40-hotfix`); this workstream does not duplicate it. Founder's ruling 2026-11-23 20:28 PKT: prepare the security correction locally = APPROVED; apply to hosted = NOT yet authorized (recorded in the Founder Decision Register as FR-40, with the hosted-application half as new decision FR-41). No status change.
 - **Update (FR-40 GAPS2 — Milestone 2):** RECLASSIFIED still-missing → founder-blocked. The fix is built + tested on `533d318` (migration `20261123120002`, sha256 `f92eceea45c5…`, 10/10 tests); this workstream re-ran the file focused on this tree — 10/10 pass inside the 28-passed focused run (log 03). NOT Completed: hosted remediation has not happened and there is no merge. Remaining: FR-41 (hosted application) + FR-39 channel + hosted proacl re-check.
+- **Update (FR-40 post-hotfix milestone — CLOSED 2026-11-24):** FR-41 (a) + FR-39 (Path H scope) GIVEN 2026-11-24 ~06:29 PKT; migration `20261123120002` applied hosted via SQL Editor ~06:32–06:36 PKT; parent re-verified read-only ~06:36–06:38 PKT — proacl `{postgres, service_role, ap_invoice_app}` (anon + authenticated gone), ledger 7 rows incl. `02`, `/health` still `v1+v2-applied`, counts unchanged, approver smoke passed. Meets the acceptance criterion (build + test on `533d318` + hosted proacl re-check as `{postgres, ap_invoice_app, service_role}`) and runbook §H4 step 7 (steps 1–6 all pass). First gap closed since the Final 21% program. Full record: `FR40_POSTHOTFIX_MILESTONE_RECORD.md`.
 
 ## N-14 — Hosted migration application channel undecided (Gate B D-9, Preflight §15)
 - **Status:** Blocked by founder permission. **Priority:** P0.
 - **Evidence:** Gate B procedure (`docs/project/FINAL_HOSTED_MIGRATION_PROCEDURE.md` §3, branch `work/preflight-gate-b`): "D-9 (UNRESOLVED): the hosted migration application channel is not decided." Two methods are specified with exact steps. Option A — Supabase SQL Editor (RECOMMENDED: the only channel that works as written today): paste each file's entire contents (sha256-verified) into the dashboard SQL Editor as `postgres`, then record both files in `public.schema_migrations` by hand (the editor does not do this automatically). Option B — `scripts/validate-hosted-supabase.sh` apply mode (BLOCKED as written — do not use until fixed): the script would be the scripted channel, but its apply path is a local-dev-only stub. `scripts/db-migrate.sh` must NOT be used against hosted (hardcoded `127.0.0.1`, local databases, local superuser password). Hosted migration state verified read-only 2026-11-23: project `ap-invoice-pilot` (`aizmwpvdherbyuznpzur`, ap-southeast-1, Free, `ACTIVE_HEALTHY`); 6 migrations applied (all 2026-11-15 13:16–13:17 UTC); `20261114130000_auth_stub.sql` correctly NOT applied (local-dev only); `membership_for_user` does not exist hosted yet. Until the founder picks a channel, NEITHER `20261123120000` nor `20261123120001` can be applied hosted — so the P6-01 fix cannot reach production and the N-12 fix cannot either. No gap in the prior 89 tracked the migration-application channel (D-02 tracks the backup drill, D-07 the merge approvals, N-02 the tree integration).
 - **Files:** `docs/project/FINAL_HOSTED_MIGRATION_PROCEDURE.md` (procedure only — the migration has NOT been executed hosted; no hosted change is authorized by that document alone). **Risk:** the release cannot land its two pending migrations hosted at all; every further migration queues behind the same undecided channel. **Required:** founder picks Option A or Option B explicitly (and, for B, authorizes fixing the stub first). **Tests:** the procedure's §6 post-application checks (proacl re-check for both functions) after the first application. **Depends on:** founder's choice; the applying session must run as `postgres` (founder holds the dashboard/credentials; agents do not). **Blocker:** founder channel decision. **Next action:** founder decides (suggested approval wording is in the procedure §11). **Owner:** Founder.
+- **Update (FR-40 post-hotfix milestone, 2026-11-24):** the channel IS decided for the Path H scope only — FR-39 (Path H scope) GIVEN 2026-11-24 ~06:29 PKT (`FR-39 (Path H scope): authorize applying ONLY 20261123120002_auth_user_by_id_revoke_anon.sql hosted, via (a) SQL Editor, with proacl re-check`); `02` applied hosted via SQL Editor ~06:32–06:36 PKT and verified ~06:36–06:38 PKT. The Path R scope (both migrations `00` + `01`) is still undecided — this gap stays founder-blocked. The "6 migrations applied" figure in the Evidence paragraph above is the 2026-11-23 read-only check; hosted is now 7 rows incl. `02`. Full record: `FR40_POSTHOTFIX_MILESTONE_RECORD.md`.
 
 ## N-15 — `monitoring.yml` asserts the pre-B-04 `schema_version`, fails every run after the deploy (Gate C, Preflight §15)
 - **Status:** Blocked by founder permission. **Priority:** P1. **(Changed FR-40 GAPS initial pass; was "Implemented, not sufficiently tested".)**
@@ -1335,3 +1369,80 @@ Ranked by risk × value, smallest-safe-first. Fixes land BEFORE the N-02 integra
 - OCR branch: `ocr/eval-improvements` @ `cfa51e2` (merge-base `f2ced52`; diff vs merge-base: 7 files, +854/−33).
 - Open PRs: live `gh pr list` 2026-11-22 — 8 open drafts (#3, #6, #7, #8, #9, #10, #11, #14).
 - Fresh check: `ruff format --check apps/api/src apps/api/tests` on `8dcb9a9` (ruff 0.17.5) → 24 files would be reformatted, 55 already formatted.
+
+---
+
+## Wave 4 addendum (FINALDOCS, 2026-11-24) — counts unchanged, 0 closed
+
+**Branch:** `work/fr40-finaldocs`. Wave 4 is a docs workstream: it
+re-verified no gap, closed no gap, and ran no test (Rule B). The
+counts below are the GAPS2 counts, restated — not recomputed from
+scratch, and not moved.
+
+| Status | Count |
+|---|---|
+| Completed + verified | **37** |
+| Implemented, not sufficiently tested | **5** |
+| Still missing, locally implementable | **0** |
+| Blocked by founder permission | **31** |
+| Blocked by external customer evidence | **5** |
+| Blocked by infrastructure or budget | **4** |
+| No longer necessary for first paying customer | **12** |
+| **Total** | **94** |
+
+**Actionable: 45** (5 + 0 + 31 + 5 + 4). **Engineering gaps
+completed + verified in this milestone: 0** (N-13 moved to
+founder-blocked in GAPS2, not Completed; the D-GAPS2-1 allowlist fix
+closes no register gap). **N-13 stays founder-blocked:** its fix is
+built + tested on `533d318` (migration `20261123120002`, sha256
+`f92eceea…`; Wave 3 battery on `4d21cad` green), and nothing remains
+except FR-41 (a) + FR-39 channel + hosted proacl re-check.
+
+**Remainder split — current:** eng 2 / founder 14 / customer 2 /
+infra 2 (was eng 4 / founder 13 at §15; N-12, N-15 → founder-blocked
+in GAPS; N-13 → founder-blocked in GAPS2). The §15 header line in
+the scorecard is history; the current split is stated in
+`FINAL_COMPLETION_SCORECARD.md` (Wave 4 milestone scorecard).
+
+**What would close a gap next:** FR-41 (a) + FR-39 channel + hosted
+proacl re-check closes N-13 (the first gap closed since the Final
+21% program). FR-01 passing closes the hosted-recovery gaps.
+The first verified interview moves the five customer-blocked gaps
+(E-01–E-04, E-08) — the plan is ready, the tracker is EMPTY.
+
+---
+
+## Post-hotfix milestone addendum (2026-11-24) — N-13 closed, 1 gap closed
+
+**Branch:** `work/posthotfix-milestone` (from `work/fr40-pathh-corrections` @
+`d6170fa`). This addendum is the post-hotfix update to the Wave 4 addendum
+above; the Wave 4 counts and statements above are left as the Wave 4 record.
+
+| Status | Count |
+|---|---|
+| Completed + verified | **38** (was 37 — N-13 closed) |
+| Implemented, not sufficiently tested | **5** |
+| Still missing, locally implementable | **0** |
+| Blocked by founder permission | **30** (was 31 — N-13 left this bucket) |
+| Blocked by external customer evidence | **5** |
+| Blocked by infrastructure or budget | **4** |
+| No longer necessary for first paying customer | **12** |
+| **Total** | **94** |
+
+**Actionable: 44** (was 45). **Engineering gaps completed + verified in this
+milestone: 1** (N-13). **N-13 is CLOSED:** FR-41 (a) + FR-39 (Path H scope)
+GIVEN 2026-11-24 ~06:29 PKT; migration `20261123120002` applied hosted via
+SQL Editor ~06:32–06:36 PKT; parent re-verified read-only ~06:36–06:38 PKT
+(proacl `{postgres, service_role, ap_invoice_app}`, ledger 7 rows incl. `02`,
+`/health` still `v1+v2-applied`, counts unchanged, approver smoke passed).
+
+**Remainder split — current:** eng 2 / founder 14 / customer 2 / infra 2
+rounded (unrounded 2.39 / 14.32 / 2.39 / 1.91 = 21.00; rounded parts sum to
+20 — rounding artifact). The split's rounded values are unchanged from GAPS2;
+only the actionable set (45 → 44) and the unrounded parts moved.
+
+**What would close a gap next:** FR-01 passing closes the hosted-recovery
+gaps. FR-02 + FR-39 (Path R scope) + hosted application + proacl re-check
+closes N-12 (G-B1). The first verified interview moves the five
+customer-blocked gaps (E-01–E-04, E-08) — the plan is ready, the tracker is
+EMPTY.

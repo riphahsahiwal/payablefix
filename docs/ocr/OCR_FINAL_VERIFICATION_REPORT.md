@@ -312,3 +312,88 @@ Every failure class observed across the P2 reproduction (§4.2), the fresh V1/RW
 - VM: 4 CPUs (1.5 shared); load during the P2 repro run ~9.6 (latencies are load-sensitive — the 300 s Tesseract timeout reproduced under that load); TMPDIR under the worktree (`_tmp`), never `/tmp`
 - Repo: worktree `~/workspace/ap-invoice-exception-agent-worktrees/24pct-ocr`, branch `work/24pct-ocr` @ `8dcb9a9` (full `8dcb9a9cd210f3d0b760b20c09ec69ace02152c1`); main @ `23d622d`
 - Fixture hashes: `eval/reports/24pct/fixtures-27pct.sha256` (27pct labels `f7a0e1a7…`), `eval/reports/24pct/fixtures-24pct.sha256` (24pct labels `00d25d1e…`), frozen V1 labels `9b3b7bd2…`, frozen RW labels `aad753e2…`
+
+---
+
+## Addendum — Final 21% program, Phases 15–16 (2026-11-23): provenance reconciliation
+
+This report was written on `work/24pct-ocr` @ `8dcb9a9` (+ the F-1
+fix, commit `b365b73`). Its claims are correct **for that branch**.
+Two of them do NOT transfer to the release candidates, and the
+reconciliation below is the record of record — read this addendum
+with §2.10, §4.3, and Appendix A1.
+
+### A1. The "PO F1 0.8469" and "PRICE_ABOVE_PO recall 0.5" figures DO exist — on Candidate A
+
+§4.3 states "`PO F1 0.8469` appears in no report, doc, or eval
+output in this repo". That search covered `8dcb9a9` only and was
+wrong as a repo-wide claim. The coordinator located the record on
+Candidate A `work/24pct-c11e-po-normalization` @ `d17a9c7`,
+`docs/ocr/OCR_EVAL_24PCT.md`: line 28 records the **pre-guard
+baseline** — "po_number F1 **0.8469** (83 tp, 15 fp/fn);
+PO_NOT_FOUND precision 0.25; **PRICE_ABOVE_PO recall 0.5**" — and
+line 99 shows the pre→post-guard table: PRICE_ABOVE_PO recall
+0.5 (6/6) → **1.0 (12/0)**. The brief's numbers are the C11E
+**pre-guard baseline**, and "→1.0" is the C11E **post-guard**
+result on the RW set (the C-11(e) `_repair_ocr_po_number` guard),
+not a text-layer result and not an OCR-engine improvement.
+
+### A2. The three number sets, with provenance — do not blend them
+
+| Set | Branch / run | PRICE_ABOVE_PO recall | PO_NOT_FOUND precision | Overbilling recall |
+|---|---|---|---|---|
+| C11E pre-guard baseline (ENG-RESUME 2026-11-22) | `d17a9c7`, `docs/ocr/OCR_EVAL_24PCT.md:28` | 0.5 | 0.25 | (po_number F1 0.8469) |
+| C11E post-guard (C-11(e) repair active) | `d17a9c7`, same doc line 99 | 1.0 (12/0) | 1.0 | 1.0 (RW RapidOCR) |
+| Phase 3 fresh runs, guard-less OCR branch | `8dcb9a9`/`b365b73`, this report §4.4 | 0.4167 Tesseract / 0.25 RapidOCR | 0.3333 Tesseract / 0.25 RapidOCR | 0.75 Tesseract / 0.5833 RapidOCR |
+| Phase 3 V1 text-layer set | `8dcb9a9`/`b365b73`, §4.1 | 1.0 | 1.0 | 1.0 (200/200, no OCR in the set) |
+
+Residual variance, noted not resolved: Phase 3's fresh RapidOCR RW
+run measured PRICE_ABOVE_PO recall 0.25 vs the C11E pre-guard 0.5
+— different runs/datasets. The INT worker re-ran the 24pct
+Tesseract leg on the new combined tree `df333b8` (fields 140/176
+on the 8-field Candidate A harness, lines 37/51, 0 errors, 0 false
+approvals, all 22 case outcomes identical) — the denominator
+differs from this report's 88/110 because Candidate A's harness
+also scores subtotal/currency/po_number; do not compare the two
+fractions directly.
+
+### A3. `_repair_ocr_po_number` DOES exist — on Candidate A and the final tree
+
+§2.10 ("`_repair_ocr_po_number` does not exist") and Appendix A1
+("no repair step exists") are true on `8dcb9a9` only. Candidate A
+`d17a9c7` DOES contain it (`apps/api/src/ap_invoice/extraction/_parse.py:70`,
+applied at `:352`, OCR-path only, `^P0-(\d{4}-\d{4})$` → `PO-\1`,
+FALLBACK confidence 0.85), and so does the final integrated tree
+`ae0e757`. Phase 6 ran the six-check verdict against this
+implementation: **PASS, no correction** (`docs/project/21PCT_P6_SECURITY.md`
+§6). Two follow-ups are founder decisions: F-1 (vendor-consistency
+leg, FR-32 in the register — note: the register numbers F-1 as
+FR-32 and F-2 as FR-33) and F-2 (consume the repaired-PO signal,
+FR-33). The repair's 0.85 fallback is informational only:
+`po_number` is not in `_check_confidence`'s required set and
+`confidence_min` is write-only, so nothing distinguishes a
+repaired-PO clear from a verbatim-PO clear today.
+
+### A4. Memory: both numbers, with their conditions
+
+§6's budgets (RapidOCR ≥ 1 GB, peak 783 MB; Tesseract ~600 MB
+single-worker) stand, with the conditions now explicit: Tesseract
+**plausibly fits 512 MB for normal pages** (~350 MB combined;
+isolated peak 135–163 MB) but **exceeds it on oversized 600-DPI
+scans** (452.1 MB single page / 589.5 MB multipage,
+rasterisation-dominated). The "686 MB Tesseract" figure is the
+whole harness-process peak for a 98-case run, not the engine.
+Concurrency + timeout-cleanup were NOT measured (open). The pilot
+stays on the text layer; hosted OCR stays off (FR-26).
+
+### A5. What the final tree carries from this workstream
+
+The F-1 one-line fix (`ocr.py`, line-item confidence capping via
+`line.line_no`) is in the final integrated tree `ae0e757` via the
+OCR integration (INT, `df333b8`) and the P6/P7/P10 merges; the
+Phase 14 battery on `ae0e757` includes the OCR unit file (27
+passed / 1 skipped in the 479-test API suite). 0 false
+auto-approvals in all 508 evaluated case-runs stands. Scan
+accuracy remains far below the production gates (overbilling
+recall 0.75 / 0.5833 vs the 0.95 gate) — the release does not
+claim otherwise, and hosted OCR is not enabled by this release.

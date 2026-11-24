@@ -1,5 +1,14 @@
 # Hosted Recovery Proposal — PayableFix (24% backup workstream, 2026-11-22)
 
+**Updated 2026-11-23 (preflight §14):** drills re-run on the final
+tree `ae0e757` (8 migrations incl. P6 — the Phase 9 P6 caveat is
+closed for the local drill); pricing re-verified against Supabase's
+own docs on 2026-11-23 (see §5 and §9 — Pro + 7-day PITR is
+~$125–130/mo, not a single figure; the $5 spread is the Micro vs
+Small compute question). Nothing else in this proposal's status
+changes: **no hosted backup exists, no hosted restore has ever run,
+and the hosted gate stays open.**
+
 **Status:** proposal only — founder decision required before anything in
 this document is executed. **No hosted backup exists, no hosted restore
 has ever run, and no step below has been performed.** The local drills
@@ -98,12 +107,27 @@ verification to save time.
 | 2.2 | Provision the target from the repo: migrations, RLS, app role (`scripts/db-migrate.sh`, `scripts/db-create-app-role.sql` equivalents for the hosted project). |
 | 2.3 | Record the decision, the backup, and the target in `PLAN.md` before the restore starts. |
 
+**Correction (Phase 9, 2026-11-23 — local drill finding):** provisioning
+the target *before* the restore is not enough. `pg_restore
+--no-owner --no-privileges` does not restore the dump's GRANTs, so a
+restored database has zero table ACLs and the app role gets
+`permission denied` on every query — while every superuser-only
+check (counts, chain, FORCE RLS, policy count) still passes. The
+local drill proved this: source dev DB app-role SELECT = true,
+restored DB = false, 0 tables with ACLs; the drill now fails loudly
+on it (step 7) instead of passing. **The grants must be re-applied
+AFTER `pg_restore`** (step 3.2b below), and the restore is not
+complete until the app role can actually read its own tenant's data
+(step 3.6 / criterion 5 covers this; the drill's step 7 automates
+it locally).
+
 ### Phase 3 — Restore (order matters)
 
 | Step | Action | Verify before proceeding |
 |---|---|---|
 | 3.1 | Check the manifest SHA-256 against the dump on disk. A mismatch means: do **not** restore from it; fall back to the previous day's backup (within retention) and record the corrupt one. | §1 criterion 1 |
 | 3.2 | Restore the database (`pg_restore` from the `pg_dump -Fc` dump) into the target. | §1 criterion 2; drop and re-create the target if it fails part-way — never retry blindly against a half-restored database. Two failures → escalate to the founder with the log. |
+| 3.2b | **Re-apply the app-role grants AFTER `pg_restore`** (`scripts/db-apply-app-role-grants.sql` — grants-only, no password, no role creation; the role itself is cluster-level and already exists). Provisioning the target before the restore does not survive it: `pg_restore --no-privileges` drops the GRANTs. Skip this and the app cannot read the restored database at all. | Step 3.6 grant check; §1 criterion 5. Local proof: Phase 9 drill step 7 fails loudly without this step; re-verified on the final tree `ae0e757` in the 2026-11-23 preflight run (verifier exit 1, naming grants). |
 | 3.3 | Verify schema version (`schema_migrations` = repo) and row counts (manifest `[tables]`). | §1 criteria 3–4 |
 | 3.4 | Restore storage (bucket copy) and verify every file's SHA-256 + the `storage.sha256` list. | §1 criterion 6 |
 | 3.5 | Restore Auth identities (same user IDs, or memberships and audit rows point at nobody). The Auth export is handled like a backup (same access control, same retention) and destroyed with the scratch target after a drill. | §1 criterion 8 (sign-in) |
@@ -161,7 +185,8 @@ flow, and only for that step.
 | Monthly local restore drill (scratch DB, synthetic data) | **$0** | ~1 h operator time incl. verification + record; local Postgres, no cloud spend. |
 | Auth export per drill | **$0** | ~15 min dashboard export (founder/operator). |
 | Scratch Supabase project for a hosted drill | **$0 only if a free slot exists**; otherwise a founder decision (pause / delete / paid) | The org already holds two projects against the two-project free allowance — **no free slot exists today**. |
-| Supabase Pro (managed daily backups + point-in-time recovery) | **Paid — NOT authorized** | Supabase Free has no automatic backups and no PITR. Pro pricing is set by Supabase, not by this proposal; the founder decides if and when. No paid tier is requested here. |
+| Supabase Pro (managed daily backups) | **Paid — NOT authorized** | **Re-verified 2026-11-23 (preflight):** Pro is **$25/mo per organisation** and includes **daily database backups kept 7 days** — it does **not** include point-in-time recovery, and its backups cover the **database only**: not the Storage bucket objects and not Auth identities, which still need the manual steps in §2. The $25 covers one project on Micro compute ($10/mo compute, offset by the $10/mo compute credit included in Pro); a second project (e.g. a scratch restore target on the same Pro org) adds its own compute from ~$10/mo. Sources: Supabase pricing page via independent summaries checked Nov 2026 (fastero.com, checked 12 Nov 2026; coderacle.com; putthrough.com, prices from supabase.com/pricing 13 Oct 2026) — all agree on $25/mo + $10 compute credit + daily backups kept 7 days; Supabase's own database-only cost FAQ (supabase.com/kb/faqs/platform/database-only-cost) confirms one database-only Pro project costs $25/mo. Pro pricing is set by Supabase, not by this proposal; the founder decides if and when. No paid tier is requested here. |
+| Supabase PITR add-on (point-in-time recovery) | **Paid — NOT authorized** | **Re-verified 2026-11-23 (preflight) against Supabase's own docs:** PITR is **not** part of Pro. It is a separate per-project add-on at **$100/mo for a 7-day window** ($200 for 14 days, $400 for 28 days; $0.137 / $0.274 / $0.55 per hour, billed hourly in arrears, a partial hour charged as a full hour), on top of Pro — so Pro + 7-day PITR is **~$125–130/mo for one project** (see the Micro vs Small note below). It replaces daily backups once enabled, restores the database to any second in its window (WAL archived every ~2 min), and still covers the **database only** (not Storage, not Auth). Sources: Supabase docs "Database Backups" (supabase.com/docs/guides/platform/backups) and "Manage Point-in-Time Recovery usage" (supabase.com/docs/guides/platform/manage-your-usage/point-in-time-recovery, updated 2026-10-23), both read 2026-11-23; corroborated by backupdrill.com PITR guide (Nov 2026) and fastero.com (checked 12 Nov 2026). **Micro vs Small:** Supabase's own worked example totals **$130** (Pro $25 + Small compute $15 − $10 credit + PITR $100); on Micro compute ($10, covered by the credit) the total is **$125**. Older guidance said PITR needs at least Small compute; a Nov 2026 source (backupdrill.com) reports Supabase's docs now allow PITR on all compute sizes including Micro — so the honest range is $125–130/mo, and the exact figure must be re-checked on the pricing page before any purchase. All figures are estimates, not quotes. |
 | Second backup copy (off-host) | **$0 if the founder provides existing storage; otherwise undecided** | GAP_REGISTER G-07 — founder decision; no provider is named or costed here. |
 | Operator time (install cron, monthly drill, incident restore) | **$0 in cash; ~30 min once + ~1 h/month + incident time** | Founder/operator time, not a vendor charge. |
 
@@ -228,6 +253,9 @@ Local synthetic drills only — **none of this is a hosted recovery:**
 | 2026-11-22 | `restore-drill.sh` (P1, local synthetic) | Passed (3rd run; runs 1–2 failed on script bugs, fixed in-slot) — manifest SHA matched; restore 8 s; schema matched (7 files); FORCE RLS + 21 policies; storage.sha256 matched; audit chain intact both tenants (66 + 0 events). Limitation: per-invoice check covered **0 documents** (all dev invoices had `storage_path` NULL). |
 | 2026-11-22 | `backup-drill.sh` baseline re-run (24% workstream, before fixes) | **Failed, exit 1** — storage copy held 0 files (symlinked storage copied as a link) and all 13 invoices with a recorded file were reported MISSING (their paths point at another worktree's storage dir). Row counts matched (21 tables); audit chain never reached. This failure is what the script improvements in §9 address. |
 | 2026-11-22 | `backup-drill.sh` + `backup-scheduled.sh` + `restore-drill.sh` (24% workstream, after fixes) | **Passed** — `backup-drill.sh` exit 0 (restore 7 s, first post-fix run; **6 s on the final-tree re-run**); `backup-scheduled.sh` exit 0 (dump 124K, storage 312 files / 7.7M); `restore-drill.sh` exit 0 (restore 12 s, first post-fix run; **6 s on the final-tree re-run**). Negative tests: five tampered copies (corrupt dump with/without matching manifest SHA, tampered manifest SHA, tampered manifest counts, deleted storage file) — **all exit 1 with a named failure**; see `RECOVERY_ACCEPTANCE_TESTS.md` §5. One fix landed after the first post-fix run: `pg_restore_checked` used `cmd; rc=$?`, which under `set -e` kills the shell before the diagnostic prints (found by the corrupt-dump-with-matching-SHA case, which failed silently); fixed with `|| rc=$?` + a set -e regression test, then both positive drills re-run green on the final tree. Logs below. |
+| 2026-11-23 | `backup-drill.sh` + `restore-drill.sh` (Phase 9, Final 21%, branch `work/21pct-p9-backup` from Candidate A `d17a9c7`) | **Passed** — branch-consistent scratch source (7 migrations + seed: 22 invoices, 66 audit events, 2 tenants). `backup-drill.sh` exit 0 (wall 19 s, restore 7 s; dump 108K, sha `4572dbe7…`; storage 312 files / 7.7M; 21 tables; documents 1 fixture, 0 missing/mismatch, 0 out of scope; chain intact 66 + 0). `restore-drill.sh` exit 0 (wall 13 s script time, restore 6 s; SHA matched; schema 7 files; 21 tables; FORCE RLS + 21 policies; `storage.sha256` matched; documents 1, 0/0/0; chain intact 66 + 0). **New step 7 (RLS behaviour as the app role) ALL PASS in both drills** (20 tables granted; no-claims sees 0; own-tenant 23 incl. fixture; cross-tenant read + INSERT denied). **Defect found + fixed:** `pg_restore --no-privileges` drops all GRANTs — a restored DB had 0 table ACLs and the app role got `permission denied` on every query while all superuser checks passed. Fixed by re-applying grants after `pg_restore` (`scripts/db-apply-app-role-grants.sql`) + step 7 failing loudly without them (verified red, then green). **Failure injection, all exit 1 with a named failure:** truncated dump with matching SHA (`pg_restore: error: could not read from input file`); manifest missing one `[tables]` line (`MISMATCH invoices: expected=None restored=22`); 8-migration dev backup vs 7-migration repo (step 3 version-divergence failure — the P6 migration is **not** covered on this branch; re-run the drill after P6 integration); `pg_restore` into a DB with the P6 migration already applied (144 errors, objects already exist). **Caveat:** per-invoice linkage coverage is the fixture only (seeded invoices have `storage_path` NULL); byte-level coverage is all 312 files. Logs: `~/workspace/21pct-final-logs/p9/02-backup-drill.log`, `03-restore-drill.log`, `07-restore-drill-red.log`, `08-backup-drill-green.log`, `09-restore-drill-green.log`, `10-fi1-corrupt-dump.log`, `11-fi2-missing-table-line.log`, `12-fi3-dev-backup.log`, `13-fi3-version-divergence.log`, `14-fi4-restore-into-newer.log`, `15-rls-test-rerun.log`. |
+| 2026-11-23 | `backup-drill.sh` + `restore-drill.sh` (FINAL-INT, Phase 14, final tree `ae0e757` / `a61139be…`) | **Passed** — first drill run on the final integrated tree (8 migrations incl. P6). `backup-drill.sh` exit 0 (backup 11.7 s wall, restore 3 s; step 7 ALL PASS). `restore-drill.sh` exit 0 (restore 8.6 s wall, restore 4 s; step 7 ALL PASS; audit chain intact both tenants 66 + 0; manifest SHA matched). Logs: `~/workspace/21pct-final-logs/final/04-backup-drill-step7.log`, `05-restore-drill-step7.log` (logs 01/02 are superseded pre-step-7 runs). |
+| 2026-11-23 | `backup-drill.sh` + `restore-drill.sh` + `backup-scheduled.sh` + step-7 negative (preflight §14, final tree `ae0e757` / `a61139be…`, branch `work/preflight-backup`) | **Passed** — branch-consistent scratch source rebuilt from this tree's own 8 migrations + seed (22 invoices, 66 audit events, 2 tenants, 14 exceptions; the shared dev DB was not used — it had drifted to 35 invoices / 137 audit events under sibling preflight work). `backup-drill.sh` exit 0 (wall 56 s, restore 13 s — slower than FINAL-INT's 3 s under sibling load; dump 108K, sha `ebe33090…`; storage 312 files / 7.7M; 21 tables; documents 1 fixture, 0/0/0; chain intact 66 + 0). `restore-drill.sh` exit 0 (wall 31 s, restore 6 s; SHA matched; schema **8 files incl. P6 — the Phase 9 P6 caveat is closed for the local drill**; 21 tables; FORCE RLS + 21 policies; `storage.sha256` matched; documents 1, 0/0/0; chain intact 66 + 0). `backup-scheduled.sh` exit 0 (wall 9 s; dump 108K, sha `7771cac1…`; 312 files / 7.7M; retention kept 1 of 1). **Step 7 ALL PASS in both drills** (20 tables granted; no-claims 0; own-tenant 23 incl. fixture; cross-tenant read + INSERT denied). **Step-7 negative re-verified on this tree:** restore without grants → verifier exit 1 naming grants (`FAIL: app role holds SELECT on all public app tables (missing: approvals, audit_events, …)` + `FAIL: grants missing — re-apply scripts/db-apply-app-role-grants.sql after pg_restore`); app-role SELECT on `invoices` confirmed false in that state. Scratch source DB dropped afterwards; shared dev DB never written to. **Still local synthetic data only — no hosted proof.** Logs: `~/workspace/preflight-final-logs/backup/01-backup-drill.log`, `02-restore-drill.log`, `03-backup-scheduled.log`, `04-step7-negative-nogrants.log`; backup dir `~/workspace/preflight-final-logs/backup/backup-drill/` (dump + MANIFEST.txt + storage.sha256). |
 
 Logs (local, in the workstream logs dir):
 
@@ -245,7 +273,68 @@ Logs (local, in the workstream logs dir):
 - `backup-drill-baseline.log` — pre-fix baseline: exit 1 (0-file
   storage copy, 13/13 documents MISSING).
 
-## 9. What changed in this workstream (tooling, local only)
+## 9. Recovery options compared (Phase 9, 2026-11-23)
+
+Prices below were re-verified on 2026-11-23 (preflight) against
+Supabase's own docs — "Database Backups" and "Manage Point-in-Time
+Recovery usage" (updated 2026-10-23), both read 2026-11-23 — plus
+independent summaries (fastero.com, checked 12 Nov 2026;
+backupdrill.com PITR guide, Nov 2026; coderacle.com; putthrough.com).
+All agree; **re-check the pricing page before any purchase —
+Supabase sets these prices, not this proposal, and every figure
+below is an estimate, not a quote.** **No option has been measured
+on hosted infrastructure: no hosted backup exists and no hosted
+restore has ever run. RPO 24 h / RTO 48 h are planning targets, NOT
+achieved guarantees, under every option.** Local timings (restore
+3–13 s, full drill 13–56 s of wall time on dev data, the slower end
+measured under sibling load on 2026-11-23) describe the data, not a
+hosted recovery, which is dominated by provisioning, dashboard
+access, the Auth export, and human decision time. The AT-R1 drill
+measures RPO and RTO; until it runs, every RTO below is
+"unmeasured".
+
+| Option | Cash cost | What it covers | Realistic RPO | Realistic RTO | Effort |
+|---|---|---|---|---|---|
+| **A. Free-tier manual dumps** (this proposal's path) | **$0** | DB (`pg_dump -Fc`) + Storage copy + Auth export — but only when all three are done in the same window, by hand, on schedule | Up to 24 h with the daily 02:00 schedule (worst case = a loss just before the next run) | Unmeasured on hosted infra; local script time is seconds, hosted time is provisioning + human time | ~30 min once (install cron) + ~1 h/month drill + incident time |
+| **B. Supabase Pro daily backups** | **$25/mo** per org (one Micro project; a scratch-target project adds compute from ~$10/mo) | **Database only**, daily snapshot, kept 7 days. Does **not** cover Storage objects or Auth identities — the manual steps in §2 remain | Up to 24 h — Pro does **not** shrink RPO below a day | Unmeasured; restore is a managed dashboard operation, but verification + re-pointing still take human time | Low ongoing (managed backups); the Storage + Auth steps and §2 verification still apply |
+| **C. Pro + PITR add-on** | **~$125–130/mo** for one project ($25 Pro + $100 PITR, 7-day window; $200/14 d, $400/28 d) — $125 on Micro compute ($10, covered by Pro's $10/mo credit), $130 on Small compute ($15) per Supabase's own worked example; older guidance said PITR needs at least Small, a Nov 2026 source reports it is now allowed on all sizes incl. Micro, so the range is the honest figure until re-checked at purchase time | **Database only**, restore to any second in its window; replaces daily backups once enabled. Still no Storage/Auth cover | Minutes (WAL archiving) — the only option that materially shrinks RPO | Unmeasured; PITR restore is managed, human + verification time still dominates | Low ongoing; same manual Storage/Auth steps |
+| **D. $0 alternatives** (considered, not the primary path) | **$0** | See below — none adds coverage beyond A | Same as A | Same as A | Varies |
+
+**Option D, in detail (why none of these is a shortcut):**
+
+- *A second free organisation for a scratch target:* does not
+  work — the 2-active-project limit follows the owner across
+  organisations.
+- *Pausing a live project to free a slot:* paused projects do not
+  count toward the limit, so pausing CaseThread would free a slot —
+  but it takes another live product offline. A founder decision
+  with its own cost, not a free lunch; only as a deliberate,
+  time-boxed drill decision, never as a standing arrangement.
+- *A local Postgres copy as a second backup location:* $0 (a second
+  copy of the dump + storage on another volume the founder already
+  has). Covers the G-07 single-location risk for the DB + files, but
+  it is still a manual-dump copy — same RPO, and restoring from it
+  still needs a hosted target.
+- *Supabase CLI `supabase db dump` on a schedule:* the same
+  manual-dump mechanism as Option A, a different invocation; no
+  additional coverage.
+
+**What no option buys:** no option covers Storage objects or Auth
+identities automatically — every option still needs the manual
+bucket copy and Auth export in §2. No option removes the need for
+the AT-R1 hosted restore drill, and no option has a measured hosted
+RTO. Option B's 7-day retention also means a loss discovered after
+7 days has no backup at all; Option C's value only exists once
+losing a day of work is worth $100/mo to the business.
+
+**Recommendation (not an authorization):** stay on Option A until
+the first paying customer; revisit Option B when real-data pilot
+work exists and the founder accepts $25/mo; consider Option C only
+when a day of lost work is worth $100/mo. Nothing here authorizes
+spending, a paid tier, or a hosted restore — each remains a separate
+founder decision (§7).
+
+## 10. What changed in this workstream (tooling, local only)
 
 1. **`scripts/pg-tools.sh` (new)** — robust `pg_dump`/`pg_restore`/
    `psql` resolution (PATH → `/usr/lib/postgresql/16/bin` →

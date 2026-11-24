@@ -69,3 +69,24 @@ should close #9 as superseded, citing this check.
 - PR #9's "What is NOT a gap" section (local tooling works, audit
   chain verifiable, procedures written) is also true of P1's set
   and is restated in P1's GAP_REGISTER "Closed / not gaps".
+
+---
+
+## Correction footer (RUNBOOK workstream, 2026-11-23 — appended, lines 1–71 untouched)
+
+This file was carried onto this branch VERBATIM from `60e6e4e` (71 lines,
+byte-identical) by the GAPS merge (`8f4ca03`). Its lines above are a historical
+record and are NOT edited.
+
+**Line 65 is WRONG:** "GitHub Actions is billing-blocked per the repo's own
+notes" — false for this repo. CI run 45000173314 succeeded 2026-11-22
+(re-verified live via `gh run list` 2026-11-23: completed/success, workflow CI,
+2026-11-22T07:52:14Z; monitoring runs 45133053915 / 45062408101 also succeeding).
+The billing-block note belongs to Elarigent, not PayableFix. OPERATIONS.md's CI
+line ("Green on the last 3 runs") is therefore verifiable, not unverified — but
+that re-verification is outside this correction; the claim is corrected here,
+not the line above. The wrong line still ships in the canonical tree `60e6e4e`;
+correct it when the file is next touched on the code line. Do not re-open the
+tree for it. Recorded in `FINAL_CANONICAL_RELEASE_RUNBOOK.md` Appendix A
+(item A-2), `FINAL_RELEASE_APPROVAL_PACKAGE.md` §12/R-13, and
+`FINAL_RELEASE_GO_NO_GO.md` §7 item 1.
