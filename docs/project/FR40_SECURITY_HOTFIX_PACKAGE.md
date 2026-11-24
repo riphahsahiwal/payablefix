@@ -3,7 +3,10 @@
 **Workstream:** FR-40 (P0, first priority), PayableFix security-first final
 completion. **Branch:** `work/fr40-hotfix` (from canonical candidate
 `60e6e4e`, tree `d5db9edd…`). **Status:** FINAL — all local verification
-complete; no hosted action has occurred.
+complete; **Path H APPLIED hosted 2026-11-24 ~06:32–06:36 PKT** via the
+Supabase SQL Editor under FR-41 (a) + FR-39 (Path H scope); proacl
+re-verified `{postgres, service_role, ap_invoice_app}` (anon +
+authenticated gone), ledger 7 rows incl. `02`, counts unchanged.
 
 ## 1. Finding and evidence
 
