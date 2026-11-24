@@ -115,16 +115,15 @@ operator-ready checklist.
   `3c07117b…`; branch tip `307c548`, docs-only). FR-41 (a) + FR-39
   channel (scoped to `02` only) — GIVEN + EXECUTED 2026-11-24 (see the
   update block at the top). No merge, no deploy, no publish, $0.
-- **App release (Path R):** `work/preflight-gate-g` @ `60e6e4e`
-  (tree `d5db9edd…`). FR-02: `approve merge + deploy of 60e6e4e
-  (Gate G + G2 verified, rollback proven)`.
-- **Docs release:** `work/fr40-finaldocs` (tip SHA per §1 /
+- **App release (Path R):** `work/posthotfix-candidate` @ `949a5ba7f8976d2e086fb4b3c9697c1efc08d0ac`
+  (tree `72223e07…`). FR-02: `approve merge + deploy of 949a5ba7f8976d2e086fb4b3c9697c1efc08d0ac (post-hotfix integrated tree 72223e07…, mandatory final battery GREEN on the exact tree: API 512/2/0, web 145/145, E2E 57/57, Docker + drills + rollback PASS; npm audit BLOCKED)`.
+- **Docs release:** `work/finalunblock-finaldocs` (tip SHA per §1 /
   push log + coordinator delivery). FR-03: `approve merge of
-  work/fr40-finaldocs @ <tip-SHA>`.
+  work/finalunblock-finaldocs @ <tip-SHA>`.
 - **Hosted migrations:** FR-39, separate from FR-02 — BOTH files,
   in order, via the chosen channel, with the proacl re-check. (Path H
   scope decided + executed 2026-11-24; BOTH-files scope still open.)
-- Do NOT approve `d17a9c7`, `53c7d3b`, `df333b8`, or `ae0e757` as
+- Do NOT approve `d17a9c7`, `53c7d3b`, `df333b8`, `ae0e757`, or `60e6e4e` as
   the release — the canonical tree supersedes them. Do NOT approve
   `9b80d9f`, `134c619`, `work/preflight-final-docs`,
   `work/fr40-runbook`, or `work/fr40-final` as the docs — this branch
@@ -203,8 +202,8 @@ and `~/workspace/fr40-final-logs/finaldocs/01-baseline-verification.log`
 3. **FR-34** — Netlify lock re-verification (founder dashboard
    action, pre-merge): `FR-34: Netlify lock verified [date + time]
    — Auto Publishing Locked on 6b01eda00da4112d6b93b5c8`.
-4. **FR-02** — app release (`60e6e4e`).
-5. **FR-03** — docs release (this branch, `work/fr40-finaldocs`).
+4. **FR-02** — app release (`949a5ba`).
+5. **FR-03** — docs release (this branch, `work/finalunblock-finaldocs`).
 
 **Batch B (before real customer data):** FR-01 (hosted backup/restore),
 FR-04 (Pro $25/mo; PITR is a $100/mo add-on, NOT in Pro), FR-05 (hold
