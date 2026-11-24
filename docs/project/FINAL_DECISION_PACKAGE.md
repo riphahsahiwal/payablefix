@@ -124,10 +124,26 @@ completion evidence / source.
   tinypool / glob / minimatch major bumps) is being prepared on a separate branch for the next separately
   tested release. Exposure is build-time-only with repo-owned CSS (no runtime exploit path in this app; PostCSS
   is not in the runtime server bundle traces).
-- **Status at package time:** remediation prepared on branch `work/deps-postcss-minimatch` (base `f6487d4`,
-  local tests only, `[skip netlify]`); **verdict + commit SHA to be recorded here when that branch lands —
-  it had not landed when this package was written.** Do not merge or deploy it on this package's say-so: it
-  ships only under a future release approval, same form as FR-02.
+- **Status at package time:** remediation prepared, verified, and committed on branch
+  `work/deps-postcss-minimatch` @ `9ace1ca233f2bd3f8532a42a454aa668083af833` (parent `f6487d4`, pushed
+  branch-only, `[skip netlify]`; 2 files, +31/−25: `apps/web/package.json` + `pnpm-lock.yaml` only, no app
+  code). Mechanism: `pnpm.overrides` — `"postcss@8.4.31": "8.5.33"`, `"minimatch@10.2.6": "11.0.9"`.
+  OSV re-checked after the upgrade: **0 vulns** for postcss@8.5.33 and minimatch@11.0.9 (fixed versions
+  established from OSV, not guessed: postcss ≥ 8.5.23 required, took latest 8.5.33; minimatch fix is 11.0.1
+  only, took latest 11.0.9). Local verification in the worktree: `pnpm lint` PASS (exit 0, no findings);
+  `pnpm test` PASS — 23 files, **145/145 tests** (37 s); `pnpm build` PASS — compiled in 18.4 s, 11/11 pages;
+  coverage run PASS — 23 files, 145/145 (exercises the `test-exclude` → minimatch 11 path). API suite NOT run
+  (web-only change: no API code, schema, or shared config). `npm audit` NOT run (still BLOCKED, egress proxy 403).
+  **Verdict: safe to merge later as a future separately-tested release** (full battery on that tree, same form
+  as FR-02) — NOT merged, NOT deployed here. Two disclosed caveats: (1) minimatch 11 is a major bump forced
+  outside its consumers' declared `^10` ranges via override — mitigated by the evidence above, but upstream
+  never tested `typescript-estree@8.72.2` / `test-exclude@7.0.2` against minimatch 11, so CI deserves a glance
+  when the branch is pushed (now done) and merged; (2) **residual: minimatch@9.0.9 in the same tree is also
+  vulnerable to GHSA-g3hv** (OSV range 7.0.0–11.0.1; confirmed present in the lockfile via `glob@10.5.0`) —
+  deliberately left alone (fix needs a glob upgrade, out of minimal scope); it needs a **separate follow-up
+  decision (glob 11 upgrade)**, not a silent scope expansion. minimatch@3.1.5 is NOT affected (range starts at 7.0.0).
+  Evidence logs: `~/workspace/tmp-deps-remediation/` (`pnpm-install.log`, `lint.log`, `vitest.log`,
+  `vitest-coverage.log`, `next-build.log`).
 - **Recommended decision:** Approve the post-release upgrade path as a separate, fully-tested release (full
   battery on the new tree); do not upgrade into the frozen `f6487d4` candidate.
 - **Cost:** $0 (no paid upgrade; engineering + test-battery time in the next release).
@@ -807,8 +823,10 @@ do not wait for anything. Nothing in buckets 3–5 unblocks bucket 1.
 - Execution ledger: `~/workspace/release-exec-logs/EXECUTION_LEDGER.md` (Gates 0–9, rollback targets).
 - Scorecard: `docs/project/FINAL_COMPLETION_SCORECARD.md` (12-area weighted method, executed weights
   `[15, 10, 10, 8, 8, 10, 10, 5, 10, 5, 4, 5]`); milestone: `docs/project/FR40_POSTHOTFIX_MILESTONE_RECORD.md` §6.
-- Dependency remediation branch: `work/deps-postcss-minimatch` — SHA + test evidence to be recorded in item 2.1
-  when it lands; NOT merged, NOT deployed.
+- Dependency remediation branch: `work/deps-postcss-minimatch` @ `9ace1ca233f2bd3f8532a42a454aa668083af833`
+  (pushed branch-only) — postcss 8.5.33, minimatch 11.0.9, OSV 0 vulns, lint + vitest 145/145 + build 11/11
+  green locally; verdict + caveats in item 2.1. NOT merged, NOT deployed. Residual: minimatch@9.0.9 via
+  `glob@10.5.0` still vulnerable to GHSA-g3hv — separate glob-11 follow-up decision owed.
 - Monitoring: `.github/workflows/monitoring.yml` on main (cron `17 */6 * * *`, `workflow_dispatch`, read-only
   probe) — confirmed in place, unmodified; window completes 2026-11-29.
 - Financial-action hold: ACTIVE. INV-2026-207 (USD 342,694.42, CURRENCY_MISMATCH) stays open/undecided.
