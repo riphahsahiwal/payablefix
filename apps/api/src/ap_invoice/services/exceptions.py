@@ -20,12 +20,7 @@ decider may still reject an invoice whose approval is blocked. The
 platform authorizes amounts in PKR only and performs no currency
 conversion; a non-PKR amount is never compared numerically to a PKR
 limit. Zero/negative totals (credit notes, adjustments) need a
-separately specified workflow and cannot be approved here. Decisions
-on an open exception of an already-approved or posted invoice are
-refused (409 INVOICE_TERMINAL, ADR-0008 Option A): such an exception
-is inconsistent state, and deciding it would silently un-approve
-the invoice. Rejected invoices are not covered — deciding their
-remaining open exceptions is the normal flow.
+separately specified workflow and cannot be approved here.
 """
 
 from decimal import Decimal
@@ -157,8 +152,7 @@ def decide_exception(
     with conn.cursor() as cur:
         cur.execute(
             "SELECT e.*, i.invoice_number, i.total AS invoice_total,"
-            " i.currency AS invoice_currency, i.status AS invoice_status,"
-            " i.uploaded_by"
+            " i.currency AS invoice_currency, i.uploaded_by"
             " FROM public.exceptions e"
             " JOIN public.invoices i ON i.id = e.invoice_id"
             " WHERE e.tenant_id = %s AND e.id = %s FOR UPDATE",
@@ -191,24 +185,6 @@ def decide_exception(
         raise DecisionError(
             "CONFLICT",
             f"Exception is already {exc['status']}.",
-            status=409,
-        )
-    # Terminal-invoice guard (SEC, 24% program; ADR-0008 Option A).
-    # An open exception on an approved or posted invoice is
-    # inconsistent state — no API path can create one, because
-    # correction and rematch refuse terminal invoices — and deciding
-    # it would silently un-approve the invoice: a reject flips the
-    # invoice to 'rejected' (and a posted invoice back out of the
-    # ERP flow) with no invalidation of the prior approval. The
-    # decision is refused with 409 INVOICE_TERMINAL for every role.
-    # 'Rejected' invoices are NOT covered: deciding their remaining
-    # open exceptions is the normal flow (the decisions are
-    # recorded, the invoice stays rejected).
-    if exc.get("invoice_status") in ("approved", "posted"):
-        raise DecisionError(
-            "INVOICE_TERMINAL",
-            f"Invoice in status '{exc.get('invoice_status')}' is terminal"
-            " and its exceptions cannot be decided.",
             status=409,
         )
     if role not in ("approver", "admin"):
@@ -303,23 +279,10 @@ def decide_exception(
             "reason": reason,
             "invoice_id": str(exc["invoice_id"]),
             "approval_id": str(approval["id"]),
-            # C-16/B-08: decision-time figures, so the trail can
-            # answer "what amount was approved, in what currency,
-            # under whose limit, at that moment". Total is None
-            # only when the invoice has no total (reject path);
-            # approval_limit is None for admin (no limit applies).
-            "invoice_total": str(total) if total is not None else None,
-            "invoice_currency": currency,
-            "approval_limit": (str(approval_limit) if approval_limit is not None else None),
         },
     )
     # Approving every open exception flips the invoice to 'approved';
-    # rejecting any exception flips it to 'rejected'. A rejection is
-    # FINAL for the invoice (P0): once any exception on it is
-    # rejected, approving the remaining open exceptions records those
-    # decisions but must not resurrect the invoice to 'approved' —
-    # otherwise one approval silently overrides a human's refusal.
-    # A posted invoice likewise never flips back to 'approved'.
+    # rejecting any exception flips it to 'rejected'.
     with conn.cursor() as cur:
         cur.execute(
             "SELECT count(*) AS n FROM public.exceptions"
@@ -331,14 +294,7 @@ def decide_exception(
         if decision == "reject":
             new_invoice_status = "rejected"
         elif open_count == 0:
-            cur.execute(
-                "SELECT count(*) AS n FROM public.exceptions"
-                " WHERE tenant_id = %s AND invoice_id = %s AND status = 'rejected'",
-                (tenant_id, exc["invoice_id"]),
-            )
-            rejected_count = int((cur.fetchone() or {"n": 0})["n"])
-            if rejected_count == 0 and exc.get("invoice_status") != "posted":
-                new_invoice_status = "approved"
+            new_invoice_status = "approved"
         if new_invoice_status is not None:
             cur.execute(
                 "UPDATE public.invoices SET status = %s, updated_at = now()"

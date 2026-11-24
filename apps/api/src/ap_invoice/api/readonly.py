@@ -165,26 +165,4 @@ def put_settings(
         }
         if not 0 <= values["confidence_threshold"] <= 1:
             raise ApiError("VALIDATION_ERROR", "confidence_threshold must be 0–1.")
-        # C-05: the three matching tolerances were accepted as any
-        # Decimal and stored, so a negative or absurd tolerance
-        # silently changed what counts as "matched" for the tenant
-        # (and a pct above 9.9999 overflowed the numeric(5,4) column
-        # into a 500). Fractions, per domain/matching.py: 0–1 for the
-        # pcts (1 = 100%), 0–1,000,000 absolute for amount_tolerance.
-        # Finite check first: comparing NaN raises InvalidOperation.
-        # Normalize through Decimal(str(...)): the payload type is
-        # Decimal | float, and float has no is_finite() (mypy). The
-        # conversion is exact for every value Pydantic can produce
-        # here (Decimal('NaN')/Decimal('Infinity') survive it), so
-        # the runtime behaviour is unchanged.
-        for _name in ("price_tolerance_pct", "qty_tolerance_pct"):
-            _value = Decimal(str(values[_name]))
-            if not _value.is_finite() or not 0 <= _value <= 1:
-                raise ApiError("VALIDATION_ERROR", f"{_name} must be 0–1.")
-        _amount = Decimal(str(values["amount_tolerance"]))
-        if not _amount.is_finite() or not 0 <= _amount <= 1_000_000:
-            raise ApiError(
-                "VALIDATION_ERROR",
-                "amount_tolerance must be 0–1000000.",
-            )
         return readonly.update_settings(conn, ctx.tenant_id, ctx.user.id, values)

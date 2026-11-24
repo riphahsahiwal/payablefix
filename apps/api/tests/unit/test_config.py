@@ -26,7 +26,9 @@ def test_find_root_returns_app_home_for_docker_layout():
     could not start at all (RC-2 deploy failure, 2026-11-20). The
     finder must return /app for that layout. RED: the function does
     not exist yet, and the old code has no path that yields /app."""
-    assert config_module._find_project_root(Path("/app/src/ap_invoice/config.py")) == Path("/app")
+    assert config_module._find_project_root(
+        Path("/app/src/ap_invoice/config.py")
+    ) == Path("/app")
 
 
 def test_find_root_returns_app_home_for_arbitrary_installed_layout():
@@ -53,7 +55,9 @@ def test_find_root_never_returns_an_unrelated_parent():
     base = Path(tempfile.mkdtemp(dir="/tmp"))
     try:
         stray = base / ".env"
-        stray.write_text("DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/x\n")
+        stray.write_text(
+            "DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/x\n"
+        )
         config_path = base / "sub" / "src" / "ap_invoice" / "config.py"
         assert config_module._find_project_root(config_path) == base / "sub"
     finally:
@@ -77,9 +81,9 @@ def test_config_root_is_the_repository_root():
     # The root must be the root of THIS file's repository — not a
     # fixed parent index (the old parents[4] raised IndexError in
     # the Docker layout, RC-2 2026-11-20).
-    assert (root / "apps" / "api" / "src" / "ap_invoice" / "config.py") == Path(
-        config_module.__file__
-    ).resolve()
+    assert (
+        root / "apps" / "api" / "src" / "ap_invoice" / "config.py"
+    ) == Path(config_module.__file__).resolve()
 
 
 def test_settings_loads_values_from_an_env_file(tmp_path, monkeypatch):

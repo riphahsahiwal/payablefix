@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Header, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Header, Query, UploadFile
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 from pydantic import BaseModel
 
@@ -22,10 +22,9 @@ from ap_invoice.api.deps import (
 from ap_invoice.config import settings
 from ap_invoice.db import get_conn, set_rls_context
 from ap_invoice.logging import get_logger
-from ap_invoice.services import audit_log, erp_posting, repo
+from ap_invoice.services import erp_posting, repo
 from ap_invoice.services import invoices as invoice_service
 from ap_invoice.services.invoices import (
-    MAX_UPLOAD_BYTES,
     CorrectionError,
     DuplicateFileError,
     RematchError,
@@ -74,65 +73,24 @@ class PatchFieldsRequest(BaseModel):
     lines: list[InvoiceLinePatch] | None = None
 
 
-# Multipart overhead allowance for the Content-Length pre-check: the
-# header covers the whole body (boundaries + part headers), not just
-# the file, so a file exactly at the limit legitimately reports a
-# slightly larger length. 64 KiB covers one file part's framing.
-_MULTIPART_SLACK_BYTES = 64 * 1024
-_READ_CHUNK_BYTES = 1024 * 1024
-
-
-def _read_upload_capped(upload_file: object, limit: int = MAX_UPLOAD_BYTES) -> bytes:
-    """Read an uploaded file, aborting past ``limit`` (C-15).
-
-    Reads in 1 MiB chunks and raises 400 ``FILE_TOO_LARGE`` as soon
-    as the total exceeds the limit — so a missing or lying
-    ``Content-Length`` cannot smuggle a huge body into memory. Peak
-    buffering is ``limit`` + one chunk. The service-side length
-    check stays as defence in depth.
-    """
-    chunks: list[bytes] = []
-    total = 0
-    while True:
-        chunk = upload_file.read(_READ_CHUNK_BYTES)  # type: ignore[attr-defined]
-        if not chunk:
-            break
-        total += len(chunk)
-        if total > limit:
-            raise ApiError("FILE_TOO_LARGE", "File exceeds the 10 MB limit.", 400)
-        chunks.append(chunk)
-    return b"".join(chunks)
-
-
 @router.post("", status_code=202)
 def upload_invoice(
-    request: Request,
     ctx: Annotated[RequestContext, Depends(CLERK_ROLES)],
     file: Annotated[UploadFile, File(...)],
 ) -> dict[str, object]:
     """Upload an invoice file (multipart ``file``, ≤ 10 MB)."""
     rate_limiter.check(f"upload:{ctx.user.id}", 10, 60)
-    # C-15 pre-check: reject a request whose declared body is
-    # already over the limit + multipart slack before reading
-    # anything. A malformed length falls through to the capped
-    # reader, which enforces the limit regardless.
-    content_length = request.headers.get("content-length")
-    if content_length is not None:
-        try:
-            if int(content_length) > MAX_UPLOAD_BYTES + _MULTIPART_SLACK_BYTES:
-                raise ApiError("FILE_TOO_LARGE", "File exceeds the 10 MB limit.", 400)
-        except ValueError:
-            pass
-    content = _read_upload_capped(file.file)
+    content = file.file.read()
     try:
-        # N-04: process_upload borrows its own connections per phase
-        # and holds none during extraction; the route holds none.
-        result = invoice_service.process_upload(
-            ctx.tenant_id,
-            ctx.user.id,
-            file.filename or "invoice",
-            content,
-        )
+        with get_conn() as conn:
+            set_rls_context(conn, ctx.user.id)
+            result = invoice_service.process_upload(
+                conn,
+                ctx.tenant_id,
+                ctx.user.id,
+                file.filename or "invoice",
+                content,
+            )
     except DuplicateFileError as exc:
         raise ApiError(
             "DUPLICATE_FILE",
@@ -173,20 +131,7 @@ def export_invoices(
         raise ApiError("VALIDATION_ERROR", "Only format=csv is supported.")
     with get_conn() as conn:
         set_rls_context(conn, ctx.user.id)
-        csv_text, row_count = invoice_service.export_invoices_csv(conn, ctx.tenant_id)
-        # C-06: invoice data leaves the system — record who took it.
-        # Same connection/transaction as the export read, so the event
-        # and the rows it describes cannot drift apart.
-        audit_log.write_audit(
-            conn,
-            ctx.tenant_id,
-            ctx.user.id,
-            "invoices_exported",
-            "invoice",
-            None,
-            {"format": "csv", "row_count": row_count},
-        )
-    return csv_text
+        return invoice_service.export_invoices_csv(conn, ctx.tenant_id)
 
 
 @router.get("")
@@ -243,7 +188,7 @@ def download_invoice_file(
         raise ApiError("NOT_FOUND", "Invoice file not found.", 404)
     stored_path = str(invoice["storage_path"])
     if is_supabase_path(stored_path):
-        return _download_from_bucket(stored_path, ctx, invoice_id)
+        return _download_from_bucket(stored_path)
     path = Path(stored_path)
     try:
         resolved = path.resolve()
@@ -253,7 +198,6 @@ def download_invoice_file(
         raise ApiError("NOT_FOUND", "Invoice file not found.", 404) from None
     if not resolved.is_file():
         raise ApiError("NOT_FOUND", "Invoice file not found.", 404)
-    _record_download(ctx, invoice_id)
     media_types = {
         ".pdf": "application/pdf",
         ".png": "image/png",
@@ -268,35 +212,7 @@ def download_invoice_file(
     )
 
 
-def _record_download(ctx: RequestContext, invoice_id: UUID) -> None:
-    """Write one ``invoice_downloaded`` audit event (C-06).
-
-    Only the invoice id and the actor: no file content, no filename
-    (a filename can name a vendor). Called only after the file was
-    confirmed servable, so a 404 writes no event. Never masks the
-    download itself: if the audit write fails, the download still
-    proceeds and the failure is logged.
-    """
-    try:
-        with get_conn() as conn:
-            set_rls_context(conn, ctx.user.id)
-            audit_log.write_audit(
-                conn,
-                ctx.tenant_id,
-                ctx.user.id,
-                "invoice_downloaded",
-                "invoice",
-                invoice_id,
-                {"invoice_id": str(invoice_id)},
-            )
-    except Exception:  # noqa: BLE001 -- audit must never block the download
-        logger.warning(
-            "invoice download audit failed",
-            extra={"event": "invoice_download_audit_failed"},
-        )
-
-
-def _download_from_bucket(stored_path: str, ctx: RequestContext, invoice_id: UUID) -> Response:
+def _download_from_bucket(stored_path: str) -> Response:
     """Fetch a bucket-backed original (tenant already checked by RLS).
 
     The bucket is private and never exposed via a public URL; the
@@ -309,8 +225,9 @@ def _download_from_bucket(stored_path: str, ctx: RequestContext, invoice_id: UUI
     except StorageError as exc:
         if exc.not_found:
             raise ApiError("NOT_FOUND", "Invoice file not found.", 404) from exc
-        raise ApiError("STORAGE_UNAVAILABLE", "Invoice storage is unavailable.", 502) from exc
-    _record_download(ctx, invoice_id)
+        raise ApiError(
+            "STORAGE_UNAVAILABLE", "Invoice storage is unavailable.", 502
+        ) from exc
     return Response(
         content=content,
         media_type=media_type_for(Path(filename).suffix),
@@ -375,16 +292,6 @@ def post_invoice(
                 conn, ctx.tenant_id, ctx.user.id, invoice_id, idempotency_key
             )
     except erp_posting.PostingError as exc:
-        if exc.adapter_error is not None:
-            # The posting transaction has rolled back (its invoice
-            # row lock is released); the failure still gets its
-            # failed row + audit event on its own connection. Same
-            # pattern as record_storage_upload_failure in the upload
-            # route — recording inside the service would deadlock
-            # on the row lock (see services/erp_posting.py).
-            erp_posting.record_posting_failure(
-                ctx.tenant_id, ctx.user.id, invoice_id, idempotency_key, exc.adapter_error
-            )
         raise ApiError(exc.code, exc.message, exc.status) from exc
     logger.info(
         "invoice posted",

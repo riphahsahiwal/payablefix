@@ -100,7 +100,7 @@ export default function InvoicesPage() {
     queryKey: ["invoices", filters],
     queryFn: () => listInvoices(filters),
   });
-  const { data: vendors, isPending: vendorsPending } = useQuery({
+  const { data: vendors } = useQuery({
     queryKey: ["vendors"],
     queryFn: listVendors,
     staleTime: 5 * 60 * 1000,
@@ -395,7 +395,7 @@ export default function InvoicesPage() {
         <EmptyState message="No invoices match these filters. Upload an invoice to begin." />
       ) : (
         <section aria-live="polite">
-          <p className="muted">Showing {data.items.length} invoice{data.items.length === 1 ? "" : "s"}{data.next_cursor ? " — more invoices match these filters; use Next to see them." : ""}.</p>
+          <p className="muted">Showing {data.items.length} invoice{data.items.length === 1 ? "" : "s"}.</p>
           <div className="table-wrap">
             <table>
               <thead>
@@ -420,16 +420,8 @@ export default function InvoicesPage() {
                     <td>
                       {invoice.vendor?.name ??
                         (invoice.vendor_id ? (
-                          // While the vendors lookup is still loading,
-                          // the name is unknown — not "Unknown vendor".
-                          // Saying so would misread a loading state as
-                          // a data fact.
-                          vendorsPending ? (
-                            <span className="muted">Loading…</span>
-                          ) : (
-                            vendorNameById.get(invoice.vendor_id) ?? (
-                              <span className="muted">Unknown vendor</span>
-                            )
+                          vendorNameById.get(invoice.vendor_id) ?? (
+                            <span className="muted">Unknown vendor</span>
                           )
                         ) : (
                           <span className="muted">Not identified</span>

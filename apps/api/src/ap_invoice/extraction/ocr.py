@@ -35,7 +35,6 @@ never produce a confident auto-match.
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 from typing import Any
 
@@ -48,13 +47,6 @@ from ap_invoice.extraction.schemas import InvoiceExtraction
 # PDF pages are rasterised at this DPI so bboxes are in the same
 # coordinate space the parser expects (points at 72 DPI would need
 # rescaling — we keep image pixels and note the space in field_bbox).
-#
-# 300 DPI was tried as an experiment (2026-11-18, candidate a) and
-# REVERTED: the RW eval got worse, not better — line accuracy 0.9709
-# -> 0.9223, one invoice number misread (field number F1 0.9898),
-# clean-wrongly-flagged 0.3462 -> 0.4231, reason_checks_pass false.
-# Finer renders do not fix RapidOCR's "O"/"0" confusions; they add
-# noise. See docs/evaluation/FINAL.md.
 RENDER_DPI = 200
 
 # Longest one tesseract invocation may run (seconds, per page image).
@@ -65,57 +57,26 @@ RENDER_DPI = 200
 # bound exists to kill a hung process, not to enforce a speed limit.
 _TESSERACT_TIMEOUT_SECONDS = 300
 
-# A line holding nothing but a tax rate, optionally preceded by stray
-# OCR characters where the pipe was misread ("|18%", "18%", ")|18%",
-# "」18%" — the CJK bracket OCR read for "|" on ocr-errors-053).
-# The leading characters are any non-alphanumerics, so new misreads
-# of the pipe are covered without enumerating glyphs.
-_ORPHAN_TAX = re.compile(r"^[^\da-zA-Z]{0,2}\d+(?:\.\d+)?\s*%\s*$")
-
 _PADDLE_OCR = None  # lazy singleton: model load is slow (~seconds)
 _RAPID_OCR = None  # lazy singleton
 
 
-def _render_page_images(path: Path, tmpdir: Path, rotate_180: bool = False) -> list[Path]:
-    """Rasterise a PDF (one PNG per page) or return [path] for images.
-
-    With ``rotate_180`` the renders are turned upside-down-corrected:
-    an upside-down scan's first OCR pass reads nothing usable, and the
-    retry re-renders the same pages rotated 180 degrees.
-    """
-    import io
-
+def _render_page_images(path: Path, tmpdir: Path) -> list[Path]:
+    """Rasterise a PDF (one PNG per page) or return [path] for images."""
     import pymupdf
-    from PIL import Image
-
-    def _maybe_rotate(png_bytes: bytes, out: Path) -> Path:
-        if not rotate_180:
-            out.write_bytes(png_bytes)
-            return out
-        with Image.open(io.BytesIO(png_bytes)) as im:
-            im.rotate(180).save(out)
-        return out
 
     if path.suffix.lower() == ".pdf":
         images: list[Path] = []
         with pymupdf.open(path) as doc:  # type: ignore[no-untyped-call]
             for i, page in enumerate(doc):
                 img = tmpdir / f"p{i + 1}.png"
-                pix = page.get_pixmap(dpi=RENDER_DPI)
-                _maybe_rotate(pix.tobytes("png"), img)
+                page.get_pixmap(dpi=RENDER_DPI).save(img)
                 images.append(img)
         return images
-    if rotate_180:
-        out = tmpdir / f"rotated{path.suffix.lower()}"
-        with Image.open(path) as im:
-            im.rotate(180).save(out)
-        return [out]
     return [path]
 
 
-def _rapidocr_pages(
-    path: Path, rotate_180: bool = False
-) -> tuple[list[str], list[list[dict[str, Any]]]]:
+def _rapidocr_pages(path: Path) -> tuple[list[str], list[list[dict[str, Any]]]]:
     """Run RapidOCR (PP-OCR models via ONNX Runtime) over a PDF/image."""
     try:
         from rapidocr_onnxruntime import RapidOCR  # type: ignore[import-untyped]
@@ -133,7 +94,7 @@ def _rapidocr_pages(
     import tempfile
 
     with tempfile.TemporaryDirectory(prefix="ap-ocr-") as tmp:
-        page_images = _render_page_images(path, Path(tmp), rotate_180)
+        page_images = _render_page_images(path, Path(tmp))
         pages: list[str] = []
         words_by_page: list[list[dict[str, Any]]] = []
         for img in page_images:
@@ -170,13 +131,12 @@ def _tesseract_words_to_text(words: list[dict[str, Any]]) -> str:
                 continue
         lines.append([word])
     return "\n".join(
-        " ".join(w["text"] for w in sorted(line, key=lambda w: w["x0"])) for line in lines
+        " ".join(w["text"] for w in sorted(line, key=lambda w: w["x0"]))
+        for line in lines
     )
 
 
-def _tesseract_pages(
-    path: Path, rotate_180: bool = False
-) -> tuple[list[str], list[list[dict[str, Any]]]]:
+def _tesseract_pages(path: Path) -> tuple[list[str], list[list[dict[str, Any]]]]:
     """Run Tesseract (system binary) over a PDF/image.
 
     ``tesseract <png> stdout --psm 6 tsv`` yields word boxes with a
@@ -201,17 +161,10 @@ def _tesseract_pages(
     texts: list[str] = []
     words_by_page: list[list[dict[str, Any]]] = []
     with tempfile.TemporaryDirectory(prefix="ap-tess-") as tmp:
-        for image in _render_page_images(path, Path(tmp), rotate_180):
+        for image in _render_page_images(path, Path(tmp)):
             try:
                 proc = subprocess.run(
-                    [
-                        "tesseract",
-                        str(image),
-                        "stdout",
-                        "--psm",
-                        str(settings.tesseract_psm),
-                        "tsv",
-                    ],
+                    ["tesseract", str(image), "stdout", "--psm", "6", "tsv"],
                     capture_output=True,
                     text=True,
                     check=True,
@@ -283,13 +236,6 @@ def _join_split_rows(pages: list[str]) -> list[str]:
       A complete row never ends with "|", so the fragment is
       unambiguous; the next line must not be a label (no ":") and
       must start with a digit or contain "|" (a numeric continuation).
-    - orphan tax% line: the row is complete except its rate, which
-      lands alone on the next line (``|18%``, ``18%``, or ``)|18%``
-      where OCR read the pipe as a parenthesis — seen on
-      ocr-errors-056/058, where both rows of both invoices were
-      dropped, so no price finding could fire). The orphan joins the
-      row above it; the row above must look like a row fragment
-      (contains "|", no label ":", does not already end with "%").
 
     A row can split across three or more lines (SKU / description /
     numbers), so the pass repeats to a fixpoint — each merge shortens
@@ -306,31 +252,11 @@ def _join_split_rows(pages: list[str]) -> list[str]:
             while i < len(lines):
                 line = lines[i]
                 nxt = lines[i + 1] if i + 1 < len(lines) else ""
-                orphan_tax = (
-                    bool(merged)
-                    and _ORPHAN_TAX.match(line.strip()) is not None
-                    and "|" in merged[-1]
-                    and ":" not in merged[-1]
-                    and not merged[-1].rstrip().endswith("%")
-                )
-                if orphan_tax:
-                    # Append the bare rate ("18%"): strip the stray
-                    # leading characters OCR read for the pipe, so no
-                    # glyph lands in an amount cell.
-                    merged[-1] = merged[-1] + " " + re.sub(r"^[^\da-zA-Z]+", "", line.strip())
-                    changed = True
-                    i += 1
-                    continue
                 bare_token_split = (
                     line.strip()
                     and "|" not in line
                     and ":" not in line
                     and line.strip().upper() != "SKU"
-                    # A rate fragment ("」18%") is not a SKU: without
-                    # this guard the bare-token rule merged it with the
-                    # next row, fabricating sku "」18%" and spurious
-                    # TAX/TOTAL mismatches (ocr-errors-053).
-                    and _ORPHAN_TAX.match(line.strip()) is None
                     and nxt.count("|") >= 2
                 )
                 trailing_pipe_split = (
@@ -353,7 +279,9 @@ def _join_split_rows(pages: list[str]) -> list[str]:
     return out
 
 
-def _split_line_to_words(text: str, quad: list[list[float]], score: float) -> list[dict[str, Any]]:
+def _split_line_to_words(
+    text: str, quad: list[list[float]], score: float
+) -> list[dict[str, Any]]:
     """Split one recognised line into word entries.
 
     PaddleOCR returns one box per text line/segment, but the parser's
@@ -387,9 +315,7 @@ def _split_line_to_words(text: str, quad: list[list[float]], score: float) -> li
     return out
 
 
-def _paddleocr_pages(
-    path: Path, rotate_180: bool = False
-) -> tuple[list[str], list[list[dict[str, Any]]]]:
+def _paddleocr_pages(path: Path) -> tuple[list[str], list[list[dict[str, Any]]]]:
     """Run local PaddleOCR (PP-OCRv5) over a PDF or image file.
 
     PDFs are rasterised page-by-page with PyMuPDF first: that keeps
@@ -405,7 +331,8 @@ def _paddleocr_pages(
         from paddleocr import PaddleOCR  # type: ignore
     except ImportError as exc:
         raise ExtractionError(
-            "OCR engine 'paddleocr' is configured but the paddleocr package is not installed"
+            "OCR engine 'paddleocr' is configured but the paddleocr "
+            "package is not installed"
         ) from exc
     global _PADDLE_OCR
     if _PADDLE_OCR is None:
@@ -415,7 +342,7 @@ def _paddleocr_pages(
     import tempfile
 
     with tempfile.TemporaryDirectory(prefix="ap-ocr-") as tmp:
-        page_images = _render_page_images(path, Path(tmp), rotate_180)
+        page_images = _render_page_images(path, Path(tmp))
         pages: list[str] = []
         words_by_page: list[list[dict[str, Any]]] = []
         for img in page_images:
@@ -441,15 +368,12 @@ def _paddleocr_pages(
         return pages, words_by_page
 
 
-def ocr_pages(
-    path: Path | str, rotate_180: bool = False
-) -> tuple[list[str], list[list[dict[str, Any]]]]:
+def ocr_pages(path: Path | str) -> tuple[list[str], list[list[dict[str, Any]]]]:
     """OCR a PDF or image file into (page texts, words per page).
 
     Dispatches on ``settings.ocr_engine``. Raises ExtractionError when
     OCR is disabled (``text_layer``) or the configured engine is not
-    available. With ``rotate_180`` the renders are rotated before
-    recognition (the upside-down-scan retry).
+    available.
     """
     engine = settings.ocr_engine.strip().lower()
     if engine in ("", "text_layer", "none"):
@@ -458,11 +382,11 @@ def ocr_pages(
             "(set OCR_ENGINE=rapidocr or OCR_ENGINE=tesseract)"
         )
     if engine == "paddleocr":
-        return _paddleocr_pages(Path(path), rotate_180)
+        return _paddleocr_pages(Path(path))
     if engine == "rapidocr":
-        return _rapidocr_pages(Path(path), rotate_180)
+        return _rapidocr_pages(Path(path))
     if engine == "tesseract":
-        return _tesseract_pages(Path(path), rotate_180)
+        return _tesseract_pages(Path(path))
     raise ExtractionError(f"OCR engine '{engine}' is not supported")
 
 
@@ -499,7 +423,9 @@ def apply_ocr_confidence(
 
     index: dict[str, list[float]] = {}
     for w in all_words:
-        index.setdefault(norm_token(str(w["text"])), []).append(float(w.get("score", 0.0)))
+        index.setdefault(norm_token(str(w["text"])), []).append(
+            float(w.get("score", 0.0))
+        )
 
     def mean_score_for(value: object) -> float | None:
         if value is None:
@@ -514,7 +440,9 @@ def apply_ocr_confidence(
         mean = mean_score_for(value)
         if mean is None or field not in extraction.field_confidence:
             return
-        extraction.field_confidence[field] = round(extraction.field_confidence[field] * mean, 4)
+        extraction.field_confidence[field] = round(
+            extraction.field_confidence[field] * mean, 4
+        )
 
     for field in (
         "vendor_name",
@@ -533,39 +461,8 @@ def apply_ocr_confidence(
     return extraction
 
 
-def _parse_ocr_pages(
-    pages: list[str], words_by_page: list[list[dict[str, Any]]]
-) -> InvoiceExtraction:
-    """Join split rows, parse, and cap confidence for one OCR pass."""
-    pages = _join_split_rows(pages)
-    extraction = parse_invoice_text(pages, words_by_page, method="ocr")
-    apply_ocr_confidence(extraction, words_by_page)
-    return extraction
-
-
-def _ocr_pass(pdf_path: Path, rotate_180: bool) -> InvoiceExtraction:
-    """One OCR pass: recognise, join split rows, parse, cap confidence."""
-    pages, words_by_page = ocr_pages(pdf_path, rotate_180=rotate_180)
-    if not any(page.strip() for page in pages):
-        raise ExtractionError("OCR found no readable text in the document")
-    return _parse_ocr_pages(pages, words_by_page)
-
-
 def extract_invoice_ocr(path: Path | str) -> InvoiceExtraction:
     """Extract structured fields from a scanned PDF or image via OCR.
-
-    When the first pass finds no invoice fields, the renders are
-    rotated 180 degrees and OCR runs once more — an upside-down scan
-    (photo, or a PDF whose rotation metadata the render already
-    applied) reads as garbage upright, but reads cleanly rotated.
-    The same retry runs when the first pass reads the header fields
-    but no line items: upside-down OCR returns lines bottom-to-top,
-    so the table header comes after its rows and the table never
-    opens — the retry is kept only if it parses lines, so an upright
-    document is never replaced by its rotated misread. The retry
-    never invents fields: its parse must still pass
-    ``assert_invoice_like``. Engine errors and empty OCR output do
-    not trigger a retry.
 
     Raises ExtractionError when OCR is disabled/unavailable, the document
     has no recognisable text, or no invoice fields are found.
@@ -575,19 +472,11 @@ def extract_invoice_ocr(path: Path | str) -> InvoiceExtraction:
     pdf_path = Path(path)
     if not pdf_path.exists():
         raise FileNotFoundError(f"invoice file not found: {pdf_path}")
-    extraction = _ocr_pass(pdf_path, rotate_180=False)
-    try:
-        assert_invoice_like(extraction)
-    except ExtractionError:
-        retry = _ocr_pass(pdf_path, rotate_180=True)
-        assert_invoice_like(retry)
-        return retry
-    if not extraction.lines:
-        try:
-            retry = _ocr_pass(pdf_path, rotate_180=True)
-            assert_invoice_like(retry)
-        except ExtractionError:
-            return extraction
-        if retry.lines:
-            return retry
+    pages, words_by_page = ocr_pages(pdf_path)
+    if not any(page.strip() for page in pages):
+        raise ExtractionError("OCR found no readable text in the document")
+    pages = _join_split_rows(pages)
+    extraction = parse_invoice_text(pages, words_by_page, method="ocr")
+    apply_ocr_confidence(extraction, words_by_page)
+    assert_invoice_like(extraction)
     return extraction

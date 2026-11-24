@@ -21,7 +21,9 @@ from contextvars import ContextVar
 from datetime import UTC, datetime
 from typing import Any
 
-request_id_var: ContextVar[str | None] = ContextVar("ap_invoice_request_id", default=None)
+request_id_var: ContextVar[str | None] = ContextVar(
+    "ap_invoice_request_id", default=None
+)
 
 
 def set_request_id(value: str) -> Any:
@@ -63,7 +65,9 @@ _SECRET_KEY = (
     r"bearer|jwt|credential|access[-_]?key|refresh[-_]?token"
 )
 # `"key": "value"` / `key=value` / `key: value` where the key looks secret.
-_SECRET_PAIR_RE = re.compile(rf'(?i)(["\']?({_SECRET_KEY})["\']?\s*[:=]\s*["\']?)[^"\'\s,}}]+')
+_SECRET_PAIR_RE = re.compile(
+    rf'(?i)(["\']?({_SECRET_KEY})["\']?\s*[:=]\s*["\']?)[^"\'\s,}}]+'
+)
 _BEARER_RE = re.compile(r"(?i)(Bearer\s+)\S+")
 
 
@@ -110,7 +114,9 @@ def configure_logging(level: str = "INFO") -> None:
     global _configured
     if _configured:
         # Handler already installed: only the level may change.
-        logging.getLogger().setLevel(getattr(logging, level.upper(), logging.INFO))
+        logging.getLogger().setLevel(
+            getattr(logging, level.upper(), logging.INFO)
+        )
         return
     level_no = getattr(logging, level.upper(), logging.INFO)
     handler = logging.StreamHandler(sys.stdout)

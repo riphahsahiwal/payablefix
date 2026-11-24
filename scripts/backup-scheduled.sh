@@ -23,23 +23,14 @@
 # a credential — PGURL comes from the caller's environment.
 #
 # Exit 0 when the backup + manifest + pruning all succeed.
-# 2026-11-22 (24% backup workstream): pg_dump/psql are resolved via
-# scripts/pg-tools.sh (binaries move after VM replacements); the
-# manifest now also records storage_source, per-table counts
-# ([tables]) and schema_migrations ([migrations]) so a restore can
-# verify counts against the manifest when the source DB is gone.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# shellcheck source=pg-tools.sh
-. "$ROOT/scripts/pg-tools.sh"
+export PATH="$HOME/.local/bin:/usr/lib/postgresql/16/bin:$PATH"
 
 SRC_DB="${SRC_DB:-ap_invoice_dev}"
 PGURL="${PGURL:-postgresql://postgres:postgres@127.0.0.1:5432}"
 STORAGE_SOURCE="${STORAGE_SOURCE:-$ROOT/apps/storage}"
-# Canonicalize: the manifest records this root and the restore drill
-# resolves recorded storage_paths relative to it.
-STORAGE_SOURCE="$(cd "$STORAGE_SOURCE" && pwd -P)"
 BACKUP_ROOT="${BACKUP_ROOT:-$ROOT/backups}"
 KEEP_DAILY="${KEEP_DAILY:-7}"
 KEEP_WEEKLY="${KEEP_WEEKLY:-4}"
@@ -48,18 +39,13 @@ STAMP="$(date -u +%Y%m%d-%H%M%S)"
 DEST="$BACKUP_ROOT/backup-$STAMP"
 mkdir -p "$DEST"
 
-PSQL_BIN="$(resolve_pg_bin psql)"
-PGDUMP_BIN="$(resolve_pg_bin pg_dump)"
-
 echo "=== backup $SRC_DB -> $DEST"
-"$PGDUMP_BIN" -Fc -d "$PGURL/$SRC_DB" -f "$DEST/$SRC_DB.dump"
+pg_dump -Fc -d "$PGURL/$SRC_DB" -f "$DEST/$SRC_DB.dump"
 DUMP_SHA="$(sha256sum "$DEST/$SRC_DB.dump" | cut -d' ' -f1)"
 DUMP_SIZE="$(du -h "$DEST/$SRC_DB.dump" | cut -f1)"
 
 rm -rf "$DEST/storage"
-# -L: STORAGE_SOURCE may be a symlink (worktree -> main checkout);
-# without it cp copies the link and the backup holds 0 files.
-cp -aL "$STORAGE_SOURCE" "$DEST/storage"
+cp -a "$STORAGE_SOURCE" "$DEST/storage"
 STORAGE_FILES="$(find "$DEST/storage" -type f | wc -l)"
 STORAGE_SIZE="$(du -sh "$DEST/storage" | cut -f1)"
 
@@ -70,21 +56,9 @@ STORAGE_SIZE="$(du -sh "$DEST/storage" | cut -f1)"
     echo "dump: $SRC_DB.dump"
     echo "dump_sha256: $DUMP_SHA"
     echo "dump_size: $DUMP_SIZE"
-    echo "storage_source: $STORAGE_SOURCE"
     echo "storage_files: $STORAGE_FILES"
     echo "storage_size: $STORAGE_SIZE"
     echo "storage_sha256_list: storage.sha256"
-    echo "[tables]"
-    TABLES=$("$PSQL_BIN" "$PGURL/$SRC_DB" -t -A -c \
-        "SELECT table_name FROM information_schema.tables
-         WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1;")
-    for t in $TABLES; do
-        n=$("$PSQL_BIN" "$PGURL/$SRC_DB" -t -A -c "SELECT count(*) FROM public.$t;")
-        echo "$t: $n"
-    done
-    echo "[migrations]"
-    "$PSQL_BIN" "$PGURL/$SRC_DB" -t -A -c \
-        "SELECT filename FROM public.schema_migrations ORDER BY 1;"
 } > "$DEST/MANIFEST.txt"
 (cd "$DEST/storage" && find . -type f -exec sha256sum {} + | sort -k2) > "$DEST/storage.sha256"
 

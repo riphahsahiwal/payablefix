@@ -336,51 +336,9 @@ export async function updateSettings(settings: Settings): Promise<Settings> {
 }
 
 /** Human-readable money: amounts arrive as Decimal strings; format them
- *  with tabular numerals and the currency code, never via floats.
- *  Decimal strings are formatted digit-by-digit (exact to the cent,
- *  rounded half-up at 2dp): routing them through Number() silently
- *  loses cents once the amount passes float precision (~2^53). */
-function addOneToDigitString(digits: string): string {
-  const chars = digits.split("");
-  let i = chars.length - 1;
-  while (i >= 0 && chars[i] === "9") {
-    chars[i] = "0";
-    i -= 1;
-  }
-  if (i < 0) return `1${chars.join("")}`;
-  chars[i] = String(Number(chars[i]) + 1);
-  return chars.join("");
-}
-
-function formatDecimalString(amount: string): string | null {
-  const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(amount.trim());
-  if (!match) return null;
-  const sign = match[1] ?? "";
-  let whole = match[2] ?? "0";
-  const fracRaw = match[3] ?? "";
-  let cents = Number((fracRaw + "00").slice(0, 2));
-  if (fracRaw.length > 2 && fracRaw[2] >= "5") {
-    cents += 1;
-    if (cents === 100) {
-      cents = 0;
-      whole = addOneToDigitString(whole);
-    }
-  }
-  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  // A sub-cent negative rounds to zero, not to negative zero:
-  // "-0.00" reads as a negative amount of nothing.
-  const isZero = /^0*$/.test(whole) && cents === 0;
-  return `${isZero ? "" : sign}${grouped}.${String(cents).padStart(2, "0")}`;
-}
-
+ *  with tabular numerals and the currency code, never via floats. */
 export function formatMoney(amount: string | number | null | undefined, currency?: string | null): string {
   if (amount === null || amount === undefined || amount === "") return "—";
-  if (typeof amount === "string") {
-    const exact = formatDecimalString(amount);
-    if (exact !== null) return currency ? `${currency} ${exact}` : exact;
-    // Non-plain-decimal strings (e.g. scientific notation) fall back
-    // to the numeric path below rather than rendering raw.
-  }
   const numeric = Number(amount);
   if (Number.isNaN(numeric)) return String(amount);
   // en-US grouping (1,462,500.00): consistent 3-digit groups for finance
@@ -389,7 +347,5 @@ export function formatMoney(amount: string | number | null | undefined, currency
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(numeric);
-  // Same negative-zero rule as the string path above.
-  if (formatted === "-0.00") return currency ? `${currency} 0.00` : "0.00";
   return currency ? `${currency} ${formatted}` : formatted;
 }

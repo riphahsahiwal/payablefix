@@ -90,8 +90,8 @@ export default function DashboardPage() {
         />
         <MetricCard
           label="Flagged overcharge"
-          value={formatMoney(data.flagged_savings ?? null)}
-          sub="Sum of price-above-contract variances on open exceptions, as recorded. Variances may span currencies — this sum is not converted, so do not read it as a single-currency total."
+          value={formatMoney(data.flagged_savings ?? null, "PKR")}
+          sub="Sum of price-above-contract variances on open exceptions."
           tone="accent"
         />
       </div>

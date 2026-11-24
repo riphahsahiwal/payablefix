@@ -3,36 +3,6 @@
 Living report. Updated as milestones complete. The authoritative status
 is the latest entry here plus `PLAN.md`.
 
-## 2026-11-22 — RC-3 released; "Final 24%" program in progress
-
-RC-3 released at `main` @ `23d622d` (2026-11-21). The "Final 24%"
-program closes the remaining gaps toward release readiness, first
-customer and commercial launch. Code candidate
-`rc/27pct-code-candidate-a` @ `8dcb9a9` (verified green) is being
-integrated with five streams (SEC hardening, AUTH/RLS tests, ERP,
-frontend fixes, backup drills) plus the §16 ranked gap list, on
-branch `work/24pct-eng-candidate-a2` (local only, no merge/deploy).
-Status 2026-11-22: five merges clean; §16 ranks 1–19 done — incl.
-OCR branch merged (C-01), tolerance validation (C-05), audit
-payload + logging (C-16/C-06), E2E-gate rule (B-06), ERP adapter
-completion (C-07), upload pre-check (C-15), 422 no-echo (C-08),
-pool-starvation fix (N-04), exact `/health` schema version (B-04),
-session-expiry tests merged (C-04), render.yaml corrected +
-blueprint gate (N-05/C-12), login timing oracle + production CSP
-(N-06), ruff format cleanup + enforcement (C-10), OCR eval code
-residuals (C-11), coverage gate mechanism (C-09, floors proposed:
-API 89%, web 79%), stale product docs (C-13, this update).
-Remaining in §16: monitoring log (B-05), capstone integration
-(N-02). Founder decisions still owed: CP-27 reviewer, hosted CI,
-G-04, staging/restore, PR #18 merge.
-
-Corrections to earlier entries: protected routes **PASS** (verified
-live 2026-11-17 for both roles) — the "checked, not passed" line in
-the 2026-11-17 entries below is superseded. The expired-session
-browser outcome is still open (stub-mode regression tests merged
-2026-11-22; hosted verification owed). Backup: the LOCAL restore
-drill passed 2026-11-22; HOSTED backups remain deferred by founder.
-
 ## 2026-11-17 ~00:42 PKT — Founder APPROVED GO: restricted internal demo is OPEN
 
 The founder explicitly approved opening PayableFix as a **restricted,

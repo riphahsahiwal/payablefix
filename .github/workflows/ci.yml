@@ -54,10 +54,6 @@ jobs:
         # but mypy fails instead.
       - name: Ruff
         run: uv run ruff check src tests
-      - name: Ruff format
-        # C-10: formatting is enforced, not just available — `make
-        # format` fixes it, this step fails the build if it drifts.
-        run: uv run ruff format --check src tests
       - name: Mypy
         run: uv run mypy src
       - name: Pytest

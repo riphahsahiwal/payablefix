@@ -60,7 +60,8 @@ def test_request_log_line_carries_response_request_id(client, tokens, captured_l
     lines = [
         line
         for line in _lines(captured_logs)
-        if line.get("event") == "http_request" and line.get("request_id") == "req_test123"
+        if line.get("event") == "http_request"
+        and line.get("request_id") == "req_test123"
     ]
     assert lines, "no http_request log line for the request"
     line = lines[-1]
@@ -73,7 +74,11 @@ def test_request_log_line_carries_response_request_id(client, tokens, captured_l
 def test_health_is_not_logged(client, captured_logs):
     resp = client.get("/health", headers={"X-Request-ID": "req_health1"})
     assert resp.status_code == 200
-    lines = [line for line in _lines(captured_logs) if line.get("request_id") == "req_health1"]
+    lines = [
+        line
+        for line in _lines(captured_logs)
+        if line.get("request_id") == "req_health1"
+    ]
     assert lines == []
 
 
@@ -91,7 +96,8 @@ def test_failed_login_logs_code_without_password_or_email(client, captured_logs)
     error_lines = [
         line
         for line in lines
-        if line.get("event") == "api_error" and line.get("request_id") == "req_login1"
+        if line.get("event") == "api_error"
+        and line.get("request_id") == "req_login1"
     ]
     assert error_lines, "no api_error log line for the failed login"
     assert error_lines[-1]["code"] == "UNAUTHENTICATED"
@@ -103,10 +109,16 @@ def test_failed_login_logs_code_without_password_or_email(client, captured_logs)
 
 def test_upload_logs_ids_only(client, tokens, captured_logs):
     content = b"Vendor: ZebraCorp Ltd\nInvoice: ZB-1\nTotal: 9876.54\n"
-    resp = upload_invoice(client, tokens["clerk@demo.test"], content=content, filename="zb-1.txt")
+    resp = upload_invoice(
+        client, tokens["clerk@demo.test"], content=content, filename="zb-1.txt"
+    )
     assert resp.status_code == 202, resp.text
     invoice_id = resp.json()["id"]
-    lines = [line for line in _lines(captured_logs) if line.get("event") == "invoice_uploaded"]
+    lines = [
+        line
+        for line in _lines(captured_logs)
+        if line.get("event") == "invoice_uploaded"
+    ]
     assert lines, "no invoice_uploaded log line"
     line = lines[-1]
     assert line["invoice_id"] == invoice_id
@@ -143,7 +155,11 @@ def test_decision_logs_decision_not_reason(client, tokens, monkeypatch, captured
         },
     )
     assert resp.status_code == 200, resp.text
-    lines = [line for line in _lines(captured_logs) if line.get("event") == "exception_decided"]
+    lines = [
+        line
+        for line in _lines(captured_logs)
+        if line.get("event") == "exception_decided"
+    ]
     assert lines, "no exception_decided log line"
     line = lines[-1]
     assert line["exception_id"] == exception_id

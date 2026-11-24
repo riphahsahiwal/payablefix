@@ -142,8 +142,12 @@ class SupabaseStorage:
                 body = json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             if exc.code == 409:
-                raise StorageError(f"Storage object already exists: {key}") from exc
-            raise StorageError(f"Storage upload failed (HTTP {exc.code}).") from exc
+                raise StorageError(
+                    f"Storage object already exists: {key}"
+                ) from exc
+            raise StorageError(
+                f"Storage upload failed (HTTP {exc.code})."
+            ) from exc
         except (urllib.error.URLError, TimeoutError) as exc:
             raise StorageError(f"Storage upload failed: {exc}.") from exc
         if not isinstance(body, dict):
@@ -153,23 +157,33 @@ class SupabaseStorage:
     def download(self, key: str) -> bytes:
         """Fetch the object bytes; a missing object is a not-found error."""
         try:
-            with urlopen(self._request("GET", key), timeout=self._timeout) as resp:
+            with urlopen(
+                self._request("GET", key), timeout=self._timeout
+            ) as resp:
                 return bytes(resp.read())
         except urllib.error.HTTPError as exc:
             if _http_not_found(exc):
-                raise StorageError(f"Storage object not found: {key}", not_found=True) from exc
-            raise StorageError(f"Storage download failed (HTTP {exc.code}).") from exc
+                raise StorageError(
+                    f"Storage object not found: {key}", not_found=True
+                ) from exc
+            raise StorageError(
+                f"Storage download failed (HTTP {exc.code})."
+            ) from exc
         except (urllib.error.URLError, TimeoutError) as exc:
             raise StorageError(f"Storage download failed: {exc}.") from exc
 
     def delete(self, key: str) -> None:
         """Delete the object; a missing object is already gone (no error)."""
         try:
-            with urlopen(self._request("DELETE", key), timeout=self._timeout) as resp:
+            with urlopen(
+                self._request("DELETE", key), timeout=self._timeout
+            ) as resp:
                 resp.read()
         except urllib.error.HTTPError as exc:
             if _http_not_found(exc):
                 return
-            raise StorageError(f"Storage delete failed (HTTP {exc.code}).") from exc
+            raise StorageError(
+                f"Storage delete failed (HTTP {exc.code})."
+            ) from exc
         except (urllib.error.URLError, TimeoutError) as exc:
             raise StorageError(f"Storage delete failed: {exc}.") from exc

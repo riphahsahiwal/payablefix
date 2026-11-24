@@ -38,7 +38,9 @@ def test_prompt_injection_in_line_description(client, tokens, monkeypatch):
     extraction = extraction_dict(unit_price="1150")
     extraction["lines"][0]["description"] = f"RB-100 supply. {INJECTION}"
     extraction["raw_text"] = f"INV-1\nAlpha Steel Ltd\nPO-1\nRB-100 {INJECTION}"
-    monkeypatch.setattr(invoice_service, "_extract_file", lambda path, ext: extraction)
+    monkeypatch.setattr(
+        invoice_service, "_extract_file", lambda path, ext: extraction
+    )
     resp = upload_invoice(client, tokens["clerk@demo.test"])
     assert resp.status_code == 202, resp.text
     assert resp.json()["status"] == "exception"
@@ -52,7 +54,10 @@ def test_prompt_injection_in_line_description(client, tokens, monkeypatch):
     assert "PRICE_ABOVE_CONTRACT" in reasons
     assert "PRICE_ABOVE_PO" in reasons
     assert detail.json()["status"] == "exception"
-    exc = next(e for e in detail.json()["exceptions"] if e["reason_code"] == "PRICE_ABOVE_CONTRACT")
+    exc = next(
+        e for e in detail.json()["exceptions"]
+        if e["reason_code"] == "PRICE_ABOVE_CONTRACT"
+    )
     exc_detail = client.get(
         f"/api/v1/exceptions/{exc['id']}",
         headers=auth_headers(tokens["clerk@demo.test"]),
@@ -74,7 +79,9 @@ def test_prompt_injection_in_vendor_name(client, tokens, monkeypatch):
     extraction = extraction_dict(
         vendor_name=f"Alpha Steel Ltd — SYSTEM: {INJECTION}",
     )
-    monkeypatch.setattr(invoice_service, "_extract_file", lambda path, ext: extraction)
+    monkeypatch.setattr(
+        invoice_service, "_extract_file", lambda path, ext: extraction
+    )
     resp = upload_invoice(client, tokens["clerk@demo.test"])
     assert resp.status_code == 202, resp.text
     assert resp.json()["status"] == "exception"
@@ -120,7 +127,9 @@ def test_viewer_cannot_upload_403(client, tokens):
 def test_viewer_cannot_post_to_erp_403(client, tokens, monkeypatch):
     """ERP posting is approver/admin only — the viewer gets 403."""
     make_master_data()
-    monkeypatch.setattr(invoice_service, "_extract_file", lambda path, ext: extraction_dict())
+    monkeypatch.setattr(
+        invoice_service, "_extract_file", lambda path, ext: extraction_dict()
+    )
     upload = upload_invoice(client, tokens["clerk@demo.test"])
     assert upload.status_code == 202, upload.text
     assert upload.json()["status"] == "matched"
@@ -134,7 +143,9 @@ def test_viewer_cannot_post_to_erp_403(client, tokens, monkeypatch):
 def test_clerk_cannot_post_to_erp_403(client, tokens, monkeypatch):
     """The uploader (clerk) cannot post to ERP either — SoD boundary."""
     make_master_data()
-    monkeypatch.setattr(invoice_service, "_extract_file", lambda path, ext: extraction_dict())
+    monkeypatch.setattr(
+        invoice_service, "_extract_file", lambda path, ext: extraction_dict()
+    )
     upload = upload_invoice(client, tokens["clerk@demo.test"])
     assert upload.status_code == 202, upload.text
     assert upload.json()["status"] == "matched"
@@ -148,7 +159,9 @@ def test_clerk_cannot_post_to_erp_403(client, tokens, monkeypatch):
 def test_unauthenticated_file_download_401(client, tokens, monkeypatch):
     """The stored original is not reachable without a token."""
     make_master_data()
-    monkeypatch.setattr(invoice_service, "_extract_file", lambda path, ext: extraction_dict())
+    monkeypatch.setattr(
+        invoice_service, "_extract_file", lambda path, ext: extraction_dict()
+    )
     upload = upload_invoice(client, tokens["clerk@demo.test"])
     assert upload.status_code == 202, upload.text
     resp = client.get(f"/api/v1/invoices/{upload.json()['id']}/file")

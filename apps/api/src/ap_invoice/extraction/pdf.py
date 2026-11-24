@@ -65,32 +65,8 @@ def _pymupdf_pages(path: Path) -> tuple[list[str], list[list[dict[str, Any]]]]:
     return pages, words_by_page
 
 
-def _parse_text_layer(
-    pages: list[str], words_by_page: list[list[dict[str, Any]]] | None
-) -> InvoiceExtraction:
-    """Parse one text-layer candidate.
-
-    Raises ExtractionError when the pages hold no invoice fields — the
-    caller then tries the next engine instead of failing outright.
-    """
-    extraction = parse_invoice_text(pages, words_by_page, method="text_layer")
-    assert_invoice_like(extraction)
-    return extraction
-
-
 def extract_invoice_pdf(path: Path | str) -> InvoiceExtraction:
     """Extract structured fields from a PDF invoice's text layer.
-
-    Engines are tried in order until one yields an invoice-like
-    parse: pdfplumber, then PyMuPDF, then (only when the PDF has no
-    readable text at all) the configured OCR engine. The PyMuPDF step
-    matters because pdfplumber returns a 180-degree-rotated page's
-    text character-reversed, while PyMuPDF honours /Rotate — without
-    it, rotated invoices failed outright (RW set rotated-031..036).
-    A document whose text layer exists but parses to no invoice fields
-    in either engine still raises ExtractionError; OCR is not run on
-    it, so a non-invoice upload fails fast instead of paying for an
-    OCR pass that cannot rescue garbled text.
 
     Raises:
         FileNotFoundError: if ``path`` does not exist.
@@ -101,31 +77,19 @@ def extract_invoice_pdf(path: Path | str) -> InvoiceExtraction:
     if not pdf_path.exists():
         raise FileNotFoundError(f"invoice file not found: {pdf_path}")
 
-    saw_text = False
-    last_error: ExtractionError | None = None
+    pages: list[str] = []
+    words_by_page: list[list[dict[str, Any]]] | None = None
     try:
         pages, words_by_page = _pdfplumber_pages(pdf_path)
     except Exception:  # noqa: BLE001 - pdfplumber/pdfminer raise many
         # exception types; any failure falls back to the PyMuPDF engine.
         pages, words_by_page = [], None
-    if any(page.strip() for page in pages):
-        saw_text = True
+    if not any(page.strip() for page in pages):
         try:
-            return _parse_text_layer(pages, words_by_page)
-        except ExtractionError as exc:
-            # Unusable text (e.g. a rotated page): try the next engine.
-            last_error = exc
-    try:
-        pages, words_by_page = _pymupdf_pages(pdf_path)
-    except Exception as exc:
-        raise ExtractionError(f"could not read PDF text layer: {exc}") from exc
-    if any(page.strip() for page in pages):
-        saw_text = True
-        try:
-            return _parse_text_layer(pages, words_by_page)
-        except ExtractionError as exc:
-            last_error = exc
-    if not saw_text:
+            pages, words_by_page = _pymupdf_pages(pdf_path)
+        except Exception as exc:
+            raise ExtractionError(f"could not read PDF text layer: {exc}") from exc
+    if not any(page.strip() for page in pages):
         # No text layer: scanned PDF. OCR fallback when an engine is
         # configured; otherwise the same ExtractionError as before, which
         # the service maps to the manual-entry path.
@@ -137,6 +101,7 @@ def extract_invoice_pdf(path: Path | str) -> InvoiceExtraction:
         raise ExtractionError(
             "no readable text in PDF (scanned image? OCR is not enabled in the MVP text-layer path)"
         )
-    if last_error is not None:
-        raise last_error
-    raise ExtractionError("no invoice fields found (invoice number, vendor, total all missing)")
+
+    extraction = parse_invoice_text(pages, words_by_page, method="text_layer")
+    assert_invoice_like(extraction)
+    return extraction
