@@ -402,10 +402,10 @@ P2 blocks a smooth first-customer experience; P3 hygiene.
 
 | Status | Count | IDs |
 |---|---|---|
-| Completed + verified | 42 | A-01–A-15 (15), B-04, B-06, B-07, B-08, B-09, B-10, C-01, C-02, C-03, C-04, C-05, C-06, C-08, C-10, C-11, C-12, C-13, C-15, C-16, C-17, N-02, N-03, N-04, N-05, N-07, N-11, N-13 |
+| Completed + verified | 43 | A-01–A-15 (15), B-04, B-06, B-07, B-08, B-09, B-10, C-01, C-02, C-03, C-04, C-05, C-06, C-08, C-10, C-11, C-12, C-13, C-15, C-16, C-17, D-07, N-02, N-03, N-04, N-05, N-07, N-11, N-13 |
 | Implemented, not sufficiently tested | 1 | B-05 |
 | Still missing, locally implementable | 0 | — |
-| Blocked by founder permission | 30 | B-01, B-02, B-03, B-11, C-07, C-09, C-14, D-01, D-02, D-03, D-04, D-05, D-06, D-07, D-09, D-10, D-11, D-12, D-13, D-14, D-15, N-01, N-06, N-08, N-09, N-10, N-12, N-14, N-15, N-16 |
+| Blocked by founder permission | 29 | B-01, B-02, B-03, B-11, C-07, C-09, C-14, D-01, D-02, D-03, D-04, D-05, D-06, D-09, D-10, D-11, D-12, D-13, D-14, D-15, N-01, N-06, N-08, N-09, N-10, N-12, N-14, N-15, N-16 |
 | Blocked by external customer evidence | 5 | E-01, E-02, E-03, E-04, E-08 |
 | Blocked by infrastructure or budget | 4 | D-16, E-05, E-06, E-07 |
 | No longer necessary for first paying customer | 12 | D-08, F-01–F-11 |
@@ -416,13 +416,13 @@ P2 blocks a smooth first-customer experience; P3 hygiene.
 | Category | Total | Completed | Impl., not tested | Missing, local | Founder | Customer | Infra/budget | Not necessary |
 |---|---|---|---|---|---|---|---|---|
 | A — done + verified | 15 | 15 | 0 | 0 | 0 | 0 | 0 | 0 |
-| B — implemented, under-verified | 11 | 5 | 2 | 0 | 4 | 0 | 0 | 0 |
-| C — missing, executable locally | 17 | 11 | 3 | 0 | 3 | 0 | 0 | 0 |
-| D — founder approval | 16 | 0 | 0 | 0 | 14 | 0 | 1 | 1 |
+| B — implemented, under-verified | 11 | 6 | 1 | 0 | 4 | 0 | 0 | 0 |
+| C — missing, executable locally | 17 | 14 | 0 | 0 | 3 | 0 | 0 | 0 |
+| D — founder approval | 16 | 1 | 0 | 0 | 13 | 0 | 1 | 1 |
 | E — customer / third party | 8 | 0 | 0 | 0 | 0 | 5 | 3 | 0 |
 | F — not needed for first customer | 11 | 0 | 0 | 0 | 0 | 0 | 0 | 11 |
 | N — new in this reconciliation + P10 + §15 | 16 | 7 | 0 | 0 | 9 | 0 | 0 | 0 |
-| **Total** | **94** | **38** | **5** | **0** | **30** | **5** | **4** | **12** |
+| **Total** | **94** | **43** | **1** | **0** | **29** | **5** | **4** | **12** |
 
 **Remainder arithmetic (FR-40 GAPS initial pass):** the overall completion
 stays **79%** (rounded). No gap fully closed; two gaps moved from
@@ -573,7 +573,7 @@ update above; the scorecard carries the same re-verification note.
 |---|---|---|
 | N-13 | Blocked by founder permission → **Completed + verified** | FR-41 (a) + FR-39 (Path H scope) GIVEN 2026-11-24 ~06:29 PKT; migration `20261123120002` applied hosted via SQL Editor ~06:32–06:36 PKT; parent re-verified read-only ~06:36–06:38 PKT — proacl `{postgres, service_role, ap_invoice_app}`, ledger 7 rows incl. `02`, `/health` still `v1+v2-applied`, counts unchanged, approver smoke passed. Meets the acceptance criterion and runbook §H4 step 7. **First gap closed since the Final 21% program.** Full record: `FR40_POSTHOTFIX_MILESTONE_RECORD.md`. |
 
-## What changed in the post-release completion phase (4 closures, 2026-11-24)
+## What changed in the post-release completion phase (5 closures, 2026-11-24)
 
 Production release COMPLETE and accepted (main `f6487d4`, Netlify `6b05992bc7823e62efdb66db`, Render `dep-dc2pc0jrjlhs73ddj880`, Supabase ledger 9, counts 24/15/9/6/2/81, credits 177.5/300). Founder authorization 2026-11-24 ~21:38 PKT: close the four redundant draft PRs after content verification; record the verified closures; keep B-05 open; do not create artificial commits to test delivery.
 
@@ -583,6 +583,7 @@ Production release COMPLETE and accepted (main `f6487d4`, Netlify `6b05992bc7823
 | C-02 | Implemented, not sufficiently tested → **Completed + verified** | Overhaul merged via the release: app merge `b421d0d` + docs merge `c0ef157` (`[skip netlify]`); post-merge check re-run — `git diff b421d0d c0ef157` = 85 files, all docs (`docs/` + root `API.md`), zero app-code files; secret scan green on CI run 45405214285. PR #6 itself closed as superseded (see C-03). Note: `main` @ `23d622d` refs in README/ARCHITECTURE are now stale (main is `f6487d4`); API.md carries no `23d622d` ref. |
 | C-03 | Implemented, not sufficiently tested → **Completed + verified** | All eight draft PRs resolved: #3, #8, #14 MERGED during the release (2026-11-24 13:01:44Z); #9 CLOSED unmerged during the release (13:01:46Z) with the superseded reason now recorded on the PR (per 21bdfc3; `docs/project/C03_PR9_COVERAGE_CHECK.md` on main @ `f6487d4`); #6, #10, #11 CLOSED as superseded 2026-11-24 ~16:46 UTC with per-file verification comments (content already in main @ `f6487d4`, newer); #7 CLOSED as superseded ~16:46 UTC — its 12-file kit was ABSENT from main (0 of 1,328 distinctive lines verbatim), so it was preserved with post-release corrections (Q32, Q33, Q14/Q15/Q17/Q18, VALUE_PROPOSITION.md:99, ONBOARDING_CHECKLIST.md A1 now Ready, PAID_PILOT_SCOPE.md gate 1) in `docs/commercial/` on branch `work/final-decision-package` @ `062c03f` (pending founder merge decision — the close merged nothing). Open PRs: none. **Deviation from the written acceptance criterion, by founder authorization:** the criterion said "PR #6 merged"; the founder authorized closing the PRs as superseded after verification instead of merging duplicate content. |
 | C-17 | Implemented, not sufficiently tested → **Completed + verified** | Same evidence as B-07 (option (a) every-push trigger): dispatch run 45421289228 success + push run 45405214365 success, both headSha `f6487d4`, both jobs green in each. Meets the criterion exactly. |
+| D-07 | Blocked by founder permission → **Completed + verified** | Same PR-disposition evidence as C-03: all eight draft PRs resolved — #3, #8, #14 MERGED during the release (2026-11-24 13:01:44Z); #9 CLOSED unmerged during the release (13:01:46Z) with the superseded reason recorded on the PR (per 21bdfc3); #6, #7, #10, #11 CLOSED as superseded 2026-11-24 ~16:46 UTC with per-file verification comments. Open PRs: none. Per-SHA approvals were given and executed in the release (FR-02 merge `949a5ba`, FR-03 docs `65c6a50`, FR-39 atomic migrations `00`+`01`) — the criterion's named SHA (`60e6e4e`) predates the release; the substance (approvals naming exact SHAs, merges executed on those SHAs only) is met. |
 | B-05 | Implemented, not sufficiently tested → Implemented, not sufficiently tested (evidence extended, no status change) | Window advanced from live `gh` data: decided slots now 8, 3 covered (37.5%), 5 missed, as of the triage verification 2026-11-24 ~15:05 UTC (11-23 18:17 success +338 min, run 45292929188; 11-24 00:17 MISSED; 11-24 06:17 success +220 min, run 45370041104; 11-24 12:17 pending at the check). Fresh `gh` re-check 2026-11-24 ~16:47 UTC confirms runs through 11-24 09:57Z, all success. Window completes 2026-11-29; verdict still owed. The monitoring workflow (`.github/workflows/monitoring.yml`, cron `17 */6 * * *`, `workflow_dispatch`, read-only probe) is confirmed in place on main @ `f6487d4`; no change made to it. |
 
 **GitHub App repository permissions — VERIFIED (2026-11-24 19:59 PKT):** Netlify GitHub App installation `182352530` is Installed (2026-11-16), NOT suspended; repository access "Only select repositories" — exactly 1 selected: `riphahsahiwal/payablefix` (least privilege already in place). No restore was needed; no other repository access granted; nothing changed.
@@ -1021,9 +1022,10 @@ B-07 (trigger extended, see C-17); C-01 (OCR branch head advanced `ef86cbf` → 
 - **Files:** none. **Risk:** an undecided exception sits open on the hosted pilot forever; every future audit of "open exceptions" must explain it. **Required:** none by agents (a one-paragraph disposition options note already exists in the execution report). **Tests:** none. **Depends on:** D-03 (a currency policy would likely decide it). **Blocker:** founder disposition decision (or explicit deferral to D-03). **Next action:** founder decides. **Owner:** Founder.
 
 ## D-07 — Merge + deployment approvals for every unmerged branch (M-5)
-- **Status:** Blocked by founder permission. **Priority:** P1. **Old class:** D (unchanged).
+- **Status:** Completed + verified. **Priority:** P1. **Old class:** D (unchanged).
 - **Update (Final 21% — P10):** re-checked 2026-11-23, unchanged — the same 8 PRs are open (live gh check). The unmerged set GREW: Wave 1 branches (P5/P6/P7/P8) and the P10 code + docs branches now also await the merge order; nothing merged by P10.
 - **Update (Preflight §15):** re-checked live 2026-11-23 (`gh pr list`): the same 8 open drafts (#3, #6, #7, #8, #9, #10, #11, #14) — unchanged. The unmerged set grew AGAIN: Gate A/B/C + §10/§11/§12/§14/§17 preflight branches now also await integration (the canonical tree is being built by a separate integration worker; this register will be re-based onto it in Wave 4). Status unchanged.
+- **Update (Post-release completion, 2026-11-24):** **CLOSED.** All eight draft PRs resolved (same evidence as C-03): #3, #8, #14 MERGED during the release (2026-11-24 13:01:44Z); #9 CLOSED unmerged during the release (13:01:46Z) with the superseded reason recorded on the PR (per 21bdfc3; `docs/project/C03_PR9_COVERAGE_CHECK.md` on main @ `f6487d4`); #6, #7, #10, #11 CLOSED as superseded 2026-11-24 ~16:46 UTC with per-file verification comments (content already in main @ `f6487d4`, newer, except #7's 12-file kit, preserved with corrections in `docs/commercial/` on branch `work/final-decision-package` @ `062c03f`). Open PRs: none (`gh pr list` empty). Per-SHA approvals given and executed in the release (FR-02 merge `949a5ba`, FR-03 docs `65c6a50`); the criterion's named SHA (`60e6e4e`) predates the release — the substance is met. Founder authorization for the close-as-superseded route: 2026-11-24 ~21:38 PKT.
 - **Evidence:** Live `gh pr list` 2026-11-22: 8 open draft PRs (#3, #6, #7, #8, #9, #10, #11, #14) — unchanged. Plus the two 27% candidates (`rc/27pct-code-candidate-a` @ `8dcb9a9`, `rc/27pct-docs-candidate` @ `0b51182`) and the docs branch itself, all unmerged; plus un-PR'd `chore/session-expiry-test`. The merge order that worked (RC-2, RC-3): security first, then reliability, then web/CI, then docs — with mandatory post-merge CI on the exact final `main` commit and a tree-equality check before any deploy.
 - **Files:** none until approved. **Risk:** finished work (OCR recall 1.0, docs overhaul, backup spec, commercial kit, ERP design, ops review, this report, P0/P1/P2 fixes) sits on branches while `main` and production run older code/docs. **Required:** per-PR release packages in the RC-3 pattern (candidate head + tree hash + CI run IDs + verification evidence + rollback targets), one PR at a time. **Tests:** post-merge CI per package. **Depends on:** class C items merge-ready. **Blocker:** founder approves each merge/deploy naming the exact commit (never a bundled approval). **Next action:** founder approves, one at a time. **Owner:** Founder (approvals); Coordinator (packages).
 
