@@ -10,7 +10,6 @@ import {
   downloadInvoiceFileUrl,
   formatMoney,
   getInvoice,
-  getToken,
   listExceptions,
   listVendors,
   newIdempotencyKey,
@@ -98,10 +97,9 @@ export default function InvoiceDetailPage() {
     setActionError(null);
     setDownloading(true);
     try {
-      const token = getToken();
-      const res = await fetch(downloadInvoiceFileUrl(id), {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
+      // Same-origin BFF download: the proxy attaches the session's
+      // Bearer token server-side, so no token is needed here.
+      const res = await fetch(downloadInvoiceFileUrl(id));
       if (!res.ok) throw new Error(`Download failed (${res.status})`);
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);

@@ -146,7 +146,10 @@ def test_cross_tenant_isolation_under_supabase(client, supabase_provider):
 def test_approver_limit_enforced_under_supabase(client, supabase_provider):
     """Role + approval-limit enforcement reads memberships from the DB,
     not from the token: the token carries identity only."""
-    token = _supabase_token(APPROVER, "approver@demo.test")
+    # aal2: this test is about the limit rendering, not the MFA gate —
+    # an approver token without an aal claim 403s as MFA_REQUIRED
+    # (Phase 4a, FR-18), which is covered by test_p4a_session_auth.py.
+    token = _supabase_token(APPROVER, "approver@demo.test", aal="aal2")
     resp = client.get("/api/v1/auth/me", headers=auth_headers(token))
     assert resp.status_code == 200
     assert resp.json()["memberships"][0]["role"] == "approver"
@@ -172,6 +175,7 @@ def test_me_with_es256_jwks_token(client, supabase_provider, monkeypatch):
             "email": "admin@demo.test",
             "aud": "authenticated",
             "role": "authenticated",
+            "aal": "aal2",
             "iss": ISSUER,
             "iat": now,
             "exp": now + timedelta(hours=1),

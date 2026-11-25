@@ -1,67 +1,62 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+/**
+ * Session cookie attributes on HTTP (Phase 4a, FR-16 option (b)).
+ *
+ * The session cookies are set by the SERVER (route handlers /
+ * middleware), never by `document.cookie` — nothing in this file
+ * touches the browser cookie jar. These tests pin the attributes
+ * the server uses, on plain HTTP (local dev / E2E): the session
+ * cookie is HttpOnly, SameSite=Lax, path-wide, and NOT Secure — a
+ * Secure cookie set over plain HTTP is refused by the browser,
+ * which would break local development. The CSRF cookie is
+ * deliberately JS-readable (double-submit) but authenticates
+ * nothing by itself.
+ */
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-// Same cookie spy as cookies-secure.test.tsx, but this file runs on
-// the default (http://localhost) jsdom URL: on plain HTTP the Secure
-// flag must NOT be set, or the browser would refuse the cookie and
-// local development / E2E (stub mode) would break.
-vi.mock("@supabase/supabase-js", () => ({
-  createClient: vi.fn(() => ({ auth: {} })),
-}));
-
-import { clearToken, setToken } from "../lib/api";
-import { cookieStorage } from "../lib/supabase";
-
-let recorded: string[] = [];
-
-function installCookieSpy(): void {
-  recorded = [];
-  const jar = new Map<string, string>();
-  Object.defineProperty(document, "cookie", {
-    configurable: true,
-    get() {
-      return [...jar.entries()].map(([k, v]) => `${k}=${v}`).join("; ");
-    },
-    set(value: string) {
-      recorded.push(value);
-      const [pair] = value.split(";");
-      const eq = pair.indexOf("=");
-      const name = pair.slice(0, eq).trim();
-      const val = pair.slice(eq + 1);
-      if (/Max-Age=0/.test(value)) jar.delete(name);
-      else jar.set(name, val);
-    },
-  });
-}
-
-beforeEach(() => {
-  installCookieSpy();
-});
+import {
+  csrfCookieAttributes,
+  isHttpsRequest,
+  isSupabaseAuthEnabled,
+  sessionCookieAttributes,
+} from "../lib/session-cookies";
 
 afterEach(() => {
-  delete (document as unknown as Record<string, unknown>).cookie;
-  recorded = [];
+  vi.unstubAllEnvs();
 });
 
-describe("auth cookies on HTTP", () => {
-  it("does not set the Secure flag on ap_token (local dev must keep working)", () => {
-    expect(window.location.protocol).toBe("http:");
-    setToken("tok-123");
-    expect(recorded).toHaveLength(1);
-    expect(recorded[0]).toContain("ap_token=tok-123");
-    expect(recorded[0]).not.toContain("Secure");
-    expect(document.cookie).toContain("ap_token=tok-123");
+describe("session cookie attributes on HTTP", () => {
+  it("ap_token is HttpOnly, SameSite=Lax, path-wide, not Secure", () => {
+    const attrs = sessionCookieAttributes(false);
+    expect(attrs.httpOnly).toBe(true);
+    expect(attrs.secure).toBe(false);
+    expect(attrs.sameSite).toBe("lax");
+    expect(attrs.path).toBe("/");
   });
 
-  it("does not set the Secure flag when clearing ap_token", () => {
-    clearToken();
-    expect(recorded[0]).toContain("Max-Age=0");
-    expect(recorded[0]).not.toContain("Secure");
+  it("ap_csrf is JS-readable by design, SameSite=Lax, path-wide", () => {
+    const attrs = csrfCookieAttributes(false);
+    expect(attrs.httpOnly).toBe(false);
+    expect(attrs.secure).toBe(false);
+    expect(attrs.sameSite).toBe("lax");
+    expect(attrs.path).toBe("/");
   });
 
-  it("does not set the Secure flag on the Supabase session cookie", () => {
-    cookieStorage.setItem("sb-ap-invoice-auth-token", '{"access_token":"x"}');
-    expect(recorded[0]).not.toContain("Secure");
-    cookieStorage.removeItem("sb-ap-invoice-auth-token");
-    expect(recorded[1]).not.toContain("Secure");
+  it("isHttpsRequest is false for plain HTTP and for an http forwarded-proto", () => {
+    expect(
+      isHttpsRequest(new Request("http://localhost:3000/api/auth/session")),
+    ).toBe(false);
+    expect(
+      isHttpsRequest(
+        new Request("http://localhost:3000/api/auth/session", {
+          headers: { "x-forwarded-proto": "http" },
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it("isSupabaseAuthEnabled is false without the public variables", () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "");
+    expect(isSupabaseAuthEnabled()).toBe(false);
   });
 });

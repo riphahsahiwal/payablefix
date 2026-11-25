@@ -9,6 +9,11 @@
  * by the standalone probe in ~/workspace/24pct-auth-probe/probe.mjs
  * — the dev server intentionally serves 'unsafe-eval' and plain HTTP.
  *
+ * Phase 4a (FR-16 option (b)): the session is an HttpOnly
+ * `ap_token` cookie the server sets; the browser never sees a
+ * token and `document.cookie` contains no session material. The
+ * only JS-readable cookie is `ap_csrf` (double-submit CSRF token).
+ *
  * No test here logs in through the UI or the API: every session comes
  * from the saved storageState in auth.setup.ts, so these specs cost
  * zero login attempts against the 5/60s rate limit. The expired-token
@@ -19,7 +24,7 @@ import path from "node:path";
 
 import { expect, test, type BrowserContext, type Cookie } from "@playwright/test";
 
-import { APPROVER, CLERK, logout, pageAs } from "./helpers";
+import { APPROVER, CLERK, login, logout, pageAs } from "./helpers";
 
 const DEV_SECRET = "dev-only-secret-change-me";
 
@@ -57,7 +62,11 @@ test.describe("session lifecycle (live)", () => {
       await expect(page).toHaveURL(/\/invoices/);
       await page.reload();
       await expect(page).toHaveURL(/\/invoices/);
-      expect(findCookie(await ctx.cookies(), "ap_token")).toBeDefined();
+      const token = findCookie(await ctx.cookies(), "ap_token");
+      expect(token).toBeDefined();
+      // Phase 4a: the session cookie is HttpOnly — JavaScript
+      // cannot read it, so an XSS cannot steal it.
+      expect(token!.httpOnly).toBe(true);
     } finally {
       await ctx.close();
     }
@@ -73,9 +82,12 @@ test.describe("session lifecycle (live)", () => {
         expect(`${k}=${v}`).not.toContain("sb-ap-invoice-auth-token");
       }
       // Stronger: the app stores no session material in web storage
-      // at all — the token lives only in the ap_token cookie.
+      // at all — the token lives only in the HttpOnly ap_token
+      // cookie, which document.cookie cannot see.
       expect(local).toEqual([]);
       expect(session).toEqual([]);
+      const readableCookies = await page.evaluate(() => document.cookie);
+      expect(readableCookies).not.toContain("ap_token");
     } finally {
       await ctx.close();
     }
@@ -104,14 +116,20 @@ test.describe("session lifecycle (live)", () => {
   test("sign out as clerk, sign in as approver: no cross-user leakage", async ({
     browser,
   }) => {
-    const clerk = await pageAs(browser, "clerk");
+    // Phase 4a: logout REVOKES the token server-side — the clerk
+    // half must NOT use the shared setup token (pageAs). Sign in
+    // through the UI instead (fresh token, own jti); the approver
+    // half still uses pageAs (its token is never revoked here).
+    const clerkCtx = await browser.newContext();
+    const clerkPage = await clerkCtx.newPage();
     try {
-      await expect(clerk.page.getByText(CLERK.email)).toBeVisible();
-      await logout(clerk.page);
-      await clerk.page.goto("/invoices");
-      await expect(clerk.page).toHaveURL(/\/login/);
+      await login(clerkPage, CLERK);
+      await expect(clerkPage.getByText(CLERK.email)).toBeVisible();
+      await logout(clerkPage);
+      await clerkPage.goto("/invoices");
+      await expect(clerkPage).toHaveURL(/\/login/);
     } finally {
-      await clerk.ctx.close();
+      await clerkCtx.close();
     }
     const approver = await pageAs(browser, "approver");
     try {

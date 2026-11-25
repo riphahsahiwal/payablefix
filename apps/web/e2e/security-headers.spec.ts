@@ -7,14 +7,12 @@
  * headers and the real cookie jar instead.
  *
  * What is pinned here, and what is NOT:
- * - The `ap_token` cookie the app actually sets: `SameSite=Lax`,
- *   `Path=/`, session lifetime, no `Secure` on plain HTTP — and
- *   explicitly NOT HttpOnly. That last point is the known, documented
- *   trade-off of the current token architecture (lib/api.ts,
- *   docs/implementation-contract.md §6): JavaScript must read the
- *   token to send it as a Bearer. It is asserted as the known state,
- *   not as a pass — the HttpOnly hardening (Supabase SSR cookies)
- *   is a separate, founder-gated change.
+ * - The `ap_token` cookie the app actually sets (Phase 4a, FR-16
+ *   option (b)): `HttpOnly`, `SameSite=Lax`, `Path=/`, session
+ *   lifetime, no `Secure` on plain HTTP. The old JS-readable token
+ *   cookie is gone — JavaScript can no longer steal the session.
+ *   The only JS-readable cookie is `ap_csrf` (double-submit CSRF
+ *   token, by design: the client must send it as a header).
  * - The dev-server CSP contains 'unsafe-eval' ON PURPOSE (next dev
  *   serves eval sourcemaps; RC-3 candidate fix). Production CSP is
  *   verified two other ways: the vitest test on next.config
@@ -24,7 +22,7 @@
  *   the only session material is ap_token.
  * - Logout deletes ap_token and protected routes keep redirecting.
  * - An invalid/expired token behaves as unauthenticated in the
- *   browser (getMe fails -> token cleared -> /login).
+ *   browser (session restore fails -> cookie cleared -> /login).
  */
 import {
   expect,
@@ -33,7 +31,7 @@ import {
   type Cookie,
 } from '@playwright/test';
 
-import { logout, pageAs } from './helpers';
+import { CLERK, login, logout, pageAs } from './helpers';
 
 const API = 'http://localhost:8000/api/v1';
 
@@ -75,7 +73,7 @@ test.describe('security headers (live)', () => {
 });
 
 test.describe('session cookies (live)', () => {
-  test('ap_token is SameSite=Lax, path-wide, session-lived, not HttpOnly', async ({
+  test('ap_token is HttpOnly, SameSite=Lax, path-wide, session-lived', async ({
     browser,
   }) => {
     const { ctx } = await pageAs(browser, 'clerk');
@@ -91,10 +89,15 @@ test.describe('session cookies (live)', () => {
       // HTTP is refused by the browser). HTTPS behaviour is covered
       // by the jsdom cookie tests (cookies-secure.test.tsx).
       expect(token!.secure).toBe(false);
-      // KNOWN STATE, not a pass: the token cookie is readable by
-      // JavaScript by design (Bearer flow, see lib/api.ts). Any XSS
-      // can steal it; the HttpOnly SSR hardening is a separate change.
-      expect(token!.httpOnly).toBe(false);
+      // Phase 4a (FR-16 option (b)): the session cookie is HttpOnly
+      // — JavaScript cannot read it, so an XSS cannot steal it.
+      expect(token!.httpOnly).toBe(true);
+      // The CSRF cookie is the only JS-readable cookie, by design:
+      // the client sends it as the X-CSRF-Token header.
+      const csrf = findCookie(cookies, 'ap_csrf');
+      expect(csrf).toBeDefined();
+      expect(csrf!.httpOnly).toBe(false);
+      expect(csrf!.sameSite).toBe('Lax');
       // Stub mode: no Supabase session cookie is set at all.
       expect(findCookie(cookies, 'sb-ap-invoice-auth-token')).toBeUndefined();
     } finally {
@@ -103,13 +106,19 @@ test.describe('session cookies (live)', () => {
   });
 
   test('sign out deletes ap_token and protected routes stay locked', async ({
-    browser,
+    page,
   }) => {
-    const { ctx, page } = await pageAs(browser, 'clerk');
+    // Phase 4a: logout REVOKES the token server-side, so this test
+    // must NOT use the shared setup token (pageAs) — revoking it
+    // would poison every later test that reuses the clerk session.
+    // Sign in through the UI instead (fresh token, own jti).
+    await login(page, CLERK);
+    const ctx = page.context();
     try {
       expect(findCookie(await ctx.cookies(), 'ap_token')).toBeDefined();
       await logout(page);
       expect(findCookie(await ctx.cookies(), 'ap_token')).toBeUndefined();
+      expect(findCookie(await ctx.cookies(), 'ap_csrf')).toBeUndefined();
       await page.goto('/invoices');
       await expect(page).toHaveURL(/\/login/);
       await page.reload();

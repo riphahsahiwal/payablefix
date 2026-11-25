@@ -3,7 +3,9 @@
 Safety (PRD §6 US-5, RULES.md §7): the decider must hold approver/admin,
 must not be the invoice uploader or the last field editor (segregation
 of duties), and the invoice total must be within their approval limit
-(admin exempt). A decision writes the ``approvals`` row and its audit
+— the limit binds admin exactly as it binds approvers (Phase 4a,
+FR-38 least privilege; an admin approves only inside a configured
+limit). A decision writes the ``approvals`` row and its audit
 row in the same transaction. There is no auto-approval path anywhere.
 
 Fail-closed financial authorization (F1): approval requires a valid
@@ -11,10 +13,10 @@ positive PKR total inside the decider's limit. A missing total, a
 zero or negative total, a non-finite total (NaN or Infinity — the
 numeric column accepts them, and Decimal comparisons on them raise
 instead of returning False), a missing or unsupported currency, a NULL
-approver limit, or a total above the limit all fail closed for
-APPROVE — for every role, including admin. Admin is exempt from the
-*limit* only, never from the total/currency checks, and cannot
-approve a foreign-currency invoice (admin may reject or defer it).
+decider limit, or a total above the limit all fail closed for
+APPROVE — for every role, including admin. Admin is exempt from no
+financial guard, and cannot approve a foreign-currency invoice
+(admin may reject or defer it).
 Rejection stays usable: it authorizes no payment, so an authorized
 decider may still reject an invoice whose approval is blocked. The
 platform authorizes amounts in PKR only and performs no currency
@@ -141,14 +143,17 @@ def decide_exception(
     Fail-closed guards (F1), checked after role and segregation of
     duties, before the limit comparison — they gate APPROVE only. A
     missing invoice total, a zero, negative or non-finite total, a
-    non-PKR (or missing) currency, an approver without an explicitly
+    non-PKR (or missing) currency, a decider without an explicitly
     configured limit (NULL or non-finite), or a total above the
-    approver's limit all block approval for every role, including
-    admin. Admin is exempt from the *limit* only and cannot approve
-    a foreign-currency invoice; admin may reject or defer it. REJECT
-    is unaffected by these guards: it authorizes no payment. Zero
-    and negative totals are credit notes or adjustments and need a
-    separately specified workflow.
+    decider's limit all block approval for every role, including
+    admin (Phase 4a, FR-38 least privilege: admin status no longer
+    bypasses financial limits — an admin approves only inside a
+    configured limit, set by another admin; see
+    api/memberships.py::set_approval_limit). Admin still cannot
+    approve a foreign-currency invoice; admin may reject or defer
+    it. REJECT is unaffected by these guards: it authorizes no
+    payment. Zero and negative totals are credit notes or
+    adjustments and need a separately specified workflow.
 
     Idempotency: replaying the exact same decision by the same decider
     returns the stored approval instead of erroring; a different body
@@ -233,7 +238,10 @@ def decide_exception(
     # reject an invoice whose approval is blocked (role and
     # segregation-of-duties checks above still apply). Admin may
     # reject or defer a foreign-currency invoice, never approve it;
-    # no currency conversion is performed anywhere.
+    # no currency conversion is performed anywhere. Phase 4a (FR-38):
+    # the limit binds admin exactly as it binds approvers — a NULL
+    # or non-finite limit blocks approval for every decider role,
+    # and a total above the decider's limit blocks it too.
     if decision == "approve":
         if total is None:
             raise DecisionError(
@@ -258,10 +266,10 @@ def decide_exception(
                 " zero or negative totals need a separate credit-note"
                 " or adjustment workflow.",
             )
-        if role == "approver" and (approval_limit is None or not approval_limit.is_finite()):
+        if approval_limit is None or not approval_limit.is_finite():
             raise DecisionError(
                 "APPROVAL_LIMIT_NOT_CONFIGURED",
-                "Approver has no approval limit configured; ask an admin to set one.",
+                "Decider has no approval limit configured; ask an admin to set one.",
             )
         if currency is None or currency != SUPPORTED_CURRENCY:
             raise DecisionError(
@@ -271,7 +279,7 @@ def decide_exception(
                 " approved. Reject or defer foreign-currency invoices"
                 " instead; no exchange rate is applied.",
             )
-        if role != "admin" and approval_limit is not None and total > approval_limit:
+        if total > approval_limit:
             raise DecisionError(
                 "APPROVAL_LIMIT_EXCEEDED",
                 f"Invoice total {total} exceeds your approval limit {approval_limit}.",
@@ -307,7 +315,9 @@ def decide_exception(
             # answer "what amount was approved, in what currency,
             # under whose limit, at that moment". Total is None
             # only when the invoice has no total (reject path);
-            # approval_limit is None for admin (no limit applies).
+            # approval_limit is None only on the reject path (an
+            # approval always carries a configured, finite limit —
+            # Phase 4a FR-38 binds admin to the limit too).
             "invoice_total": str(total) if total is not None else None,
             "invoice_currency": currency,
             "approval_limit": (str(approval_limit) if approval_limit is not None else None),
