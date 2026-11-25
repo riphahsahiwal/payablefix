@@ -77,7 +77,7 @@ afterEach(() => {
 describe("AuthProvider login", () => {
   it("login with a user sets the user and clears mfaRequired", async () => {
     apiMocks.getMe.mockRejectedValue(
-      new ApiError(401, "UNAUTHENTICATED", "No session."),
+      new ApiError(401, "UNAUTHENTICATED", "No session.", null),
     );
     apiMocks.login.mockResolvedValue({ user: CLERK });
     const provider = await renderProvider();
@@ -95,7 +95,7 @@ describe("AuthProvider login", () => {
 
   it("login with mfa_required sets mfaRequired and leaves the user unset", async () => {
     apiMocks.getMe.mockRejectedValue(
-      new ApiError(401, "UNAUTHENTICATED", "No session."),
+      new ApiError(401, "UNAUTHENTICATED", "No session.", null),
     );
     apiMocks.login.mockResolvedValue({ mfa_required: true, enrolled: true });
     const provider = await renderProvider();
@@ -112,10 +112,10 @@ describe("AuthProvider login", () => {
 
   it("login error propagates and changes nothing", async () => {
     apiMocks.getMe.mockRejectedValue(
-      new ApiError(401, "UNAUTHENTICATED", "No session."),
+      new ApiError(401, "UNAUTHENTICATED", "No session.", null),
     );
     apiMocks.login.mockRejectedValue(
-      new ApiError(401, "INVALID_CREDENTIALS", "Invalid email or password."),
+      new ApiError(401, "INVALID_CREDENTIALS", "Invalid email or password.", null),
     );
     const provider = await renderProvider();
     await waitFor(() => expect(provider.auth.user).toBeUndefined());
@@ -144,6 +144,7 @@ describe("AuthProvider mount + logout + refresh", () => {
         403,
         "MFA_REQUIRED",
         "Multi-factor authentication is required for this role.",
+        null,
       ),
     );
     const provider = await renderProvider();
@@ -154,7 +155,7 @@ describe("AuthProvider mount + logout + refresh", () => {
 
   it("mount with any other failure leaves the user unset", async () => {
     apiMocks.getMe.mockRejectedValue(
-      new ApiError(401, "UNAUTHENTICATED", "No session."),
+      new ApiError(401, "UNAUTHENTICATED", "No session.", null),
     );
     const provider = await renderProvider();
 
@@ -182,6 +183,7 @@ describe("AuthProvider mount + logout + refresh", () => {
         403,
         "MFA_REQUIRED",
         "Multi-factor authentication is required for this role.",
+        null,
       ),
     );
     const provider = await renderProvider();

@@ -126,7 +126,9 @@ describe("Invoice detail page", () => {
     });
     // Hold the exceptions response briefly: the section must show a
     // loading state in that window, never the empty state.
-    const impl = fetchMock.fetchMock.getMockImplementation();
+    const impl = fetchMock.fetchMock.getMockImplementation() as
+      | ((url: string, init?: RequestInit) => Promise<Response>)
+      | undefined;
     fetchMock.fetchMock.mockImplementation(
       async (url: string, init?: RequestInit) => {
         if (String(url).includes("/exceptions")) {
