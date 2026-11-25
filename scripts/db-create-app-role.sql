@@ -25,7 +25,11 @@
 --   vendors, POs, GRNs, contracts, approvals or postings: only
 --   invoice_lines, exceptions and match_results are deletable (see
 --   the scoped grant below), and only by the app's own
---   correction / re-match code paths.
+--   correction / re-match code paths. The one further DELETE grant is
+--   on revoked_tokens (see the guarded re-assertion below): the
+--   logout path prunes expired revocation rows, and the RLS delete
+--   policy — expired rows only — is what restricts it, not the
+--   absence of the grant.
 -- * It does NOT grant SELECT on auth.users: the app resolves users
 --   only through the SECURITY DEFINER functions
 --   public.auth_user_by_id / public.auth_user_credential (migration
@@ -75,6 +79,9 @@ GRANT USAGE ON SCHEMA public, auth TO ap_invoice_app;
 --   exceptions + match_results (a re-match drops the OPEN exceptions
 --   and match result for one invoice; decided exceptions are history
 --   and are kept).
+-- revoked_tokens DELETE is granted separately below (guarded
+-- re-assertion): the logout path prunes expired revocation rows, and
+-- the RLS delete policy restricts that to expired rows only.
 -- The app never deletes audit_events (append-only; the trigger blocks
 -- UPDATE/DELETE on it regardless of grant), tenants, memberships,
 -- vendors, POs, GRNs, contracts, approvals or postings — those stay
@@ -96,6 +103,30 @@ BEGIN
     SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND tablename = 'revoked_tokens'
   ) THEN
     EXECUTE 'REVOKE UPDATE ON TABLE public.revoked_tokens FROM ap_invoice_app';
+  END IF;
+END $$;
+-- Phase 4a (FR-16): re-assert the DELETE grant on revoked_tokens.
+-- The migration (20261125120000) grants SELECT/INSERT/DELETE on this
+-- table, but guarded on the role existing at migration time; on a
+-- fresh database the role is created AFTER the migrations run (by
+-- this script), so the migration's grant is skipped and the logout
+-- path's prune DELETE fails with InsufficientPrivilege — which fails
+-- the whole logout, because its INSERT + DELETE share one try block
+-- (Gate 1, hosted CI run 45637016427: 7 session-revocation failures).
+-- The blanket DELETE grant above deliberately excludes this table,
+-- so it is re-asserted here instead. The grant is table-wide; what
+-- restricts it to expired rows is the RLS delete policy
+-- (revoked_tokens_app_prune_expired), NOT the absence of the grant —
+-- a live revocation can never be deleted through this path, and the
+-- migration test asserts exactly that. Guarded on the table existing,
+-- like the REVOKE above, so this script still runs on databases that
+-- predate the 4a migration.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND tablename = 'revoked_tokens'
+  ) THEN
+    EXECUTE 'GRANT DELETE ON TABLE public.revoked_tokens TO ap_invoice_app';
   END IF;
 END $$;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ap_invoice_app;
