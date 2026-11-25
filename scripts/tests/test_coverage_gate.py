@@ -21,7 +21,7 @@ def _write(path: Path, payload: dict) -> Path:
 
 
 def test_api_report_at_floor_passes(tmp_path):
-    report = _write(tmp_path / "coverage.json", {"totals": {"percent_covered": 89.0}})
+    report = _write(tmp_path / "coverage.json", {"totals": {"percent_covered": 90.0}})
     assert check_reports(report, None) == []
 
 
@@ -29,7 +29,7 @@ def test_api_report_below_floor_fails(tmp_path):
     report = _write(tmp_path / "coverage.json", {"totals": {"percent_covered": 88.9}})
     failures = check_reports(report, None)
     assert len(failures) == 1
-    assert "88.9%" in failures[0] and "89.0%" in failures[0]
+    assert "88.9%" in failures[0] and "90.0%" in failures[0]
 
 
 def test_web_vitest_report_is_summed_from_file_entries(tmp_path):
@@ -68,12 +68,16 @@ def test_empty_report_fails(tmp_path):
 
 
 def test_proposed_floors_are_the_measured_baselines():
-    # API 89% (2026-11-18 and the 2026-11-22 re-measurement agree).
-    # Web 79%: the 2026-11-18 baseline was 81%, but the 2026-11-22
-    # measurement is 79.9% (3,163/3,959 statements, vitest 145/145),
-    # so the floor follows the current measurement — an 81% floor
-    # would fail on the current tree. See COVERAGE_GATE.md.
-    assert PROPOSED_API_FLOOR == 89.0
+    # API 90%: the 2026-11-18 and 2026-11-22 baselines were 89%, but
+    # the 2026-11-25 measurements on this tree are 90.9% (hosted CI
+    # run 45543189637) and 91.2% local (3,056/3,352, 514 passed /
+    # 2 skipped) — two measurements, so the floor follows the
+    # current tree. Web 79%: the 2026-11-18 baseline was 81%, but
+    # the 2026-11-22 measurement is 79.9% (3,163/3,959 statements,
+    # vitest 145/145), so the floor follows the current measurement
+    # — an 81% floor would fail on the current tree.
+    # See COVERAGE-2026-11-25.md and COVERAGE_GATE.md.
+    assert PROPOSED_API_FLOOR == 90.0
     assert PROPOSED_WEB_FLOOR == 79.0
 
 

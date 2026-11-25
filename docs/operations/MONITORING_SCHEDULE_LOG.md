@@ -78,17 +78,17 @@ date/time here and split the window into before/after.
 | 2026-11-24 06:17 | 09:57 | +220 min | success (run 45370041104) |
 | 2026-11-24 12:17 | — | — | **MISSED** |
 | 2026-11-24 18:17 | 22:28 | +251 min | **FAILURE** (run 45501320105 — workflow defect, not an outage; see failure note below) |
-| 2026-11-25 00:17 | — | — | _no run yet at the 2026-11-25 ~03:40 UTC check (203 min elapsed — lateness has reached 343 min before, so do not call this missed until the window fills)_ |
+| 2026-11-25 00:17 | — | — | **MISSED** (no `schedule` run by the 2026-11-25 ~04:34 UTC check — 257 min elapsed, exceeding the maximum observed *coverage* lateness pattern; the last run remains 45501320105 at 22:28) |
 
-**Interim (Phase 4b, 2026-11-25 ~03:40 UTC, from live `gh run list`):
-4 of 10 decided slots covered (40.0%), 6 missed; of the covered slots,
+**Interim (Phase 4b, 2026-11-25 ~04:34 UTC, from live `gh run list`):
+4 of 11 decided slots covered (36.4%), 7 missed; of the covered slots,
 3 succeeded and 1 failed. Delays on covered slots: 85–338 min,
 median 220 min, max 338 min.** Worst gap between probes so far in
 this window: 16h13m (2026-11-23 07:42 → 23:55). The window completes
 2026-11-29 12:17 UTC; verdict still owed. No remedy has been applied
 yet (see below); no manual dispatch was fired to "catch up" — the
 only out-of-schedule probes were read-only `curl` checks, not
-workflow runs.
+workflow runs. The 2026-11-25 06:17 slot is pending at this check.
 
 **Failure note — run 45501320105 (2026-11-24 18:17 slot, headSha
 `f6487d4`, created 22:28:53Z).** The site step passed ("site OK");

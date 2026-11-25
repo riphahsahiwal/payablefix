@@ -4,13 +4,14 @@ The gate reads coverage JSON reports and fails when a total falls
 below its floor. It measures nothing itself — the reports come from
 the normal coverage runs (API: ``pytest --cov=ap_invoice
 --cov-report=json``; web: ``vitest run --coverage
---coverage.reporter=json``). The proposed floors are the measured
-baselines (API 89%, web 79% — see docs/testing/COVERAGE-2026-11-18.md
-and the 2026-11-22 re-measurement below): a gate at the baseline
-passes on the current tree and fails on any regression. The web
-baseline moved since 2026-11-18 (81% → 79.9% measured 2026-11-22);
-the floor follows the current measurement, not the old one — see
-docs/testing/COVERAGE_GATE.md for the breakdown.
+--coverage.reporter=json``). The proposed floors are the measured baselines (API 90%, web 79% —
+see docs/testing/COVERAGE-2026-11-25.md): a gate at the baseline
+passes on the current tree and fails on any regression. The API
+baseline moved since the 2026-11-18 / 2026-11-22 measurements (89% →
+90.9% hosted 2026-11-25, confirmed 91.2% local the same day); the
+web baseline moved since 2026-11-18 (81% → 79.9% measured
+2026-11-22); the floors follow the current measurements, not the
+old ones — see docs/testing/COVERAGE_GATE.md for the breakdown.
 
 STAGE 3 (block) is NOT wired into CI or the Makefile: the founder
 sets the floor policy first. Until then the blocking form is a manual
@@ -35,7 +36,10 @@ from pathlib import Path
 
 # Proposed floors (percent of statements). Equal to the measured
 # baselines, so the current tree passes and regressions fail.
-PROPOSED_API_FLOOR = 89.0
+# API 90.0% (not 89.0%): 90.9% hosted (run 45543189637) + 91.2%
+# local on this tree, 2026-11-25 — two measurements, 0.9pt margin
+# above the lower one. Web 79.0%: 79.9% on three measurements.
+PROPOSED_API_FLOOR = 90.0
 PROPOSED_WEB_FLOOR = 79.0
 
 
