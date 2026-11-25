@@ -93,6 +93,16 @@ migrations (decision-package item 3.1; §1A A-3). The "NOT APPROVED" /
 "still open" lines below are the pre-release record and are superseded by
 this entry for FR-02, FR-03, and the FR-39 release scope; do not re-open
 them. Evidence: `FINAL_DECISION_PACKAGE.md` header + §3.1.
+**Update (FR-34 closure, 2026-11-25):** **FR-34 PASSED 2026-11-24 17:50 PKT +
+post-publish re-verified — CLOSED** (pre-merge Netlify check: published deploy
+`6b01eda00da4112d6b93b5c8` MATCH, Auto Publishing Locked YES, credits 192.6/300;
+re-confirmed post-publish — lock STILL on, "Published main@f6487d4"; record
+carried from `work/finalunblock-fr34-record` @ `006e758` into
+`FINAL_RELEASE_APPROVAL_CHECKLIST.md` Gate 1). **36 open decisions remain**
+(FR-01–FR-41 minus FR-02, FR-03, FR-25, FR-34, FR-41) — this resolves the
+36-vs-37 count discrepancy (decision package counts 36 open treating FR-34
+closed). The standing rule — re-verify the lock immediately before every
+future merge — carries forward as process, not as an open decision.
 **Status:** the single consolidated register of every decision only
 the founder can make. It supersedes the decision lists in
 `FOUNDER_ACTION_PLAN.md`, `REMAINING_GATES.md`, and
@@ -151,7 +161,7 @@ contradiction resolution) and `docs/ocr/OCR_EVAL_27PCT.md`
 |---|---|---|---|
 | 1 | FR-41 (FR-40 hotfix application) | Standalone security hotfix: apply the prepared `auth_user_by_id` revoke hosted — the live unauthenticated id/email oracle on the hosted pilot (proacl was the 5-grantee set, verified 2026-11-23). FR-40 prepare-locally APPROVED 2026-11-23 20:28. **GIVEN 2026-11-24 ~06:29 PKT + EXECUTED ~06:32–06:36 PKT — CLOSED** (proacl now `{postgres, service_role, ap_invoice_app}`; G-B2 closed, N-13 closed — see `FR40_POSTHOTFIX_MILESTONE_RECORD.md`), separate from FR-02/FR-39/FR-05 |
 | 2 | FR-39 (D-9 / N-14) | Hosted migration authorization — channel choice for BOTH migrations. **Path H scope (`02` only) GIVEN 2026-11-24 ~06:29 PKT + executed; BOTH-migrations scope GIVEN 2026-11-24 17:58 PKT + EXECUTED 18:45 PKT — CLOSED for the release migrations** (ledger 7 → 9 rows, `/health` `20261123120002…`). The release migrations are applied hosted; the channel choice now governs only FUTURE migrations (see §1A A-3 / decision-package item 3.1). Separate from FR-02 by design — never bundled with deployment approval |
-| 3 | FR-34 (P5) | Netlify lock re-verification (founder-side, pre-merge) | The lock — not `[skip netlify]` — is what prevents an unapproved publish |
+| 3 | FR-34 (P5) | Netlify lock re-verification (founder-side, pre-merge) **— PASSED 2026-11-24 17:50 PKT + post-publish re-verified, CLOSED** (published deploy `6b01eda00da4112d6b93b5c8` MATCH, Auto Publishing Locked YES, credits 192.6/300) | The lock — not `[skip netlify]` — is what prevents an unapproved publish |
 | 4 | FR-02 (D-07a/M-5) | Approve merge + deploy of `949a5ba7f8976d2e086fb4b3c9697c1efc08d0ac` (post-hotfix integrated tree `72223e07…`; mandatory final battery GREEN on the exact tree: API 512/2/0, web 145/145, E2E 57/57, Docker + drills + rollback PASS; npm audit BLOCKED) **— GIVEN + EXECUTED 2026-11-24, CLOSED (release merge `b421d0d`)** | Ships P6-01 admin-post fix, P7 ERP fixes, P10 N-11 fix, OCR F-1 fix, docker-smoke re-resolution + two new migrations; production now runs the release tree |
 | 5 | FR-03 (D-07b/M-5) | Approve docs branch `work/finalunblock-finaldocs` (merge) **— GIVEN + EXECUTED 2026-11-24, CLOSED (docs merge `c0ef157`)** | Makes the repo the source of truth; unblocks every later review |
 | 6 | FR-01 (D-02/G-3) | Hosted backup + restore authorization | Single biggest step to a real customer; without it real-data readiness is effectively 0 |
@@ -221,7 +231,7 @@ two release approvals.
 | A-1 | FR-41 — apply the prepared FR-40 hotfix hosted (standalone) | **(a) Authorize the standalone hotfix application — GIVEN 2026-11-24 ~06:29 PKT, EXECUTED ~06:32–06:36 PKT** — apply `20261123120002` hosted via the FR-39 channel, in the exact verified form (sha256 `f92eceea…`, no edits), then proacl re-check + `/health` check. G-B2 closed; N-13 closed (see `FR40_POSTHOTFIX_MILESTONE_RECORD.md`). | $0. Smallest hosted change that closes a live unauthenticated id/email oracle; independently verifiable (proacl read-back) and reversible (one-statement re-grant). If declined (c), the oracle stays live indefinitely; if deferred to the release (b), it stays live for as long as the release is held. | `FR-41: (a) authorize applying the prepared FR-40 hotfix for auth_user_by_id hosted, via the FR-39 channel, with proacl re-check` |
 | A-2 | FR-40 — corrective migration for the live oracle (record row) | **(a) — already approved for the prepare half** (2026-11-23 20:28). No new reply needed for preparation. The apply-hosted half WAS FR-41 (A-1 above) — GIVEN + executed 2026-11-24; G-B2 closed, N-13 closed. | $0. The fix is built, tested (10/10, 511/3/0 on `4d21cad`), and independently deployable. Treating this entry as approval to apply would be wrong — the apply authorization lives in FR-41. | `FR-41: (a) authorize applying the prepared FR-40 hotfix for auth_user_by_id hosted, via the FR-39 channel, with proacl re-check` (see FR-41) |
 | A-3 | FR-39 — hosted migration channel | **(a) SQL Editor** — authorize applying `20261123120000` + `20261123120001` hosted, in order, with proacl re-check. (For the Path H scope: authorize applying ONLY `20261123120002` hosted, via (a) SQL Editor, with proacl re-check — **Path H scope GIVEN 2026-11-24 ~06:29 PKT + EXECUTED ~06:32–06:36 PKT**; both-migrations scope GIVEN 2026-11-24 17:58 PKT + EXECUTED 18:45 PKT (ledger 7 → 9 rows, `/health` `20261123120002…`) — CLOSED for the release migrations. What remains open is only the channel choice for FUTURE migrations (decision-package item 3.1).) | $0. Only channel that works as written today; manual paste + hand-recorded tracker rows (a typo in the tracker row breaks `/health`'s schema_version read). Option (b) (fix apply mode first) is real engineering with its own verification and should not hold the release hostage. Without a channel, the release migrations could not have reached hosted; they are now applied, and the channel choice governs only future migrations. | `FR-39: (a) SQL Editor — authorize applying 20261123120000 + 20261123120001 hosted, in order, with proacl re-check` (Path H scope: `FR-39 (Path H scope): authorize applying ONLY 20261123120002_auth_user_by_id_revoke_anon.sql hosted, via (a) SQL Editor, with proacl re-check`) |
-| A-4 | FR-34 — Netlify lock re-verification (founder-side, pre-merge) | **(a) Verify now, immediately before the FR-02 merges** — dashboard → site `payablefix` → Deploys: the published deploy `6b01eda00da4112d6b93b5c8` must show "Auto Publishing Locked" + "Publishing is locked to this deploy"; record badge state + time. (b) is the stop condition, not an option to waive. | $0; a few minutes in the dashboard. Skipping it risks an unapproved publish of the release build — the one failure mode the whole release procedure is built to prevent. Last verified 2026-11-21 ~01:41–01:43 PKT — NOT fresh. | `FR-34: Netlify lock verified [date + time] — Auto Publishing Locked on 6b01eda00da4112d6b93b5c8` |
+| A-4 | FR-34 — Netlify lock re-verification (founder-side, pre-merge) | **(a) Verify now, immediately before the FR-02 merges** — dashboard → site `payablefix` → Deploys: the published deploy `6b01eda00da4112d6b93b5c8` must show "Auto Publishing Locked" + "Publishing is locked to this deploy"; record badge state + time. (b) is the stop condition, not an option to waive. | $0; a few minutes in the dashboard. Skipping it risks an unapproved publish of the release build — the one failure mode the whole release procedure is built to prevent. **PASSED 2026-11-24 17:50 PKT + post-publish re-verified — CLOSED** (founder's own dashboard check + agent read-only check agreed: deploy MATCH, lock YES, credits 192.6/300; lock STILL on after publish). Standing rule: re-verify fresh immediately before every future merge. | `FR-34: Netlify lock verified [date + time] — Auto Publishing Locked on 6b01eda00da4112d6b93b5c8` |
 | A-5 | FR-02 — approve the code release (`949a5ba`) | **(a) Approve merge + deploy of `949a5ba7f8976d2e086fb4b3c9697c1efc08d0ac`** (post-hotfix integrated tree `72223e07…`; mandatory final battery GREEN on the exact tree: API 512/2/0, web 145/145, E2E 57/57, Docker + drills + rollback PASS; npm audit BLOCKED). Splitting merge from deploy only delays the fixes reaching production. **— GIVEN + EXECUTED 2026-11-24, CLOSED (release merge `b421d0d`).** | $0 money; 15 Netlify credits for the publish (balance NOT freshly verified — re-read first; last 192.8/300 on 2026-11-22). Does NOT cover applying the migrations hosted (FR-39) and does NOT lift the hold (FR-05). | `FR-02: approve merge + deploy of 949a5ba7f8976d2e086fb4b3c9697c1efc08d0ac (post-hotfix integrated tree 72223e07…, mandatory final battery GREEN on the exact tree: API 512/2/0, web 145/145, E2E 57/57, Docker + drills + rollback PASS; npm audit BLOCKED)` |
 | A-6 | FR-03 — approve the docs release (this branch) | **(a) Approve merge of `work/finalunblock-finaldocs`** at its tip SHA (PR #8 and the session-expiry tests are separate later approvals — do not bundle them). **— GIVEN + EXECUTED 2026-11-24, CLOSED (docs merge `c0ef157`).** | $0; 0 Netlify credits (merge message carries `[skip netlify]`). Makes the repo the source of truth; unblocks every later review. A reply naming any other branch or SHA authorizes nothing. | `FR-03: approve merge of work/finalunblock-finaldocs @ <tip-SHA>` (tip SHA per the coordinator's final release report; verify with `git rev-parse work/finalunblock-finaldocs` before replying) |
 
@@ -282,10 +292,11 @@ representation no customer uses.**
 
 **Batch counts: A = 6 entries (FR-41 CLOSED — given + executed
 2026-11-24; FR-02 + FR-03 now CLOSED — given + executed 2026-11-24;
-3 still open: FR-40 record row, FR-39 residual future-channel choice,
-FR-34) · B = 9 entries (FR-01, FR-04, FR-05, FR-16, FR-19, FR-38,
-FR-10, FR-27, FR-13) · C = 25 entries (all remaining) · total 37
-open decisions (FR-01–FR-41, FR-02, FR-03, FR-25 + FR-41 closed;
+FR-34 now CLOSED — PASSED 2026-11-24 + post-publish re-verified;
+2 still open: FR-40 record row, FR-39 residual future-channel choice)
+· B = 9 entries (FR-01, FR-04, FR-05, FR-16, FR-19, FR-38,
+FR-10, FR-27, FR-13) · C = 25 entries (all remaining) · total 36
+open decisions (FR-01–FR-41, FR-02, FR-03, FR-25, FR-34 + FR-41 closed;
 FR-39 open in residual form only).** FR-40 appears in
 Batch A as a record row because its prepare half is approved and
 its apply half lives in FR-41; counting it separately would
@@ -2053,6 +2064,17 @@ ordering for Wave 4.
   of FR-02 and a release blocker in the GO/NO-GO — it cannot be
   re-verified from this environment (no Netlify CLI, no connector,
   no dashboard access here). Founder dashboard action.
+- **Update (Closure, 2026-11-25):** **PASSED 2026-11-24 17:50 PKT +
+  post-publish re-verified — CLOSED.** Founder's own dashboard check
+  2026-11-24 confirmed: published deploy `6b01eda00da4112d6b93b5c8` —
+  MATCH; Auto Publishing Locked — YES; remaining credits 192.6/300.
+  Agent read-only dashboard check the same day 17:50 PKT agreed on
+  all three. Re-confirmed post-publish ("Auto Publishing Locked" +
+  "Published main@f6487d4", lock STILL on). Record carried from
+  `work/finalunblock-fr34-record` @ `006e758` into
+  `FINAL_RELEASE_APPROVAL_CHECKLIST.md` Gate 1. Standing rule: re-verify
+  fresh immediately before every future merge — a passed Gate 1 does
+  not carry across days.
 - **Why it matters:** the lock — not `[skip netlify]` — is what
   prevents an unapproved publish. With the lock ON, no push
   auto-publishes regardless of the marker. With the lock OFF, an
@@ -2642,8 +2664,10 @@ ordering for Wave 4.
    it names internal SHAs, service IDs, and draft positions that
    must not be shared outside the team.
 
-**Counts:** 37 open decisions (FR-01–FR-41, FR-02, FR-03, FR-25 + FR-41 closed; FR-39 open in residual form only) · 6 decided (§3) ·
+**Counts:** 36 open decisions (FR-01–FR-41, FR-02, FR-03, FR-25, FR-34 + FR-41 closed; FR-39 open in residual form only) · 6 decided (§3) ·
 36 reconciliation rows (§4) · 13 superseded/dropped with reason (§5).
+(FR-34 closure 2026-11-25: −1 open (FR-34 PASSED 2026-11-24 17:50 PKT +
+post-publish re-verified); standing re-verification rule carries forward.)
 (Production pilot release 2026-11-24: −2 open (FR-02 + FR-03 given +
 executed, merges `b421d0d` / `c0ef157`); FR-39 both-migrations scope given +
 executed 18:45 PKT, ledger 7 → 9 — release scope closed, residual
