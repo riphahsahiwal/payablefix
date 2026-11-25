@@ -38,12 +38,12 @@ def _po_line(line_no: int, sku: str, qty: str, price: str) -> POLineInput:
     )
 
 
-def _po(lines: list[POLineInput], status: str = "open") -> POInput:
+def _po(lines: list[POLineInput], status: str = "open", currency: str = "PKR") -> POInput:
     return POInput(
         id=PO_ID,
         po_number="PO-1",
         vendor_id=VENDOR,
-        currency="PKR",
+        currency=currency,
         status=status,
         lines=lines,
     )
@@ -611,8 +611,8 @@ def test_match_engine_and_rules_versions():
         [],
         Tolerances(),
     )
-    assert result.engine_version == "0.4.0"
-    assert result.rules_version == "2026.11.1"
+    assert result.engine_version == "0.5.0"
+    assert result.rules_version == "2026.11.25"
 
 
 @pytest.mark.parametrize("reason", ["DUPLICATE_INVOICE", "TOTAL_MISMATCH", "PRICE_ABOVE_CONTRACT"])
@@ -650,3 +650,140 @@ def test_match_high_severity_reasons(reason: str):
         )
     finding = next(f for f in result.findings if f.reason_code == reason)
     assert finding.severity == "high"
+
+
+# --- Phase 5 (FR-06 / FR-32 / FR-33): PKR-only, vendor consistency,
+# repaired-PO evidence, multi-tax manual review ---------------------------
+
+
+def test_match_vendor_mismatch_flags():
+    """FR-32: a PO belonging to another vendor never clears, even when
+    every price/qty/tax/total check passes."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "100", "1000")], vendor_id=uuid4()),
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [],
+        [],
+        Tolerances(),
+    )
+    assert result.outcome == "exception"
+    assert _codes(result) == ["VENDOR_MISMATCH"]
+    finding = result.findings[0]
+    assert finding.severity == "medium"
+    assert finding.evidence["po_number"] == "PO-1"
+    assert finding.evidence["po_vendor_id"] == str(VENDOR)
+
+
+def test_match_non_pkr_currency_flags_even_when_po_currency_matches():
+    """FR-06: PKR-only pilot. A USD invoice against a USD PO is still a
+    CURRENCY_MISMATCH — the old check only compared invoice vs PO, so a
+    same-currency foreign pair used to clear."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "100", "1000")], currency="USD"),
+        _po([po_line], currency="USD"),
+        [_grn(po_line, "100")],
+        [],
+        [],
+        Tolerances(),
+    )
+    assert result.outcome == "exception"
+    assert _codes(result) == ["CURRENCY_MISMATCH"]
+    assert result.findings[0].evidence["invoice_currency"] == "USD"
+
+
+def test_match_pkr_invoice_vs_non_pkr_po_flags():
+    """FR-06: a PKR invoice against a non-PKR PO is still a mismatch."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "100", "1000")], currency="PKR"),
+        _po([po_line], currency="USD"),
+        [_grn(po_line, "100")],
+        [],
+        [],
+        Tolerances(),
+    )
+    assert _codes(result) == ["CURRENCY_MISMATCH"]
+
+
+def test_match_multi_tax_lines_route_to_manual_review():
+    """FR-06/FR-08: two different tax rates on one invoice are not
+    modelled — the invoice must go to manual review (TAX_MISMATCH),
+    even when the arithmetic balances."""
+    po_line1 = _po_line(1, "RB-100", "100", "1000")
+    po_line2 = _po_line(2, "RB-200", "100", "2000")
+    line1 = _line(1, "RB-100", "10", "1000", tax_rate=Decimal("0.18"))
+    line2 = _line(2, "RB-200", "5", "2000", tax_rate=Decimal("0.05"))
+    subtotal = line1.amount + line2.amount
+    tax_total = (line1.amount * Decimal("0.18") + line2.amount * Decimal("0.05")).quantize(
+        Decimal("0.0001")
+    )
+    inv = InvoiceInput(
+        vendor_id=VENDOR,
+        invoice_number="INV-1",
+        invoice_date=date(2026, 11, 2),
+        currency="PKR",
+        subtotal=subtotal,
+        tax_total=tax_total,
+        total=(subtotal + tax_total).quantize(Decimal("0.0001")),
+        lines=[line1, line2],
+    )
+    result = match_invoice(
+        inv,
+        _po([po_line1, po_line2]),
+        [_grn(po_line1, "100"), _grn(po_line2, "100")],
+        [],
+        [],
+        Tolerances(),
+    )
+    assert result.outcome == "exception"
+    assert _codes(result) == ["TAX_MISMATCH"]
+    assert set(result.findings[0].evidence["tax_rates"]) == {"0.18", "0.05"}
+
+
+def test_match_multi_tax_header_flag_routes_to_manual_review():
+    """FR-06/FR-08: a second header Tax line (e.g. GST + WHT) detected
+    at extraction sets multi_tax — matching flags TAX_MISMATCH."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    inv = _invoice([_line(1, "RB-100", "100", "1000")], currency="PKR")
+    inv.multi_tax = True
+    result = match_invoice(
+        inv,
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [],
+        [],
+        Tolerances(),
+    )
+    assert _codes(result) == ["TAX_MISMATCH"]
+    assert result.findings[0].evidence["detail"].startswith("multiple tax")
+
+
+def test_match_repaired_po_flag_is_surfaced():
+    """FR-33: the repaired-PO signal travels on the result so match
+    evidence can show verbatim vs repaired auditable at a glance."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    inv = _invoice([_line(1, "RB-100", "100", "1000")])
+    inv.po_number_repaired = True
+    result = match_invoice(
+        inv,
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [],
+        [],
+        Tolerances(),
+    )
+    assert result.outcome == "clear"
+    assert result.po_number_repaired is True
+    plain = _invoice([_line(1, "RB-100", "100", "1000")])
+    result2 = match_invoice(
+        plain,
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [],
+        [],
+        Tolerances(),
+    )
+    assert result2.po_number_repaired is False

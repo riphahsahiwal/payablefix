@@ -353,7 +353,11 @@ def parse_invoice_text(
             if repaired is not None:
                 # bbox_text=raw_po: the printed token is the misread
                 # form, so the bbox lookup must use it, not the repair.
+                # FR-33: record the repair + verbatim value explicitly —
+                # confidence alone (0.85) is not auditable evidence.
                 set_field("po_number", repaired, FALLBACK, bbox_text=raw_po)
+                extraction.po_number_repaired = True
+                extraction.po_number_raw = raw_po
             else:
                 set_field("po_number", raw_po, EXACT)
             break
@@ -416,18 +420,30 @@ def parse_invoice_text(
                 break
         else:
             confidence["subtotal"] = MISSING
+    # FR-06/FR-08: scan EVERY Tax line, not just the first. The first
+    # still wins tax_total (the parser models one tax); a second Tax
+    # line at a different rate or amount (e.g. GST + WHT) sets
+    # multi_tax, so matching routes the invoice to manual review
+    # instead of silently ignoring the second tax. An identical repeat
+    # of the same Tax line is not multi-tax.
+    _tax_seen: tuple[str | None, str] | None = None
     for line in lines:
         match = _TAX.match(line)
         if match:
             value = _money(match.group(2))
-            if value is not None:
+            if value is None:
+                continue
+            signature = (match.group(1), match.group(2))
+            if _tax_seen is None:
+                _tax_seen = signature
                 set_field("tax_total", value, EXACT, bbox_text=match.group(2))
                 if match.group(1):
                     rate = _num(match.group(1))
                     if rate is not None:
                         invoice_tax_rate = (rate / Decimal(100)).quantize(Decimal("0.0001"))
-            break
-    else:
+            elif signature != _tax_seen:
+                extraction.multi_tax = True
+    if _tax_seen is None:
         confidence["tax_total"] = MISSING
     for line in lines:
         match = _TOTAL.match(line)

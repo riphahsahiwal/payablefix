@@ -37,7 +37,9 @@ export function getToken(): string | null {
     .split(";")
     .map((c) => c.trim())
     .find((c) => c.startsWith(`${TOKEN_COOKIE}=`));
-  return match ? decodeURIComponent(match.slice(TOKEN_COOKIE.length + 1)) : null;
+  return match
+    ? decodeURIComponent(match.slice(TOKEN_COOKIE.length + 1))
+    : null;
 }
 
 export function setToken(token: string): void {
@@ -104,7 +106,14 @@ async function parseBody(res: Response): Promise<unknown> {
 
 function isErrorEnvelope(
   body: unknown,
-): body is { error: { code?: string; message?: string; details?: unknown; request_id?: string } } {
+): body is {
+  error: {
+    code?: string;
+    message?: string;
+    details?: unknown;
+    request_id?: string;
+  };
+} {
   return (
     typeof body === "object" &&
     body !== null &&
@@ -121,7 +130,11 @@ export async function apiFetch<T>(
   const headers = new Headers(init.headers);
   const token = getToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
-  if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
+  if (
+    init.body &&
+    !(init.body instanceof FormData) &&
+    !headers.has("Content-Type")
+  ) {
     headers.set("Content-Type", "application/json");
   }
   const res = await fetch(`${API_V1}${path}`, { ...init, headers });
@@ -136,7 +149,12 @@ export async function apiFetch<T>(
         body.error.details,
       );
     }
-    throw new ApiError(res.status, "UNKNOWN", `Request failed (${res.status})`, null);
+    throw new ApiError(
+      res.status,
+      "UNKNOWN",
+      `Request failed (${res.status})`,
+      null,
+    );
   }
   return body as T;
 }
@@ -152,7 +170,10 @@ export function buildQuery(params: Record<string, string | undefined>): string {
 
 /* --- Auth ---------------------------------------------------------- */
 
-export async function login(email: string, password: string): Promise<{ access_token: string }> {
+export async function login(
+  email: string,
+  password: string,
+): Promise<{ access_token: string }> {
   return apiFetch<{ access_token: string }>("/auth/login", {
     method: "POST",
     body: JSON.stringify({ email, password }),
@@ -177,7 +198,9 @@ export interface InvoiceFilters {
   cursor?: string;
 }
 
-export async function listInvoices(filters: InvoiceFilters): Promise<Page<Invoice>> {
+export async function listInvoices(
+  filters: InvoiceFilters,
+): Promise<Page<Invoice>> {
   return apiFetch<Page<Invoice>>(
     `/invoices${buildQuery({
       status: filters.status,
@@ -230,6 +253,38 @@ export async function postInvoiceToErp(
   });
 }
 
+/** Link a credit note to its original invoice (FR-07). The link is
+ *  immutable once set; the server validates amount, vendor,
+ *  currency and the original's status. */
+export async function linkCreditNoteOriginal(
+  id: string,
+  originalInvoiceId: string,
+): Promise<Invoice> {
+  return apiFetch<Invoice>(
+    `/invoices/${encodeURIComponent(id)}/link-original`,
+    {
+      method: "POST",
+      body: JSON.stringify({ original_invoice_id: originalInvoiceId }),
+    },
+  );
+}
+
+/** Mark an invoice disputed (FR-08): posting and decisions block
+ *  while the dispute stands. */
+export async function disputeInvoice(id: string): Promise<Invoice> {
+  return apiFetch<Invoice>(`/invoices/${encodeURIComponent(id)}/dispute`, {
+    method: "POST",
+  });
+}
+
+/** Void an invoice (FR-08): terminal, releases reserved quantities.
+ *  A posted invoice cannot be voided here. */
+export async function voidInvoice(id: string): Promise<Invoice> {
+  return apiFetch<Invoice>(`/invoices/${encodeURIComponent(id)}/void`, {
+    method: "POST",
+  });
+}
+
 /** URL of the stored original file for an invoice (GET /invoices/{id}/file).
  *  Fetched with the Bearer token (same blob-download pattern as the
  *  CSV export); the server 404s when no file was stored. */
@@ -258,7 +313,9 @@ export interface ExceptionFilters {
   cursor?: string;
 }
 
-export async function listExceptions(filters: ExceptionFilters): Promise<Page<ApiException>> {
+export async function listExceptions(
+  filters: ExceptionFilters,
+): Promise<Page<ApiException>> {
   return apiFetch<Page<ApiException>>(
     `/exceptions${buildQuery({
       status: filters.status,
@@ -306,7 +363,10 @@ export async function listContracts(): Promise<Page<Contract>> {
 
 /* --- Audit, metrics, settings -------------------------------------- */
 
-export async function listAudit(limit = 100, cursor?: string): Promise<Page<AuditEvent>> {
+export async function listAudit(
+  limit = 100,
+  cursor?: string,
+): Promise<Page<AuditEvent>> {
   return apiFetch<Page<AuditEvent>>(
     `/audit${buildQuery({ limit: String(limit), cursor })}`,
   );
@@ -317,7 +377,10 @@ export async function verifyAuditChain(): Promise<{
   first_broken_id: number | null;
   checked: number;
 }> {
-  return apiFetch("/audit/verify", { method: "POST", body: JSON.stringify({}) });
+  return apiFetch("/audit/verify", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
 }
 
 export async function getMetrics(): Promise<MetricsSummary> {
@@ -373,7 +436,10 @@ function formatDecimalString(amount: string): string | null {
   return `${isZero ? "" : sign}${grouped}.${String(cents).padStart(2, "0")}`;
 }
 
-export function formatMoney(amount: string | number | null | undefined, currency?: string | null): string {
+export function formatMoney(
+  amount: string | number | null | undefined,
+  currency?: string | null,
+): string {
   if (amount === null || amount === undefined || amount === "") return "—";
   if (typeof amount === "string") {
     const exact = formatDecimalString(amount);

@@ -331,9 +331,9 @@ def _insert_invoice(
             "INSERT INTO public.invoices"
             " (id, tenant_id, vendor_id, invoice_number, invoice_date,"
             "  currency, subtotal, tax_total, total, status, file_sha256,"
-            "  storage_path, uploaded_by, confidence_min)"
+            "  storage_path, uploaded_by, confidence_min, document_type)"
             " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'uploaded',"
-            "  %s, NULL, %s, %s)",
+            "  %s, NULL, %s, %s, %s)",
             (
                 invoice_id,
                 DEMO_TENANT_ID,
@@ -347,6 +347,8 @@ def _insert_invoice(
                 file_sha,
                 actor,
                 spec.get("confidence_min", 0.99),
+                # FR-07: a negative-total seed row is a credit note.
+                "credit_note" if total < 0 else "invoice",
             ),
         )
     repo.insert_invoice_lines(conn, DEMO_TENANT_ID, invoice_id, lines)

@@ -87,7 +87,7 @@ Small and mid-size businesses (construction, manufacturing, distribution, servic
 - **Validation:** invoice number, vendor, date, currency, line quantity/unit price/amount, tax, total required. Totals recomputed with `Decimal`; mismatch → `TOTAL_MISMATCH`.
 - **Edge cases:** partial deliveries (GRN < invoice qty), multiple invoices per PO, credit notes (negative lines), PO closed/expired, unknown vendor, price valid-from/to windows, rounding, multi-page invoices, rotated scans.
 - **Error states:** unreadable file → `EXTRACTION_FAILED` → manual entry path; LLM unavailable → fallback ladder; ERP adapter failure → retry queue, never double-post.
-- **Reason codes:** `DUPLICATE_INVOICE`, `VENDOR_UNKNOWN`, `PO_NOT_FOUND`, `PO_CLOSED`, `QTY_EXCEEDS_GRN`, `PRICE_ABOVE_PO`, `PRICE_ABOVE_CONTRACT`, `TAX_MISMATCH`, `TOTAL_MISMATCH`, `CURRENCY_MISMATCH`, `LOW_CONFIDENCE_FIELD`.
+- **Reason codes:** `DUPLICATE_INVOICE`, `VENDOR_UNKNOWN`, `PO_NOT_FOUND`, `PO_CLOSED`, `QTY_EXCEEDS_GRN`, `PRICE_ABOVE_PO`, `PRICE_ABOVE_CONTRACT`, `TAX_MISMATCH`, `TOTAL_MISMATCH`, `CURRENCY_MISMATCH`, `LOW_CONFIDENCE_FIELD`, `VENDOR_MISMATCH` (Phase 5: PO vendor differs from invoice vendor), `CREDIT_NOTE_REVIEW` (Phase 5, service-emitted: a credit note that reconciles still needs the approver + admin chain, never auto-clears).
 
 ## 8. Non-functional requirements
 - **Performance:** extraction + match p95 < 30 s per single-page invoice on demo infra; UI interactions < 200 ms; list pages < 2 s.
