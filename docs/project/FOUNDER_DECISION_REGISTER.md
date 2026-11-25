@@ -79,6 +79,20 @@ hosted, via (a) SQL Editor, with proacl re-check`) **+ executed with it;
 the both-migrations scope is still open. G-B2 CLOSED; N-13 CLOSED.**
 FR-41 (b) ("with the FR-02 release") was NOT given. Full record:
 `FR40_POSTHOTFIX_MILESTONE_RECORD.md`.
+**Update (Production pilot release, 2026-11-24):** **FR-02 + FR-03 GIVEN +
+EXECUTED — CLOSED** (release merges `b421d0d` / `c0ef157`; production pilot
+release accepted COMPLETE on main @ `f6487d4`). **FR-39 both-migrations scope
+GIVEN** in the final release authorization (2026-11-24 17:58 PKT) **+
+EXECUTED** 18:45 PKT (migrations `20261123120000` + `20261123120001` applied
+hosted as one atomic transaction via the SQL Editor; ledger 7 → 9 rows,
+both proacls exactly `{postgres, service_role, ap_invoice_app}`, `/health`
+`20261123120002…`; migration `02` NOT re-applied — execution ledger, Gate 3).
+**37 open decisions remain** (FR-01–FR-41 minus FR-02, FR-03, FR-25, FR-41);
+FR-39 stays open in residual form only — the channel choice for FUTURE
+migrations (decision-package item 3.1; §1A A-3). The "NOT APPROVED" /
+"still open" lines below are the pre-release record and are superseded by
+this entry for FR-02, FR-03, and the FR-39 release scope; do not re-open
+them. Evidence: `FINAL_DECISION_PACKAGE.md` header + §3.1.
 **Status:** the single consolidated register of every decision only
 the founder can make. It supersedes the decision lists in
 `FOUNDER_ACTION_PLAN.md`, `REMAINING_GATES.md`, and
@@ -136,10 +150,10 @@ contradiction resolution) and `docs/ocr/OCR_EVAL_27PCT.md`
 | # | ID | Decision | Why it is here |
 |---|---|---|---|
 | 1 | FR-41 (FR-40 hotfix application) | Standalone security hotfix: apply the prepared `auth_user_by_id` revoke hosted — the live unauthenticated id/email oracle on the hosted pilot (proacl was the 5-grantee set, verified 2026-11-23). FR-40 prepare-locally APPROVED 2026-11-23 20:28. **GIVEN 2026-11-24 ~06:29 PKT + EXECUTED ~06:32–06:36 PKT — CLOSED** (proacl now `{postgres, service_role, ap_invoice_app}`; G-B2 closed, N-13 closed — see `FR40_POSTHOTFIX_MILESTONE_RECORD.md`), separate from FR-02/FR-39/FR-05 |
-| 2 | FR-39 (D-9 / N-14) | Hosted migration authorization — channel choice for BOTH migrations. **Path H scope (`02` only) GIVEN 2026-11-24 ~06:29 PKT + executed; BOTH-migrations scope still open.** Without a channel, neither `00` nor `01` can reach hosted and the P6-01 fix cannot ship; the new backend 500s on every ERP post without them. Separate from FR-02 by design — never bundled with deployment approval |
+| 2 | FR-39 (D-9 / N-14) | Hosted migration authorization — channel choice for BOTH migrations. **Path H scope (`02` only) GIVEN 2026-11-24 ~06:29 PKT + executed; BOTH-migrations scope GIVEN 2026-11-24 17:58 PKT + EXECUTED 18:45 PKT — CLOSED for the release migrations** (ledger 7 → 9 rows, `/health` `20261123120002…`). The release migrations are applied hosted; the channel choice now governs only FUTURE migrations (see §1A A-3 / decision-package item 3.1). Separate from FR-02 by design — never bundled with deployment approval |
 | 3 | FR-34 (P5) | Netlify lock re-verification (founder-side, pre-merge) | The lock — not `[skip netlify]` — is what prevents an unapproved publish |
-| 4 | FR-02 (D-07a/M-5) | Approve merge + deploy of `949a5ba7f8976d2e086fb4b3c9697c1efc08d0ac` (post-hotfix integrated tree `72223e07…`; mandatory final battery GREEN on the exact tree: API 512/2/0, web 145/145, E2E 57/57, Docker + drills + rollback PASS; npm audit BLOCKED) | Ships P6-01 admin-post fix, P7 ERP fixes, P10 N-11 fix, OCR F-1 fix, docker-smoke re-resolution + two new migrations; production still runs pre-fix code |
-| 5 | FR-03 (D-07b/M-5) | Approve docs branch `work/finalunblock-finaldocs` (merge) | Makes the repo the source of truth; unblocks every later review |
+| 4 | FR-02 (D-07a/M-5) | Approve merge + deploy of `949a5ba7f8976d2e086fb4b3c9697c1efc08d0ac` (post-hotfix integrated tree `72223e07…`; mandatory final battery GREEN on the exact tree: API 512/2/0, web 145/145, E2E 57/57, Docker + drills + rollback PASS; npm audit BLOCKED) **— GIVEN + EXECUTED 2026-11-24, CLOSED (release merge `b421d0d`)** | Ships P6-01 admin-post fix, P7 ERP fixes, P10 N-11 fix, OCR F-1 fix, docker-smoke re-resolution + two new migrations; production now runs the release tree |
+| 5 | FR-03 (D-07b/M-5) | Approve docs branch `work/finalunblock-finaldocs` (merge) **— GIVEN + EXECUTED 2026-11-24, CLOSED (docs merge `c0ef157`)** | Makes the repo the source of truth; unblocks every later review |
 | 6 | FR-01 (D-02/G-3) | Hosted backup + restore authorization | Single biggest step to a real customer; without it real-data readiness is effectively 0 |
 | 7 | FR-04 (D-16/E-06) | Supabase Pro $25/month, or an alternative scratch target | The unblocker for FR-01's restore drill — no free slot exists |
 | 8 | FR-38 (P13) | Admin-role scope: intended policy or over-permissive? | Admin may approve any PKR total, reject any exception, post, and change matching tolerances — no admin membership exists hosted yet; §11 recommends (C) interim deferral of new Admin memberships |
@@ -206,10 +220,10 @@ two release approvals.
 |---|---|---|---|---|
 | A-1 | FR-41 — apply the prepared FR-40 hotfix hosted (standalone) | **(a) Authorize the standalone hotfix application — GIVEN 2026-11-24 ~06:29 PKT, EXECUTED ~06:32–06:36 PKT** — apply `20261123120002` hosted via the FR-39 channel, in the exact verified form (sha256 `f92eceea…`, no edits), then proacl re-check + `/health` check. G-B2 closed; N-13 closed (see `FR40_POSTHOTFIX_MILESTONE_RECORD.md`). | $0. Smallest hosted change that closes a live unauthenticated id/email oracle; independently verifiable (proacl read-back) and reversible (one-statement re-grant). If declined (c), the oracle stays live indefinitely; if deferred to the release (b), it stays live for as long as the release is held. | `FR-41: (a) authorize applying the prepared FR-40 hotfix for auth_user_by_id hosted, via the FR-39 channel, with proacl re-check` |
 | A-2 | FR-40 — corrective migration for the live oracle (record row) | **(a) — already approved for the prepare half** (2026-11-23 20:28). No new reply needed for preparation. The apply-hosted half WAS FR-41 (A-1 above) — GIVEN + executed 2026-11-24; G-B2 closed, N-13 closed. | $0. The fix is built, tested (10/10, 511/3/0 on `4d21cad`), and independently deployable. Treating this entry as approval to apply would be wrong — the apply authorization lives in FR-41. | `FR-41: (a) authorize applying the prepared FR-40 hotfix for auth_user_by_id hosted, via the FR-39 channel, with proacl re-check` (see FR-41) |
-| A-3 | FR-39 — hosted migration channel | **(a) SQL Editor** — authorize applying `20261123120000` + `20261123120001` hosted, in order, with proacl re-check. (For the Path H scope: authorize applying ONLY `20261123120002` hosted, via (a) SQL Editor, with proacl re-check — **Path H scope GIVEN 2026-11-24 ~06:29 PKT + EXECUTED ~06:32–06:36 PKT**; both-migrations scope still open.) | $0. Only channel that works as written today; manual paste + hand-recorded tracker rows (a typo in the tracker row breaks `/health`'s schema_version read). Option (b) (fix apply mode first) is real engineering with its own verification and should not hold the release hostage. Without a channel, neither migration can reach hosted and the new backend 500s on every ERP post without them. | `FR-39: (a) SQL Editor — authorize applying 20261123120000 + 20261123120001 hosted, in order, with proacl re-check` (Path H scope: `FR-39 (Path H scope): authorize applying ONLY 20261123120002_auth_user_by_id_revoke_anon.sql hosted, via (a) SQL Editor, with proacl re-check`) |
+| A-3 | FR-39 — hosted migration channel | **(a) SQL Editor** — authorize applying `20261123120000` + `20261123120001` hosted, in order, with proacl re-check. (For the Path H scope: authorize applying ONLY `20261123120002` hosted, via (a) SQL Editor, with proacl re-check — **Path H scope GIVEN 2026-11-24 ~06:29 PKT + EXECUTED ~06:32–06:36 PKT**; both-migrations scope GIVEN 2026-11-24 17:58 PKT + EXECUTED 18:45 PKT (ledger 7 → 9 rows, `/health` `20261123120002…`) — CLOSED for the release migrations. What remains open is only the channel choice for FUTURE migrations (decision-package item 3.1).) | $0. Only channel that works as written today; manual paste + hand-recorded tracker rows (a typo in the tracker row breaks `/health`'s schema_version read). Option (b) (fix apply mode first) is real engineering with its own verification and should not hold the release hostage. Without a channel, the release migrations could not have reached hosted; they are now applied, and the channel choice governs only future migrations. | `FR-39: (a) SQL Editor — authorize applying 20261123120000 + 20261123120001 hosted, in order, with proacl re-check` (Path H scope: `FR-39 (Path H scope): authorize applying ONLY 20261123120002_auth_user_by_id_revoke_anon.sql hosted, via (a) SQL Editor, with proacl re-check`) |
 | A-4 | FR-34 — Netlify lock re-verification (founder-side, pre-merge) | **(a) Verify now, immediately before the FR-02 merges** — dashboard → site `payablefix` → Deploys: the published deploy `6b01eda00da4112d6b93b5c8` must show "Auto Publishing Locked" + "Publishing is locked to this deploy"; record badge state + time. (b) is the stop condition, not an option to waive. | $0; a few minutes in the dashboard. Skipping it risks an unapproved publish of the release build — the one failure mode the whole release procedure is built to prevent. Last verified 2026-11-21 ~01:41–01:43 PKT — NOT fresh. | `FR-34: Netlify lock verified [date + time] — Auto Publishing Locked on 6b01eda00da4112d6b93b5c8` |
-| A-5 | FR-02 — approve the code release (`949a5ba`) | **(a) Approve merge + deploy of `949a5ba7f8976d2e086fb4b3c9697c1efc08d0ac`** (post-hotfix integrated tree `72223e07…`; mandatory final battery GREEN on the exact tree: API 512/2/0, web 145/145, E2E 57/57, Docker + drills + rollback PASS; npm audit BLOCKED). Splitting merge from deploy only delays the fixes reaching production. | $0 money; 15 Netlify credits for the publish (balance NOT freshly verified — re-read first; last 192.8/300 on 2026-11-22). Does NOT cover applying the migrations hosted (FR-39) and does NOT lift the hold (FR-05). | `FR-02: approve merge + deploy of 949a5ba7f8976d2e086fb4b3c9697c1efc08d0ac (post-hotfix integrated tree 72223e07…, mandatory final battery GREEN on the exact tree: API 512/2/0, web 145/145, E2E 57/57, Docker + drills + rollback PASS; npm audit BLOCKED)` |
-| A-6 | FR-03 — approve the docs release (this branch) | **(a) Approve merge of `work/finalunblock-finaldocs`** at its tip SHA (PR #8 and the session-expiry tests are separate later approvals — do not bundle them). | $0; 0 Netlify credits (merge message carries `[skip netlify]`). Makes the repo the source of truth; unblocks every later review. A reply naming any other branch or SHA authorizes nothing. | `FR-03: approve merge of work/finalunblock-finaldocs @ <tip-SHA>` (tip SHA per the coordinator's final release report; verify with `git rev-parse work/finalunblock-finaldocs` before replying) |
+| A-5 | FR-02 — approve the code release (`949a5ba`) | **(a) Approve merge + deploy of `949a5ba7f8976d2e086fb4b3c9697c1efc08d0ac`** (post-hotfix integrated tree `72223e07…`; mandatory final battery GREEN on the exact tree: API 512/2/0, web 145/145, E2E 57/57, Docker + drills + rollback PASS; npm audit BLOCKED). Splitting merge from deploy only delays the fixes reaching production. **— GIVEN + EXECUTED 2026-11-24, CLOSED (release merge `b421d0d`).** | $0 money; 15 Netlify credits for the publish (balance NOT freshly verified — re-read first; last 192.8/300 on 2026-11-22). Does NOT cover applying the migrations hosted (FR-39) and does NOT lift the hold (FR-05). | `FR-02: approve merge + deploy of 949a5ba7f8976d2e086fb4b3c9697c1efc08d0ac (post-hotfix integrated tree 72223e07…, mandatory final battery GREEN on the exact tree: API 512/2/0, web 145/145, E2E 57/57, Docker + drills + rollback PASS; npm audit BLOCKED)` |
+| A-6 | FR-03 — approve the docs release (this branch) | **(a) Approve merge of `work/finalunblock-finaldocs`** at its tip SHA (PR #8 and the session-expiry tests are separate later approvals — do not bundle them). **— GIVEN + EXECUTED 2026-11-24, CLOSED (docs merge `c0ef157`).** | $0; 0 Netlify credits (merge message carries `[skip netlify]`). Makes the repo the source of truth; unblocks every later review. A reply naming any other branch or SHA authorizes nothing. | `FR-03: approve merge of work/finalunblock-finaldocs @ <tip-SHA>` (tip SHA per the coordinator's final release report; verify with `git rev-parse work/finalunblock-finaldocs` before replying) |
 
 ### Batch B — Before real customer data
 
@@ -266,11 +280,13 @@ representation no customer uses.**
 | C-24 | FR-37 — rotated / skewed documents | **(c) Defer** — the failure mode is safe, hosted OCR is off anyway (FR-26), and a pre-pass is real image-processing work with its own eval burden; build it when a prospect's scans demand it. | $0 for the decision; (b) is a scoped engineering change + eval re-run. | `FR-37: (c) defer deskew pre-pass until a prospect's scans demand it` |
 | C-25 | FR-14 — disposition of INV-2026-207 | **(a) or (d) — decide it under the FR-06 policy once set;** do not close a real invoice as won't-fix without a policy to cite. | $0. Untidy, not dangerous — but every open-exception audit must explain it. | `FR-14: (d) defer to FR-06` |
 
-**Batch counts: A = 6 entries (FR-41 now CLOSED — given + executed
-2026-11-24, 5 still open; FR-40, FR-39, FR-34, FR-02,
-FR-03) · B = 9 entries (FR-01, FR-04, FR-05, FR-16, FR-19, FR-38,
-FR-10, FR-27, FR-13) · C = 25 entries (all remaining) · total 39
-open decisions (FR-01–FR-41, FR-25 + FR-41 closed).** FR-40 appears in
+**Batch counts: A = 6 entries (FR-41 CLOSED — given + executed
+2026-11-24; FR-02 + FR-03 now CLOSED — given + executed 2026-11-24;
+3 still open: FR-40 record row, FR-39 residual future-channel choice,
+FR-34) · B = 9 entries (FR-01, FR-04, FR-05, FR-16, FR-19, FR-38,
+FR-10, FR-27, FR-13) · C = 25 entries (all remaining) · total 37
+open decisions (FR-01–FR-41, FR-02, FR-03, FR-25 + FR-41 closed;
+FR-39 open in residual form only).** FR-40 appears in
 Batch A as a record row because its prepare half is approved and
 its apply half lives in FR-41; counting it separately would
 double-count the decision. The §1 priority order (§1 table) is
@@ -364,6 +380,8 @@ ordering for Wave 4.
 
 ### FR-02 — Approve the code release: merge + deploy the canonical tree `work/posthotfix-candidate` @ `949a5ba` (D-07a / M-5) — final battery GREEN on the exact tree, rollback PROVEN
 
+- **Update (Production pilot release, 2026-11-24): APPROVED + EXECUTED — CLOSED.** Founder's final release authorization 2026-11-24 17:58 PKT; merged as `b421d0d` (`final: merge post-hotfix candidate work/posthotfix-candidate @ 949a5ba…`); production pilot release accepted COMPLETE on main @ `f6487d4`. The "STATUS: NOT APPROVED" lines below are the pre-release record (2026-11-23 ~14:33 PKT) and are superseded by this entry; do not re-open. Evidence: `FINAL_DECISION_PACKAGE.md` header + `FINAL_EXECUTION_LEDGER.md`.
+
 - **Update (Final Release Unblocking, 2026-11-24, `work/finalunblock-finaldocs`):** FR-02 now names `work/posthotfix-candidate` @ `949a5ba7f8976d2e086fb4b3c9697c1efc08d0ac` (tree `72223e07…`), superseding `60e6e4e`. Mandatory final battery GREEN on the exact tree: API 512/2/0, web 145/145, E2E 57/57, Docker + drills + rollback PASS; npm audit BLOCKED. The merge SHA is knowable only after the merge; FR-02 is conditional on all 7 CI jobs passing on the resulting merge SHA. The body below still describes `8dcb9a9`/`60e6e4e` contents; read this head as current.
 
 - **Update (Preflight, Wave 4, 2026-11-23):** this decision now names
@@ -456,8 +474,10 @@ ordering for Wave 4.
   Netlify publish), as one decision naming the exact final commit
   `60e6e4e`. Do **not** approve `ae0e757`, `d17a9c7`, `53c7d3b`, or
   `df333b8` — all superseded.
-- **Why it matters:** production still runs pre-fix code
-  (`804e36f`). The candidate contains four verified security
+- **Why it matters:** production ran pre-fix code
+  (`804e36f`) before this release; it now runs the release tree
+  (merged as `b421d0d`, 2026-11-24 — see the closure update at the
+  top of this entry). The candidate contains four verified security
   fixes: a rejected invoice could be resurrected to approved
   (D-1); a posting could go through over a rejection (D-2);
   tokens without expiry were accepted (D-3); correcting an
@@ -500,6 +520,8 @@ ordering for Wave 4.
 - **Reply with:** `FR-02: approve merge + deploy of 60e6e4e (Gate G + G2 verified, rollback proven)`.
 
 ### FR-03 — Approve the documentation release: merge `work/finalunblock-finaldocs` (D-07b / M-5)
+
+- **Update (Production pilot release, 2026-11-24): APPROVED + EXECUTED — CLOSED.** Founder's final release authorization 2026-11-24 17:58 PKT; merged as `c0ef157` (`final: merge docs work/finalunblock-finaldocs @ 65c6a50… (docs-only) [skip netlify]`); production pilot release accepted COMPLETE on main @ `f6487d4`. The "STATUS: NOT APPROVED" lines below are the pre-release record (2026-11-23 ~14:33 PKT) and are superseded by this entry; do not re-open. Evidence: `FINAL_DECISION_PACKAGE.md` header + `FINAL_EXECUTION_LEDGER.md`.
 
 - **Update (Final Release Unblocking, 2026-11-24, `work/finalunblock-finaldocs`):** this decision now names this branch, **`work/finalunblock-finaldocs`**, which supersedes `work/posthotfix-finaldocs` @ `e682fad` and `work/fr40-finaldocs` as the docs candidate. **Exact tip SHA + tree: recorded in the coordinator's final release report** (a doc inside a commit cannot name that commit's own future SHA — verify with `git rev-parse work/finalunblock-finaldocs` before replying). **STATUS: NOT APPROVED** — release HOLD.
 
@@ -2249,6 +2271,7 @@ ordering for Wave 4.
 
 ### FR-39 — Hosted migration authorization: pick the application channel for BOTH release migrations (D-9 / N-14)
 
+- **Update (Production pilot release, 2026-11-24): both-migrations scope GIVEN + EXECUTED — CLOSED for the release migrations.** GIVEN in the final release authorization 2026-11-24 17:58 PKT; `20261123120000` + `20261123120001` applied hosted as ONE atomic transaction via the SQL Editor at 18:45 PKT; ledger 7 → 9 rows, both filenames present, duplicates 0, both proacls exactly `{postgres, service_role, ap_invoice_app}`, privilege matrix verified, migration `02` NOT re-applied; `/health` reads `schema_version: 20261123120002_auth_user_by_id_revoke_anon.sql` (execution ledger, Gate 3). **Never re-apply migrations `00` / `01` / `02` hosted.** What remains open is only the channel choice for FUTURE migrations (decision-package item 3.1; §1A A-3). The "still open" lines below are the pre-release record and are superseded for the release scope.
 - **Update (Post-hotfix milestone, 2026-11-24): Path H scope GIVEN + executed.**
   `FR-39 (Path H scope): authorize applying ONLY
   20261123120002_auth_user_by_id_revoke_anon.sql hosted, via (a) SQL Editor,
@@ -2273,13 +2296,16 @@ ordering for Wave 4.
   File 2 must NEVER be applied before file 1, and neither file may be
   edited — `20261123120000` is byte-identical to the P6-01 file
   (sha256 `3964d3cf…` verified by Gate B).
-- **Why it matters:** until a channel is picked, NEITHER migration can
-  be applied hosted — so the P6-01 fix cannot reach production and the
-  N-12 fix cannot either. And the new backend REQUIRES both migrations
+- **Why it matters:** until a channel was picked, NEITHER migration could
+  be applied hosted — so the P6-01 fix could not reach production and the
+  N-12 fix could not either. The release scope is now decided and executed
+  (Option A, SQL Editor, 2026-11-24 18:45 PKT — see the closure update at
+  the top of this entry); the channel choice for FUTURE migrations is
+  undecided (Gate B D-9, residual). And the new backend REQUIRES both migrations
   first: without them every ERP post 500s (the posting re-check calls
-  `membership_for_user`, which does not exist hosted yet). The channel
-  is undecided (Gate B D-9, UNRESOLVED): Option A (Supabase SQL Editor)
-  works as written today; Option B (`validate-hosted-supabase.sh`
+  `membership_for_user`, which did not exist hosted before the release).
+  For the release migrations the channel was Option A (Supabase SQL Editor),
+  which works as written today; Option B (`validate-hosted-supabase.sh`
   apply mode) is BLOCKED by a local-dev-only stub; `db-migrate.sh`
   must NEVER be used against hosted (hardcoded `127.0.0.1`, local
   databases, local superuser password). Hosted state verified
@@ -2616,8 +2642,12 @@ ordering for Wave 4.
    it names internal SHAs, service IDs, and draft positions that
    must not be shared outside the team.
 
-**Counts:** 39 open decisions (FR-01–FR-41, FR-25 + FR-41 closed) · 6 decided (§3) ·
+**Counts:** 37 open decisions (FR-01–FR-41, FR-02, FR-03, FR-25 + FR-41 closed; FR-39 open in residual form only) · 6 decided (§3) ·
 36 reconciliation rows (§4) · 13 superseded/dropped with reason (§5).
+(Production pilot release 2026-11-24: −2 open (FR-02 + FR-03 given +
+executed, merges `b421d0d` / `c0ef157`); FR-39 both-migrations scope given +
+executed 18:45 PKT, ledger 7 → 9 — release scope closed, residual
+future-channel choice stays open.)
 (Post-hotfix milestone 2026-11-24: −1 open (FR-41 given + executed, G-B2
 closed); FR-39 Path H scope given + executed, both-migrations scope still open.)
 (FR-40 GAPS initial pass: +1 open (FR-41, split from FR-40 — FR-40's
