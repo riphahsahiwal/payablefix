@@ -12,7 +12,7 @@ floor on any run.
 
 | Suite | Proposed floor | Basis |
 |---|---|---|
-| API | **89%** | Measured baseline: 89% on 2026-11-18 (2,965 stmts) and 89% again on the 2026-11-22 re-measurement (3,039 stmts, 314 passed / 3 skipped). |
+| API | **90%** | Measured 2026-11-25 on this tree: **90.9%** hosted CI run 45543189637 (3,047/3,352) and **91.2%** local (3,056/3,352, 514 passed / 2 skipped). Prior baselines were 89% (2026-11-18, 2,965 stmts; 2026-11-22, 3,039 stmts). The floor follows the current tree; margin 0.9pt above the lower of the two measurements. |
 | Web | **79%** | Measured 2026-11-22: **79.9%** (3,163/3,959 statements, vitest 145/145). The 2026-11-18 baseline was 81%; the floor follows the *current* measurement so the gate can be switched on without new coverage work. |
 
 An 81% web floor would fail on the current tree (the gate was run
@@ -59,7 +59,7 @@ The script reads the JSON reports and compares the total statement
 percent against the floor. pytest-cov reports carry
 `totals.percent_covered`; Vitest v8 reports carry per-file
 statement hit counts, which the script sums. It prints one line per
-suite (`API: 89.2% (floor 89.0%) — PASS`) and exits 1 with a
+suite (`API: 91.2% (floor 90.0%) — PASS`) and exits 1 with a
 `GATE FAIL:` line per failing suite.
 
 ## What enforcing it would take (founder decision)
