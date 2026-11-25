@@ -44,6 +44,9 @@ while [ $# -gt 0 ]; do
 done
 # Resolve a relative --pgdata against the repo root (we already cd'd).
 case "$PGDATA" in /*) ;; *) PGDATA="$PWD/$PGDATA" ;; esac
+case "$PORT" in ''|*[!0-9]*)
+  echo "error: --port must be a number, got '$PORT'" >&2; exit 2 ;;
+esac
 
 if [ -e "$PGDATA" ]; then
   echo "error: $PGDATA already exists; refusing to clobber it." >&2
