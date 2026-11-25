@@ -20,8 +20,8 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-ENGINE_VERSION = "0.4.0"
-RULES_VERSION = "2026.11.1"
+ENGINE_VERSION = "0.5.0"
+RULES_VERSION = "2026.11.25"
 
 REASON_DUPLICATE = "DUPLICATE_INVOICE"
 REASON_VENDOR_UNKNOWN = "VENDOR_UNKNOWN"
@@ -33,7 +33,13 @@ REASON_PRICE_ABOVE_CONTRACT = "PRICE_ABOVE_CONTRACT"
 REASON_TAX_MISMATCH = "TAX_MISMATCH"
 REASON_TOTAL_MISMATCH = "TOTAL_MISMATCH"
 REASON_CURRENCY_MISMATCH = "CURRENCY_MISMATCH"
+REASON_VENDOR_MISMATCH = "VENDOR_MISMATCH"
 REASON_LOW_CONFIDENCE = "LOW_CONFIDENCE_FIELD"
+# Service-emitted only (Phase 5, FR-07): a credit note whose arithmetic
+# reconciles still never auto-clears — the service forces this finding
+# so the invoice goes to the separate approver + admin chain.
+# match_invoice itself never emits it.
+REASON_CREDIT_NOTE_REVIEW = "CREDIT_NOTE_REVIEW"
 
 SEVERITY: dict[str, str] = {
     REASON_DUPLICATE: "high",
@@ -45,6 +51,8 @@ SEVERITY: dict[str, str] = {
     REASON_PO_NOT_FOUND: "medium",
     REASON_VENDOR_UNKNOWN: "medium",
     REASON_CURRENCY_MISMATCH: "medium",
+    REASON_VENDOR_MISMATCH: "medium",
+    REASON_CREDIT_NOTE_REVIEW: "medium",
     REASON_PO_CLOSED: "medium",
     REASON_LOW_CONFIDENCE: "low",
 }
@@ -76,6 +84,14 @@ class InvoiceInput(BaseModel):
     total: Decimal | None = None
     lines: list[InvoiceLineInput] = []
     field_confidence: dict[str, float] = {}
+    # FR-06/FR-08: a second header Tax line (e.g. GST + WHT) seen at
+    # extraction. Multi-tax is not modelled: the invoice must go to
+    # manual review, never auto-clear.
+    multi_tax: bool = False
+    # FR-33: True when the PO number was repaired from an OCR misread
+    # ('P0-…' → 'PO-…') at extraction. Carried through to the result
+    # so match evidence shows verbatim vs repaired auditable.
+    po_number_repaired: bool = False
 
 
 class POLineInput(BaseModel):
@@ -151,6 +167,9 @@ class MatchResult(BaseModel):
     findings: list[Finding] = []
     engine_version: str = ENGINE_VERSION
     rules_version: str = RULES_VERSION
+    # FR-33: True when the PO number that matched was repaired from an
+    # OCR misread at extraction (verbatim value in the evidence).
+    po_number_repaired: bool = False
 
 
 def _finding(reason: str, evidence: dict[str, object], variance: Decimal | None = None) -> Finding:
@@ -238,17 +257,43 @@ def match_invoice(
                     {"po_number": po.po_number, "status": po.status},
                 )
             )
-        if invoice.currency is not None and invoice.currency != po.currency:
+        # FR-32: vendor consistency — the PO must belong to the invoice's
+        # vendor. A wrong-PO clear used to need no vendor agreement at all.
+        if invoice.vendor_id is not None and po.vendor_id != invoice.vendor_id:
             findings.append(
                 _finding(
-                    REASON_CURRENCY_MISMATCH,
+                    REASON_VENDOR_MISMATCH,
                     {
-                        "invoice_currency": invoice.currency,
-                        "po_currency": po.currency,
+                        "invoice_vendor_id": str(invoice.vendor_id),
+                        "po_vendor_id": str(po.vendor_id),
                         "po_number": po.po_number,
                     },
                 )
             )
+    # FR-06 (PKR-only pilot): the platform authorizes amounts in PKR only
+    # and performs no currency conversion. A non-PKR invoice is a
+    # CURRENCY_MISMATCH even when the PO is in the same foreign currency
+    # (the old check only compared invoice vs PO, so a USD invoice
+    # against a USD PO used to clear). A missing currency stays a
+    # LOW_CONFIDENCE finding, not a currency finding.
+    # FR-14: INV-2026-207 (USD 342,694.42, seeded synthetic) is the
+    # standing guard-test artifact for this rule — it stays open and
+    # undecided under the policy, never approved, rejected, posted or
+    # deleted. It is synthetic seed data, not a real invoice.
+    if invoice.currency is not None and (
+        invoice.currency != "PKR" or (po is not None and invoice.currency != po.currency)
+    ):
+        findings.append(
+            _finding(
+                REASON_CURRENCY_MISMATCH,
+                {
+                    "invoice_currency": invoice.currency,
+                    "po_currency": po.currency if po is not None else None,
+                    "po_number": po.po_number if po is not None else None,
+                    "supported_currency": "PKR",
+                },
+            )
+        )
 
     # Received quantity per PO line, summed across all GRNs for this PO.
     received: dict[str, Decimal] = {}
@@ -281,6 +326,7 @@ def match_invoice(
 
     _check_totals(invoice, po, po_lines_by_sku, tolerances, findings)
     _check_confidence(invoice, tolerances, findings)
+    _check_multi_tax(invoice, findings)
 
     # Empty-line guard (2026-11-15, found live via OCR): an invoice with
     # NO parsed line items must never match "clear". Without lines, no
@@ -299,7 +345,36 @@ def match_invoice(
         )
 
     outcome = "clear" if not findings else "exception"
-    return MatchResult(outcome=outcome, findings=findings)
+    return MatchResult(
+        outcome=outcome,
+        findings=findings,
+        po_number_repaired=invoice.po_number_repaired,
+    )
+
+
+def _check_multi_tax(invoice: InvoiceInput, findings: list[Finding]) -> None:
+    """FR-06/FR-08: multi-tax invoices go to manual review.
+
+    Multi-tax is not modelled: either the header carried a second Tax
+    line (``multi_tax``, set at extraction) or the lines carry more than
+    one distinct tax rate. One TAX_MISMATCH finding either way — the
+    invoice must never auto-clear on a tax model the engine does not
+    understand. A single rate (including no rate at all) is unaffected.
+    """
+    rates = {str(line.tax_rate) for line in invoice.lines if line.tax_rate is not None}
+    if invoice.multi_tax or len(rates) > 1:
+        findings.append(
+            _finding(
+                REASON_TAX_MISMATCH,
+                {
+                    "detail": (
+                        "multiple tax rates on one invoice — multi-tax"
+                        " is not modelled; manual review"
+                    ),
+                    "tax_rates": sorted(rates),
+                },
+            )
+        )
 
 
 def _check_line(

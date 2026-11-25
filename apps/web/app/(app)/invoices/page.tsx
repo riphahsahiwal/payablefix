@@ -10,7 +10,6 @@ import {
   ApiError,
   exportInvoicesCsvUrl,
   formatMoney,
-  getToken,
   listInvoices,
   listVendors,
   uploadInvoice,
@@ -62,16 +61,14 @@ export default function InvoicesPage() {
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
 
-  // CSV export goes through fetch (not a plain link) so the Bearer token
-  // is sent; the response is downloaded as a blob.
+  // CSV export goes through fetch (not a plain link) so the blob
+  // can be downloaded; the BFF proxy attaches the session's Bearer
+  // token server-side, so no token is needed here.
   async function handleExportCsv() {
     setExportError(null);
     setExporting(true);
     try {
-      const token = getToken();
-      const res = await fetch(exportInvoicesCsvUrl(filters), {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
+      const res = await fetch(exportInvoicesCsvUrl(filters));
       if (!res.ok) throw new Error(`Export failed (${res.status})`);
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);

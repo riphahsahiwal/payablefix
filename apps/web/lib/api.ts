@@ -1,14 +1,18 @@
 /**
- * Typed fetch client for the AP Invoice API.
+ * Typed fetch client for the AP Invoice API — via the same-origin
+ * BFF proxy (Phase 4a, FR-16 option (b)).
  *
- * Auth token: stored in a `SameSite=Lax` cookie named `ap_token`.
- * DEMO-ONLY: this is not an HttpOnly cookie, so JavaScript can read it.
- * Supabase Auth (Phase 3) is wired through this same cookie on purpose:
- * `lib/supabase` mirrors the Supabase session's access token here, so
- * the Bearer flow is identical in stub and Supabase mode. The planned
- * hardening is Supabase SSR (HttpOnly) cookies — a separate change,
- * not done here (see docs/implementation-contract.md §6).
- * Never store the token in localStorage.
+ * The browser NEVER calls the API directly and NEVER holds a token:
+ * every call goes to `/api/bff/<api-path>`, and the route handler
+ * reads the access token from the HttpOnly session cookie (server
+ * side) and forwards it as a Bearer token. There is no
+ * `document.cookie` token handling anywhere in this file any more —
+ * the previous `ap_token` cookie (JS-readable, `SameSite=Lax`,
+ * session-lived) is gone; the session lives in HttpOnly cookies the
+ * server sets, and the only cookie this file reads is the
+ * double-submit CSRF token `ap_csrf` (JS-readable by design: the
+ * client must send it as the `X-CSRF-Token` header on mutations).
+ * Never store a token in localStorage.
  */
 
 import type {
@@ -25,39 +29,20 @@ import type {
   Vendor,
 } from "./types";
 
-export const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
-const API_V1 = `${API_BASE}/api/v1`;
+/** Same-origin BFF proxy base (see app/api/bff/[...path]/route.ts). */
+const BFF_BASE = "/api/bff";
 
-export const TOKEN_COOKIE = "ap_token";
+/** CSRF cookie (double-submit token, JS-readable by design). */
+export const CSRF_COOKIE = "ap_csrf";
 
-export function getToken(): string | null {
+/** Read the double-submit CSRF token, or null when absent. */
+export function getCsrfToken(): string | null {
   if (typeof document === "undefined") return null;
   const match = document.cookie
     .split(";")
     .map((c) => c.trim())
-    .find((c) => c.startsWith(`${TOKEN_COOKIE}=`));
-  return match ? decodeURIComponent(match.slice(TOKEN_COOKIE.length + 1)) : null;
-}
-
-export function setToken(token: string): void {
-  // SameSite=Lax, path-wide; expires with the browser session.
-  // Secure on HTTPS only: a Secure cookie set over plain HTTP is
-  // refused by the browser, which would break local dev / E2E.
-  document.cookie = `${TOKEN_COOKIE}=${encodeURIComponent(token)}; path=/; SameSite=Lax${cookieSecureSuffix()}`;
-}
-
-export function clearToken(): void {
-  // The deletion must carry the same attributes as the cookie
-  // itself, including Secure on HTTPS — otherwise the browser
-  // keeps the Secure cookie and the user stays signed in.
-  document.cookie = `${TOKEN_COOKIE}=; path=/; SameSite=Lax; Max-Age=0${cookieSecureSuffix()}`;
-}
-
-/** "; Secure" when this page was served over HTTPS, "" otherwise. */
-export function cookieSecureSuffix(): string {
-  if (typeof window === "undefined") return "";
-  return window.location.protocol === "https:" ? "; Secure" : "";
+    .find((c) => c.startsWith(`${CSRF_COOKIE}=`));
+  return match ? decodeURIComponent(match.slice(CSRF_COOKIE.length + 1)) : null;
 }
 
 /** Error matching the API.md §6 envelope. */
@@ -104,7 +89,14 @@ async function parseBody(res: Response): Promise<unknown> {
 
 function isErrorEnvelope(
   body: unknown,
-): body is { error: { code?: string; message?: string; details?: unknown; request_id?: string } } {
+): body is {
+  error: {
+    code?: string;
+    message?: string;
+    details?: unknown;
+    request_id?: string;
+  };
+} {
   return (
     typeof body === "object" &&
     body !== null &&
@@ -113,18 +105,21 @@ function isErrorEnvelope(
   );
 }
 
-/** Core fetch: adds Bearer auth, maps the error envelope to ApiError. */
+/** Core fetch: same-origin BFF call + CSRF header on mutations, maps the error envelope to ApiError. */
 export async function apiFetch<T>(
   path: string,
   init: RequestInit = {},
 ): Promise<T> {
   const headers = new Headers(init.headers);
-  const token = getToken();
-  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const method = (init.method ?? "GET").toUpperCase();
+  if (method !== "GET" && method !== "HEAD") {
+    const csrf = getCsrfToken();
+    if (csrf) headers.set("X-CSRF-Token", csrf);
+  }
   if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-  const res = await fetch(`${API_V1}${path}`, { ...init, headers });
+  const res = await fetch(`${BFF_BASE}${path}`, { ...init, headers });
   const body = await parseBody(res);
   if (!res.ok) {
     if (isErrorEnvelope(body)) {
@@ -136,7 +131,12 @@ export async function apiFetch<T>(
         body.error.details,
       );
     }
-    throw new ApiError(res.status, "UNKNOWN", `Request failed (${res.status})`, null);
+    throw new ApiError(
+      res.status,
+      "UNKNOWN",
+      `Request failed (${res.status})`,
+      null,
+    );
   }
   return body as T;
 }
@@ -150,17 +150,166 @@ export function buildQuery(params: Record<string, string | undefined>): string {
   return query ? `?${query}` : "";
 }
 
-/* --- Auth ---------------------------------------------------------- */
+/* --- Auth (server routes — the browser never sees a token) ------- */
 
-export async function login(email: string, password: string): Promise<{ access_token: string }> {
-  return apiFetch<{ access_token: string }>("/auth/login", {
+/** Sign-in result: either the user, or an MFA step to complete. */
+export interface LoginResult {
+  user?: Me;
+  mfa_required?: boolean;
+  enrolled?: boolean;
+}
+
+/** Sign in through the server login route (sets HttpOnly cookies). */
+export async function login(email: string, password: string): Promise<LoginResult> {
+  const res = await fetch("/api/auth/login", {
     method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ email, password }),
+  });
+  const body = await parseBody(res);
+  if (!res.ok) {
+    if (isErrorEnvelope(body)) {
+      throw new ApiError(
+        res.status,
+        body.error.code ?? "UNKNOWN",
+        body.error.message ?? `Request failed (${res.status})`,
+        body.error.request_id ?? null,
+        body.error.details,
+      );
+    }
+    throw new ApiError(res.status, "UNKNOWN", `Request failed (${res.status})`, null);
+  }
+  return body as LoginResult;
+}
+
+/** Sign out through the server logout route (revokes + clears cookies). */
+export async function logout(): Promise<void> {
+  const csrf = getCsrfToken();
+  await fetch("/api/auth/logout", {
+    method: "POST",
+    headers: csrf ? { "X-CSRF-Token": csrf } : {},
   });
 }
 
 export async function getMe(): Promise<Me> {
-  return apiFetch<Me>("/auth/me");
+  const res = await fetch("/api/auth/session");
+  const body = await parseBody(res);
+  if (!res.ok) {
+    if (isErrorEnvelope(body)) {
+      throw new ApiError(
+        res.status,
+        body.error.code ?? "UNKNOWN",
+        body.error.message ?? `Request failed (${res.status})`,
+        body.error.request_id ?? null,
+        body.error.details,
+      );
+    }
+    throw new ApiError(res.status, "UNKNOWN", `Request failed (${res.status})`, null);
+  }
+  return (body as { user: Me }).user;
+}
+
+/* --- Password reset + MFA (server routes, FR-18) ------------------ */
+
+export async function requestPasswordReset(email: string): Promise<void> {
+  const res = await fetch("/api/auth/reset-request", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+  if (!res.ok) {
+    const body = await parseBody(res);
+    if (isErrorEnvelope(body)) {
+      throw new ApiError(res.status, body.error.code ?? "UNKNOWN", body.error.message ?? "Request failed.", body.error.request_id ?? null);
+    }
+    throw new ApiError(res.status, "UNKNOWN", "Request failed.", null);
+  }
+}
+
+export async function confirmPasswordReset(
+  accessToken: string,
+  refreshToken: string,
+  password: string,
+): Promise<void> {
+  const res = await fetch("/api/auth/reset-confirm", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ access_token: accessToken, refresh_token: refreshToken, password }),
+  });
+  if (!res.ok) {
+    const body = await parseBody(res);
+    if (isErrorEnvelope(body)) {
+      throw new ApiError(res.status, body.error.code ?? "UNKNOWN", body.error.message ?? "Request failed.", body.error.request_id ?? null);
+    }
+    throw new ApiError(res.status, "UNKNOWN", "Request failed.", null);
+  }
+}
+
+export interface MfaFactor {
+  id: string;
+  friendly_name: string | null;
+  factor_type: string;
+  status: string;
+}
+
+export async function getMfaStatus(): Promise<{ aal: string; next_aal: string; factors: MfaFactor[] }> {
+  const res = await fetch("/api/auth/mfa/status");
+  const body = await parseBody(res);
+  if (!res.ok) {
+    if (isErrorEnvelope(body)) {
+      throw new ApiError(res.status, body.error.code ?? "UNKNOWN", body.error.message ?? "Request failed.", body.error.request_id ?? null);
+    }
+    throw new ApiError(res.status, "UNKNOWN", "Request failed.", null);
+  }
+  return body as { aal: string; next_aal: string; factors: MfaFactor[] };
+}
+
+export async function enrollMfa(): Promise<{ id: string; totp: { secret: string; uri: string } }> {
+  const res = await fetch("/api/auth/mfa/enroll", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ friendly_name: "PayableFix" }),
+  });
+  const body = await parseBody(res);
+  if (!res.ok) {
+    if (isErrorEnvelope(body)) {
+      throw new ApiError(res.status, body.error.code ?? "UNKNOWN", body.error.message ?? "Request failed.", body.error.request_id ?? null);
+    }
+    throw new ApiError(res.status, "UNKNOWN", "Request failed.", null);
+  }
+  return body as { id: string; totp: { secret: string; uri: string } };
+}
+
+export async function challengeMfa(factorId: string): Promise<{ challenge_id: string }> {
+  const res = await fetch("/api/auth/mfa/challenge", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ factor_id: factorId }),
+  });
+  const body = await parseBody(res);
+  if (!res.ok) {
+    if (isErrorEnvelope(body)) {
+      throw new ApiError(res.status, body.error.code ?? "UNKNOWN", body.error.message ?? "Request failed.", body.error.request_id ?? null);
+    }
+    throw new ApiError(res.status, "UNKNOWN", "Request failed.", null);
+  }
+  return body as { challenge_id: string };
+}
+
+export async function verifyMfa(factorId: string, challengeId: string, code: string): Promise<{ user: Me }> {
+  const res = await fetch("/api/auth/mfa/verify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ factor_id: factorId, challenge_id: challengeId, code }),
+  });
+  const body = await parseBody(res);
+  if (!res.ok) {
+    if (isErrorEnvelope(body)) {
+      throw new ApiError(res.status, body.error.code ?? "UNKNOWN", body.error.message ?? "Request failed.", body.error.request_id ?? null);
+    }
+    throw new ApiError(res.status, "UNKNOWN", "Request failed.", null);
+  }
+  return body as { user: Me };
 }
 
 /* --- Invoices ------------------------------------------------------ */
@@ -177,7 +326,9 @@ export interface InvoiceFilters {
   cursor?: string;
 }
 
-export async function listInvoices(filters: InvoiceFilters): Promise<Page<Invoice>> {
+export async function listInvoices(
+  filters: InvoiceFilters,
+): Promise<Page<Invoice>> {
   return apiFetch<Page<Invoice>>(
     `/invoices${buildQuery({
       status: filters.status,
@@ -230,15 +381,48 @@ export async function postInvoiceToErp(
   });
 }
 
+/** Link a credit note to its original invoice (FR-07). The link is
+ *  immutable once set; the server validates amount, vendor,
+ *  currency and the original's status. */
+export async function linkCreditNoteOriginal(
+  id: string,
+  originalInvoiceId: string,
+): Promise<Invoice> {
+  return apiFetch<Invoice>(
+    `/invoices/${encodeURIComponent(id)}/link-original`,
+    {
+      method: "POST",
+      body: JSON.stringify({ original_invoice_id: originalInvoiceId }),
+    },
+  );
+}
+
+/** Mark an invoice disputed (FR-08): posting and decisions block
+ *  while the dispute stands. */
+export async function disputeInvoice(id: string): Promise<Invoice> {
+  return apiFetch<Invoice>(`/invoices/${encodeURIComponent(id)}/dispute`, {
+    method: "POST",
+  });
+}
+
+/** Void an invoice (FR-08): terminal, releases reserved quantities.
+ *  A posted invoice cannot be voided here. */
+export async function voidInvoice(id: string): Promise<Invoice> {
+  return apiFetch<Invoice>(`/invoices/${encodeURIComponent(id)}/void`, {
+    method: "POST",
+  });
+}
+
 /** URL of the stored original file for an invoice (GET /invoices/{id}/file).
- *  Fetched with the Bearer token (same blob-download pattern as the
- *  CSV export); the server 404s when no file was stored. */
+ *  Same-origin BFF download: the browser navigates to it and the
+ *  proxy attaches the session's Bearer token server-side, so no
+ *  token ever appears in a URL. The server 404s when no file was stored. */
 export function downloadInvoiceFileUrl(id: string): string {
-  return `${API_V1}/invoices/${encodeURIComponent(id)}/file`;
+  return `${BFF_BASE}/invoices/${encodeURIComponent(id)}/file`;
 }
 
 export function exportInvoicesCsvUrl(filters: InvoiceFilters): string {
-  return `${API_V1}/invoices/export${buildQuery({
+  return `${BFF_BASE}/invoices/export${buildQuery({
     format: "csv",
     status: filters.status,
     vendor_id: filters.vendor_id,
@@ -258,7 +442,9 @@ export interface ExceptionFilters {
   cursor?: string;
 }
 
-export async function listExceptions(filters: ExceptionFilters): Promise<Page<ApiException>> {
+export async function listExceptions(
+  filters: ExceptionFilters,
+): Promise<Page<ApiException>> {
   return apiFetch<Page<ApiException>>(
     `/exceptions${buildQuery({
       status: filters.status,
@@ -306,7 +492,10 @@ export async function listContracts(): Promise<Page<Contract>> {
 
 /* --- Audit, metrics, settings -------------------------------------- */
 
-export async function listAudit(limit = 100, cursor?: string): Promise<Page<AuditEvent>> {
+export async function listAudit(
+  limit = 100,
+  cursor?: string,
+): Promise<Page<AuditEvent>> {
   return apiFetch<Page<AuditEvent>>(
     `/audit${buildQuery({ limit: String(limit), cursor })}`,
   );
@@ -317,7 +506,10 @@ export async function verifyAuditChain(): Promise<{
   first_broken_id: number | null;
   checked: number;
 }> {
-  return apiFetch("/audit/verify", { method: "POST", body: JSON.stringify({}) });
+  return apiFetch("/audit/verify", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
 }
 
 export async function getMetrics(): Promise<MetricsSummary> {
@@ -373,7 +565,10 @@ function formatDecimalString(amount: string): string | null {
   return `${isZero ? "" : sign}${grouped}.${String(cents).padStart(2, "0")}`;
 }
 
-export function formatMoney(amount: string | number | null | undefined, currency?: string | null): string {
+export function formatMoney(
+  amount: string | number | null | undefined,
+  currency?: string | null,
+): string {
   if (amount === null || amount === undefined || amount === "") return "—";
   if (typeof amount === "string") {
     const exact = formatDecimalString(amount);

@@ -813,3 +813,30 @@ def test_ocr_row_with_merged_sku_cell_parses() -> None:
     assert ext.lines[0].amount == Decimal("157700.00")
     assert ext.lines[1].sku == "INK-BK"
     assert ext.total == Decimal("2575586.00")
+
+
+def test_repaired_po_number_flag_and_raw_value_recorded() -> None:
+    """FR-33: the repair is auditable — the extraction records that a
+    repair happened and the verbatim printed value, not just the
+    repaired number and a lowered confidence."""
+    from ap_invoice.extraction._parse import parse_invoice_text
+
+    lines = [ln.replace("PO-2026-0001", "P0-2026-1849") for ln in LINES]
+    ext = parse_invoice_text(["\n".join(lines)], None, method="ocr")
+    assert ext.po_number_repaired is True
+    assert ext.po_number_raw == "P0-2026-1849"
+    assert ext.po_number == "PO-2026-1849"
+
+
+def test_unrepaired_po_number_flag_is_false() -> None:
+    """FR-33: a verbatim PO number carries no repair flag and no raw
+    value — the flag must not fire on clean reads."""
+    from ap_invoice.extraction._parse import parse_invoice_text
+
+    ext = parse_invoice_text(["\n".join(LINES)], None, method="ocr")
+    assert ext.po_number_repaired is False
+    assert ext.po_number_raw is None
+    lines = [ln.replace("PO-2026-0001", "P0-2026-1849") for ln in LINES]
+    ext2 = parse_invoice_text(["\n".join(lines)], None, method="text_layer")
+    assert ext2.po_number_repaired is False
+    assert ext2.po_number_raw is None

@@ -97,3 +97,43 @@ def test_garbage_txt_raises(tmp_path: Path) -> None:
 def test_empty_txt_raises(tmp_path: Path) -> None:
     with pytest.raises(ExtractionError):
         extract_invoice_txt(_write(tmp_path, "e.txt", ""))
+
+
+MULTI_TAX_TXT = """TAX INVOICE
+Vendor: Alpha Steel Ltd
+Invoice Number: AS-2292
+Invoice Date: 2026-11-02
+PO Number: PO-2026-0142
+Currency: PKR
+SKU | Description | Qty | Unit Price | Amount | Tax%
+RB-12MM | Rebar 12mm | 100 | 12500.00 | 1250000.00 | 18%
+Subtotal: 1250000.00
+Tax (18%): 225000.00
+Tax (5%): 62500.00
+Total: 1537500.00
+"""
+
+
+def test_second_tax_line_sets_multi_tax_flag() -> None:
+    """FR-06/FR-08: a second header Tax line at a different rate (GST +
+    WHT on one invoice) is detected — the first Tax line still wins
+    tax_total, but the invoice is flagged for manual review."""
+    from ap_invoice.extraction._parse import parse_invoice_text
+
+    ext = parse_invoice_text([MULTI_TAX_TXT], None, method="text_layer")
+    assert ext.multi_tax is True
+    assert ext.tax_total == Decimal("225000.0000")
+
+
+def test_single_tax_line_is_not_multi_tax() -> None:
+    """FR-06: one Tax line — even repeated identically — is not
+    multi-tax."""
+    from ap_invoice.extraction._parse import parse_invoice_text
+
+    ext = parse_invoice_text([SAMPLE_TXT], None, method="text_layer")
+    assert ext.multi_tax is False
+    repeated = SAMPLE_TXT.replace(
+        "Tax (18%): 225000.00\n", "Tax (18%): 225000.00\nTax (18%): 225000.00\n"
+    )
+    ext2 = parse_invoice_text([repeated], None, method="text_layer")
+    assert ext2.multi_tax is False

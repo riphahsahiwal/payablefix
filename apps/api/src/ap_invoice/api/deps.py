@@ -52,7 +52,7 @@ class RequestContext:
     approval_limit: Decimal | None
 
 
-def _load_user(user_id: UUID, email: str | None = None) -> AuthUser:
+def _load_user(user_id: UUID, email: str | None = None, jti: str | None = None) -> AuthUser:
     """Load a user + their memberships.
 
     With ``email`` (Supabase provider) the email comes from the
@@ -63,8 +63,19 @@ def _load_user(user_id: UUID, email: str | None = None) -> AuthUser:
     (migration 20261115130000), so it can never dump the user table.
     Memberships are always read from this project's own DB, with the
     caller's RLS context set — a token alone grants no tenant access.
+    With ``jti`` the revocation list is checked first (FR-16 (a)):
+    a revoked token raises 401 TOKEN_REVOKED before any membership
+    is loaded.
     """
     with get_conn() as conn:
+        if _is_revoked(conn, jti):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail={
+                    "code": "TOKEN_REVOKED",
+                    "message": "This session was signed out.",
+                },
+            )
         set_rls_context(conn, user_id)
         if email is None:
             with conn.cursor() as cur:
@@ -80,6 +91,43 @@ def _load_user(user_id: UUID, email: str | None = None) -> AuthUser:
     return AuthUser(id=user_id, email=email, memberships=memberships)
 
 
+def _is_revoked(conn: Any, jti: str | None) -> bool:
+    """True when the token id is on the revocation list (FR-16 (a)).
+
+    Runs on the caller's connection (``_load_user``'s): one indexed
+    lookup, before any membership is loaded, so a revoked token 401s
+    even for a user whose membership was since removed. No jti (a
+    token minted before ``jti`` was added, or a Supabase token
+    without the claim) cannot be looked up and is not treated as
+    revoked — the 1 h expiry still bounds it.
+    """
+    if not jti:
+        return False
+    with conn.cursor() as cur:
+        cur.execute("SELECT 1 FROM public.revoked_tokens WHERE jti = %s", (jti,))
+        return cur.fetchone() is not None
+
+
+def _mfa_required_for(payload: dict[str, Any], memberships: list[dict[str, Any]]) -> bool:
+    """True when an approver/admin is presenting a non-AAL2 token.
+
+    FR-18: MFA is required for approvers and administrators, optional
+    for clerks. Supabase Auth puts the assurance level in the
+    access-token ``aal`` claim (``aal1`` = password only, ``aal2`` =
+    password + a verified factor). The stub provider mints no ``aal``
+    claim, so this gate only fires in Supabase mode — local stub
+    logins are dev/test only and carry no MFA. The gate lives here,
+    in the one place every authenticated endpoint passes through, so
+    it binds the BFF proxy and direct API calls alike; the web login
+    route reads the 403 code to steer the user to enrol/verify.
+    """
+    if settings.auth_provider != "supabase":
+        return False
+    if not any(m.get("role") in ("approver", "admin") for m in memberships):
+        return False
+    return payload.get("aal") != "aal2"
+
+
 def get_current_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
 ) -> AuthUser:
@@ -89,6 +137,8 @@ def get_current_user(
     dev/test, Supabase Auth in hosted environments — see
     ``auth.decode_token``). Identity comes from the verified token;
     authorization always comes from this project's memberships.
+    A revoked token 401s as TOKEN_REVOKED; an approver/admin token
+    below AAL2 403s as MFA_REQUIRED (FR-18).
     """
     if credentials is None:
         raise HTTPException(
@@ -96,6 +146,7 @@ def get_current_user(
             detail={"code": "UNAUTHENTICATED", "message": "Missing bearer token."},
         )
     payload = decode_token(credentials.credentials)
+    jti = payload.get("jti")
     try:
         user_id = UUID(str(payload["sub"]))
     except (KeyError, ValueError) as exc:
@@ -106,11 +157,23 @@ def get_current_user(
     # A Supabase token carries the verified email; the stub path looks
     # the user up in auth.users instead (and 401s on an unknown id).
     email = payload.get("email") if settings.auth_provider == "supabase" else None
-    user = _load_user(user_id, email=email if isinstance(email, str) else None)
+    user = _load_user(
+        user_id,
+        email=email if isinstance(email, str) else None,
+        jti=jti if isinstance(jti, str) else None,
+    )
     if not user.memberships:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={"code": "FORBIDDEN", "message": "User has no tenant membership."},
+        )
+    if _mfa_required_for(payload, user.memberships):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "MFA_REQUIRED",
+                "message": "Multi-factor authentication is required for this role.",
+            },
         )
     return user
 

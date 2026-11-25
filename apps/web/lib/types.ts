@@ -10,9 +10,19 @@ export type InvoiceStatus =
   | "approved"
   | "rejected"
   | "posted"
-  | "failed";
+  | "failed"
+  | "disputed"
+  | "voided";
 
 export type ExceptionStatus = "open" | "approved" | "rejected";
+
+export interface LatestPosting {
+  status?: string;
+  idempotency_key?: string;
+  attempts?: number;
+  transient?: boolean;
+  error?: string;
+}
 
 export interface InvoiceLine {
   line_no: number;
@@ -30,6 +40,9 @@ export interface MatchInfo {
   engine_version?: string;
   rules_version?: string;
   findings?: Finding[];
+  /** Full stored match result (match_results.details): carries
+   *  po_number_repaired (FR-33) and every finding's evidence. */
+  details?: Record<string, unknown>;
 }
 
 export interface Finding {
@@ -54,7 +67,10 @@ export interface Invoice {
   lines?: InvoiceLine[];
   match?: MatchInfo | null;
   field_confidence?: Record<string, number>;
-  field_bbox?: Record<string, { page: number; x0: number; y0: number; x1: number; y1: number }>;
+  field_bbox?: Record<
+    string,
+    { page: number; x0: number; y0: number; x1: number; y1: number }
+  >;
   raw_text?: string | null;
   file_sha256?: string | null;
   /** Storage path of the original file, when one was uploaded.
@@ -65,6 +81,13 @@ export interface Invoice {
    *  detail). Drives the segregation-of-duties UI. */
   uploaded_by?: string | null;
   duplicate_of?: string | null;
+  /** FR-07: 'invoice' or 'credit_note'; the original this credit
+   *  note credits, when linked. */
+  document_type?: string | null;
+  original_invoice_id?: string | null;
+  /** FR-30: latest ERP posting row (status + stored idempotency key),
+   *  so a failed transient post can be retried with the same key. */
+  latest_posting?: LatestPosting | null;
   created_at?: string | null;
   updated_at?: string | null;
 }
@@ -123,7 +146,11 @@ export interface GoodsReceipt {
   po_number?: string | null;
   po_id?: string | null;
   received_date?: string | null;
-  lines?: Array<{ po_line_id?: string | null; sku?: string | null; qty_received?: string | null }>;
+  lines?: Array<{
+    po_line_id?: string | null;
+    sku?: string | null;
+    qty_received?: string | null;
+  }>;
 }
 
 export interface Contract {

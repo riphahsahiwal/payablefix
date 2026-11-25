@@ -1,7 +1,9 @@
 # PayableFix — Old Render Service: Read-Only Deletion Recommendation
 
 **Scope:** Render service `ap-invoice-api` (`srv-dbt1s58ae00c739dvbdg`).
-**Status:** 2026-11-22. **This document is a recommendation only. It deletes
+**Status:** 2026-11-25 — checks 1+2 verified read-only (Phase 4b,
+`work/final-p4b-ops`); **decision: PRESERVE pending founder authorization**
+(see verification record below). **This document is a recommendation only. It deletes
 nothing.** Deletion is a founder decision (gate C-10 in
 `docs/project/REMAINING_GATES.md`). No agent may delete the service, and no
 step in this document performs or authorises a deletion.
@@ -74,6 +76,60 @@ open until the founder decides either way.
 3. Record the deletion in `PLAN.md` and close gate C-10.
 4. Do not rewrite history: the launch/phase reports that mention
    `ap-invoice-api` remain as records of what existed.
+
+## Verification record — 2026-11-25 ~03:40 UTC (Phase 4b, read-only)
+
+Both checks were executed via the Render API and a repo grep. No value
+was read; no service was touched; the live `payablefix` service was
+verified untouched afterwards (live deploy
+`dep-dc2pc0jrjlhs73ddj880` @ `f6487d4`, `/health` ok).
+
+- **Check 1 — nothing points at it: PASS.** Repo-wide grep for
+  `srv-dbt1s58ae00c739dvbdg` and for `ap-invoice-api-ngrg` /
+  `ap-invoice-api.onrender.com` finds references only in docs as
+  historical records (`docs/PROGRESS.md`, `docs/operations/*`,
+  `docs/project/*`, `MEMORY.md`) — no workflow, script, environment
+  file, or config references the old service as a live dependency.
+  `render.yaml` names `payablefix` and explicitly warns never to
+  recreate `ap-invoice-api`. The old service is not a rollback target
+  (rollback targets are the live service's deploys —
+  `KNOWN_GOOD_DEPLOYMENTS.md`).
+- **Check 2 — no data lives only in it: PASS on keys, VALUE-LEVEL
+  UNCONFIRMED.** Environment-variable **keys** (values never read —
+  the API returns them and they must not be exposed): the old service
+  holds 10 keys (`DATABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`,
+  `SUPABASE_URL`, `STORAGE_BACKEND`, `STORAGE_BUCKET`, `OCR_ENGINE`,
+  `ERP_ADAPTER`, `LLM_PROVIDER`, `AUTH_PROVIDER`, `APP_ENV`); the live
+  `payablefix` service holds all 10 of those plus `CORS_ORIGINS` (11
+  keys). No key exists only on the old service. The live service is
+  verified working (`/health` ok), so its configuration is complete by
+  definition. What the API cannot establish without exposing secrets is
+  whether any **value** on the old service differs from the live one
+  and is still needed elsewhere — that half of the check needs the
+  founder's dashboard confirmation (or a secure-store comparison),
+  and is recorded as the one open sub-item.
+- **No active traffic / no live deploy:** the old service's only deploy
+  is `dep-dbt1s58ae00c739dvc2g` (2026-11-15, `blueprint_sync`, commit
+  `0593fec`), status **`update_failed`**; the service record was last
+  updated 2026-11-15 and shows `autoDeploy: off`,
+  `suspended: not_suspended`. Its URL
+  `https://ap-invoice-api-ngrg.onrender.com/health` does not answer
+  (curl timeout, HTTP 000). Nothing serves traffic from it.
+
+**Decision: PRESERVE (do not delete in this phase).** Both checks pass
+at the level the API can verify, but deletion is not executed because:
+(1) FR-23 reserves the delete authorization to the founder and no
+founder delete authorization has been given — the governing decision
+package records the recommendation as "(a) Delete after the two
+checks", not as an executed order; (2) the value-level half of check 2
+is unconfirmable from the API without exposing secrets. The founder's
+remaining steps: confirm in the Render dashboard that no value on the
+old service is needed elsewhere, then reply
+`FR-23: delete ap-invoice-api after checks 1+2 confirmed` (or keep it
+with a reason + review date). The deletion itself stays a founder
+dashboard action (Settings → Delete service, confirming the service
+ID `srv-dbt1s58ae00c739dvbdg` first) followed by the post-deletion
+confirmation in the section below.
 
 ## Related documents
 

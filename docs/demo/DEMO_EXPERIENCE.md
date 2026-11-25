@@ -92,7 +92,10 @@ conversion is ever in scope).
   scanned PDF goes to manual entry. OCR readiness is an open eval
   question — see `docs/ocr/OCR_EVAL_27PCT.md`; do not demo OCR as
   working until that report's shipping recommendation is accepted.
-- Payments, credit notes, or partial payments: no such workflow
+- Payments or partial payments: no such workflow exists. Credit notes
+  have a workflow since Phase 5 (2026-11-25): a credit note is linked
+  to its original invoice and approved in two steps (approver, then
+  admin); it never auto-clears and never posts to the ERP.
   exists yet (see the policy options paper).
 
 ## Resetting the demo

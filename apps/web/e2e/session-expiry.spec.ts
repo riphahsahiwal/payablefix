@@ -6,13 +6,15 @@ import { pageAs } from './helpers';
  * verification 2026-11-17: the expired-session check could NOT be
  * performed in the verification browser, which cannot delete cookies).
  *
- * The behaviour pinned here lives in AuthProvider (lib/auth.tsx): a
- * failed session restore, or a 401 from GET /auth/me, is treated as
- * unauthenticated — the token is cleared and pages redirect to /login.
- * In this suite the app runs in stub mode, so the local JWT in the
- * `ap_token` cookie is the session; the Supabase refresh path itself is
- * only reachable with a Supabase project configured, but it funnels into
- * the same "no usable session" outcome tested here.
+ * The behaviour pinned here lives in the session route
+ * (app/api/auth/session/route.ts) and the AuthProvider (lib/auth.tsx):
+ * a failed session restore, or a 401 from the session route, is
+ * treated as unauthenticated — the session cookie is cleared and
+ * pages redirect to /login. In this suite the app runs in stub mode,
+ * so the local JWT in the HttpOnly `ap_token` cookie is the session;
+ * the Supabase refresh path itself is only reachable with a Supabase
+ * project configured, but it funnels into the same "no usable session"
+ * outcome tested here.
  */
 
 // A well-formed JWT whose `exp` is one hour in the past. The signature is
@@ -89,19 +91,21 @@ test('a valid session invalidated mid-session redirects on reload', async ({
   await ctx.close();
 });
 
-test('revalidation failure (GET /auth/me 401) redirects to login', async ({
+test('revalidation failure (GET /api/auth/session 401) redirects to login', async ({
   browser,
 }) => {
   const { ctx, page } = await pageAs(browser, 'clerk');
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
   // The server now refuses the session (revoked server-side): every
   // revalidation fails, so the app must treat the user as signed out.
-  await page.route('**/api/v1/auth/me', (route) =>
+  // The browser never calls the API directly any more (Phase 4a BFF)
+  // — the revalidation is GET /api/auth/session.
+  await page.route('**/api/auth/session', (route) =>
     route.fulfill({
       status: 401,
       contentType: 'application/json',
       body: JSON.stringify({
-        error: { code: 'UNAUTHORIZED', message: 'Invalid token' },
+        error: { code: 'UNAUTHENTICATED', message: 'Session is not valid.' },
       }),
     }),
   );

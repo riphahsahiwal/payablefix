@@ -57,13 +57,16 @@ without a paid monitor. Do not tell a pilot user — or a future customer
 
 - **Check:** `GET https://payablefix.onrender.com/health` returns
   200 with `{"status":"ok","db":"up","schema_version":<allowlisted>,
-  "llm_provider":"none","erp_adapter":"mock"}` — allowlisted values:
-  `v1+v2-applied` (production today, pre-B-04 code) or
-  `20261123120002_auth_user_by_id_revoke_anon.sql` (post-deploy
+  "llm_provider":"none","erp_adapter":"mock"}` — allowlisted value
+  (N-15, 2026-11-25): exactly
+  `20261123120002_auth_user_by_id_revoke_anon.sql` (the deployed
   canonical tree; post-Path H correction — the `02` file is the max
-  applied migration). The superseded `20261123120001…` value is
-  rejected by the new monitoring allowlist; the superseded
-  `20261123120000…` value means the Gate B migration is missing.
+  applied migration). The transitional `v1+v2-applied` value and the
+  superseded `20261123120000…` / `20261123120001…` values are all
+  rejected by the probe: a backend reporting any of them is missing a
+  migration and must fail. (History: the two-value transitional
+  allowlist lived in the workflow from Gate C through the FR-40
+  hotfix; it was narrowed once the deploy was confirmed live.)
 - **What each field means:** `status: ok` = service up *and* database
   reachable; `degraded` = service up but database down;
   `db: up/down` = the app-role database connection;
@@ -375,9 +378,9 @@ application, the demo, or any billing — it only stops the probes.
 1. Open the three dashboards; record Netlify credits, Render hours,
    Supabase usage in the weekly note (a line in `PLAN.md` is enough).
 2. `curl https://payablefix.onrender.com/health` — confirm `ok` /
-   `up` / allowlisted `schema_version` (`v1+v2-applied` while production
-   runs pre-B-04 code; `20261123120002_auth_user_by_id_revoke_anon.sql`
-   after the release deploy — post-Path H correction) / `mock`.
+   `up` / allowlisted `schema_version`
+   (`20261123120002_auth_user_by_id_revoke_anon.sql` — N-15 narrowed
+   the probe to this filename only; anything else fails it) / `mock`.
 3. `curl https://payablefix.netlify.app/login` — confirm 200.
 4. Run `scripts/verify-audit-chain.py` — confirm PASS.
 5. `gh run list --branch main --limit 5` — confirm green.

@@ -129,8 +129,9 @@ def _verify_approval_still_valid(
     - the F1 guards, applied to the *current* total/currency and the
       decider's *current* limit: missing total, zero/negative/
       non-finite total, missing or unsupported currency, missing
-      approver limit, total above the limit. Admin is exempt from
-      the *limit* only, never from the total/currency checks.
+      decider limit, total above the limit. Phase 4a (FR-38): the
+      limit binds an admin decider exactly as it binds an approver
+      decider — admin status exempts no financial guard.
     """
     if invoice.get("uploaded_by") == user_id:
         raise PostingError(
@@ -184,6 +185,16 @@ def _verify_approval_still_valid(
     role = membership["role"]
     raw_limit = membership.get("approval_limit")
     approval_limit = Decimal(str(raw_limit)) if raw_limit is not None else None
+    # Phase 4a (FR-38): the decider must still hold an approval role
+    # at posting time — a decider demoted to clerk/viewer after
+    # approving cannot have their approval posted, and their limit
+    # is re-checked below (it binds admin deciders too).
+    if role not in ("approver", "admin"):
+        raise PostingError(
+            "FORBIDDEN",
+            "The original decider no longer holds an approval role in this tenant.",
+            status=403,
+        )
     total = invoice.get("total")
     currency = invoice.get("currency")
     if total is None:
@@ -206,10 +217,10 @@ def _verify_approval_still_valid(
             " or adjustment workflow.",
             status=403,
         )
-    if role == "approver" and (approval_limit is None or not approval_limit.is_finite()):
+    if approval_limit is None or not approval_limit.is_finite():
         raise PostingError(
             "APPROVAL_LIMIT_NOT_CONFIGURED",
-            "Approver has no approval limit configured; ask an admin to set one.",
+            "Decider has no approval limit configured; ask an admin to set one.",
             status=403,
         )
     if currency is None or currency != SUPPORTED_CURRENCY:
@@ -220,7 +231,7 @@ def _verify_approval_still_valid(
             " posted. No exchange rate is applied.",
             status=403,
         )
-    if role != "admin" and approval_limit is not None and total > approval_limit:
+    if total > approval_limit:
         raise PostingError(
             "APPROVAL_LIMIT_EXCEEDED",
             f"Invoice total {total} exceeds the decider's approval limit {approval_limit}.",

@@ -39,7 +39,10 @@ const INVOICE = {
         reason_code: "PRICE_ABOVE_CONTRACT",
         severity: "high",
         variance_amount: "150000.0000",
-        evidence: { invoice_unit_price: "12500.0000", contract_price: "11000.0000" },
+        evidence: {
+          invoice_unit_price: "12500.0000",
+          contract_price: "11000.0000",
+        },
       },
     ],
   },
@@ -74,7 +77,11 @@ describe("Invoice detail page", () => {
       expect(screen.getByText(/150,000.00/)).toBeDefined();
       // The comparison column shows the invoice value against the
       // expected value, not just the variance.
-      expect(screen.getByText(/Unit price PKR 12,500.00 · Contract price PKR 11,000.00/)).toBeDefined();
+      expect(
+        screen.getByText(
+          /Unit price PKR 12,500.00 · Contract price PKR 11,000.00/,
+        ),
+      ).toBeDefined();
       expect(screen.getByText(/Total 1,462,500\.00/)).toBeDefined();
     });
   });
@@ -98,8 +105,12 @@ describe("Invoice detail page", () => {
     renderPage(<InvoiceDetailPage />);
 
     await waitFor(() => {
-      expect(screen.getByText(/No text could be read from this file/)).toBeDefined();
-      expect(screen.getByText(/Enter the invoice manually with Correct fields/)).toBeDefined();
+      expect(
+        screen.getByText(/No text could be read from this file/),
+      ).toBeDefined();
+      expect(
+        screen.getByText(/Enter the invoice manually with Correct fields/),
+      ).toBeDefined();
     });
   });
 
@@ -115,13 +126,17 @@ describe("Invoice detail page", () => {
     });
     // Hold the exceptions response briefly: the section must show a
     // loading state in that window, never the empty state.
-    const impl = fetchMock.fetchMock.getMockImplementation();
-    fetchMock.fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
-      if (String(url).includes("/exceptions")) {
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      }
-      return impl!(url, init);
-    });
+    const impl = fetchMock.fetchMock.getMockImplementation() as
+      | ((url: string, init?: RequestInit) => Promise<Response>)
+      | undefined;
+    fetchMock.fetchMock.mockImplementation(
+      async (url: string, init?: RequestInit) => {
+        if (String(url).includes("/exceptions")) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        return impl!(url, init);
+      },
+    );
 
     renderPage(<InvoiceDetailPage />);
 
@@ -139,7 +154,8 @@ describe("Invoice detail page", () => {
   it("opens the correction form and saves fields", async () => {
     const fetchMock = installFetchMock();
     fetchMock.routes.push({
-      match: (url) => url.includes("/invoices/inv-1") && !url.includes("rematch"),
+      match: (url) =>
+        url.includes("/invoices/inv-1") && !url.includes("rematch"),
       response: INVOICE,
     });
     fetchMock.routes.push({
@@ -159,9 +175,180 @@ describe("Invoice detail page", () => {
 
     await waitFor(() => {
       const patchCall = fetchMock.calls.find(
-        (c) => c.url.includes("/invoices/inv-1/fields") && c.init?.method === "PATCH",
+        (c) =>
+          c.url.includes("/invoices/inv-1/fields") &&
+          c.init?.method === "PATCH",
       );
       expect(patchCall).toBeDefined();
+    });
+  });
+});
+
+describe("Phase 5 financial policy (FR-07 / FR-08 / FR-30 / FR-33)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    navMocks.pathname = "/invoices/inv-1";
+    navMocks.params = { id: "inv-1" };
+  });
+
+  function mockInvoice(
+    fetchMock: ReturnType<typeof installFetchMock>,
+    invoice: object,
+  ) {
+    fetchMock.routes.push({
+      match: (url) => url.includes("/invoices/inv-1"),
+      response: invoice,
+    });
+    fetchMock.routes.push({
+      match: (url) => url.includes("/exceptions"),
+      response: { items: [], next_cursor: null },
+    });
+  }
+
+  it("retries a transient failed posting with the stored key (FR-30)", async () => {
+    const fetchMock = installFetchMock();
+    mockInvoice(fetchMock, {
+      ...INVOICE,
+      status: "approved",
+      latest_posting: {
+        status: "failed",
+        idempotency_key: "stored-key-123",
+        attempts: 1,
+        transient: true,
+        error: "ERP timeout",
+      },
+    });
+    fetchMock.routes.push({
+      match: (url) => url.includes("/post"),
+      response: { invoice_id: "inv-1", status: "posted", draft_id: "D-1" },
+    });
+
+    renderPage(<InvoiceDetailPage />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: /Retry posting \(same key\)/ }),
+      ).toBeDefined();
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: /Retry posting \(same key\)/ }),
+    );
+
+    await waitFor(() => {
+      const call = fetchMock.calls.find((c) => c.url.includes("/post"));
+      expect(call).toBeDefined();
+      const headers = call?.init?.headers as Headers | undefined;
+      expect(headers?.get("Idempotency-Key")).toBe("stored-key-123");
+    });
+  });
+
+  it("offers no same-key retry for a permanent posting failure (FR-31)", async () => {
+    const fetchMock = installFetchMock();
+    mockInvoice(fetchMock, {
+      ...INVOICE,
+      status: "approved",
+      latest_posting: {
+        status: "failed",
+        idempotency_key: "stored-key-123",
+        attempts: 1,
+        transient: false,
+        error: "ERP rejected the draft",
+      },
+    });
+
+    renderPage(<InvoiceDetailPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText("AS-2291")).toBeDefined();
+    });
+    expect(
+      screen.queryByRole("button", { name: /Retry posting \(same key\)/ }),
+    ).toBeNull();
+    // A fresh post (new key) is still the operator's path after fixing
+    // the cause — the button stays.
+    expect(
+      screen.getByRole("button", { name: /Post draft to ERP/ }),
+    ).toBeDefined();
+  });
+
+  it("shows the repaired-PO signal with verbatim and repaired values (FR-33)", async () => {
+    const fetchMock = installFetchMock();
+    mockInvoice(fetchMock, {
+      ...INVOICE,
+      status: "matched",
+      po_number: "PO-2026-1849",
+      match: {
+        outcome: "clear",
+        engine_version: "0.5.0",
+        rules_version: "2026.11.25",
+        findings: [],
+        details: { po_number_repaired: true, po_number_raw: "P0-2026-1849" },
+      },
+    });
+
+    renderPage(<InvoiceDetailPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/PO number repaired from OCR/)).toBeDefined();
+      expect(screen.getByText(/P0-2026-1849/)).toBeDefined();
+    });
+  });
+
+  it("shows the credit-note banner and link form until linked (FR-07)", async () => {
+    const fetchMock = installFetchMock();
+    mockInvoice(fetchMock, {
+      ...INVOICE,
+      document_type: "credit_note",
+      original_invoice_id: null,
+      total: "-1462500.0000",
+    });
+    fetchMock.routes.push({
+      match: (url) => url.includes("/link-original"),
+      response: {
+        ...INVOICE,
+        document_type: "credit_note",
+        original_invoice_id: "orig-1",
+      },
+    });
+
+    renderPage(<InvoiceDetailPage />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Credit note — approved in two steps/),
+      ).toBeDefined();
+      expect(screen.getByLabelText(/Original invoice ID/)).toBeDefined();
+    });
+    fireEvent.change(screen.getByLabelText(/Original invoice ID/), {
+      target: { value: "orig-1" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: /Link to original invoice/ }),
+    );
+
+    await waitFor(() => {
+      const call = fetchMock.calls.find((c) =>
+        c.url.includes("/link-original"),
+      );
+      expect(call).toBeDefined();
+      expect(call?.init?.method).toBe("POST");
+      expect(call?.init?.body).toContain("orig-1");
+    });
+  });
+
+  it("marks disputed and voided invoices, and offers both actions (FR-08)", async () => {
+    const fetchMock = installFetchMock();
+    mockInvoice(fetchMock, { ...INVOICE, status: "exception" });
+
+    renderPage(<InvoiceDetailPage />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: /Mark disputed/ }),
+      ).toBeDefined();
+      expect(
+        screen.getByRole("button", { name: /Void invoice/ }),
+      ).toBeDefined();
     });
   });
 });

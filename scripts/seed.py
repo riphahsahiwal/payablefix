@@ -69,7 +69,7 @@ USERS = {
         "approver",
         Decimal("500000.00"),
     ),
-    "admin@demo.test": (UUID("33333333-3333-4333-8333-333333333333"), "admin", None),
+    "admin@demo.test": (UUID("33333333-3333-4333-8333-333333333333"), "admin", Decimal("10000000.00")),
     "viewer@demo.test": (UUID("33333333-3333-4333-8333-333333333334"), "viewer", None),
     "other@demo.test": (UUID("33333333-3333-4333-8333-333333333335"), "admin", None),
 }
@@ -331,9 +331,9 @@ def _insert_invoice(
             "INSERT INTO public.invoices"
             " (id, tenant_id, vendor_id, invoice_number, invoice_date,"
             "  currency, subtotal, tax_total, total, status, file_sha256,"
-            "  storage_path, uploaded_by, confidence_min)"
+            "  storage_path, uploaded_by, confidence_min, document_type)"
             " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'uploaded',"
-            "  %s, NULL, %s, %s)",
+            "  %s, NULL, %s, %s, %s)",
             (
                 invoice_id,
                 DEMO_TENANT_ID,
@@ -347,6 +347,8 @@ def _insert_invoice(
                 file_sha,
                 actor,
                 spec.get("confidence_min", 0.99),
+                # FR-07: a negative-total seed row is a credit note.
+                "credit_note" if total < 0 else "invoice",
             ),
         )
     repo.insert_invoice_lines(conn, DEMO_TENANT_ID, invoice_id, lines)
@@ -589,9 +591,11 @@ def _seed_invoices(conn: psycopg.Connection, master: dict[str, Any]) -> dict[str
     )
 
     # Decide two exceptions so the demo data shows the full lifecycle.
-    # The admin decides (exempt from approval limits) so the seed is
-    # deterministic regardless of invoice totals.
+    # The admin decides inside their seeded limit (PKR 10,000,000 —
+    # Phase 4a FR-38 binds admin deciders to a configured limit, so
+    # the seed must carry one; totals here are far below it).
     admin = USERS["admin@demo.test"][0]
+    admin_limit = USERS["admin@demo.test"][2]
     with conn.cursor() as cur:
         cur.execute(
             "SELECT id FROM public.exceptions WHERE invoice_id = %s"
@@ -601,7 +605,7 @@ def _seed_invoices(conn: psycopg.Connection, master: dict[str, Any]) -> dict[str
         for row in cur.fetchall():
             exception_service.decide_exception(
                 conn, DEMO_TENANT_ID, admin, "admin",
-                None, row["id"], "approve",
+                admin_limit, row["id"], "approve",
                 "Credit note agreed with vendor.",
             )
         cur.execute(
@@ -612,7 +616,7 @@ def _seed_invoices(conn: psycopg.Connection, master: dict[str, Any]) -> dict[str
         for row in cur.fetchall():
             exception_service.decide_exception(
                 conn, DEMO_TENANT_ID, admin, "admin",
-                None, row["id"], "reject",
+                admin_limit, row["id"], "reject",
                 "Quantity not received; vendor to re-issue.",
             )
     erp_posting.post_invoice(

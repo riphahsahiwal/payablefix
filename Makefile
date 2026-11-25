@@ -77,8 +77,10 @@ db-reset: ## DEV ONLY: recreate local DBs and re-apply migrations + seed
 	@$(MAKE) db-migrate
 	@PW=$$(python3 -c "import re; m=re.search(r'DATABASE_URL=postgresql://ap_invoice_app:([^@]+)@', open('.env').read()); print(m.group(1) if m else '')"); \
 	if [ -z "$$PW" ]; then echo "db-reset: could not read the app-role password from .env DATABASE_URL" >&2; exit 1; fi; \
+	SUPERPASSWORD=$$(grep -E '^LOCAL_PG_SUPERUSER_PASSWORD=' .env | tail -n 1 | cut -d= -f2-); \
+	if [ -z "$$SUPERPASSWORD" ]; then echo "db-reset: set LOCAL_PG_SUPERUSER_PASSWORD in .env (S-01)" >&2; exit 1; fi; \
 	for db in ap_invoice_dev ap_invoice_test; do \
-	  PGPASSWORD="postgres" psql -h 127.0.0.1 -U postgres -d $$db -v app_password="$$PW" -q -v ON_ERROR_STOP=1 -f scripts/db-create-app-role.sql; \
+	  PGPASSWORD="$$SUPERPASSWORD" psql -h 127.0.0.1 -U postgres -d $$db -v app_password="$$PW" -q -v ON_ERROR_STOP=1 -f scripts/db-create-app-role.sql; \
 	done
 	@$(MAKE) seed
 

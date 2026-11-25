@@ -8,8 +8,15 @@ prompt-injection controls, Langfuse (optional).
 
 ## Responsibilities
 
-- LangGraph agent flow with a human checkpoint (interrupt for human
-  approval). State in Postgres; checkpoints versioned.
+- LangGraph agent flow for explanations. The graph has a
+  human-checkpoint node, but it is **not** a human gate: the service
+  auto-confirms it immediately (`confirm_explanation(exception_id,
+  True)` in `services/invoices.py`) and no human ever sees it. The
+  real human gate is the decision endpoint — an approver/admin
+  deciding the exception (ARCHITECTURE.md §6). Do not describe the
+  checkpoint as blocking anything; a review step for explanations
+  does not exist and is only built if a customer asks for it (FR-29).
+  State in Postgres; checkpoints versioned.
 - Evidence-based explanations: for each exception, gather evidence
   through the product MCP tools and draft an explanation + proposed
   action. Explanations may cite only values present in the evidence
@@ -48,6 +55,5 @@ labels itself early development.
 ## Definition of done
 
 `LLM_PROVIDER=none` path produces identical *decisions* (template
-explanations) · human checkpoint proven to block auto-posting ·
-`make eval` run with deltas · MCP tools audited and tenant-scoped ·
+explanations) · the decision endpoint (human approval) proven to block auto-posting — the explainer's checkpoint does not block anything, it is auto-confirmed · `make eval` run with deltas · MCP tools audited and tenant-scoped ·
 no write tools exposed.

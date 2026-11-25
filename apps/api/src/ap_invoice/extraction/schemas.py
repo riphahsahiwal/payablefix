@@ -49,3 +49,12 @@ class InvoiceExtraction(BaseModel):
     field_bbox: dict[str, dict[str, float | int]] = Field(default_factory=dict)
     method: str  # "text_layer" | "ocr" | "manual"
     raw_text: str = ""
+    # FR-33: True when the PO number was repaired from an OCR misread
+    # ('P0-…' → 'PO-…'); po_number_raw is the verbatim printed value,
+    # so verbatim vs repaired stays auditable in match evidence.
+    po_number_repaired: bool = False
+    po_number_raw: str | None = None
+    # FR-06/FR-08: True when a second header Tax line at a different
+    # rate/amount was seen (e.g. GST + WHT). Multi-tax is not modelled:
+    # matching flags TAX_MISMATCH and the invoice goes to manual review.
+    multi_tax: bool = False

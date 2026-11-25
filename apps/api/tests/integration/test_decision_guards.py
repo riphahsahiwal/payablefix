@@ -381,9 +381,11 @@ def test_under_limit_valid_pkr_approves(client, tokens):
 
 
 def test_admin_approves_supported_pkr(client, tokens):
-    """Admin approval of a supported PKR invoice works — admin is
-    exempt from the limit only, never from the total/currency
-    checks, and this invoice passes both."""
+    """Admin approval of a supported PKR invoice works inside the
+    admin's configured limit — the limit binds admin exactly as it
+    binds approvers (Phase 4a, FR-38); the seeded admin limit
+    (10,000,000) covers this invoice. Total/currency checks still
+    apply on top of the limit."""
     ids = make_master_data(price="1000")
     exc_id = _insert_invoice_and_exception(
         ids["vendor_id"], currency="PKR", total="100000.00", number="INV-G16"

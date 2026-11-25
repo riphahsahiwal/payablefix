@@ -82,6 +82,22 @@ GRANT USAGE ON SCHEMA public, auth TO ap_invoice_app;
 GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO ap_invoice_app;
 GRANT DELETE ON public.invoice_lines, public.exceptions, public.match_results
   TO ap_invoice_app;
+-- Phase 4a (FR-16): revoked_tokens must never be UPDATEable by the app
+-- role — a revocation's expiry is fixed at insert time, and the only
+-- mutation paths besides INSERT are the delete policy (expired rows
+-- only) and the migration's own DELETE grant. The blanket UPDATE grant
+-- above would otherwise re-grant UPDATE on every run of this script
+-- (it runs after the migrations, so the migration's withheld grant
+-- cannot hold on its own). Guarded on the table existing, so this
+-- script still runs on databases that predate the 4a migration.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND tablename = 'revoked_tokens'
+  ) THEN
+    EXECUTE 'REVOKE UPDATE ON TABLE public.revoked_tokens FROM ap_invoice_app';
+  END IF;
+END $$;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ap_invoice_app;
 -- RLS policies call auth.uid(); the audit trigger calls its function.
 GRANT EXECUTE ON FUNCTION auth.uid() TO ap_invoice_app;

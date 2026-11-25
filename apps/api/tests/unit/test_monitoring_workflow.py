@@ -1,30 +1,35 @@
-"""Gate C — monitoring workflow schema-version assertion (TDD).
+"""Gate C / N-15 — monitoring workflow schema-version assertion (TDD).
 
 The monitoring workflow (``.github/workflows/monitoring.yml``) runs an
 inline Python snippet against the hosted ``/health`` body. Since B-04,
 ``/health`` reports the exact applied migration filename instead of the
-old ``v1+v2-applied`` heuristic, so the workflow's bare equality check
-rejects a healthy post-deploy backend.
+old ``v1+v2-applied`` heuristic.
 
-These tests execute the REAL snippet from the workflow file (extracted
-verbatim, only the health-file path substituted) against synthetic
-``/health`` bodies, so a passing suite proves the shipped workflow —
-not a mirror of it — accepts exactly the two known transitional schema
-states and rejects everything else.
+N-15 (2026-11-25, Phase 4b): the allowlist is narrowed to the single
+deployed filename — the deploy is confirmed live (main ``f6487d4``,
+Render ``dep-dc2pc0jrjlhs73ddj880``, ``/health`` reports the filename)
+— and the snippet runs via a quoted heredoc (``python3 - <<'PY'``).
 
-Accepted (transitional, exact values only):
-- ``v1+v2-applied`` — pre-deploy production state.
-- ``20261123120002_auth_user_by_id_revoke_anon.sql`` — post-deploy state
+Why the heredoc: the previous ``python3 -c "..."`` form stripped the
+inner double quotes at the shell level, so the first scheduled run on
+``f6487d4`` (run 45501320105, 2026-11-24 18:17 slot) failed with
+``SyntaxError: invalid decimal literal`` at the filename line while the
+backend was healthy. These tests execute the REAL snippet from the
+workflow file, and ``test_workflow_step_survives_shell`` additionally
+executes the shipped step through ``bash`` itself — the old
+``python3 -c`` form fails that test, which is the point: the earlier
+tests invoked the snippet via subprocess argv and bypassed the shell
+entirely, which is exactly how the defect shipped with 9/9 green.
+
+Accepted (narrowed, exact value only):
+- ``20261123120002_auth_user_by_id_revoke_anon.sql`` — the deployed state
   (the FR-40 migration; the newest migration on this tree).
 
-Rejected: missing / unknown / malformed ``schema_version``, a non-``ok``
-``status``, and a down database. In particular the superseded post-deploy
-values ``20261123120000_decider_membership_lookup.sql`` (Gate C) and
-``20261123120001_membership_lookup_revoke_anon.sql`` (Gate B) are now
-REJECTED: a live /health reporting either is missing a later security
-migration (Gate G correction, verified live against the built image's
-/health — see docs/project/FINAL_TEST_VERIFICATION.md §G-01; FR-40
-extends the same rule one migration further, GAPS2).
+Rejected: the transitional ``v1+v2-applied`` value, the superseded
+post-deploy values ``20261123120000_decider_membership_lookup.sql``
+(Gate C) and ``20261123120001_membership_lookup_revoke_anon.sql``
+(Gate B), missing / unknown / malformed ``schema_version``, a non-``ok``
+``status``, and a down database.
 """
 
 from __future__ import annotations
@@ -33,6 +38,7 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 import textwrap
 from pathlib import Path
 
@@ -41,8 +47,10 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[4]
 WORKFLOW = REPO_ROOT / ".github" / "workflows" / "monitoring.yml"
 
-OLD_SCHEMA_VERSION = "v1+v2-applied"
 NEW_SCHEMA_VERSION = "20261123120002_auth_user_by_id_revoke_anon.sql"
+# Transitional pre-deploy value: no longer accepted since N-15 narrowed
+# the allowlist to the deployed filename.
+OLD_SCHEMA_VERSION = "v1+v2-applied"
 # Superseded Gate C post-deploy value: a /health reporting this is
 # missing the Gate B migration and must FAIL the probe (Gate G).
 SUPERSEDED_SCHEMA_VERSION = "20261123120000_decider_membership_lookup.sql"
@@ -54,13 +62,37 @@ SUPERSEDED_GATEB_SCHEMA_VERSION = "20261123120001_membership_lookup_revoke_anon.
 
 
 def _extract_health_snippet() -> str:
-    """Return the workflow's inline ``python3 -c`` health-check snippet."""
+    """Return the workflow's inline heredoc health-check snippet.
+
+    The workflow runs ``python3 - <<'PY'``; the snippet is the heredoc
+    body. The YAML indentation is stripped so the code runs exactly as
+    the shell would pass it to python.
+    """
     text = WORKFLOW.read_text(encoding="utf-8")
-    match = re.search(r'python3 -c "\n(.*?)\n\s*"$', text, re.DOTALL | re.MULTILINE)
-    assert match is not None, "health-check python snippet not found in monitoring.yml"
-    # The snippet carries the workflow step's YAML indentation; strip
-    # it so the code runs exactly as the shell would pass it to python.
+    match = re.search(r"python3 - <<'PY'\n(.*?)\n *PY", text, re.DOTALL)
+    assert match is not None, "health-check heredoc snippet not found in monitoring.yml"
     return textwrap.dedent(match.group(1))
+
+
+def _extract_shell_step() -> str:
+    """Return the shipped python invocation exactly as the runner sees it.
+
+    The workflow file's YAML literal block is dedented by the YAML
+    parser before the shell sees it, so the raw lines are dedented
+    here too — including the ``PY`` terminator, which must sit at
+    column 0 for the heredoc to close. Run through ``bash -c`` this
+    reproduces the runner's shell parsing, quotes included.
+    """
+    text = WORKFLOW.read_text(encoding="utf-8")
+    match = re.search(r"(python3 - <<'PY'\n.*?\n *PY)", text, re.DOTALL)
+    assert match is not None, "health-check heredoc block not found in monitoring.yml"
+    block = match.group(1)
+    # The invocation line itself carries no indent, so a plain
+    # dedent of the whole block is a no-op (common prefix is empty).
+    # Dedent the body lines only — that is what YAML does to the
+    # literal block, and it puts the PY terminator at column 0.
+    first, _, rest = block.partition("\n")
+    return first + "\n" + textwrap.dedent(rest)
 
 
 def _run_snippet(payload: dict) -> subprocess.CompletedProcess[str]:
@@ -72,14 +104,35 @@ def _run_snippet(payload: dict) -> subprocess.CompletedProcess[str]:
     snippet = _extract_health_snippet()
     # The snippet reads a fixed path; point it at a scratch file under
     # the test's own tmp dir instead of the live /tmp/health.json.
-    import tempfile
-
     with tempfile.TemporaryDirectory() as tmp:
         health_file = Path(tmp) / "health.json"
         health_file.write_text(json.dumps(payload), encoding="utf-8")
         patched = snippet.replace("/tmp/health.json", str(health_file))
         return subprocess.run(
             [sys.executable, "-c", patched],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+
+
+def _run_step_through_shell(payload: dict) -> subprocess.CompletedProcess[str]:
+    """Run the shipped step through bash, exactly as the runner does.
+
+    Same synthetic /health body as ``_run_snippet`` (path substituted),
+    but the invocation goes through ``bash -c`` so shell quoting is
+    exercised. A workflow that regresses to ``python3 -c "..."`` with
+    inner double quotes fails here with the run-45501320105
+    SyntaxError, even though the argv-level test above would pass.
+    """
+    step = _extract_shell_step()
+    with tempfile.TemporaryDirectory() as tmp:
+        health_file = Path(tmp) / "health.json"
+        health_file.write_text(json.dumps(payload), encoding="utf-8")
+        patched = step.replace("/tmp/health.json", str(health_file))
+        return subprocess.run(
+            ["bash", "-c", patched],
             check=False,
             capture_output=True,
             text=True,
@@ -109,16 +162,34 @@ def test_workflow_yaml_parses_and_has_expected_schedule():
     assert data["jobs"]["probe"]["runs-on"] == "ubuntu-latest"
 
 
-def test_old_schema_version_accepted_during_transition():
-    """(a) Pre-deploy production state must pass the probe."""
-    result = _run_snippet(_ok_body(schema_version=OLD_SCHEMA_VERSION))
-    assert result.returncode == 0, result.stderr
+def test_workflow_uses_heredoc_not_double_quoted_c():
+    """Guard: the health step must not use `python3 -c "..."`.
+
+    The double-quoted form strips inner double quotes at the shell
+    level (run 45501320105). The heredoc is the fix; if the form
+    changes again, this fails loudly instead of the schedule failing.
+    (Line-anchored: the workflow's own comment mentions the old form
+    by name — only an actual invocation line counts.)
+    """
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert re.search(r"(?m)^\s*python3 -c \"", text) is None
+    assert "python3 - <<'PY'" in text
 
 
 def test_new_schema_version_accepted_after_deploy():
     """(b) Post-deploy state (FR-40 migration filename) must pass."""
     result = _run_snippet(_ok_body(schema_version=NEW_SCHEMA_VERSION))
     assert result.returncode == 0, result.stderr
+
+
+def test_old_schema_version_rejected_after_narrowing():
+    """(a) N-15: the transitional pre-deploy value must now FAIL.
+
+    The deploy is confirmed live; a backend still reporting
+    ``v1+v2-applied`` is not on the deployed code.
+    """
+    result = _run_snippet(_ok_body(schema_version=OLD_SCHEMA_VERSION))
+    assert result.returncode != 0
 
 
 def test_superseded_schema_version_rejected():
@@ -144,8 +215,9 @@ def test_missing_schema_version_rejected():
 
 
 def test_unknown_schema_version_rejected():
-    """(d) Any schema value other than the two known states must fail."""
+    """(d) Any schema value other than the deployed filename must fail."""
     for bad in (
+        OLD_SCHEMA_VERSION,  # pre-deploy value: no longer accepted (N-15)
         SUPERSEDED_SCHEMA_VERSION,  # Gate C value: missing Gate B migration
         SUPERSEDED_GATEB_SCHEMA_VERSION,  # Gate B value: missing FR-40 migration
         "20261199999999_some_future_migration.sql",
@@ -153,7 +225,7 @@ def test_unknown_schema_version_rejected():
         "v1-applied",
         "v1-not-applied",
         "",
-        "v1+v2-applied ",  # trailing whitespace: not the exact value
+        "20261123120002_auth_user_by_id_revoke_anon.sql ",  # trailing whitespace: not the exact value
     ):
         result = _run_snippet(_ok_body(schema_version=bad))
         assert result.returncode != 0, f"unexpectedly accepted: {bad!r}"
@@ -169,3 +241,20 @@ def test_database_down_state_rejected():
     """(f) The db-down body /health really returns must fail the probe."""
     result = _run_snippet(_ok_body(status="degraded", db="down", schema_version="v1-not-applied"))
     assert result.returncode != 0
+
+
+def test_workflow_step_survives_shell():
+    """(g) Shell fidelity (run 45501320105 regression): the shipped step,
+    executed through bash exactly as the runner executes it, accepts
+    the healthy deployed body and rejects the superseded Gate B body.
+
+    The argv-level tests above cannot catch a quoting regression —
+    they bypass the shell. This one runs the real invocation through
+    ``bash -c``, so a ``python3 -c "..."`` regression fails here with
+    the same SyntaxError the schedule hit.
+    """
+    good = _run_step_through_shell(_ok_body())
+    assert good.returncode == 0, good.stderr
+    assert "health OK" in good.stdout
+    bad = _run_step_through_shell(_ok_body(schema_version=SUPERSEDED_GATEB_SCHEMA_VERSION))
+    assert bad.returncode != 0

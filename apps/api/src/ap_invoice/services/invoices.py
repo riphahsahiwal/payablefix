@@ -20,6 +20,8 @@ import psycopg
 from ap_invoice.config import settings
 from ap_invoice.db import get_conn, jsonb, set_rls_context
 from ap_invoice.domain.matching import (
+    REASON_CREDIT_NOTE_REVIEW,
+    SEVERITY,
     ContractPriceInput,
     Finding,
     GRNInput,
@@ -135,6 +137,14 @@ class CorrectionError(UploadError):
 
 class RematchError(UploadError):
     """Re-match rejected (e.g. invoice is terminal)."""
+
+
+class CreditNoteError(UploadError):
+    """Credit-note linking rejected (FR-07)."""
+
+
+class InvoiceStatusError(UploadError):
+    """Dispute / void rejected (FR-08)."""
 
 
 def _change_value(value: Any) -> str | None:
@@ -284,6 +294,11 @@ def _explainer_evidence(finding: Finding, top: dict[str, Any]) -> dict[str, Any]
         ev["total"] = top.get("total")
     if "po_number" not in ev and top.get("po_number"):
         ev["po_number"] = top["po_number"]
+    # FR-33: a repaired PO number is evidence, not just a confidence
+    # value — the exception carries the flag and the verbatim value.
+    if top.get("po_number_repaired"):
+        ev["po_number_repaired"] = True
+        ev["po_number_raw"] = top.get("po_number_raw")
     ev["variance_amount"] = (
         str(finding.variance_amount) if finding.variance_amount is not None else None
     )
@@ -454,6 +469,11 @@ def _load_match_inputs(
             for line in lines
         ],
         field_confidence=invoice.get("field_confidence") or {},
+        # FR-06/FR-33: extraction flags travel with the stored dict
+        # (upload and rematch both inject them — see
+        # _record_extraction_and_match / _latest_extraction_flags).
+        multi_tax=bool(invoice.get("multi_tax")),
+        po_number_repaired=bool(invoice.get("po_number_repaired")),
     )
     return invoice_input, po, grns, contracts, prior_invoiced
 
@@ -481,6 +501,47 @@ def _run_match_and_store(
     result = match_invoice(
         invoice_input, po, grns, contracts, duplicates, tolerances, prior_invoiced
     )
+    # FR-07: a credit note never auto-clears, even when its arithmetic
+    # reconciles. The engine matches credit notes on absolute values
+    # (correct — a credit still needs its arithmetic to balance), but
+    # a clear outcome here would make the credit payable without any
+    # human decision. Force an exception with the dedicated reason so
+    # the invoice goes to the separate approver + admin chain in
+    # services/exceptions.py. An invoice that already has findings
+    # is in exception anyway and needs no extra row.
+    total = _dec(invoice.get("total"))
+    # The total-sign fallback applies here (unlike decide time): at
+    # match time it can only force an exception, never an approval.
+    # is_finite() first — a NaN total must not 500 on the comparison.
+    is_credit_note = invoice.get("document_type") == "credit_note" or (
+        total is not None and total.is_finite() and total < 0
+    )
+    if is_credit_note and result.outcome == "clear":
+        result = result.model_copy(
+            update={
+                "outcome": "exception",
+                "findings": [
+                    *result.findings,
+                    Finding(
+                        reason_code=REASON_CREDIT_NOTE_REVIEW,
+                        severity=SEVERITY[REASON_CREDIT_NOTE_REVIEW],
+                        evidence={
+                            "invoice_number": invoice.get("invoice_number"),
+                            "invoice_total": (str(total) if total is not None else None),
+                            "original_invoice_id": (
+                                str(invoice["original_invoice_id"])
+                                if invoice.get("original_invoice_id")
+                                else None
+                            ),
+                            "detail": (
+                                "credit note — separate approver + admin"
+                                " approval required; never auto-clears"
+                            ),
+                        },
+                    ),
+                ],
+            }
+        )
     # Invoice-level facts for the explainer's flat evidence shape.
     vendor_name: str | None = None
     if invoice.get("vendor_id") is not None:
@@ -497,6 +558,10 @@ def _run_match_and_store(
         "currency": invoice.get("currency"),
         "total": (str(invoice["total"]) if invoice.get("total") is not None else None),
         "po_number": invoice.get("po_number"),
+        # FR-33: the repaired-PO signal rides into exception evidence
+        # with the match result, so a repaired clear is auditable.
+        "po_number_repaired": bool(invoice.get("po_number_repaired")),
+        "po_number_raw": invoice.get("po_number_raw"),
     }
     with conn.cursor() as cur:
         cur.execute(
@@ -815,11 +880,16 @@ def _record_extraction_and_match(
     if isinstance(invoice_date, str):
         invoice_date = repo.parse_date(invoice_date)
 
+    # FR-07: a negative total is a credit note, typed at extraction so
+    # the match step can force it into the separate approval chain
+    # instead of auto-clearing it.
+    total_dec = _dec(extraction.get("total"))
     with conn.cursor() as cur:
         cur.execute(
             "UPDATE public.invoices SET vendor_id = %s, invoice_number = %s,"
             " invoice_date = %s, currency = %s, subtotal = %s, tax_total = %s,"
             " total = %s, confidence_min = %s, status = 'extracted',"
+            " document_type = %s,"
             " updated_at = now() WHERE id = %s",
             (
                 vendor["id"] if vendor else None,
@@ -828,8 +898,13 @@ def _record_extraction_and_match(
                 extraction.get("currency"),
                 _dec(extraction.get("subtotal")),
                 _dec(extraction.get("tax_total")),
-                _dec(extraction.get("total")),
+                total_dec,
                 confidence_min,
+                (
+                    "credit_note"
+                    if total_dec is not None and total_dec.is_finite() and total_dec < 0
+                    else "invoice"
+                ),
                 invoice_id,
             ),
         )
@@ -864,6 +939,10 @@ def _record_extraction_and_match(
     assert stored is not None
     stored["po_number"] = extraction.get("po_number")
     stored["field_confidence"] = field_confidence
+    # FR-06/FR-33: extraction flags the match engine needs.
+    stored["multi_tax"] = extraction.get("multi_tax", False)
+    stored["po_number_repaired"] = extraction.get("po_number_repaired", False)
+    stored["po_number_raw"] = extraction.get("po_number_raw")
     tolerances = tolerances_from_row(repo.get_tenant_settings_row(conn, tenant_id))
     _result, status = _run_match_and_store(conn, tenant_id, user_id, stored, lines, tolerances)
     with conn.cursor() as cur:
@@ -905,6 +984,17 @@ def get_invoice_detail(
             (tenant_id, invoice_id),
         )
         extraction_run = cur.fetchone()
+        # FR-30: the latest posting row carries the stored idempotency
+        # key, so the UI can retry a failed post with the SAME key
+        # instead of minting a fresh one. Keys stay in erp_postings;
+        # no new table.
+        cur.execute(
+            "SELECT status, idempotency_key, response FROM public.erp_postings"
+            " WHERE tenant_id = %s AND invoice_id = %s"
+            " ORDER BY created_at DESC LIMIT 1",
+            (tenant_id, invoice_id),
+        )
+        posting_row = cur.fetchone()
         vendor = None
         if invoice.get("vendor_id"):
             cur.execute(
@@ -941,10 +1031,24 @@ def get_invoice_detail(
             "field_bbox": raw_output.get("field_bbox", {}),
             "field_confidence": raw_output.get("field_confidence", {}),
             "raw_text": raw_output.get("raw_text", ""),
+            # FR-33: verbatim vs repaired PO number, auditable.
+            "po_number_repaired": raw_output.get("po_number_repaired", False),
+            "po_number_raw": raw_output.get("po_number_raw"),
         }
         if extraction_run
         else None
     )
+    if posting_row is not None:
+        response = posting_row.get("response") or {}
+        detail["latest_posting"] = {
+            "status": posting_row.get("status"),
+            "idempotency_key": posting_row.get("idempotency_key"),
+            "attempts": response.get("attempts"),
+            "transient": response.get("transient"),
+            "error": response.get("error"),
+        }
+    else:
+        detail["latest_posting"] = None
     return detail
 
 
@@ -1031,7 +1135,7 @@ def patch_invoice_fields(
     # the prior approval, preserve the audit history, and require
     # fresh authorization. Rejected alternatives: correctable-with-
     # re-approval (silent reopen of the approval) and silent reopen.
-    if invoice.get("status") in ("posted", "rejected", "approved"):
+    if invoice.get("status") in ("posted", "rejected", "approved", "voided"):
         raise CorrectionError(
             "INVOICE_TERMINAL",
             f"Invoice in status '{invoice.get('status')}' cannot be corrected.",
@@ -1204,6 +1308,9 @@ def patch_invoice_fields(
     # latest extraction run, if any.
     stored["po_number"] = _latest_po_number(conn, tenant_id, invoice_id)
     stored["field_confidence"] = {}
+    # FR-06/FR-33: re-derive the extraction flags too, or a rematch
+    # would silently drop the multi-tax / repaired-PO signals.
+    stored.update(_latest_extraction_flags(conn, tenant_id, invoice_id))
     tolerances = tolerances_from_row(repo.get_tenant_settings_row(conn, tenant_id))
     _result, status = _run_match_and_store(
         conn, tenant_id, user_id, stored, stored["lines"], tolerances
@@ -1231,6 +1338,32 @@ def _latest_po_number(
     return (run["raw_output"] or {}).get("po_number") if run else None
 
 
+def _latest_extraction_flags(
+    conn: psycopg.Connection[Any], tenant_id: UUID, invoice_id: UUID
+) -> dict[str, Any]:
+    """Multi-tax / repaired-PO flags from the latest extraction run.
+
+    The flags live in the extraction's raw_output, not on the invoice
+    row — a rematch that re-derives only the PO number would lose
+    them, and the invoice could then auto-clear on a multi-tax or
+    repaired-PO case the first match had flagged.
+    """
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT raw_output FROM public.extraction_runs"
+            " WHERE tenant_id = %s AND invoice_id = %s"
+            " ORDER BY created_at DESC LIMIT 1",
+            (tenant_id, invoice_id),
+        )
+        run = cur.fetchone()
+    raw = (run["raw_output"] or {}) if run else {}
+    return {
+        "multi_tax": bool(raw.get("multi_tax", False)),
+        "po_number_repaired": bool(raw.get("po_number_repaired", False)),
+        "po_number_raw": raw.get("po_number_raw"),
+    }
+
+
 def rematch_invoice(
     conn: psycopg.Connection[Any],
     tenant_id: UUID,
@@ -1255,7 +1388,8 @@ def rematch_invoice(
     # rematched back into the queue. See the comment at the
     # correction guard for the rationale and the rejected
     # alternatives.
-    if invoice.get("status") in ("approved", "rejected", "posted"):
+    # FR-08: voided is terminal like rejected (see patch guard).
+    if invoice.get("status") in ("approved", "rejected", "posted", "voided"):
         raise RematchError(
             "INVOICE_TERMINAL",
             f"Invoice in status '{invoice.get('status')}' is terminal and cannot be rematched.",
@@ -1272,6 +1406,9 @@ def rematch_invoice(
         run = cur.fetchone()
     invoice["po_number"] = (run["raw_output"] or {}).get("po_number") if run else None
     invoice["field_confidence"] = {}
+    # FR-06/FR-33: same flags as the patch path — a rematch must not
+    # lose the multi-tax / repaired-PO signals.
+    invoice.update(_latest_extraction_flags(conn, tenant_id, invoice_id))
     tolerances = tolerances_from_row(repo.get_tenant_settings_row(conn, tenant_id))
     _result, status = _run_match_and_store(
         conn, tenant_id, user_id, invoice, invoice["lines"], tolerances
@@ -1283,6 +1420,239 @@ def rematch_invoice(
         )
     audit_log.write_audit(conn, tenant_id, user_id, "invoice_rematched", "invoice", invoice_id, {})
     return get_invoice_detail(conn, tenant_id, invoice_id)
+
+
+def link_credit_note(
+    conn: psycopg.Connection[Any],
+    tenant_id: UUID,
+    user_id: UUID,
+    credit_note_id: UUID,
+    original_invoice_id: UUID,
+) -> dict[str, Any] | None:
+    """Link a credit note to the original invoice it credits (FR-07).
+
+    Validations, all fail-closed before any write:
+    - the credit note exists, is typed ``credit_note`` (or has a
+      negative total), is not terminal, and is not already linked;
+    - the original exists in the same tenant, is a normal invoice
+      with a positive total, belongs to the same vendor, and is
+      ``approved`` or ``posted`` (a credit against an undecided
+      invoice has nothing to credit);
+    - the credit amount does not exceed the original total
+      (|credit| <= original total, Decimal);
+    - the same credit-note number is not already linked to this
+      original (service check; the partial unique index in migration
+      20261125120000 is the DB backstop).
+    The link is immutable: a wrong link is corrected by rejecting
+    the credit note, never by re-linking. Writes the link and a
+    ``credit_note_linked`` audit event in the same transaction.
+    Debit notes are deferred (FR-07) and cannot be linked here —
+    they are not a document_type.
+    """
+    credit = repo.get_invoice_with_lines(conn, tenant_id, credit_note_id, for_update=True)
+    if credit is None:
+        return None
+    total = _dec(credit.get("total"))
+    if credit.get("document_type") != "credit_note" and not (
+        total is not None and total.is_finite() and total < 0
+    ):
+        raise CreditNoteError(
+            "NOT_A_CREDIT_NOTE",
+            "Only a credit note (negative total) can be linked to an original invoice.",
+            status=400,
+        )
+    if credit.get("status") in ("approved", "posted", "rejected", "voided"):
+        raise CreditNoteError(
+            "INVOICE_TERMINAL",
+            f"A credit note in status '{credit.get('status')}' cannot be linked.",
+            status=409,
+        )
+    if credit.get("original_invoice_id") is not None:
+        raise CreditNoteError(
+            "CREDIT_NOTE_ALREADY_LINKED",
+            "This credit note is already linked to an original invoice; the link is immutable.",
+            status=409,
+        )
+    original = repo.get_invoice_with_lines(conn, tenant_id, original_invoice_id)
+    if original is None:
+        raise CreditNoteError(
+            "ORIGINAL_NOT_FOUND", "Original invoice not found in this tenant.", status=404
+        )
+    if original.get("document_type") == "credit_note":
+        raise CreditNoteError(
+            "ORIGINAL_IS_CREDIT_NOTE",
+            "A credit note cannot credit another credit note.",
+            status=400,
+        )
+    if original.get("vendor_id") != credit.get("vendor_id"):
+        raise CreditNoteError(
+            "VENDOR_MISMATCH",
+            "The credit note and the original invoice belong to different vendors.",
+            status=400,
+        )
+    if original.get("status") not in ("approved", "posted"):
+        raise CreditNoteError(
+            "ORIGINAL_NOT_APPROVED",
+            f"The original invoice is '{original.get('status')}', not approved or posted.",
+            status=409,
+        )
+    original_total = _dec(original.get("total"))
+    if (
+        total is None
+        or not total.is_finite()
+        or total >= 0
+        or original_total is None
+        or not original_total.is_finite()
+        or original_total <= 0
+        or abs(total) > original_total
+    ):
+        raise CreditNoteError(
+            "CREDIT_NOTE_AMOUNT_EXCEEDS_ORIGINAL",
+            "The credit amount must be negative and no larger than the original invoice total.",
+            status=400,
+        )
+    if credit.get("currency") != "PKR" or original.get("currency") != "PKR":
+        raise CreditNoteError(
+            "CURRENCY_NOT_SUPPORTED",
+            "Credit notes are PKR-only, like the invoices they credit.",
+            status=400,
+        )
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT 1 FROM public.invoices WHERE tenant_id = %s"
+            " AND document_type = 'credit_note' AND original_invoice_id = %s"
+            " AND invoice_number = %s AND id <> %s",
+            (
+                tenant_id,
+                original_invoice_id,
+                credit.get("invoice_number"),
+                credit_note_id,
+            ),
+        )
+        if cur.fetchone() is not None:
+            raise CreditNoteError(
+                "CREDIT_NOTE_DUPLICATE",
+                "A credit note with this number is already linked to this original invoice.",
+                status=409,
+            )
+        cur.execute(
+            "UPDATE public.invoices SET original_invoice_id = %s, updated_at = now()"
+            " WHERE tenant_id = %s AND id = %s",
+            (original_invoice_id, tenant_id, credit_note_id),
+        )
+    audit_log.write_audit(
+        conn,
+        tenant_id,
+        user_id,
+        "credit_note_linked",
+        "invoice",
+        credit_note_id,
+        {
+            "original_invoice_id": str(original_invoice_id),
+            "original_invoice_number": original.get("invoice_number"),
+            "credit_total": str(total),
+            "original_total": str(original_total),
+            "currency": credit.get("currency"),
+        },
+    )
+    return get_invoice_detail(conn, tenant_id, credit_note_id)
+
+
+def _set_invoice_status(
+    conn: psycopg.Connection[Any],
+    tenant_id: UUID,
+    user_id: UUID,
+    invoice_id: UUID,
+    new_status: str,
+    event_type: str,
+    allowed_from: tuple[str, ...],
+) -> dict[str, Any] | None:
+    """Shared disputed/voided transition (FR-08).
+
+    One status flip + one audit event in the same transaction. The
+    caller names the allowed source statuses; anything else (including
+    terminal 'posted'/'rejected'/'voided') is a 409. Disputed blocks
+    posting and decisions (enforced in erp_posting / decide_exception);
+    voided is terminal and releases reserved quantities
+    (repo.get_prior_invoiced_qty excludes it).
+    """
+    invoice = repo.get_invoice_with_lines(conn, tenant_id, invoice_id, for_update=True)
+    if invoice is None:
+        return None
+    status = invoice.get("status")
+    if status not in allowed_from:
+        raise InvoiceStatusError(
+            "INVOICE_STATUS_TRANSITION",
+            f"Invoice in status '{status}' cannot move to '{new_status}'.",
+            status=409,
+        )
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE public.invoices SET status = %s, updated_at = now()"
+            " WHERE tenant_id = %s AND id = %s",
+            (new_status, tenant_id, invoice_id),
+        )
+    audit_log.write_audit(
+        conn,
+        tenant_id,
+        user_id,
+        event_type,
+        "invoice",
+        invoice_id,
+        {"from_status": status, "status": new_status},
+    )
+    return get_invoice_detail(conn, tenant_id, invoice_id)
+
+
+def dispute_invoice(
+    conn: psycopg.Connection[Any],
+    tenant_id: UUID,
+    user_id: UUID,
+    invoice_id: UUID,
+) -> dict[str, Any] | None:
+    """Mark an invoice disputed (FR-08): posting and decisions block
+    until the dispute is resolved (by rejection — there is no
+    un-dispute; a disputed invoice that turns out payable is rejected
+    and re-entered, so the dispute stays on the audit trail)."""
+    return _set_invoice_status(
+        conn,
+        tenant_id,
+        user_id,
+        invoice_id,
+        "disputed",
+        "invoice_disputed",
+        ("uploaded", "extracting", "extracted", "matched", "cleared", "exception", "approved"),
+    )
+
+
+def void_invoice(
+    conn: psycopg.Connection[Any],
+    tenant_id: UUID,
+    user_id: UUID,
+    invoice_id: UUID,
+) -> dict[str, Any] | None:
+    """Void an invoice (FR-08): terminal, releases reserved quantities,
+    blocks posting and further decisions. A posted invoice cannot be
+    voided here — it already has an ERP draft, and voiding it needs
+    the (not yet specified) posted-invoice correction workflow."""
+    return _set_invoice_status(
+        conn,
+        tenant_id,
+        user_id,
+        invoice_id,
+        "voided",
+        "invoice_voided",
+        (
+            "uploaded",
+            "extracting",
+            "extracted",
+            "matched",
+            "cleared",
+            "exception",
+            "approved",
+            "disputed",
+        ),
+    )
 
 
 def export_invoices_csv(conn: psycopg.Connection[Any], tenant_id: UUID) -> tuple[str, int]:

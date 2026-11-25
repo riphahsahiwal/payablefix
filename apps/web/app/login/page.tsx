@@ -6,7 +6,7 @@ import { useState, type FormEvent } from "react";
 
 import { ApiError } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { isSupabaseAuthEnabled } from "../../lib/supabase";
+import { isSupabaseAuthEnabled } from "../../lib/session-cookies";
 import { useToast } from "../../components/Toast";
 
 /** Login screen. Stub mode (local dev / E2E) — demo accounts (seeded
@@ -32,7 +32,13 @@ export default function LoginPage() {
     setRequestId(null);
     setBusy(true);
     try {
-      await login(email, password);
+      const result = await login(email, password);
+      if (result?.mfa_required) {
+        // Approver/admin at AAL1: the second factor is still owed.
+        showToast("Enter your authenticator code to finish signing in.");
+        router.push(result.enrolled ? "/mfa/verify" : "/mfa/enroll");
+        return;
+      }
       showToast("Signed in.");
       router.push("/");
     } catch (err) {
@@ -114,6 +120,9 @@ export default function LoginPage() {
           {busy ? "Signing in…" : "Sign in"}
         </button>
       </form>
+      <p style={{ textAlign: "center" }}>
+        <a href="/forgot-password">Forgot password?</a>
+      </p>
       <p>
         <small className="muted">
           {supabaseMode
