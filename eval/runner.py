@@ -162,6 +162,11 @@ def _build_match_inputs(
         total=extraction.total,
         lines=lines,
         field_confidence=dict(extraction.field_confidence),
+        # FR-06/FR-33: the extraction flags travel into the match, so
+        # the eval exercises the same multi-tax / repaired-PO paths
+        # the service uses.
+        multi_tax=bool(getattr(extraction, "multi_tax", False)),
+        po_number_repaired=bool(getattr(extraction, "po_number_repaired", False)),
     )
     po = None
     po_line_no_by_id: dict[str, int] = {}

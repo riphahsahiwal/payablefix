@@ -7,15 +7,18 @@ import { useState, type FormEvent } from "react";
 
 import {
   ApiError,
+  disputeInvoice,
   downloadInvoiceFileUrl,
   formatMoney,
   getInvoice,
+  linkCreditNoteOriginal,
   listExceptions,
   listVendors,
   newIdempotencyKey,
   patchInvoiceFields,
   postInvoiceToErp,
   rematchInvoice,
+  voidInvoice,
 } from "../../../../lib/api";
 import { formatDate } from "../../../../lib/dates";
 import type { Invoice } from "../../../../lib/types";
@@ -73,8 +76,8 @@ function FieldRow({
         {bbox ? (
           <div>
             <small className="muted mono">
-              p{bbox.page} ({bbox.x0.toFixed(0)}, {bbox.y0.toFixed(0)})–({bbox.x1.toFixed(0)},{" "}
-              {bbox.y1.toFixed(0)})
+              p{bbox.page} ({bbox.x0.toFixed(0)}, {bbox.y0.toFixed(0)})–(
+              {bbox.x1.toFixed(0)}, {bbox.y1.toFixed(0)})
             </small>
           </div>
         ) : null}
@@ -92,6 +95,7 @@ export default function InvoiceDetailPage() {
   const [postResult, setPostResult] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
+  const [originalId, setOriginalId] = useState("");
 
   async function handleDownloadOriginal() {
     setActionError(null);
@@ -115,12 +119,18 @@ export default function InvoiceDetailPage() {
     }
   }
 
-  const { data: invoice, isPending, isError, error } = useQuery({
+  const {
+    data: invoice,
+    isPending,
+    isError,
+    error,
+  } = useQuery({
     queryKey: ["invoice", id],
     queryFn: () => getInvoice(id),
     // API.md §9: poll every 2 s while extracting.
     refetchInterval: (query) =>
-      query.state.data?.status === "extracting" || query.state.data?.status === "uploaded"
+      query.state.data?.status === "extracting" ||
+      query.state.data?.status === "uploaded"
         ? 2000
         : false,
   });
@@ -130,7 +140,9 @@ export default function InvoiceDetailPage() {
     queryFn: () => listExceptions({ limit: 100 }),
     enabled: !!invoice,
   });
-  const exceptions = (exceptionsData?.items ?? []).filter((e) => e.invoice_id === id);
+  const exceptions = (exceptionsData?.items ?? []).filter(
+    (e) => e.invoice_id === id,
+  );
 
   const rematch = useMutation({
     mutationFn: () => rematchInvoice(id),
@@ -138,23 +150,75 @@ export default function InvoiceDetailPage() {
       queryClient.setQueryData(["invoice", id], updated);
       // A re-match can create exceptions; the list below is a separate
       // query and must refresh too, or it keeps showing "No exceptions".
-      void queryClient.invalidateQueries({ queryKey: ["exceptions", "invoice", id] });
+      void queryClient.invalidateQueries({
+        queryKey: ["exceptions", "invoice", id],
+      });
       showToast("Match re-run.");
     },
     onError: (err) => {
-      setActionError(err instanceof ApiError ? err.message : "Re-match failed.");
+      setActionError(
+        err instanceof ApiError ? err.message : "Re-match failed.",
+      );
     },
   });
 
   const postToErp = useMutation({
-    mutationFn: () => postInvoiceToErp(id, newIdempotencyKey()),
+    // FR-30: a retry passes the STORED key (same-key retry for a
+    // transient failure); a fresh post mints a new one.
+    mutationFn: (storedKey?: string) =>
+      postInvoiceToErp(id, storedKey ?? newIdempotencyKey()),
     onSuccess: (result) => {
-      setPostResult(`Draft posted to ERP${result.erp_reference ? ` (${result.erp_reference})` : ""}.`);
+      setPostResult(
+        `Draft posted to ERP${result.erp_reference ? ` (${result.erp_reference})` : ""}.`,
+      );
       showToast("Draft posted to ERP.");
       void queryClient.invalidateQueries({ queryKey: ["invoice", id] });
     },
     onError: (err) => {
-      setActionError(err instanceof ApiError ? err.message : "ERP posting failed.");
+      setActionError(
+        err instanceof ApiError ? err.message : "ERP posting failed.",
+      );
+    },
+  });
+
+  const linkOriginal = useMutation({
+    mutationFn: (originalId: string) => linkCreditNoteOriginal(id, originalId),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(["invoice", id], updated);
+      showToast("Credit note linked to its original invoice.");
+    },
+    onError: (err) => {
+      setActionError(
+        err instanceof ApiError
+          ? err.message
+          : "Linking the credit note failed.",
+      );
+    },
+  });
+
+  const dispute = useMutation({
+    mutationFn: () => disputeInvoice(id),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(["invoice", id], updated);
+      showToast("Invoice marked disputed. Posting and decisions are blocked.");
+    },
+    onError: (err) => {
+      setActionError(
+        err instanceof ApiError ? err.message : "Marking disputed failed.",
+      );
+    },
+  });
+
+  const voidIt = useMutation({
+    mutationFn: () => voidInvoice(id),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(["invoice", id], updated);
+      showToast("Invoice voided. Reserved quantities are released.");
+    },
+    onError: (err) => {
+      setActionError(
+        err instanceof ApiError ? err.message : "Voiding the invoice failed.",
+      );
     },
   });
 
@@ -172,7 +236,9 @@ export default function InvoiceDetailPage() {
         <PageHeader title="Invoice" />
         <div className="error-box" role="alert">
           Invoice could not be loaded.
-          {error instanceof ApiError && error.requestId ? ` Request ${error.requestId}.` : ""}
+          {error instanceof ApiError && error.requestId
+            ? ` Request ${error.requestId}.`
+            : ""}
         </div>
       </div>
     );
@@ -180,6 +246,18 @@ export default function InvoiceDetailPage() {
 
   const conf = invoice.field_confidence ?? {};
   const findings = invoice.match?.findings ?? [];
+  // FR-33: verbatim vs repaired PO number, auditable at a glance.
+  const repairedEvidence = findings.find(
+    (f) =>
+      (f.evidence as Record<string, unknown> | undefined)
+        ?.po_number_repaired === true,
+  )?.evidence as Record<string, unknown> | undefined;
+  const poRepaired =
+    (invoice.match?.details?.po_number_repaired as boolean | undefined) ??
+    repairedEvidence?.po_number_repaired === true;
+  const poRaw =
+    (invoice.match?.details?.po_number_raw as string | undefined) ??
+    (repairedEvidence?.po_number_raw as string | undefined);
 
   return (
     <div aria-live="polite">
@@ -231,23 +309,81 @@ export default function InvoiceDetailPage() {
                 Post draft to ERP
               </button>
             ) : null}
+            {invoice.status === "approved" &&
+            invoice.latest_posting?.status === "failed" &&
+            invoice.latest_posting.transient === true &&
+            invoice.latest_posting.idempotency_key ? (
+              <button
+                type="button"
+                className="button button-secondary"
+                disabled={postToErp.isPending}
+                onClick={() =>
+                  postToErp.mutate(invoice.latest_posting?.idempotency_key)
+                }
+                title="Retries with the stored idempotency key — the ERP adapter replays or re-attempts the same posting, never a second one."
+              >
+                Retry posting (same key)
+              </button>
+            ) : null}
+            {[
+              "uploaded",
+              "extracting",
+              "extracted",
+              "matched",
+              "cleared",
+              "exception",
+              "approved",
+            ].includes(invoice.status) ? (
+              <button
+                type="button"
+                className="button button-secondary"
+                disabled={dispute.isPending}
+                onClick={() => dispute.mutate()}
+                title="Disputed invoices cannot be posted or decided until the dispute is resolved."
+              >
+                Mark disputed
+              </button>
+            ) : null}
+            {[
+              "uploaded",
+              "extracting",
+              "extracted",
+              "matched",
+              "cleared",
+              "exception",
+              "approved",
+              "disputed",
+            ].includes(invoice.status) ? (
+              <button
+                type="button"
+                className="button button-secondary"
+                disabled={voidIt.isPending}
+                onClick={() => voidIt.mutate()}
+                title="Voiding is terminal and releases the reserved quantities."
+              >
+                Void invoice
+              </button>
+            ) : null}
           </>
         }
       />
       {invoice.status === "extracting" || invoice.status === "uploaded" ? (
-        <p role="status">Extraction in progress — this page refreshes automatically.</p>
+        <p role="status">
+          Extraction in progress — this page refreshes automatically.
+        </p>
       ) : null}
       {invoice.status === "failed" ? (
         <div className="banner" role="alert">
-          Extraction failed for this file. Correct the fields below to enter the invoice manually.
+          Extraction failed for this file. Correct the fields below to enter the
+          invoice manually.
         </div>
       ) : null}
       {!["uploaded", "extracting", "failed"].includes(invoice.status) &&
       !invoice.raw_text &&
       (invoice.lines ?? []).length === 0 ? (
         <div className="banner" role="status">
-          No text could be read from this file. Enter the invoice manually with Correct fields
-          below.
+          No text could be read from this file. Enter the invoice manually with
+          Correct fields below.
         </div>
       ) : null}
       {actionError ? (
@@ -259,6 +395,68 @@ export default function InvoiceDetailPage() {
         <p role="status" className="card">
           {postResult}
         </p>
+      ) : null}
+      {invoice.document_type === "credit_note" ? (
+        <div className="banner" role="status">
+          Credit note — approved in two steps (approver, then admin) and never
+          auto-clears.
+          {invoice.original_invoice_id ? (
+            <>
+              {" "}
+              Credits{" "}
+              <Link href={`/invoices/${invoice.original_invoice_id}`}>
+                the original invoice
+              </Link>
+              .
+            </>
+          ) : (
+            " Link it to its original invoice before it can be approved."
+          )}
+        </div>
+      ) : null}
+      {!invoice.original_invoice_id &&
+      invoice.document_type === "credit_note" ? (
+        <form
+          className="card"
+          aria-label="Link credit note to original invoice"
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            if (originalId.trim()) linkOriginal.mutate(originalId.trim());
+          }}
+        >
+          <label htmlFor="original-invoice-id">
+            Original invoice ID
+            <input
+              id="original-invoice-id"
+              value={originalId}
+              onChange={(e) => setOriginalId(e.target.value)}
+              placeholder="UUID of the approved original invoice"
+              style={{ display: "block", marginTop: 4, width: "100%" }}
+            />
+          </label>
+          <p className="muted">
+            The credit must be PKR, no larger than the original total, from the
+            same vendor, and the original must be approved or posted. The link
+            cannot be changed once set.
+          </p>
+          <button
+            type="submit"
+            className="button"
+            disabled={linkOriginal.isPending || !originalId.trim()}
+          >
+            Link to original invoice
+          </button>
+        </form>
+      ) : null}
+      {invoice.status === "disputed" ? (
+        <div className="banner" role="status">
+          Disputed — posting and decisions are blocked while the dispute stands.
+        </div>
+      ) : null}
+      {invoice.status === "voided" ? (
+        <div className="banner" role="status">
+          Voided — terminal. Reserved quantities have been released.
+        </div>
       ) : null}
 
       <div className="split">
@@ -284,113 +482,138 @@ export default function InvoiceDetailPage() {
           {invoice.duplicate_of ? (
             <p role="alert">
               Duplicate of{" "}
-              <Link href={`/invoices/${invoice.duplicate_of}`}>the original invoice</Link>.
+              <Link href={`/invoices/${invoice.duplicate_of}`}>
+                the original invoice
+              </Link>
+              .
             </p>
           ) : null}
         </section>
 
         <section className="card" aria-label="Extracted fields">
           <h2>Extracted fields</h2>
-          <div className="table-wrap"><table>
-            <thead>
-              <tr>
-                <th scope="col">Field</th>
-                <th scope="col">Value</th>
-                <th scope="col">Confidence</th>
-              </tr>
-            </thead>
-            <tbody>
-              <FieldRow
-                label="Vendor"
-                value={invoice.vendor?.name ?? "Not identified"}
-                confidence={conf.vendor_name}
-                bbox={invoice.field_bbox?.vendor_name}
-              />
-              <FieldRow
-                label="Invoice number"
-                value={invoice.invoice_number ?? "—"}
-                confidence={conf.invoice_number}
-                bbox={invoice.field_bbox?.invoice_number}
-              />
-              <FieldRow
-                label="Invoice date"
-                value={invoice.invoice_date ? formatDate(invoice.invoice_date) : "—"}
-                confidence={conf.invoice_date}
-                bbox={invoice.field_bbox?.invoice_date}
-              />
-              <FieldRow
-                label="PO number"
-                value={invoice.po_number ?? "—"}
-                confidence={conf.po_number}
-                bbox={invoice.field_bbox?.po_number}
-              />
-              <FieldRow
-                label="Currency"
-                value={invoice.currency ?? "—"}
-                confidence={conf.currency}
-                bbox={invoice.field_bbox?.currency}
-              />
-              <FieldRow
-                label="Subtotal"
-                value={formatMoney(invoice.subtotal, invoice.currency)}
-                confidence={conf.subtotal}
-                bbox={invoice.field_bbox?.subtotal}
-              />
-              <FieldRow
-                label="Tax total"
-                value={formatMoney(invoice.tax_total, invoice.currency)}
-                confidence={conf.tax_total}
-                bbox={invoice.field_bbox?.tax_total}
-              />
-              <FieldRow
-                label="Total"
-                value={formatMoney(invoice.total, invoice.currency)}
-                confidence={conf.total}
-                bbox={invoice.field_bbox?.total}
-              />
-            </tbody>
-          </table></div>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Field</th>
+                  <th scope="col">Value</th>
+                  <th scope="col">Confidence</th>
+                </tr>
+              </thead>
+              <tbody>
+                <FieldRow
+                  label="Vendor"
+                  value={invoice.vendor?.name ?? "Not identified"}
+                  confidence={conf.vendor_name}
+                  bbox={invoice.field_bbox?.vendor_name}
+                />
+                <FieldRow
+                  label="Invoice number"
+                  value={invoice.invoice_number ?? "—"}
+                  confidence={conf.invoice_number}
+                  bbox={invoice.field_bbox?.invoice_number}
+                />
+                <FieldRow
+                  label="Invoice date"
+                  value={
+                    invoice.invoice_date
+                      ? formatDate(invoice.invoice_date)
+                      : "—"
+                  }
+                  confidence={conf.invoice_date}
+                  bbox={invoice.field_bbox?.invoice_date}
+                />
+                <FieldRow
+                  label="PO number"
+                  value={invoice.po_number ?? "—"}
+                  confidence={conf.po_number}
+                  bbox={invoice.field_bbox?.po_number}
+                />
+                <FieldRow
+                  label="Currency"
+                  value={invoice.currency ?? "—"}
+                  confidence={conf.currency}
+                  bbox={invoice.field_bbox?.currency}
+                />
+                <FieldRow
+                  label="Subtotal"
+                  value={formatMoney(invoice.subtotal, invoice.currency)}
+                  confidence={conf.subtotal}
+                  bbox={invoice.field_bbox?.subtotal}
+                />
+                <FieldRow
+                  label="Tax total"
+                  value={formatMoney(invoice.tax_total, invoice.currency)}
+                  confidence={conf.tax_total}
+                  bbox={invoice.field_bbox?.tax_total}
+                />
+                <FieldRow
+                  label="Total"
+                  value={formatMoney(invoice.total, invoice.currency)}
+                  confidence={conf.total}
+                  bbox={invoice.field_bbox?.total}
+                />
+              </tbody>
+            </table>
+          </div>
 
           <h3>Lines</h3>
           {(invoice.lines ?? []).length === 0 ? (
             <p className="muted">No lines extracted.</p>
           ) : (
-            <div className="table-wrap"><table>
-              <thead>
-                <tr>
-                  <th scope="col">#</th>
-                  <th scope="col">SKU</th>
-                  <th scope="col">Description</th>
-                  <th scope="col">Qty</th>
-                  <th scope="col">Unit price</th>
-                  <th scope="col">Amount</th>
-                  <th scope="col">Confidence</th>
-                </tr>
-              </thead>
-              <tbody>
-                {invoice.lines?.map((line) => (
-                  <tr key={line.line_no}>
-                    <td>{line.line_no}</td>
-                    <td className="nowrap">{line.sku ?? "—"}</td>
-                    <td>{line.description ?? "—"}</td>
-                    <td className="amount">{line.qty ?? "—"}</td>
-                    <td className="amount">{formatMoney(line.unit_price, invoice.currency)}</td>
-                    <td className="amount">{formatMoney(line.amount, invoice.currency)}</td>
-                    <td>
-                      <ConfidenceChip value={line.field_confidence?.unit_price} />
-                    </td>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">#</th>
+                    <th scope="col">SKU</th>
+                    <th scope="col">Description</th>
+                    <th scope="col">Qty</th>
+                    <th scope="col">Unit price</th>
+                    <th scope="col">Amount</th>
+                    <th scope="col">Confidence</th>
                   </tr>
-                ))}
-              </tbody>
-            </table></div>
+                </thead>
+                <tbody>
+                  {invoice.lines?.map((line) => (
+                    <tr key={line.line_no}>
+                      <td>{line.line_no}</td>
+                      <td className="nowrap">{line.sku ?? "—"}</td>
+                      <td>{line.description ?? "—"}</td>
+                      <td className="amount">{line.qty ?? "—"}</td>
+                      <td className="amount">
+                        {formatMoney(line.unit_price, invoice.currency)}
+                      </td>
+                      <td className="amount">
+                        {formatMoney(line.amount, invoice.currency)}
+                      </td>
+                      <td>
+                        <ConfidenceChip
+                          value={line.field_confidence?.unit_price}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
 
-          <div style={{ display: "flex", gap: 8, marginTop: 16, flexWrap: "wrap" }}>
+          <div
+            style={{ display: "flex", gap: 8, marginTop: 16, flexWrap: "wrap" }}
+          >
             <p className="muted" style={{ margin: 0 }}>
-              Corrections re-run the deterministic match and are recorded in the audit trail.
+              Corrections re-run the deterministic match and are recorded in the
+              audit trail.
             </p>
           </div>
-          {showForm ? <CorrectFieldsForm invoice={invoice} onDone={() => setShowForm(false)} /> : null}
+          {showForm ? (
+            <CorrectFieldsForm
+              invoice={invoice}
+              onDone={() => setShowForm(false)}
+            />
+          ) : null}
         </section>
       </div>
 
@@ -398,13 +621,24 @@ export default function InvoiceDetailPage() {
         <h2>
           Match results{" "}
           {invoice.match?.outcome ? (
-            <StatusBadge status={invoice.match.outcome === "clear" ? "matched" : "exception"} />
+            <StatusBadge
+              status={
+                invoice.match.outcome === "clear" ? "matched" : "exception"
+              }
+            />
           ) : null}
         </h2>
         <p className="muted">
           Engine {invoice.match?.engine_version ?? "—"} · Rules{" "}
           {invoice.match?.rules_version ?? "—"}
         </p>
+        {poRepaired ? (
+          <p role="status" className="card">
+            PO number repaired from OCR: {poRaw ?? "printed value not recorded"}{" "}
+            → {invoice.po_number ?? "—"}. The printed value was read as “P0-…”,
+            not “PO-…”.
+          </p>
+        ) : null}
         {findings.length === 0 ? (
           <div className="table-wrap">
             <table>
@@ -427,30 +661,38 @@ export default function InvoiceDetailPage() {
             </table>
           </div>
         ) : (
-          <div className="table-wrap"><table>
-            <thead>
-              <tr>
-                <th scope="col">Reason</th>
-                <th scope="col">Severity</th>
-                <th scope="col">Comparison</th>
-                <th scope="col" style={{ textAlign: "right" }}>Variance</th>
-              </tr>
-            </thead>
-            <tbody>
-              {findings.map((finding, i) => (
-                <tr key={`${finding.reason_code}-${i}`}>
-                  <td>{reasonLabel(finding.reason_code)}</td>
-                  <td>
-                    <SeverityBadge severity={finding.severity} />
-                  </td>
-                  <td>{comparisonText(finding, invoice.currency) ?? "—"}</td>
-                  <td className="amount" style={{ textAlign: "right" }}>
-                    {formatVariance(finding.reason_code, finding.variance_amount, invoice.currency)}
-                  </td>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Reason</th>
+                  <th scope="col">Severity</th>
+                  <th scope="col">Comparison</th>
+                  <th scope="col" style={{ textAlign: "right" }}>
+                    Variance
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table></div>
+              </thead>
+              <tbody>
+                {findings.map((finding, i) => (
+                  <tr key={`${finding.reason_code}-${i}`}>
+                    <td>{reasonLabel(finding.reason_code)}</td>
+                    <td>
+                      <SeverityBadge severity={finding.severity} />
+                    </td>
+                    <td>{comparisonText(finding, invoice.currency) ?? "—"}</td>
+                    <td className="amount" style={{ textAlign: "right" }}>
+                      {formatVariance(
+                        finding.reason_code,
+                        finding.variance_amount,
+                        invoice.currency,
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
 
@@ -461,32 +703,42 @@ export default function InvoiceDetailPage() {
         ) : exceptions.length === 0 ? (
           <EmptyState message="No exceptions on this invoice." />
         ) : (
-          <div className="table-wrap"><table>
-            <thead>
-              <tr>
-                <th scope="col">Reason</th>
-                <th scope="col">Severity</th>
-                <th scope="col">Status</th>
-                <th scope="col">Variance</th>
-              </tr>
-            </thead>
-            <tbody>
-              {exceptions.map((exc) => (
-                <tr key={exc.id}>
-                  <td>
-                    <Link href={`/exceptions/${exc.id}`}>{reasonLabel(exc.reason_code)}</Link>
-                  </td>
-                  <td>
-                    <SeverityBadge severity={exc.severity} />
-                  </td>
-                  <td>
-                    <StatusBadge status={exc.status} />
-                  </td>
-                  <td className="amount">{formatVariance(exc.reason_code, exc.variance_amount, invoice.currency)}</td>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Reason</th>
+                  <th scope="col">Severity</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Variance</th>
                 </tr>
-              ))}
-            </tbody>
-          </table></div>
+              </thead>
+              <tbody>
+                {exceptions.map((exc) => (
+                  <tr key={exc.id}>
+                    <td>
+                      <Link href={`/exceptions/${exc.id}`}>
+                        {reasonLabel(exc.reason_code)}
+                      </Link>
+                    </td>
+                    <td>
+                      <SeverityBadge severity={exc.severity} />
+                    </td>
+                    <td>
+                      <StatusBadge status={exc.status} />
+                    </td>
+                    <td className="amount">
+                      {formatVariance(
+                        exc.reason_code,
+                        exc.variance_amount,
+                        invoice.currency,
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </div>
@@ -530,14 +782,24 @@ function CorrectFieldsForm({
   const vendors = vendorsData?.items ?? [];
 
   function updateLine(index: number, patch: Partial<LineDraft>) {
-    setLines((prev) => prev.map((ln, i) => (i === index ? { ...ln, ...patch } : ln)));
+    setLines((prev) =>
+      prev.map((ln, i) => (i === index ? { ...ln, ...patch } : ln)),
+    );
   }
 
   function addLine() {
     const nextNo = lines.reduce((max, ln) => Math.max(max, ln.line_no), 0) + 1;
     setLines((prev) => [
       ...prev,
-      { line_no: nextNo, sku: "", description: "", qty: "", unit_price: "", amount: "", tax_rate: "" },
+      {
+        line_no: nextNo,
+        sku: "",
+        description: "",
+        qty: "",
+        unit_price: "",
+        amount: "",
+        tax_rate: "",
+      },
     ]);
   }
 
@@ -577,7 +839,9 @@ function CorrectFieldsForm({
       onDone();
     },
     onError: (err) => {
-      setError(err instanceof ApiError ? err.message : "Saving corrections failed.");
+      setError(
+        err instanceof ApiError ? err.message : "Saving corrections failed.",
+      );
     },
   });
 
@@ -588,19 +852,34 @@ function CorrectFieldsForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="card" aria-label="Correct extracted fields" style={{ marginTop: 16 }}>
+    <form
+      onSubmit={handleSubmit}
+      className="card"
+      aria-label="Correct extracted fields"
+      style={{ marginTop: 16 }}
+    >
       <h3>Correct extracted fields</h3>
       <p className="muted">
-        Corrections re-run the deterministic match and are recorded in the audit trail with
-        their old and new values. The AI never changes amounts — you do.
+        Corrections re-run the deterministic match and are recorded in the audit
+        trail with their old and new values. The AI never changes amounts — you
+        do.
       </p>
       <div className="field">
         <label htmlFor="cf-number">Invoice number</label>
-        <input id="cf-number" value={number} onChange={(e) => setNumber(e.target.value)} />
+        <input
+          id="cf-number"
+          value={number}
+          onChange={(e) => setNumber(e.target.value)}
+        />
       </div>
       <div className="field">
         <label htmlFor="cf-date">Invoice date</label>
-        <input id="cf-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        <input
+          id="cf-date"
+          type="date"
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+        />
       </div>
       <div className="field">
         <label htmlFor="cf-po">PO number</label>
@@ -613,7 +892,11 @@ function CorrectFieldsForm({
       </div>
       <div className="field">
         <label htmlFor="cf-vendor">Vendor</label>
-        <select id="cf-vendor" value={vendorId} onChange={(e) => setVendorId(e.target.value)}>
+        <select
+          id="cf-vendor"
+          value={vendorId}
+          onChange={(e) => setVendorId(e.target.value)}
+        >
           <option value="">Keep current vendor</option>
           {vendors.map((v) => (
             <option key={v.id} value={v.id}>
@@ -624,7 +907,11 @@ function CorrectFieldsForm({
       </div>
       <div className="field">
         <label htmlFor="cf-currency">Currency</label>
-        <input id="cf-currency" value={currency} onChange={(e) => setCurrency(e.target.value)} />
+        <input
+          id="cf-currency"
+          value={currency}
+          onChange={(e) => setCurrency(e.target.value)}
+        />
       </div>
       <div className="field">
         <label htmlFor="cf-subtotal">Subtotal</label>
@@ -658,86 +945,100 @@ function CorrectFieldsForm({
       {lines.length === 0 ? (
         <p className="muted">No lines — add one below.</p>
       ) : (
-        <div className="table-wrap"><table>
-          <thead>
-            <tr>
-              <th scope="col">SKU</th>
-              <th scope="col">Description</th>
-              <th scope="col">Qty</th>
-              <th scope="col">Unit price</th>
-              <th scope="col">Amount</th>
-              <th scope="col">Tax %</th>
-              <th scope="col">
-                <span className="sr-only">Remove</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {lines.map((ln, i) => (
-              <tr key={ln.line_no}>
-                <td>
-                  <input
-                    aria-label={`Line ${ln.line_no} SKU`}
-                    value={ln.sku}
-                    onChange={(e) => updateLine(i, { sku: e.target.value })}
-                  />
-                </td>
-                <td>
-                  <input
-                    aria-label={`Line ${ln.line_no} description`}
-                    value={ln.description}
-                    onChange={(e) => updateLine(i, { description: e.target.value })}
-                  />
-                </td>
-                <td>
-                  <input
-                    aria-label={`Line ${ln.line_no} quantity`}
-                    inputMode="decimal"
-                    value={ln.qty}
-                    onChange={(e) => updateLine(i, { qty: e.target.value })}
-                  />
-                </td>
-                <td>
-                  <input
-                    aria-label={`Line ${ln.line_no} unit price`}
-                    inputMode="decimal"
-                    value={ln.unit_price}
-                    onChange={(e) => updateLine(i, { unit_price: e.target.value })}
-                  />
-                </td>
-                <td>
-                  <input
-                    aria-label={`Line ${ln.line_no} amount`}
-                    inputMode="decimal"
-                    value={ln.amount}
-                    onChange={(e) => updateLine(i, { amount: e.target.value })}
-                  />
-                </td>
-                <td>
-                  <input
-                    aria-label={`Line ${ln.line_no} tax rate`}
-                    inputMode="decimal"
-                    value={ln.tax_rate}
-                    onChange={(e) => updateLine(i, { tax_rate: e.target.value })}
-                  />
-                </td>
-                <td>
-                  <button
-                    type="button"
-                    className="button button-secondary"
-                    aria-label={`Remove line ${ln.line_no}`}
-                    onClick={() => removeLine(i)}
-                  >
-                    Remove
-                  </button>
-                </td>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">SKU</th>
+                <th scope="col">Description</th>
+                <th scope="col">Qty</th>
+                <th scope="col">Unit price</th>
+                <th scope="col">Amount</th>
+                <th scope="col">Tax %</th>
+                <th scope="col">
+                  <span className="sr-only">Remove</span>
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table></div>
+            </thead>
+            <tbody>
+              {lines.map((ln, i) => (
+                <tr key={ln.line_no}>
+                  <td>
+                    <input
+                      aria-label={`Line ${ln.line_no} SKU`}
+                      value={ln.sku}
+                      onChange={(e) => updateLine(i, { sku: e.target.value })}
+                    />
+                  </td>
+                  <td>
+                    <input
+                      aria-label={`Line ${ln.line_no} description`}
+                      value={ln.description}
+                      onChange={(e) =>
+                        updateLine(i, { description: e.target.value })
+                      }
+                    />
+                  </td>
+                  <td>
+                    <input
+                      aria-label={`Line ${ln.line_no} quantity`}
+                      inputMode="decimal"
+                      value={ln.qty}
+                      onChange={(e) => updateLine(i, { qty: e.target.value })}
+                    />
+                  </td>
+                  <td>
+                    <input
+                      aria-label={`Line ${ln.line_no} unit price`}
+                      inputMode="decimal"
+                      value={ln.unit_price}
+                      onChange={(e) =>
+                        updateLine(i, { unit_price: e.target.value })
+                      }
+                    />
+                  </td>
+                  <td>
+                    <input
+                      aria-label={`Line ${ln.line_no} amount`}
+                      inputMode="decimal"
+                      value={ln.amount}
+                      onChange={(e) =>
+                        updateLine(i, { amount: e.target.value })
+                      }
+                    />
+                  </td>
+                  <td>
+                    <input
+                      aria-label={`Line ${ln.line_no} tax rate`}
+                      inputMode="decimal"
+                      value={ln.tax_rate}
+                      onChange={(e) =>
+                        updateLine(i, { tax_rate: e.target.value })
+                      }
+                    />
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      className="button button-secondary"
+                      aria-label={`Remove line ${ln.line_no}`}
+                      onClick={() => removeLine(i)}
+                    >
+                      Remove
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       <div style={{ marginTop: 8 }}>
-        <button type="button" className="button button-secondary" onClick={addLine}>
+        <button
+          type="button"
+          className="button button-secondary"
+          onClick={addLine}
+        >
           Add line
         </button>
       </div>

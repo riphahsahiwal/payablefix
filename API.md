@@ -45,6 +45,10 @@ URL major version (`/v1`). Additive changes allowed within a version; breaking c
 | GET | `/invoices/{id}/file` | Download the stored original | any authenticated user (tenant-scoped; cross-tenant → 404) |
 | PATCH | `/invoices/{id}/fields` | Correct extracted fields (re-runs match) | clerk, approver, admin |
 | POST | `/invoices/{id}/rematch` | Re-run match | clerk, approver, admin |
+| POST | `/invoices/{id}/post` | Post draft to mock ERP | approver, admin |
+| POST | `/invoices/{id}/link-original` | Link a credit note to its original invoice | clerk, approver, admin |
+| POST | `/invoices/{id}/dispute` | Mark invoice disputed (blocks posting/decisions) | approver, admin |
+| POST | `/invoices/{id}/void` | Void invoice (terminal; releases reserved quantities) | approver, admin |
 | GET | `/exceptions` | List queue | any authenticated user |
 | GET | `/exceptions/{id}` | Detail + evidence + explanation | any authenticated user |
 | POST | `/exceptions/{id}/decision` | Approve/reject | approver, admin |
@@ -103,10 +107,14 @@ Rate limit: 10 uploads/min per user (429 `RATE_LIMITED` with `Retry-After`).
   "subtotal": "1250000.0000", "tax_total": "212500.0000", "total": "1462500.0000",
   "lines": [{ "line_no": 1, "sku": "RB-12MM", "qty": "100", "unit_price": "12500.0000",
               "amount": "1250000.0000", "field_confidence": { "unit_price": 0.97 } }],
-  "match": { "outcome": "exception", "engine_version": "0.3.0", "rules_version": "2026.11.1" }
+  "match": { "outcome": "exception", "engine_version": "0.5.0", "rules_version": "2026.11.25" },
+  "document_type": "invoice", "original_invoice_id": null,
+  "latest_posting": { "status": "failed", "idempotency_key": "...",
+    "attempts": 1, "transient": true, "error_code": "ERP_TIMEOUT" } | null,
+  "extraction": { "po_number_repaired": false, "po_number_raw": null }
 }
 ```
-Money is always a decimal string with 4 places, never a JSON float. Unknown id, or an id from another tenant → 404 `NOT_FOUND` (the API does not distinguish the two).
+Money is always a decimal string with 4 places, never a JSON float. `document_type` is `invoice` or `credit_note` (negative-total rows). `latest_posting` is the most recent row in `erp_postings` for the invoice, or `null`; the web UI offers a same-key retry only when its `status` is `failed` and `transient` is true — a permanent failure is never re-called. `extraction.po_number_repaired` is true only when the PO number was repaired from an OCR misread; the verbatim value is `po_number_raw` (FR-33). Invoice `status` also admits `disputed` (decisions and posting return 409 `INVOICE_DISPUTED`) and `voided` (terminal; decisions, patch and rematch return 409 `INVOICE_TERMINAL`; voiding a posted invoice returns 409 `INVOICE_STATUS_TRANSITION`). Unknown id, or an id from another tenant → 404 `NOT_FOUND` (the API does not distinguish the two).
 
 **GET /invoices/{id}/file** — returns the stored original bytes. Same-tenant only; cross-tenant → 404.
 
@@ -114,7 +122,13 @@ Money is always a decimal string with 4 places, never a JSON float. Unknown id, 
 
 **POST /invoices/{id}/rematch** — re-run the match (clerk+). Drops the open exceptions and match result for the invoice and recomputes them. Decided exceptions are kept. **Terminal invoices cannot be rematched**: `approved`, `rejected`, and `posted` invoices return 409 `INVOICE_TERMINAL` (reliability fix, `fix/matching-reliability` @ `68bf43a`).
 
-**POST /invoices/{id}/post** — post a draft to the mock ERP (approver/admin; `Idempotency-Key` required). Idempotency is on `(tenant_id, idempotency_key)`: replaying the same key returns the original posting (`replayed: true`); the same key for a different invoice → 409. The mock returns a deterministic `MOCK-<hash>` draft id. No real ERP is ever contacted.
+**POST /invoices/{id}/post** — post a draft to the mock ERP (approver/admin; `Idempotency-Key` required). Idempotency is on `(tenant_id, idempotency_key)`: replaying the same key returns the original posting (`replayed: true`); the same key for a different invoice → 409. The mock returns a deterministic `MOCK-<hash>` draft id. No real ERP is ever contacted. **Retry semantics (FR-30/FR-31):** the web UI's "Retry posting (same key)" re-posts with the stored key from `latest_posting` — only for a transient failure (`status: failed`, `transient: true`). A permanent failure is never re-called with the same key; the fix-then-fresh-key path is a new Post. There is no automatic retry anywhere; every attempt is a row in `erp_postings` and an audit event.
+
+**POST /invoices/{id}/link-original** (FR-07) — link a credit note to its original invoice (clerk+; body `{ "original_invoice_id": "<uuid>" }`). Validates: the invoice is a credit note, it is not already linked, the original belongs to the same vendor, the original is `approved` or `posted`, the credit amount does not exceed the original total, and the credit note's number is not already used against the same original (409 `CREDIT_NOTE_DUPLICATE`). The link is immutable once set (409 `CREDIT_NOTE_ALREADY_LINKED`). Other 409s: `NOT_A_CREDIT_NOTE` (the invoice is not a credit note), `ORIGINAL_NOT_APPROVED`, `CREDIT_NOTE_AMOUNT_EXCEEDS_ORIGINAL`. A credit note whose arithmetic reconciles is forced to `CREDIT_NOTE_REVIEW` and never auto-clears. Deciding a credit-note exception re-validates the link and amount at both chain steps: an unlinked credit note → 409 `CREDIT_NOTE_NOT_LINKED`; an admin deciding before any approver approval → 403 `CREDIT_NOTE_REQUIRES_APPROVER`; an original that has stopped being approved/posted → 409 `CREDIT_NOTE_ORIGINAL_NOT_APPROVED`.
+
+**POST /invoices/{id}/dispute** (FR-08) — mark an invoice `disputed` (approver/admin; no body). A disputed invoice blocks decisions and posting (409 `INVOICE_DISPUTED`) but keeps its reserved quantities. Disputing a terminal invoice → 409 `INVOICE_TERMINAL`; disputing an already-disputed invoice → 409 `INVOICE_STATUS_TRANSITION`. The transition writes an `invoice_disputed` audit event.
+
+**POST /invoices/{id}/void** (FR-08) — void an invoice (approver/admin; no body). `voided` is terminal: decisions, field patch and rematch all return 409 `INVOICE_TERMINAL`, and voiding releases the invoice's reserved quantities for later invoices (reserved-quantity computation excludes `voided` rows). Voiding a `posted` invoice is refused (409 `INVOICE_STATUS_TRANSITION`); voiding an already-voided invoice → 409 `INVOICE_STATUS_TRANSITION`. The transition writes an `invoice_voided` audit event.
 
 ### Exceptions
 

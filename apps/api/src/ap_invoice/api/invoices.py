@@ -27,7 +27,9 @@ from ap_invoice.services import invoices as invoice_service
 from ap_invoice.services.invoices import (
     MAX_UPLOAD_BYTES,
     CorrectionError,
+    CreditNoteError,
     DuplicateFileError,
+    InvoiceStatusError,
     RematchError,
     StorageUploadError,
     UploadError,
@@ -72,6 +74,12 @@ class PatchFieldsRequest(BaseModel):
     total: Decimal | None = None
     vendor_id: UUID | None = None
     lines: list[InvoiceLinePatch] | None = None
+
+
+class LinkOriginalRequest(BaseModel):
+    """Link a credit note to its original invoice (FR-07)."""
+
+    original_invoice_id: UUID
 
 
 # Multipart overhead allowance for the Content-Length pre-check: the
@@ -316,6 +324,67 @@ def _download_from_bucket(stored_path: str, ctx: RequestContext, invoice_id: UUI
         media_type=media_type_for(Path(filename).suffix),
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@router.post("/{invoice_id}/link-original")
+def link_original(
+    ctx: Annotated[RequestContext, Depends(CLERK_ROLES)],
+    invoice_id: UUID,
+    body: "LinkOriginalRequest",
+) -> dict[str, object]:
+    """Link a credit note to its original invoice (FR-07).
+
+    The link is immutable once set; amount, vendor, currency and
+    original-status validation runs in the service. Debit notes
+    cannot be linked — they are deferred, not a document type.
+    """
+    try:
+        with get_conn() as conn:
+            set_rls_context(conn, ctx.user.id)
+            detail = invoice_service.link_credit_note(
+                conn, ctx.tenant_id, ctx.user.id, invoice_id, body.original_invoice_id
+            )
+    except CreditNoteError as exc:
+        raise ApiError(exc.code, exc.message, exc.status) from exc
+    if detail is None:
+        raise ApiError("NOT_FOUND", "Invoice not found.", 404)
+    return detail
+
+
+@router.post("/{invoice_id}/dispute")
+def dispute(
+    ctx: Annotated[RequestContext, Depends(APPROVER_ROLES)],
+    invoice_id: UUID,
+) -> dict[str, object]:
+    """Mark an invoice disputed (FR-08): posting and decisions block
+    while the dispute stands."""
+    try:
+        with get_conn() as conn:
+            set_rls_context(conn, ctx.user.id)
+            detail = invoice_service.dispute_invoice(conn, ctx.tenant_id, ctx.user.id, invoice_id)
+    except InvoiceStatusError as exc:
+        raise ApiError(exc.code, exc.message, exc.status) from exc
+    if detail is None:
+        raise ApiError("NOT_FOUND", "Invoice not found.", 404)
+    return detail
+
+
+@router.post("/{invoice_id}/void")
+def void(
+    ctx: Annotated[RequestContext, Depends(APPROVER_ROLES)],
+    invoice_id: UUID,
+) -> dict[str, object]:
+    """Void an invoice (FR-08): terminal, releases reserved
+    quantities. A posted invoice cannot be voided here."""
+    try:
+        with get_conn() as conn:
+            set_rls_context(conn, ctx.user.id)
+            detail = invoice_service.void_invoice(conn, ctx.tenant_id, ctx.user.id, invoice_id)
+    except InvoiceStatusError as exc:
+        raise ApiError(exc.code, exc.message, exc.status) from exc
+    if detail is None:
+        raise ApiError("NOT_FOUND", "Invoice not found.", 404)
+    return detail
 
 
 @router.patch("/{invoice_id}/fields")

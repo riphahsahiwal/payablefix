@@ -257,3 +257,66 @@ current MVP · **(3)** dependent on the first customer's processes ·
    Option A, approved is terminal** (see §21 and ADR-0008).
    Follow-up still open: the un-approve / re-approval workflow, and
    posted-invoice corrections as a separate accounting workflow.
+
+## Implemented policy — Phase 5 (2026-11-25, `work/final-p5-financial`)
+
+The founder decisions in the final decision package (FR-06, FR-07,
+FR-08) are implemented in migration
+`20261125120000_p5_financial_policy.sql` and the matching engine
+v0.5.0 / rules 2026.11.25. This section records what was built; the
+options and proposals above are history and are not rewritten.
+
+- **FR-06 — PKR-only pilot (decision 8).** No currency conversion.
+  Any non-PKR invoice is `CURRENCY_MISMATCH`, even against a PO in
+  the same foreign currency. Multi-tax invoices route to manual
+  review as `TAX_MISMATCH` (decision 2 — see FR-08). Unsupported
+  currencies and multi-tax cases never auto-clear and never post.
+  `INV-2026-207` (USD 342,694.42, seeded synthetic) stays open and
+  undecided as the guard-test artifact for this rule (FR-14).
+- **FR-07 — credit notes (decision 1).** A credit note is an invoice
+  row with `document_type = 'credit_note'`, a negative total, and a
+  link to its original invoice (`original_invoice_id`, immutable
+  once set). It never auto-clears: a reconciling credit note is
+  forced to `CREDIT_NOTE_REVIEW`. Approval is a two-step chain —
+  approver first, then admin, by two different users; the amount is
+  re-validated at both steps (|credit| ≤ original total, PKR,
+  original still approved/posted). Duplicates (same number against
+  the same original) are refused. Credit notes never post to the ERP.
+  **Debit notes are deferred** (FR-07 scope): no debit-note document
+  type exists; a genuine customer requirement re-opens it.
+- **FR-08 — financial-policy bundle (decisions 2–7, six items).**
+  - (2) Multi-tax: manual review (covered by FR-06).
+  - (3) Approval levels: single level for the pilot.
+  - (4) Disputed/voided: minimal states added. `disputed` blocks
+    decisions and posting (409 `INVOICE_DISPUTED`) but keeps reserved
+    quantities; `voided` is terminal (409 `INVOICE_TERMINAL`) and
+    releases reserved quantities; a posted invoice cannot be voided.
+  - (5) Exception reopening: decisions stay final.
+  - (6) ERP posting retry: manual only (FR-30/FR-31).
+  - (7) Approval limits: per-membership configured values; the seed
+    PKR 500,000 is demo data, not policy. No default was invented.
+  - **Count note.** The decision package says FR-08 is "5 decisions"
+    and "accept all four proposals", while the Founder Decision
+    Register says "five sub-decisions (decisions 2–7)". Decisions
+    2–7 are **six** items, so "five" is wrong in both places. There
+    are **five** options-paper proposals across them (§7 multi-tax,
+    §12 single level, §15 disputed/voided, §16 decisions final,
+    §17 manual retry); the package's "four proposals" counts the
+    four in FR-08's own authorization wording (multi-tax is counted
+    under FR-06(d)), and decision 7 (limits) has no proposal — its
+    values are founder-set. Nothing was invented to fill a gap.
+- **FR-09 / FR-36 / FR-37 — explicitly deferred.** Approved invoices
+  remain final (ADR-0008 Option A, FR-09); unsupported discount cases
+  fail safely into review via `TOTAL_MISMATCH` (FR-36); unsupported
+  documents get safe rejection/manual handling, no deskew (FR-37).
+  Trigger for each: a genuine customer requirement / customer
+  invoice evidence.
+- **FR-26 — scan limitation.** Text-layer PDFs only for the first
+  pilot; hosted OCR stays disabled. The commercial, onboarding and
+  demo docs were re-checked 2026-11-25 and already disclose this
+  honestly (no overclaim found); nothing was corrected.
+- **FR-29 — explainer checkpoint.** The architecture docs were
+  correct; the stale claim lived in `docs/agents/ai-mcp-engineer.md`
+  and is fixed there. No explanation-review workflow was built.
+
+Full per-item evidence: `docs/project/PHASE5_FINANCIAL_POLICY_RECORD.md`.

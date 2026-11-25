@@ -148,7 +148,7 @@ describe("DecisionConfirm", () => {
 
 describe("reasonLabel", () => {
   it("maps every engine reason code to a readable label", () => {
-    expect(Object.keys(REASON_LABELS)).toHaveLength(11);
+    expect(Object.keys(REASON_LABELS)).toHaveLength(13);
     expect(reasonLabel("PRICE_ABOVE_PO")).toBe("Price above PO");
     expect(reasonLabel("PRICE_ABOVE_CONTRACT")).toBe("Price above contract");
     expect(reasonLabel("QTY_EXCEEDS_GRN")).toBe("Quantity exceeds GRN");
@@ -160,6 +160,8 @@ describe("reasonLabel", () => {
     expect(reasonLabel("VENDOR_UNKNOWN")).toBe("Vendor unknown");
     expect(reasonLabel("PO_NOT_FOUND")).toBe("PO not found");
     expect(reasonLabel("PO_CLOSED")).toBe("PO closed");
+    expect(reasonLabel("VENDOR_MISMATCH")).toBe("Vendor mismatch");
+    expect(reasonLabel("CREDIT_NOTE_REVIEW")).toBe("Credit note review");
   });
 
   it("title-cases unknown codes instead of showing raw SCREAMING_SNAKE", () => {

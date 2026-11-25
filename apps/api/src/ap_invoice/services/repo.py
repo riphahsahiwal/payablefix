@@ -230,8 +230,9 @@ def get_prior_invoiced_qty(
 
     Sums the (signed) line quantities of every other invoice of this
     tenant whose latest extraction names this PO — credit-note lines
-    count negative, so a credit returns quantity. Rejected and failed
-    invoices do not consume quantity; every other status does (an open
+    count negative, so a credit returns quantity. Rejected, failed
+    and voided invoices do not consume quantity (FR-08: voiding
+    releases the reservation); every other status does (an open
     exception may yet be approved, so its quantity stays reserved
     until it is rejected, after which a re-match releases it).
     """
@@ -251,7 +252,7 @@ def get_prior_invoiced_qty(
             " JOIN public.po_lines pl"
             "  ON pl.tenant_id = i.tenant_id AND pl.po_id = %s AND pl.sku = il.sku"
             " WHERE i.tenant_id = %s AND i.id <> %s"
-            "  AND i.status NOT IN ('rejected', 'failed')"
+            "  AND i.status NOT IN ('rejected', 'failed', 'voided')"
             "  AND er.raw_output ->> 'po_number' = %s"
             " GROUP BY pl.id",
             (po_id, tenant_id, exclude_invoice_id, po_number),

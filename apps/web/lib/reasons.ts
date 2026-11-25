@@ -16,6 +16,8 @@ export const REASON_LABELS: Record<string, string> = {
   TAX_MISMATCH: "Tax mismatch",
   TOTAL_MISMATCH: "Total mismatch",
   CURRENCY_MISMATCH: "Currency mismatch",
+  VENDOR_MISMATCH: "Vendor mismatch",
+  CREDIT_NOTE_REVIEW: "Credit note review",
   LOW_CONFIDENCE_FIELD: "Low-confidence field",
 };
 

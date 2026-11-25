@@ -43,6 +43,7 @@ eval/reports/
 
 # Uploaded invoice originals (local dev storage; never commit)
 apps/storage/
+storage/invoice-originals/
 
 # Playwright: saved login sessions (demo JWTs) + run artifacts
 apps/web/e2e/.auth/
