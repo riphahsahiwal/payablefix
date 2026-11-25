@@ -12,8 +12,9 @@ baseline moved since 2026-11-18 (81% → 79.9% measured 2026-11-22);
 the floor follows the current measurement, not the old one — see
 docs/testing/COVERAGE_GATE.md for the breakdown.
 
-NOT wired into CI or the Makefile: the founder sets the floor policy
-first. Until then this is a manual check:
+STAGE 3 (block) is NOT wired into CI or the Makefile: the founder
+sets the floor policy first. Until then the blocking form is a manual
+check:
 ``python3 scripts/coverage_gate.py --api coverage.json --web coverage-final.json``
 
 STAGE 2 (warn) — wired 2026-11-25 (Phase 4b, FR-24): CI runs this
