@@ -29,6 +29,7 @@ corrective migration, and assert:
   SELECT/INSERT/DELETE (no UPDATE) on revoked_tokens — the
   correction must not break the legitimate logout path.
 """
+
 import psycopg
 
 from .conftest import MIGRATIONS, TEST_DSN
@@ -91,8 +92,7 @@ def test_corrective_migration_revokes_platform_roles():
                 " FROM anon, authenticated, service_role"
             )
             cur.execute(
-                "REVOKE ALL ON TABLE public.revoked_tokens"
-                " FROM anon, authenticated, service_role"
+                "REVOKE ALL ON TABLE public.revoked_tokens FROM anon, authenticated, service_role"
             )
             for role in roles:
                 cur.execute(f'DROP ROLE IF EXISTS "{role}"')
