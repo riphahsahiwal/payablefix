@@ -15,6 +15,14 @@ docs/testing/COVERAGE_GATE.md for the breakdown.
 NOT wired into CI or the Makefile: the founder sets the floor policy
 first. Until then this is a manual check:
 ``python3 scripts/coverage_gate.py --api coverage.json --web coverage-final.json``
+
+STAGE 2 (warn) — wired 2026-11-25 (Phase 4b, FR-24): CI runs this
+script with ``--warn`` after each coverage upload. A below-floor
+report prints ``GATE WARN`` and the job still passes — the warning is
+the signal, not a gate. STAGE 3 (block) is NOT wired: blocking on a
+floor needs the founder decision (FR-24) and a floor verified realistic
+and stable on the current tree; ``--warn`` must never be swapped for
+the blocking form without that decision.
 """
 
 from __future__ import annotations
@@ -92,14 +100,29 @@ def check_reports(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--api", type=Path, default=None, help="pytest-cov coverage.json")
-    parser.add_argument("--web", type=Path, default=None, help="vitest coverage-final.json")
+    parser.add_argument(
+        "--api", type=Path, default=None, help="pytest-cov coverage.json"
+    )
+    parser.add_argument(
+        "--web", type=Path, default=None, help="vitest coverage-final.json"
+    )
     parser.add_argument("--api-floor", type=float, default=PROPOSED_API_FLOOR)
     parser.add_argument("--web-floor", type=float, default=PROPOSED_WEB_FLOOR)
+    parser.add_argument(
+        "--warn",
+        action="store_true",
+        help="Stage 2 (warn-only): print below-floor reports as GATE WARN "
+        "and always exit 0. Without it, any failure exits 1 (Stage 3 "
+        "blocking form — do not wire into CI without the FR-24 decision).",
+    )
     args = parser.parse_args(argv)
     if args.api is None and args.web is None:
         parser.error("give at least one of --api / --web")
     failures = check_reports(args.api, args.web, args.api_floor, args.web_floor)
+    if args.warn:
+        for line in failures:
+            print(f"GATE WARN: {line}")
+        return 0
     for line in failures:
         print(f"GATE FAIL: {line}", file=sys.stderr)
     return 1 if failures else 0

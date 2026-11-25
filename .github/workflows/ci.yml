@@ -68,11 +68,12 @@ jobs:
         run: uv run mypy src
       - name: Pytest
         # C-09 stage 1 (report-only): coverage is measured and uploaded
-        # as an artifact. NO --cov-fail-under and no gate script runs
-        # here — the numbers never fail the job. Stages 2 (warn) and 3
-        # (block) need the founder decision in
-        # docs/project/PHASE8_CI_COVERAGE_REPORT.md §9.5 first.
-        run: uv run pytest -q --cov=src --cov-report=term-missing --cov-report=xml
+        # as an artifact. NO --cov-fail-under — the numbers never fail
+        # the job. Stage 2 (warn) runs as a separate --warn step after
+        # the upload below; stage 3 (block) needs the founder decision
+        # in docs/project/PHASE8_CI_COVERAGE_REPORT.md §9.5 first.
+        # --cov-report=json writes coverage.json for the gate script.
+        run: uv run pytest -q --cov=src --cov-report=term-missing --cov-report=xml --cov-report=json
       - name: Upload API coverage
         uses: actions/upload-artifact@v4
         # Release fallback (2026-11-24): artifact upload is
@@ -87,6 +88,15 @@ jobs:
           # the job's working-directory default).
           path: apps/api/coverage.xml
           retention-days: 7
+      - name: Coverage gate (Stage 2 — warn only)
+        # C-09 stage 2 (warn): the gate script reads the JSON report
+        # pytest wrote above and prints GATE WARN when coverage is
+        # below the floor. --warn always exits 0 — the warning is the
+        # signal, never a job failure. Stage 3 (block) needs the FR-24
+        # founder decision first; do not drop --warn without it.
+        # (run: steps use the job's working-directory default, apps/api,
+        # so the script and report paths are relative to it.)
+        run: python3 ../../scripts/coverage_gate.py --api coverage.json --warn
 
   web:
     name: Web (lint, test, build)
@@ -110,9 +120,10 @@ jobs:
         run: pnpm lint
       - name: Test
         # C-09 stage 1 (report-only): coverage is measured and uploaded
-        # as an artifact. No threshold is enforced — see the API job
-        # comment above. @vitest/coverage-v8 is already a dev
-        # dependency, so --coverage needs no new install.
+        # as an artifact. Stage 2 (warn) runs as a separate --warn step
+        # after the upload below; no threshold fails the job.
+        # @vitest/coverage-v8 is already a dev dependency, so
+        # --coverage needs no new install.
         run: pnpm test -- --coverage
       - name: Upload web coverage
         uses: actions/upload-artifact@v4
@@ -126,6 +137,12 @@ jobs:
           # the job's working-directory default).
           path: apps/web/coverage/coverage-final.json
           retention-days: 7
+      - name: Coverage gate (Stage 2 — warn only)
+        # C-09 stage 2 (warn): same as the API job — GATE WARN on a
+        # below-floor report, never a failure. python3 is preinstalled
+        # on the runner; no extra setup needed. Stage 3 (block) needs
+        # the FR-24 founder decision first; do not drop --warn without it.
+        run: python3 ../../scripts/coverage_gate.py --web coverage/coverage-final.json --warn
       - name: Build
         run: pnpm build
 

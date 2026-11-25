@@ -73,18 +73,80 @@ date/time here and split the window into before/after.
 | 2026-11-23 00:17 | — | — | **MISSED** |
 | 2026-11-23 06:17 | 07:42 | +85 min | success (run 45133053915) |
 | 2026-11-23 12:17 | — | — | **MISSED** (GAPS2, 2026-11-23 ~19:06 UTC check: no `schedule` run by then — 409 min elapsed, exceeding the maximum observed lateness of 343 min) |
-| 2026-11-23 18:17 | — | — | _no run yet at the 2026-11-23 ~19:06 UTC check (49 min elapsed — lateness has reached 343 min before, so do not call this missed until the window fills)_ |
+| 2026-11-23 18:17 | 23:55 | +338 min | success (run 45292929188) |
+| 2026-11-24 00:17 | — | — | **MISSED** |
+| 2026-11-24 06:17 | 09:57 | +220 min | success (run 45370041104) |
+| 2026-11-24 12:17 | — | — | **MISSED** |
+| 2026-11-24 18:17 | 22:28 | +251 min | **FAILURE** (run 45501320105 — workflow defect, not an outage; see failure note below) |
+| 2026-11-25 00:17 | — | — | _no run yet at the 2026-11-25 ~03:40 UTC check (203 min elapsed — lateness has reached 343 min before, so do not call this missed until the window fills)_ |
 
-**Interim (FR-40 GAPS2, 2026-11-23 ~19:06 UTC): 2 of 5 decided slots
-covered (11-22 12:17 missed, 11-22 18:17 +86 min, 11-23 00:17 missed,
-11-23 06:17 +85 min, 11-23 12:17 missed); the 11-23 18:17 slot is
-still pending. Window completes 2026-11-29; verdict still owed.**
-(Rows re-derived from live `gh run list` on this workstream, and
-cross-checked against the FR-40 GAPS initial-pass rows on
-`work/fr40-gaps` — the first five agree; the 12:17 verdict and the
-18:17 pending row are new from this check. The empty window table on
-the code line is the §15 discrepancy #13 pattern: the rows lived
-only on the deliverables/docs line.)
+**Interim (Phase 4b, 2026-11-25 ~03:40 UTC, from live `gh run list`):
+4 of 10 decided slots covered (40.0%), 6 missed; of the covered slots,
+3 succeeded and 1 failed. Delays on covered slots: 85–338 min,
+median 220 min, max 338 min.** Worst gap between probes so far in
+this window: 16h13m (2026-11-23 07:42 → 23:55). The window completes
+2026-11-29 12:17 UTC; verdict still owed. No remedy has been applied
+yet (see below); no manual dispatch was fired to "catch up" — the
+only out-of-schedule probes were read-only `curl` checks, not
+workflow runs.
+
+**Failure note — run 45501320105 (2026-11-24 18:17 slot, headSha
+`f6487d4`, created 22:28:53Z).** The site step passed ("site OK");
+the health step failed with `SyntaxError: invalid decimal literal`
+at the `20261123120002_auth_user_by_id_revoke_anon.sql` line. Cause
+is a workflow defect, not an outage: the step runs
+`python3 -c "..."` with double-quoted string literals inside, and
+the shell strips those inner quotes before Python ever sees them —
+`v1+v2-applied` still parses (names + operators) but a
+digit-leading filename does not. The backend was healthy throughout:
+a direct read-only probe at ~03:40 UTC the same night returned
+`/health` `ok` / `db: up` /
+`schema_version: 20261123120002_auth_user_by_id_revoke_anon.sql`
+and the bogus-login probe returned 403 FORBIDDEN as configured.
+This run is therefore counted as **covered-but-failed** (it ran; the
+probe itself was broken), not as a missed slot and not as an outage.
+The defect also explains why the local monitoring tests (9/9) never
+caught it: they invoke the extracted snippet via subprocess argv,
+bypassing the shell entirely. The N-15 change
+(`work/final-p4b-ops`) fixes both the allowlist narrowing and the
+quoting (heredoc) and adds a shell-fidelity regression test that
+executes the shipped step through `bash` itself. Until that change
+merges, every scheduled run on `main` will fail the same way at the
+health step — the schedule is currently red-by-construction, not
+red because the system is down. The founder's GitHub failure mail
+for this run is expected and correct behaviour.
+
+## Remedy (D-11 / FR-22) — procedure, not yet applied
+
+Baseline evidence above is preserved as written; nothing in the
+baseline or window tables was rewritten for the remedy. The remedy
+is a founder step — no code change can fix GitHub best-effort
+scheduling (E-07):
+
+- **(b) First (immediate):** GitHub repo → Actions → "Monitoring
+  (6-hourly probe)" → "…" → **Disable workflow**, then re-enable
+  from the same menu ("Enable workflow"). Alternatively re-save the
+  workflow file (a commit touching `.github/workflows/monitoring.yml`
+  — the N-15 merge itself re-saves it). Record the date/time the
+  toggle (or re-save) was applied here and split the window into
+  before/after at that point.
+- **(a) If the pattern continues after (b):** re-save the workflow
+  via a fresh commit (same effect, different mechanism); record it
+  the same way.
+- **Post-remedy observation window:** the next **6–12 slots**
+  after the remedy is applied, logged in the same table with the
+  same method. The remedy is judged on that window's coverage rate
+  and delay median/max, not on a single run.
+- **Do not "catch up"** by firing the workflow repeatedly (burns
+  minutes; a burst of bogus-login probes risks the 5-per-60s login
+  rate limit). One manual run replaces one missed slot at most, and
+  only to prove the system is up *now* — it does not retroactively
+  cover the missed slot.
+
+Remedy status as of 2026-11-25 ~03:40 UTC: **not applied** (founder
+step owed). The N-15 workflow fix is a separate code change on
+`work/final-p4b-ops` (not merged); it fixes the red runs, not the
+missed/late slots.
 
 ## How to update this log
 

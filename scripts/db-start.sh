@@ -5,7 +5,17 @@
 # run before `make seed`, `make e2e`, or any DB work.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-export PGPASSWORD="${PGPASSWORD:-postgres}"
+# S-01: the local superuser password lives ONLY in the untracked
+# repo-root .env (LOCAL_PG_SUPERUSER_PASSWORD) or the caller's
+# PGPASSWORD environment variable. No literal lives in this file.
+if [ -z "${PGPASSWORD:-}" ] && [ -f .env ]; then
+  _pw="$(grep -E '^LOCAL_PG_SUPERUSER_PASSWORD=' .env | tail -n 1 | cut -d= -f2-)"
+  if [ -n "$_pw" ]; then export PGPASSWORD="$_pw"; fi
+fi
+if [ -z "${PGPASSWORD:-}" ]; then
+  echo "error: no Postgres superuser password: set PGPASSWORD or LOCAL_PG_SUPERUSER_PASSWORD in the untracked .env (S-01)" >&2
+  exit 1
+fi
 PGDATA="$PWD/.pgdata"
 if ! pg_isready -h 127.0.0.1 -p 5432 >/dev/null 2>&1; then
   if [ -d "$PGDATA" ]; then

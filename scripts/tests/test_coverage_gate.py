@@ -7,10 +7,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from coverage_gate import (  # noqa: E402
+from coverage_gate import (
     PROPOSED_API_FLOOR,
     PROPOSED_WEB_FLOOR,
     check_reports,
+    main,
 )
 
 
@@ -74,3 +75,27 @@ def test_proposed_floors_are_the_measured_baselines():
     # would fail on the current tree. See COVERAGE_GATE.md.
     assert PROPOSED_API_FLOOR == 89.0
     assert PROPOSED_WEB_FLOOR == 79.0
+
+
+def test_warn_mode_exits_zero_below_floor(capsys, tmp_path):
+    # Stage 2 (warn-only, wired in CI): a below-floor report prints
+    # GATE WARN and the command still exits 0 — the warning is the
+    # signal, never a job failure.
+    report = _write(tmp_path / "coverage.json", {"totals": {"percent_covered": 10.0}})
+    assert main(["--api", str(report), "--warn"]) == 0
+    assert "GATE WARN" in capsys.readouterr().out
+
+
+def test_blocking_mode_still_exits_one_below_floor(tmp_path):
+    # Without --warn the same report fails: the Stage 3 blocking form
+    # is unchanged, just not wired into CI (FR-24 decision owed).
+    report = _write(tmp_path / "coverage.json", {"totals": {"percent_covered": 10.0}})
+    assert main(["--api", str(report)]) == 1
+
+
+def test_warn_mode_exits_zero_when_reports_missing(capsys, tmp_path):
+    # A missing report warns rather than failing the job — the gate
+    # step must never turn a coverage-generation problem into a red
+    # build on its own (the pytest/vitest step already fails those).
+    assert main(["--api", str(tmp_path / "nope.json"), "--warn"]) == 0
+    assert "GATE WARN" in capsys.readouterr().out
