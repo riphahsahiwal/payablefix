@@ -174,4 +174,37 @@ per item. Suggested one-line verdict:
 
 ## Result log
 
-_No hosted check has been performed yet. The first entry goes here._
+### 2026-11-25 ~04:05 PKT — curl-level probes only (Phase 4a agent)
+
+Read-only curl probes, no sign-in, no founder password, no session
+tokens. The interactive steps (private-window sign-in, old-token
+replay) remain **founder-blocked** — this entry records only what
+curl can prove.
+
+- **Site headers** (`GET https://payablefix.netlify.app/`, 200):
+  enforced CSP `default-src 'self'; script-src 'self'
+  'unsafe-inline'; … connect-src 'self'
+  https://payablefix.onrender.com https://*.supabase.co` — **no
+  localhost in production connect-src**; HSTS, `nosniff`, `DENY`,
+  `strict-origin-when-cross-origin`, `camera=(), microphone=(),
+  geolocation=()` all present. **No
+  `Content-Security-Policy-Report-Only` header** — expected: the
+  Report-Only nonce CSP is Phase 4a, branch-only, undeployed.
+- **API health** (`GET https://payablefix.onrender.com/health`,
+  200): `{"status":"ok","service":"ap-invoice-api","llm_provider":"none","erp_adapter":"mock","db":"up","schema_version":"20261123120002_auth_user_by_id_revoke_anon.sql"}`.
+  Note: the health endpoint is at `/health`, not `/api/v1/health`
+  (that path 404s). The hosted schema version is pre-Phase-4a —
+  the hosted DB does **not** have the 4a migrations (no production
+  migration has been run).
+- **CORS (B-11, curl-level):** preflight from
+  `Origin: https://payablefix.netlify.app` → 200 with
+  `access-control-allow-origin: https://payablefix.netlify.app`.
+  Preflight from `Origin: https://example.com` → 400 with **no**
+  `access-control-allow-origin` — a foreign origin gets no access.
+  B-11 holds at the header level.
+- **B-01 / B-02 (interactive): NOT PERFORMED** — still
+  founder-blocked (private-window sign-in + 1 h wait + old-token
+  replay). No verdict on hosted token expiry or the Secure flag on
+  the hosted session cookie from this entry.
+
+`HOSTED-SESSION-CHECK 2026-11-25 (curl only): B-01 NOT PERFORMED (founder-blocked); B-02 NOT PERFORMED (founder-blocked); B-11 PASS (foreign origin -> no ACAO); headers PASS (no localhost in prod connect-src, no Report-Only header yet — 4a undeployed).`

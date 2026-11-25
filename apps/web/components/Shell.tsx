@@ -39,14 +39,15 @@ const COLLAPSE_KEY = "payablefix-sidebar-collapsed";
  *  user's membership for the active tenant, and nothing is shown
  *  when no single membership is unambiguous. */
 export function Shell({ children }: { children: ReactNode }) {
-  const { user, logout } = useAuth();
+  const { user, mfaRequired, logout } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
 
   useEffect(() => {
-    if (user === undefined) router.replace("/login");
-  }, [user, router]);
+    if (mfaRequired) router.replace("/mfa/verify");
+    else if (user === undefined) router.replace("/login");
+  }, [user, mfaRequired, router]);
 
   useEffect(() => {
     try {

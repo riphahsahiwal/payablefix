@@ -1,82 +1,69 @@
 /**
- * @vitest-environment jsdom
- * @vitest-environment-options { "url": "https://localhost/" }
+ * Session cookie attributes on HTTPS (Phase 4a, FR-16 option (b)).
+ *
+ * Companion to cookies-http.test.tsx: on HTTPS both cookies carry
+ * the Secure flag (the browser refuses a Secure cookie over plain
+ * HTTP, so this only applies when the request actually arrived over
+ * HTTPS — directly, or via a proxy that sets x-forwarded-proto).
+ * The session cookie stays HttpOnly in both cases: JavaScript can
+ * never read it.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-// The supabase-js package is mocked so importing lib/supabase never
-// touches the network; only the cookie storage adapter is exercised.
-vi.mock("@supabase/supabase-js", () => ({
-  createClient: vi.fn(() => ({ auth: {} })),
-}));
-
-import { clearToken, setToken } from "../lib/api";
-import { cookieStorage } from "../lib/supabase";
-
-/** Intercepts document.cookie assignments so the test can see the
- * attributes (jsdom's document.cookie only returns name=value pairs). */
-let recorded: string[] = [];
-
-function installCookieSpy(): void {
-  recorded = [];
-  const jar = new Map<string, string>();
-  Object.defineProperty(document, "cookie", {
-    configurable: true,
-    get() {
-      return [...jar.entries()].map(([k, v]) => `${k}=${v}`).join("; ");
-    },
-    set(value: string) {
-      recorded.push(value);
-      const [pair] = value.split(";");
-      const eq = pair.indexOf("=");
-      const name = pair.slice(0, eq).trim();
-      const val = pair.slice(eq + 1);
-      if (/Max-Age=0/.test(value)) jar.delete(name);
-      else jar.set(name, val);
-    },
-  });
-}
-
-beforeEach(() => {
-  installCookieSpy();
-});
+import {
+  csrfCookieAttributes,
+  isHttpsRequest,
+  isSupabaseAuthEnabled,
+  sessionCookieAttributes,
+} from "../lib/session-cookies";
 
 afterEach(() => {
-  delete (document as unknown as Record<string, unknown>).cookie;
-  recorded = [];
+  vi.unstubAllEnvs();
 });
 
-describe("auth cookies on HTTPS", () => {
-  it("sets the Secure flag on ap_token", () => {
-    setToken("tok-123");
-    expect(recorded).toHaveLength(1);
-    expect(recorded[0]).toContain("ap_token=tok-123");
-    expect(recorded[0]).toContain("; Secure");
-    expect(recorded[0]).toContain("SameSite=Lax");
-    expect(document.cookie).toContain("ap_token=tok-123");
+describe("session cookie attributes on HTTPS", () => {
+  it("ap_token is HttpOnly, SameSite=Lax, path-wide, Secure", () => {
+    const attrs = sessionCookieAttributes(true);
+    expect(attrs.httpOnly).toBe(true);
+    expect(attrs.secure).toBe(true);
+    expect(attrs.sameSite).toBe("lax");
+    expect(attrs.path).toBe("/");
   });
 
-  it("sets the Secure flag when clearing ap_token, so the browser actually removes the Secure cookie", () => {
-    setToken("tok-123");
-    clearToken();
-    const deletion = recorded[recorded.length - 1];
-    expect(deletion).toContain("Max-Age=0");
-    expect(deletion).toContain("; Secure");
-    expect(document.cookie).not.toContain("ap_token=tok-123");
+  it("ap_csrf is JS-readable by design, SameSite=Lax, path-wide, Secure", () => {
+    const attrs = csrfCookieAttributes(true);
+    expect(attrs.httpOnly).toBe(false);
+    expect(attrs.secure).toBe(true);
+    expect(attrs.sameSite).toBe("lax");
+    expect(attrs.path).toBe("/");
   });
 
-  it("sets the Secure flag on the Supabase session cookie", () => {
-    cookieStorage.setItem("sb-ap-invoice-auth-token", '{"access_token":"x"}');
-    expect(recorded).toHaveLength(1);
-    expect(recorded[0]).toContain("; Secure");
-    expect(recorded[0]).toContain("SameSite=Lax");
+  it("isHttpsRequest is true for an https URL and an https forwarded-proto", () => {
+    expect(
+      isHttpsRequest(new Request("https://payablefix.netlify.app/login")),
+    ).toBe(true);
+    expect(
+      isHttpsRequest(
+        new Request("http://localhost:3000/api/auth/session", {
+          headers: { "x-forwarded-proto": "https" },
+        }),
+      ),
+    ).toBe(true);
+    // A proxy chain: the first entry is the client-facing protocol.
+    expect(
+      isHttpsRequest(
+        new Request("http://localhost:3000/api/auth/session", {
+          headers: { "x-forwarded-proto": "https, http" },
+        }),
+      ),
+    ).toBe(true);
   });
 
-  it("sets the Secure flag when removing the Supabase session cookie", () => {
-    cookieStorage.setItem("sb-ap-invoice-auth-token", '{"access_token":"x"}');
-    cookieStorage.removeItem("sb-ap-invoice-auth-token");
-    const deletion = recorded[recorded.length - 1];
-    expect(deletion).toContain("Max-Age=0");
-    expect(deletion).toContain("; Secure");
+  it("isSupabaseAuthEnabled is true only when both public variables are set", () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://xyzcompany.supabase.co");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.test");
+    expect(isSupabaseAuthEnabled()).toBe(true);
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "");
+    expect(isSupabaseAuthEnabled()).toBe(false);
   });
 });

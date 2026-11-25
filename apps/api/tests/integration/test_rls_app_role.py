@@ -63,9 +63,13 @@ def test_app_role_is_not_superuser_and_cannot_bypass_rls():
 def test_app_role_delete_is_scoped_to_derived_tables():
     """DELETE exists only where the app's own code deletes: the
     correction / re-match flow replaces an invoice's lines and drops
-    its OPEN exceptions + match result. Nothing else is deletable —
-    in particular not the append-only audit trail, tenants,
-    memberships, vendors, POs or postings.
+    its OPEN exceptions + match result, and the logout path prunes
+    expired revocations from revoked_tokens. Nothing else is
+    deletable — in particular not the append-only audit trail,
+    tenants, memberships, vendors, POs or postings. (Phase 4a: the
+    revoked_tokens DELETE grant is scoped by the delete POLICY —
+    expired rows only — so the app can never delete a live
+    revocation; see test_p4a_session_auth.py.)
     """
     with psycopg.connect(TEST_DSN, autocommit=True) as conn, conn.cursor() as cur:
         cur.execute(
@@ -73,7 +77,7 @@ def test_app_role_delete_is_scoped_to_derived_tables():
             "WHERE grantee = 'ap_invoice_app' AND privilege_type = 'DELETE'"
         )
         tables = {row[0] for row in cur.fetchall()}
-    assert tables == {"invoice_lines", "exceptions", "match_results"}
+    assert tables == {"invoice_lines", "exceptions", "match_results", "revoked_tokens"}
     with (
         _app_conn(ADMIN) as conn,
         conn.cursor() as cur,

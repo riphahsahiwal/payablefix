@@ -1,10 +1,12 @@
-"""Auth router: local login + current-user info."""
+"""Auth router: local login + current-user info + logout/revocation."""
 
 import hashlib
+from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 
 from ap_invoice.api.deps import (
@@ -13,13 +15,21 @@ from ap_invoice.api.deps import (
     get_current_user,
     rate_limiter,
 )
-from ap_invoice.auth import AuthUser, create_token, hash_password, verify_password
+from ap_invoice.auth import AuthUser, create_token, decode_token, hash_password, verify_password
 from ap_invoice.config import settings
 from ap_invoice.db import get_conn, set_rls_context
 from ap_invoice.logging import get_logger
 from ap_invoice.services import audit_log, repo
 
 logger = get_logger(__name__)
+
+# Logout reads the bearer token itself instead of Depends(get_current_user):
+# sign-out must stay possible for a token whose membership was removed,
+# or an approver/admin token below AAL2 (MFA gate) — refusing logout
+# would strand the session. A missing/undecodable token is not an
+# error here: there is nothing to revoke, and the caller clears its
+# local session either way.
+_logout_bearer = HTTPBearer(auto_error=False)
 
 # O-2 dummy hash: see login(). Hashed once at import; never matches
 # a real account (random salt, fixed dummy preimage).
@@ -161,3 +171,99 @@ def me(user: Annotated[AuthUser, Depends(get_current_user)]) -> dict[str, object
             for m in user.memberships
         ],
     }
+
+
+class LogoutResponse(BaseModel):
+    """Logout outcome — ``revoked`` is false when there was no
+    usable token to revoke (already expired, undecodable, or no
+    ``jti`` claim); the caller clears its local session either way."""
+
+    revoked: bool
+
+
+@router.post("/logout", response_model=LogoutResponse)
+def logout(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_logout_bearer)],
+    request: Request,
+) -> LogoutResponse:
+    """Revoke the presented access token (FR-16 (a)).
+
+    Records the token's ``jti`` in ``public.revoked_tokens`` so every
+    later API call with it 401s as TOKEN_REVOKED, and writes one
+    ``user_logged_out`` audit event per tenant (best-effort — a
+    failed audit write never turns a logout into a 500). Also prunes
+    revocation rows whose token already expired (the delete policy
+    permits expired rows only). This revokes the access token for
+    THIS API; in Supabase mode the web logout route additionally
+    calls Supabase signOut (global scope), which revokes the refresh
+    token — see docs/security/SESSION_REVOCATION_LIMITS.md.
+    Idempotent: logging out twice revokes once (ON CONFLICT DO
+    NOTHING) and still returns revoked=true when the token decodes.
+    """
+    if credentials is None:
+        return LogoutResponse(revoked=False)
+    try:
+        payload = decode_token(credentials.credentials)
+        user_id = UUID(str(payload["sub"]))
+    except Exception:  # noqa: BLE001 -- undecodable token: nothing to revoke
+        return LogoutResponse(revoked=False)
+    jti = payload.get("jti")
+    if not isinstance(jti, str) or not jti:
+        return LogoutResponse(revoked=False)
+    exp = payload.get("exp")
+    try:
+        expires_at = (
+            datetime.fromtimestamp(int(exp), tz=UTC)
+            if isinstance(exp, (int, float))
+            else datetime.now(UTC)
+        )
+    except (ValueError, OverflowError, OSError):
+        expires_at = datetime.now(UTC)
+    try:
+        with get_conn() as conn, conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO public.revoked_tokens (jti, user_id, expires_at)"
+                " VALUES (%s, %s, %s) ON CONFLICT (jti) DO NOTHING",
+                (jti, user_id, expires_at),
+            )
+            inserted = cur.rowcount == 1
+            # Best-effort prune of expired rows (delete policy:
+            # expired rows only — a live revocation can never be
+            # removed through this path).
+            cur.execute("DELETE FROM public.revoked_tokens WHERE expires_at < now()")
+    except Exception:  # noqa: BLE001 -- logout must never 500
+        logger.warning(
+            "logout revocation failed",
+            extra={"event": "logout_revocation_failed", "user_id": str(user_id)},
+        )
+        return LogoutResponse(revoked=False)
+    if not inserted:
+        # Already revoked (idempotent re-logout): nothing changed,
+        # so no audit event — the first logout recorded it.
+        return LogoutResponse(revoked=True)
+    # Audit on its own connection, after the revocation committed:
+    # a failed audit write must not roll the revocation back (the
+    # same own-connection reason as _record_login_failure above).
+    try:
+        with get_conn() as conn:
+            set_rls_context(conn, user_id)
+            for m in repo.get_memberships(conn, user_id):
+                audit_log.write_audit(
+                    conn,
+                    m["tenant_id"],
+                    user_id,
+                    "user_logged_out",
+                    "user",
+                    user_id,
+                    {"ip": client_ip(request)},
+                )
+    except Exception:  # noqa: BLE001 -- audit must never mask the logout
+        logger.warning(
+            "logout audit failed",
+            extra={"event": "logout_audit_failed", "user_id": str(user_id)},
+        )
+    logger.info(
+        "logout succeeded",
+        extra={"event": "logout_succeeded", "user_id": str(user_id)},
+    )
+    return LogoutResponse(revoked=True)

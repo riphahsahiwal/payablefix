@@ -120,8 +120,10 @@ export function renderPage(
   });
   const authValue: AuthContextValue = {
     user: options.user === undefined ? DEMO_USER : options.user,
+    mfaRequired: false,
     login: options.login ?? (vi.fn() as AuthContextValue["login"]),
     logout: vi.fn(),
+    refresh: vi.fn(),
   };
   return render(
     <QueryClientProvider client={queryClient}>

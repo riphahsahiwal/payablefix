@@ -67,11 +67,17 @@ def verify_password(password: str, stored: str) -> bool:
 
 
 def create_token(user_id: UUID, email: str) -> str:
-    """Issue an HS256 access token for a user (stub provider only)."""
+    """Issue an HS256 access token for a user (stub provider only).
+
+    The ``jti`` claim is the token's revocation key: ``POST
+    /auth/logout`` records it in ``public.revoked_tokens`` and
+    ``get_current_user`` rejects it afterwards (Phase 4a, FR-16).
+    """
     now = datetime.now(UTC)
     payload = {
         "sub": str(user_id),
         "email": email,
+        "jti": secrets.token_hex(16),
         "iat": now,
         "exp": now + timedelta(hours=settings.jwt_expiry_hours),
     }

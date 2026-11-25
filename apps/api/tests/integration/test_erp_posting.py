@@ -62,10 +62,20 @@ def _other_tenant_approved_invoice() -> str:
     and the decider is OTHER_USER (admin in OTHER_TENANT), so the
     posting re-check passes when OTHER_USER posts it. No exceptions
     flow is run — this is a contract fixture, not a matching test.
+
+    Phase 4a (FR-38): the posting re-check applies the fail-closed
+    approval-limit rule to admin deciders too, so the decider needs
+    a finite limit — the seeded OTHER_USER admin has none, so this
+    fixture sets one (PKR 10,000,000, the same as the demo admin).
     """
     invoice_id = uuid4()
     exception_id = uuid4()
     with psycopg.connect(TEST_DSN, autocommit=True) as conn, conn.cursor() as cur:
+        cur.execute(
+            "UPDATE public.memberships SET approval_limit = '10000000.00'"
+            " WHERE user_id = %s AND tenant_id = %s",
+            (OTHER_USER, OTHER_TENANT),
+        )
         cur.execute(
             "INSERT INTO public.invoices"
             " (id, tenant_id, invoice_number, currency, total, status,"

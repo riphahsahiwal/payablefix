@@ -79,6 +79,7 @@ TABLES = [
     "tenants",
     "llm_calls",
     "jobs",
+    "revoked_tokens",
 ]
 
 
@@ -120,6 +121,8 @@ def _apply_migrations() -> None:
             "20261123120000_decider_membership_lookup.sql",
             "20261123120001_membership_lookup_revoke_anon.sql",
             "20261123120002_auth_user_by_id_revoke_anon.sql",
+            "20261125120000_session_revocation.sql",
+            "20261125120001_membership_limit_admin.sql",
         ):
             cur.execute((MIGRATIONS / name).read_text())
         # Record the same tracking db-migrate.sh uses, so a later
@@ -141,6 +144,8 @@ def _apply_migrations() -> None:
             "20261123120000_decider_membership_lookup.sql",
             "20261123120001_membership_lookup_revoke_anon.sql",
             "20261123120002_auth_user_by_id_revoke_anon.sql",
+            "20261125120000_session_revocation.sql",
+            "20261125120001_membership_limit_admin.sql",
         ):
             cur.execute(
                 "INSERT INTO public.schema_migrations (filename) VALUES (%s)"
@@ -235,7 +240,14 @@ def _seed_base(conn: psycopg.Connection) -> None:
         for user_id, role, limit in (
             (CLERK, "ap_clerk", None),
             (APPROVER, "approver", "500000.00"),
-            (ADMIN, "admin", None),
+            # Phase 4a (FR-38): the seeded demo admin holds a finite
+            # limit (PKR 10,000,000, same as scripts/seed.py). The
+            # approval limit now binds admin exactly as approvers, so
+            # a NULL limit here would make the seeded admin unable to
+            # approve anything — and would break the guard tests that
+            # probe currency/total checks through the admin token
+            # (the limit check runs before the currency check).
+            (ADMIN, "admin", "10000000.00"),
             (VIEWER, "viewer", None),
         ):
             cur.execute(

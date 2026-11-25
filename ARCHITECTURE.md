@@ -121,56 +121,175 @@ Older versions of this file described a three-rung ladder (free hosted LLM → O
 
 Web app is online-only. Cache: TanStack Query for lists; static assets via the Netlify CDN. There is no LLM response cache in use (no LLM calls happen), although the `llm_calls` table exists in the schema.
 
-## 11. Auth (Supabase Auth + local stub)
+## 11. Auth (Phase 4a — SSR HttpOnly session cookies + MFA)
 
-**This section corrects the previous version, which claimed secure HttpOnly cookies via Supabase SSR helpers, Google sign-in, a password-reset flow, refresh middleware, and account deletion. None of those exist in the code. What follows is what the code actually does.**
+**Status: implemented on branch `work/final-p4a-session`, NOT deployed.
+The hosted pilot still runs the pre-4a build (JS-readable `ap_token`
+cookie, browser Supabase client). Everything in this section describes
+the branch; the previous version's claims about the old token model
+are kept only in the history below the new model, marked as superseded.**
+
+### FR-16 — which option was implemented
+
+The decision register offered (a) revocation list, (b) SSR HttpOnly
+cookies, (c) accept 1 h — and recommended (b). This change implements
+**(b) SSR HttpOnly cookies**, with (a) built alongside it as the
+logout kill switch (see "Revocation" below). The architecture NAME
+is authoritative: the decision package's §3.4 heading lists the
+options in a different order (SSR first), which is only a lettering
+inconsistency, not a different recommendation.
 
 ### Methods
 
 - **Email + password only.** No Google sign-in, no magic link, no biometrics.
-- **No password-reset flow** in the code. A user who forgets a password has no self-service recovery; that is a known gap (Phase A finding F10 area).
+- **Password reset is now Supabase-native** (FR-18, see below) — self-service recovery exists on the branch; it did not exist before.
 - **No self-registration.** Pilot accounts are created by the founder.
 
-### Two auth modes
+### Two auth modes (unchanged)
 
 | Mode | When | How it works |
 |---|---|---|
 | Stub | Local dev/test (`AUTH_PROVIDER=stub`) | `POST /api/v1/auth/login` checks the password against the local `auth.users` stub table and returns a JWT valid 1 h. Refused at startup in hosted environments (`APP_ENV` production/staging/pilot). |
-| Supabase | Hosted (`AUTH_PROVIDER=supabase`) | The API verifies Supabase Auth JWTs itself (HS256 via secret, or ES256 via the project's JWKS — signature, expiry, audience, issuer). Password login on the API is disabled and returns **403 FORBIDDEN** ("Password login is disabled: sign in through Supabase Auth"). Sign-in happens in the browser through supabase-js. |
+| Supabase | Hosted (`AUTH_PROVIDER=supabase`) | The API verifies Supabase Auth JWTs itself (HS256 via secret, or ES256 via the project's JWKS — signature, expiry, audience, issuer). Password login on the API is disabled and returns **403 FORBIDDEN** ("Password login is disabled: sign in through Supabase Auth"). Sign-in happens through the server login route, not in the browser (see below). |
 
-### Tokens — JavaScript-readable cookies, no HttpOnly; CSP added (F2)
+### Tokens — HttpOnly session cookies, BFF proxy, CSRF (FR-16 (b))
 
-This is the F2 finding (Medium), partly fixed. State it plainly:
+The browser **never sees a token and never calls the API directly**:
 
-- `ap_token` (`apps/web/lib/api.ts`): the access token the API client sends as `Authorization: Bearer`. Set with `document.cookie` — `SameSite=Lax`, path-wide, session lifetime, **no `HttpOnly`**, **`Secure` on HTTPS only** (`cookieSecureSuffix()`; a Secure cookie set over plain HTTP would never be stored, so local dev over HTTP stays insecure by design). The file header says so explicitly: "DEMO-ONLY: this is not an HttpOnly cookie, so JavaScript can read it."
-- `sb-ap-invoice-auth-token` (`apps/web/lib/supabase.ts`): the Supabase session JSON (access token **and refresh token**), held through a cookie-backed storage adapter instead of localStorage. Same attributes: `SameSite=Lax`, path-wide, session lifetime, no `HttpOnly`, `Secure` on HTTPS only.
-- The cookies authenticate only to the web origin. The API is a different origin (Render) and receives the token only in the `Authorization` header; the browser sends no credentials mode to the API.
-- **Security headers exist on the web app since F2** (merged 2026-11-19 as PR #4, `security/f2-headers` @ `ea0015b`, deployed on `main` @ `23d622d`): `apps/web/next.config.ts` sets `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, and `Permissions-Policy` on every route. The CSP is **interim**: it allows `'unsafe-inline'` (Next.js needs it for its own inline scripts/styles without a nonce setup) and `'unsafe-eval'` **in development only** — `next dev` serves eval-based sourcemaps, so a production-strict policy breaks hydration and the E2E suite (RC-3 candidate fix `c8f0544`, verified by a Playwright probe). Production keeps the strict policy (no `unsafe-eval`). The full nonce-based CSP is a follow-up, not this change. The **API sets no security headers** of its own (only `X-Request-ID` plus CORS); its responses are JSON consumed by the web app, not rendered as pages.
-- **No XSS vector was found** (zero `dangerouslySetInnerHTML` / `innerHTML` / `eval` in the web app; React escapes rendered text). That is why F2 is Medium, not a blocker. The risk is future code: if an XSS hole ever appears, a stolen refresh token yields fresh access tokens indefinitely until revoked. The real fix is Supabase SSR HttpOnly cookies — a deliberate architecture change with its own review, not a quick patch. The `Secure` flag and the CSP above are the smaller first steps, done; HttpOnly remains open.
-- Token lifetimes: Supabase access tokens use Supabase's default (3,600 s; the hosted project's Auth setting was not read). Stub tokens last 1 h (shortened from 8 h in Phase 6, 2026-11-23); stub mode requires re-login after expiry. The refresh token is long-lived and rotates under `autoRefreshToken: true`.
-- **There is no Next.js middleware** for session refresh. No `middleware.ts` exists. Session refresh is handled by supabase-js in the browser.
+- **Session cookies (server-set only).** `ap_token` (stub mode) is an
+  HttpOnly cookie: `HttpOnly`, `SameSite=Lax`, path-wide, session
+  lifetime, `Secure` on HTTPS only (a Secure cookie set over plain
+  HTTP is refused by the browser, so local dev / E2E over HTTP stays
+  insecure by design — same rule as before, now applied server-side).
+  In Supabase mode the session lives in the `sb-<project-ref>-auth-token*`
+  cookies set by `@supabase/ssr`'s server client with the same
+  attributes. Nothing in the client reads or writes session material;
+  `document.cookie` contains no token.
+- **BFF proxy.** Every API call goes through the same-origin proxy
+  `app/api/bff/[...path]/route.ts`, which resolves the token from the
+  session cookie server-side and forwards it as an `Authorization:
+  Bearer` header. The target is fixed (`${API_BASE}/api/v1/<path>`,
+  re-encoded) — it is not an open proxy. The browser sends no
+  credentials mode to the API origin at all.
+- **CSRF.** Cookie authentication needs CSRF protection, so the
+  double-submit token `ap_csrf` is set alongside the session
+  (JS-readable **by design** — the client must send it as the
+  `X-CSRF-Token` header on mutations; it authenticates nothing by
+  itself). The BFF and the logout route reject a mutation whose
+  header does not equal the cookie; when the cookie is absent
+  (a session predating this change) the Origin header must match
+  this origin instead. GETs skip the check.
+- **Server routes.** `POST /api/auth/login` (stub: API login;
+  Supabase: `signInWithPassword`, AAL1 approver/admin → `{mfa_required:
+  true, enrolled}`), `GET /api/auth/session` (current user for the
+  AuthProvider; passes through 403 `MFA_REQUIRED`; clears the session
+  cookies on 401), `POST /api/auth/logout` (CSRF-checked first;
+  revokes + clears cookies). The client `lib/api.ts` calls only these
+  routes and `/api/bff/*`; `lib/supabase.ts` (browser client) is deleted.
+- **Middleware.** `apps/web/middleware.ts` sets a per-request CSP
+  nonce (see §11 CSP), and in Supabase mode refreshes the session
+  and redirects unauthenticated requests from protected pages to
+  `/login`. In stub mode it sets the CSP header only; the
+  AuthProvider/Shell still owns the redirect.
+- Token lifetimes: Supabase access tokens use Supabase's default
+  (3,600 s). Stub tokens last 1 h; stub mode requires re-login after
+  expiry. The refresh token is long-lived and rotates under
+  `autoRefreshToken: true` (server-side, via `@supabase/ssr`).
 
-### Roles and permissions
+### Revocation — what HttpOnly does and does not give (FR-16 (a) alongside (b))
+
+- **Logout revokes.** `POST /auth/logout` records the access token's
+  `jti` in `public.revoked_tokens` (migration
+  `20261125120000_session_revocation.sql`; FORCE RLS; the app role
+  has SELECT/INSERT/DELETE only, no UPDATE — the delete policy only
+  permits deleting *expired* rows, so a live revocation cannot be
+  removed). Every authenticated request checks the list before
+  loading the membership and answers **401 `TOKEN_REVOKED`**.
+  Logout also writes one `user_logged_out` audit event per tenant,
+  only when the INSERT actually inserted a row (idempotent logout =
+  exactly one event). In Supabase mode the logout route also signs
+  out globally (`supabase.auth.signOut()`), revoking the refresh token.
+- **Honest limits — do NOT claim HttpOnly gives immediate revocation
+  of every stolen token.** HttpOnly stops *JavaScript* theft (XSS
+  cannot read the cookie); it does nothing about a token copied by
+  any other means (a stolen cookie value, a leaked header, a
+  compromised device). A token stolen *before* logout stays usable
+  until it expires (≤ 1 h) or is revoked — logout revokes only the
+  token presented at logout time. A stolen *refresh* token in
+  Supabase mode can mint fresh access tokens until the global
+  sign-out revokes it. The full limits are in
+  `docs/security/SESSION_REVOCATION_LIMITS.md`.
+- Tokens without a `jti` (older tokens) are not treated as revoked;
+  their 1 h expiry still bounds them.
+
+### Password reset + MFA (FR-18)
+
+- **Reset (Supabase-native, all users).** `POST /api/auth/reset-request`
+  sends a recovery link (`resetPasswordForEmail`, `redirectTo` =
+  origin + `/reset-password`); the response is always `{ok: true}`
+  whether or not the email has an account (no account probing).
+  The link lands on `/reset-password` with the tokens in the URL
+  hash; the page posts them to `POST /api/auth/reset-confirm`
+  (`setSession` + `updateUser({password})`, password ≥ 8) and clears
+  the hash from the URL. 501 in stub mode. Pages:
+  `/forgot-password`, `/reset-password`.
+- **MFA (authenticator/TOTP, Supabase mode).** Required for
+  approvers and administrators, optional for clerks. Enforcement is
+  server-side: the API's `_mfa_required_for` (Supabase provider
+  only, role approver/admin, `aal != "aal2"` → **403 `MFA_REQUIRED`**)
+  runs on every authenticated request, so an AAL1 session cannot
+  reach any data. Enrolment/verify/unenrol live under
+  `/api/auth/mfa/*` (`status`, `enroll`, `challenge`, `verify`,
+  `unenroll`); unenrolment refuses to remove the last verified
+  factor for an approver/admin. Pages: `/mfa/enroll`, `/mfa/verify`;
+  the login page routes an `{mfa_required}` result to the right one,
+  and the Shell redirects an MFA-pending session to `/mfa/verify`.
+- **Lost device.** There is no self-service MFA recovery: a lost
+  authenticator can only be cleared from the Supabase dashboard by
+  the founder (or by an admin unenrolling the factor via the API
+  while the user is signed in another way). See
+  `docs/security/PASSWORD_RESET_MFA.md`. Test entirely with
+  synthetic accounts before deployment; no production user changes.
+
+### CSP — nonce-based, Report-Only first (FR-17)
+
+- The **enforced** interim policy in `apps/web/next.config.ts` is
+  unchanged (script-src keeps `'unsafe-inline'`; `'unsafe-eval'` in
+  development only; production connect-src has no localhost origin).
+- The middleware additionally attaches a per-request
+  **`Content-Security-Policy-Report-Only`** header built by
+  `apps/web/lib/csp.ts` (`newNonce` — 16 random bytes, base64; a
+  UUID's hyphens are invalid in a nonce-source): nonce +
+  `strict-dynamic`, `'unsafe-eval'` in dev only, no
+  `'unsafe-inline'` in script-src (style-src keeps it — the app
+  uses inline styles). This changes no enforcement; it only
+  measures what would break if the nonce policy were enforced.
+  Enforcement is a separate, later decision. See
+  `docs/security/NONCE_CSP_SPIKE.md`.
+
+### Roles and permissions — admin least privilege (FR-38)
 
 Roles (`admin`, `ap_clerk`, `approver`, `viewer`) live in `memberships`; the API enforces them and RLS enforces tenant scope. The frontend's role checks are informational only — the backend is the authority.
 | Action | clerk | approver | admin | viewer |
 |---|---|---|---|---|
 | Upload invoice | ✔ | ✔ | ✔ | ✘ |
 | Edit extracted fields | ✔ | ✔ | ✔ | ✘ |
-| Approve/reject exception | ✘ | ✔ (≤ limit) | ✔ | ✘ |
+| Approve/reject exception | ✘ | ✔ (≤ limit) | ✔ (≤ limit) | ✘ |
 | Post to mock ERP | ✘ | ✔ | ✔ | ✘ |
 | Change settings/tolerances | ✘ | ✘ | ✔ | ✘ |
 | View audit | ✔ | ✔ | ✔ | ✔ |
+| Set another user's approval limit | ✘ | ✘ | ✔ (≤ own limit) | ✘ |
 
-- **Segregation of duties:** the decider may not be the uploader or the last field editor of that invoice, enforced with a row lock.
-- **Approval limit:** an approver's `approval_limit` (PKR) is checked in `decide_exception` with fail-closed guards (F1, merged 2026-11-19 as PR #4): a NULL or non-finite limit, a NULL/non-finite/zero/negative total, or a non-PKR currency blocks approval (`APPROVAL_LIMIT_NOT_CONFIGURED`, `CURRENCY_NOT_SUPPORTED`, `APPROVAL_LIMIT_EXCEEDED`). Admin is exempt from the *limit* only, never from the currency/total checks, and may reject (not approve) a foreign-currency invoice. The same currency check is re-applied at posting time in `erp_posting` (the posting-time re-check, `fix/matching-reliability` @ `68bf43a`).
+- **Segregation of duties:** the decider may not be the uploader or the last field editor of that invoice, enforced with a row lock. Admin is bound by it exactly like approvers.
+- **Approval limit binds admin too (changed in Phase 4a).** Previously admin was exempt from the *limit* (only the currency/total checks applied). Now `decide_exception` and the posting-time re-check in `erp_posting` apply the same fail-closed rule to every decider: a NULL or non-finite limit, a NULL/non-finite/zero/negative total, or a non-PKR currency blocks approval (`APPROVAL_LIMIT_NOT_CONFIGURED`, `CURRENCY_NOT_SUPPORTED`, `APPROVAL_LIMIT_EXCEEDED`). Admin may reject (not approve) a foreign-currency invoice, as before. The decider must also still hold approver/admin role at posting time (a demoted decider → FORBIDDEN).
+- **Approval limits are settable only downward.** `PUT /memberships/{user_id}` (admin-only, migration `20261125120001_membership_limit_admin.sql`, SECURITY DEFINER `set_approval_limit`): an admin cannot set their own limit, must hold a finite limit themselves, and cannot grant a limit above their own; `null` removes the limit (fail-closed). Every change writes an `approval_limit_changed` audit event in the same transaction. The seeded demo admin limit is PKR 10,000,000.00.
+- **Admin config changes are audited.** Settings changes already wrote `settings_updated` audit events (`services/readonly.py::update_settings`); Phase 4a added a test proving it. Admin status bypasses no self-approval restriction, financial limit, audit requirement, or the financial-action hold.
 - **No account deletion** is implemented. The previous version's account-deletion paragraph was invented; there is no code for it and no anonymisation flow.
+- **No new hosted Admin memberships** were provisioned by this change.
 
-### Logout — F3 fixed (2026-11-19, PR #4)
+### Logout (supersedes the F3 paragraph)
 
-`logout()` (`apps/web/lib/auth.tsx`) clears the `ap_token` cookie and the UI state synchronously, then calls `sb.auth.signOut()` with the default `global` scope. If that remote sign-out fails (offline, timeout, server error), it now falls back to a **local-scope** sign-out and then removes the session directly — the F3 fix (local-scope fallback, then direct session removal), merged as PR #4 and deployed on `main` @ `23d622d`. Before the fix, a failed remote sign-out left the local session in place and the next page load silently re-authenticated the user (the old code comment claiming otherwise was wrong).
-
-Issued JWTs stay valid until expiry even after a successful sign-out (1 h Supabase / 1 h stub). The API verifies tokens statelessly; there is no revocation list. Document this limitation; do not claim instantaneous revocation.
+`logout()` (`apps/web/lib/auth.tsx`) clears the UI state synchronously and calls `POST /api/auth/logout`, which revokes the token (see "Revocation" above) and clears the session cookies; in Supabase mode it also signs out globally. Issued JWTs stay valid until expiry even after a successful sign-out unless revoked — and on this branch a stub-mode logout *does* revoke (the `revoked_tokens` list), while a Supabase-mode logout revokes the refresh token globally. The pre-4a limitation ("no revocation list") no longer applies to the branch.
 
 ### Rate limiting
 
@@ -178,13 +297,14 @@ Issued JWTs stay valid until expiry even after a successful sign-out (1 h Supaba
 - Upload: **10 uploads per 60 s per user.**
 - There is **no general rate limit** (no 120 req/min/user limit — the old API.md claim was wrong).
 
+
 ## 12. Security architecture
 
 - **Threats considered:** cross-tenant access, malicious PDFs, prompt injection in documents, secret leakage, audit tampering, duplicate/replay posting, supply-chain deps.
-- RLS on every tenant table (20 tables, `FORCE RLS`); the restricted `ap_invoice_app` role has no superuser and no `BYPASSRLS`; service-role key is server-only, never in the browser. The app role's grants are `SELECT, INSERT, UPDATE` on all public tables, `DELETE` only on `invoice_lines`, `exceptions`, `match_results` — see [DATABASE.md](DATABASE.md) §4 for the exact grant picture (the old "no UPDATE/DELETE grants" claim was wrong).
+- RLS on every tenant table (20 tables, `FORCE RLS`); the restricted `ap_invoice_app` role has no superuser and no `BYPASSRLS`; service-role key is server-only, never in the browser. The app role's grants are `SELECT, INSERT, UPDATE` on all public tables, `DELETE` only on `invoice_lines`, `exceptions`, `match_results` — plus `revoked_tokens` (Phase 4a, pruning expired rows only; the delete policy restricts it) — see [DATABASE.md](DATABASE.md) §4 for the exact grant picture (the old "no UPDATE/DELETE grants" claim was wrong). The app role holds no `UPDATE` on `revoked_tokens` (the role script revokes it after the blanket grant — see `scripts/db-create-app-role.sql`).
 - Upload hardening: extension allowlist (`.pdf/.png/.jpg/.jpeg/.txt`) + magic-byte check + 10 MB cap + SHA-256 dedupe. No antivirus scan.
 - Encryption: TLS in transit; at-rest via provider; hash chain for audit integrity.
-- Web: CSP + `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy` on every route via `apps/web/next.config.ts` (F2, merged 2026-11-19; interim CSP — `'unsafe-inline'`, `'unsafe-eval'` in development only; see §11). No CSRF tokens — none are needed: the API takes the token from the `Authorization` header, not from a cookie, and the browser sends no credentials mode to the API. Output encoding is React's default escaping; input validation is via Pydantic/Zod. The API itself sets no security headers (only `X-Request-ID` plus CORS).
+- Web: CSP + `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy` on every route via `apps/web/next.config.ts` (F2, merged 2026-11-19; interim CSP — `'unsafe-inline'`, `'unsafe-eval'` in development only; see §11), plus a per-request Report-Only nonce CSP from the middleware (Phase 4a, FR-17). CSRF: the double-submit `ap_csrf` token protects cookie-authenticated mutations through the BFF proxy (Phase 4a, FR-16 (b)); the pre-4a claim that "no CSRF tokens are needed" applied only to the old header-token model and is superseded. Output encoding is React's default escaping; input validation is via Pydantic/Zod. The API itself sets no security headers (only `X-Request-ID` plus CORS).
 - Secrets: env vars only; `.env.example` has names, not values; secret scanning in CI (five-pattern grep, not a scanner).
 - Certificate pinning: **not applicable** (web).
 

@@ -6,144 +6,121 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 
-import { clearToken, getMe, getToken, login as apiLogin, setToken } from "./api";
 import {
-  SUPABASE_SESSION_COOKIE,
-  cookieStorage,
-  getSupabaseClient,
-  mirrorSessionToApiToken,
-  startTokenSync,
-} from "./supabase";
+  getMe,
+  login as apiLogin,
+  logout as apiLogout,
+  type LoginResult,
+} from "./api";
 import type { Me } from "./types";
 
 export interface AuthContextValue {
   /** `null` while loading, `undefined` when known-unauthenticated. */
   user: Me | null | undefined;
-  login: (email: string, password: string) => Promise<void>;
+  /** True when the session exists but MFA must still be completed
+   *  (approver/admin at AAL1) — the app routes to /mfa/verify. */
+  mfaRequired: boolean;
+  login: (email: string, password: string) => Promise<LoginResult>;
   logout: () => void;
+  /** Re-read the session from the server (after MFA verify, when
+   *  the session's AAL changes without a page reload). */
+  refresh: () => Promise<void>;
 }
 
 export const AuthContext = createContext<AuthContextValue>({
   user: null,
-  login: async () => {},
+  mfaRequired: false,
+  login: async () => ({}),
   logout: () => {},
+  refresh: async () => {},
 });
 
 export function useAuth(): AuthContextValue {
   return useContext(AuthContext);
 }
 
-/** Provides the signed-in user (via GET /auth/me) to the app shell and
- *  pages. Unauthenticated users are left as `undefined` so pages can
- *  redirect to /login. */
+/** Provides the signed-in user (via GET /api/auth/session) to the
+ *  app shell and pages. Unauthenticated users are left as
+ *  `undefined` so pages can redirect to /login. The browser never
+ *  sees a token: the session lives in HttpOnly cookies the server
+ *  sets, and this provider only ever sees the user object (Phase
+ *  4a, FR-16 option (b)). */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Me | null | undefined>(null);
+  const [mfaRequired, setMfaRequired] = useState(false);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
-    let cancelled = false;
-    const stopTokenSync = startTokenSync();
-    void (async () => {
-      // Supabase mode: restore the session first — the stored session's
-      // access token becomes the API token, so a returning pilot user is
-      // signed in without typing credentials again.
-      const sb = getSupabaseClient();
-      if (sb) {
-        try {
-          const { data } = await sb.auth.getSession();
-          if (data.session?.access_token) setToken(data.session.access_token);
-        } catch {
-          // Fall through to the token check below; a failed restore is
-          // treated as unauthenticated, not as an error.
-        }
-      }
-      if (!getToken()) {
-        if (!cancelled) setUser(undefined);
-        return;
-      }
-      getMe()
-        .then((me) => {
-          if (!cancelled) setUser(me);
-        })
-        .catch(() => {
-          if (!cancelled) {
-            clearToken();
-            setUser(undefined);
-          }
-        });
-    })();
+    mountedRef.current = true;
+    void restore();
     return () => {
-      cancelled = true;
-      stopTokenSync();
+      mountedRef.current = false;
     };
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const sb = getSupabaseClient();
-    if (sb) {
-      // Supabase mode (pilot): sign in against the Supabase project,
-      // then mirror the session's access token into the existing
-      // `ap_token` cookie — the API verifies the Supabase JWT itself.
-      const { data, error } = await sb.auth.signInWithPassword({ email, password });
-      if (error || !data.session) {
-        throw new Error(error?.message ?? "Sign-in failed.");
+  async function restore(): Promise<void> {
+    try {
+      const me = await getMe();
+      if (!mountedRef.current) return;
+      setUser(me);
+      setMfaRequired(false);
+    } catch (err) {
+      if (!mountedRef.current) return;
+      // MFA_REQUIRED (403) means the session exists but the
+      // second factor is still owed — not "signed out".
+      if (
+        err !== null &&
+        typeof err === "object" &&
+        "code" in err &&
+        (err as { code?: unknown }).code === "MFA_REQUIRED"
+      ) {
+        setMfaRequired(true);
       }
-      mirrorSessionToApiToken(data.session);
-    } else {
-      // Stub mode (local dev / E2E): the demo password login.
-      const { access_token } = await apiLogin(email, password);
-      setToken(access_token);
+      setUser(undefined);
     }
-    const me = await getMe();
-    setUser(me);
+  }
+
+  const refresh = useCallback(async () => {
+    await restore();
   }, []);
 
-  // NOTE (F3): signing out revokes the refresh token server-side
-  // (global scope) and deletes the session from this browser, but an
-  // already-issued access JWT stays valid until it expires (Supabase
-  // default 1 hour; 1 hour for stub tokens). The API verifies tokens
-  // statelessly and keeps no revocation list, so a copied token can
-  // still call the API inside that window. That is standard JWT
-  // behaviour, not something this logout can change.
+  const login = useCallback(async (email: string, password: string) => {
+    const result = await apiLogin(email, password);
+    if (result.mfa_required) {
+      setMfaRequired(true);
+      setUser(undefined);
+      return result;
+    }
+    if (result.user) {
+      setUser(result.user);
+      setMfaRequired(false);
+    }
+    return result;
+  }, []);
+
+  // NOTE: signing out revokes the access token server-side (the API
+  // records its jti in `public.revoked_tokens`) and, in Supabase
+  // mode, revokes the refresh token too (Supabase signOut, global
+  // scope). A token stolen before sign-out stays usable until it
+  // expires or is revoked — HttpOnly cookies stop JS theft, they do
+  // not retroactively kill a copied token. See
+  // docs/security/SESSION_REVOCATION_LIMITS.md.
   const logout = useCallback(() => {
-    // Clear local credentials and UI state synchronously, so the
-    // redirect to /login can never race with a still-valid token.
-    clearToken();
+    // Clear local state synchronously, so the redirect to /login
+    // can never race with a still-valid session.
     setUser(undefined);
-    const sb = getSupabaseClient();
-    if (!sb) return;
-    void (async () => {
-      const clearSessionCookie = () =>
-        cookieStorage.removeItem(SUPABASE_SESSION_COOKIE);
-      try {
-        const { error } = await sb.auth.signOut();
-        if (!error) return;
-        // With the default (global) scope, supabase-js keeps the
-        // local session when the server call fails. Fall back to the
-        // local scope, which removes the session before its network
-        // call — the library's own guidance for exactly this case.
-        const { error: localError } = await sb.auth.signOut({
-          scope: "local",
-        });
-        if (localError) clearSessionCookie();
-      } catch {
-        // signOut itself threw (e.g. a storage failure): try the
-        // local scope, then remove the stored session directly.
-        try {
-          const { error: localError } = await sb.auth.signOut({
-            scope: "local",
-          });
-          if (localError) clearSessionCookie();
-        } catch {
-          clearSessionCookie();
-        }
-      }
-    })();
+    setMfaRequired(false);
+    void apiLogout();
   }, []);
 
-  const value = useMemo(() => ({ user, login, logout }), [user, login, logout]);
+  const value = useMemo(
+    () => ({ user, mfaRequired, login, logout, refresh }),
+    [user, mfaRequired, login, logout, refresh],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
