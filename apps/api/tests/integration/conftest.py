@@ -124,6 +124,7 @@ def _apply_migrations() -> None:
             "20261125120000_p5_financial_policy.sql",
             "20261125120000_session_revocation.sql",
             "20261125120001_membership_limit_admin.sql",
+            "20261125120002_set_approval_limit_revoke_anon.sql",
         ):
             cur.execute((MIGRATIONS / name).read_text())
         # Record the same tracking db-migrate.sh uses, so a later
@@ -148,6 +149,7 @@ def _apply_migrations() -> None:
             "20261125120000_p5_financial_policy.sql",
             "20261125120000_session_revocation.sql",
             "20261125120001_membership_limit_admin.sql",
+            "20261125120002_set_approval_limit_revoke_anon.sql",
         ):
             cur.execute(
                 "INSERT INTO public.schema_migrations (filename) VALUES (%s)"
