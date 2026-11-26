@@ -15,7 +15,14 @@ from ap_invoice.api.deps import (
     get_current_user,
     rate_limiter,
 )
-from ap_invoice.auth import AuthUser, create_token, decode_token, hash_password, verify_password
+from ap_invoice.auth import (
+    AuthUser,
+    create_token,
+    decode_token,
+    hash_password,
+    revocation_key,
+    verify_password,
+)
 from ap_invoice.config import settings
 from ap_invoice.db import get_conn, set_rls_context
 from ap_invoice.logging import get_logger
@@ -176,7 +183,8 @@ def me(user: Annotated[AuthUser, Depends(get_current_user)]) -> dict[str, object
 class LogoutResponse(BaseModel):
     """Logout outcome — ``revoked`` is false when there was no
     usable token to revoke (already expired, undecodable, or no
-    ``jti`` claim); the caller clears its local session either way."""
+    ``jti`` or ``session_id`` claim); the caller clears its local
+    session either way."""
 
     revoked: bool
 
@@ -188,17 +196,20 @@ def logout(
 ) -> LogoutResponse:
     """Revoke the presented access token (FR-16 (a)).
 
-    Records the token's ``jti`` in ``public.revoked_tokens`` so every
-    later API call with it 401s as TOKEN_REVOKED, and writes one
-    ``user_logged_out`` audit event per tenant (best-effort — a
-    failed audit write never turns a logout into a 500). Also prunes
-    revocation rows whose token already expired (the delete policy
-    permits expired rows only). This revokes the access token for
-    THIS API; in Supabase mode the web logout route additionally
-    calls Supabase signOut (global scope), which revokes the refresh
-    token — see docs/security/SESSION_REVOCATION_LIMITS.md.
-    Idempotent: logging out twice revokes once (ON CONFLICT DO
-    NOTHING) and still returns revoked=true when the token decodes.
+    Records the token's revocation key — its ``jti`` when present,
+    else its ``session_id`` (real GoTrue tokens carry ``session_id``,
+    not ``jti``; see ``ap_invoice.auth.revocation_key``) — in
+    ``public.revoked_tokens`` so every later API call with it 401s
+    as TOKEN_REVOKED, and writes one ``user_logged_out`` audit event
+    per tenant (best-effort — a failed audit write never turns a
+    logout into a 500). Also prunes revocation rows whose token
+    already expired (the delete policy permits expired rows only).
+    This revokes the access token for THIS API; in Supabase mode the
+    web logout route additionally calls Supabase signOut (global
+    scope), which revokes the refresh token — see
+    docs/security/SESSION_REVOCATION_LIMITS.md. Idempotent: logging
+    out twice revokes once (ON CONFLICT DO NOTHING) and still
+    returns revoked=true when the token decodes.
     """
     if credentials is None:
         return LogoutResponse(revoked=False)
@@ -207,8 +218,8 @@ def logout(
         user_id = UUID(str(payload["sub"]))
     except Exception:  # noqa: BLE001 -- undecodable token: nothing to revoke
         return LogoutResponse(revoked=False)
-    jti = payload.get("jti")
-    if not isinstance(jti, str) or not jti:
+    key = revocation_key(payload)
+    if key is None:
         return LogoutResponse(revoked=False)
     exp = payload.get("exp")
     try:
@@ -224,7 +235,7 @@ def logout(
             cur.execute(
                 "INSERT INTO public.revoked_tokens (jti, user_id, expires_at)"
                 " VALUES (%s, %s, %s) ON CONFLICT (jti) DO NOTHING",
-                (jti, user_id, expires_at),
+                (key, user_id, expires_at),
             )
             inserted = cur.rowcount == 1
             # Best-effort prune of expired rows (delete policy:
