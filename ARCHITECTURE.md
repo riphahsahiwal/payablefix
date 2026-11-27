@@ -199,7 +199,9 @@ The browser **never sees a token and never calls the API directly**:
 ### Revocation — what HttpOnly does and does not give (FR-16 (a) alongside (b))
 
 - **Logout revokes.** `POST /auth/logout` records the access token's
-  `jti` in `public.revoked_tokens` (migration
+  revocation key — its `jti` when present, else its `session_id`
+  (real GoTrue tokens carry `session_id`, not `jti`; Gate 4 fix) —
+  in `public.revoked_tokens` (migration
   `20261125120000_session_revocation.sql`; FORCE RLS; the app role
   has SELECT/INSERT/DELETE only, no UPDATE — the delete policy only
   permits deleting *expired* rows, so a live revocation cannot be
@@ -219,8 +221,8 @@ The browser **never sees a token and never calls the API directly**:
   Supabase mode can mint fresh access tokens until the global
   sign-out revokes it. The full limits are in
   `docs/security/SESSION_REVOCATION_LIMITS.md`.
-- Tokens without a `jti` (older tokens) are not treated as revoked;
-  their 1 h expiry still bounds them.
+- Tokens with neither a `jti` nor a `session_id` are not treated as
+  revoked; their 1 h expiry still bounds them.
 
 ### Password reset + MFA (FR-18)
 

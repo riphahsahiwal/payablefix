@@ -104,11 +104,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // NOTE: signing out revokes the access token server-side (the API
-  // records its jti in `public.revoked_tokens`) and, in Supabase
-  // mode, revokes the refresh token too (Supabase signOut, global
-  // scope). A token stolen before sign-out stays usable until it
-  // expires or is revoked — HttpOnly cookies stop JS theft, they do
-  // not retroactively kill a copied token. See
+  // records its revocation key — `jti`, else `session_id` — in
+  // `public.revoked_tokens`) and, in Supabase mode, revokes the
+  // refresh token too (Supabase signOut, global scope). A token
+  // stolen before sign-out stays usable until it expires or is
+  // revoked — HttpOnly cookies stop JS theft, they do not
+  // retroactively kill a copied token. See
   // docs/security/SESSION_REVOCATION_LIMITS.md.
   const logout = useCallback(() => {
     // Clear local state synchronously, so the redirect to /login

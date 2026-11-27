@@ -6,10 +6,14 @@ claiming anything about session security.**
 ## What changed
 
 - Sessions live in HttpOnly cookies the server sets (SSR, option (b)).
-- Logout revokes: `POST /auth/logout` records the access token's `jti`
-  in `public.revoked_tokens`; every authenticated request checks the
-  list first and answers 401 `TOKEN_REVOKED`. In Supabase mode the
-  logout route also signs out globally, revoking the refresh token.
+- Logout revokes: `POST /auth/logout` records the access token's
+  revocation key — its `jti` when present, else its `session_id`
+  (real GoTrue tokens carry `session_id`, not `jti`) — in
+  `public.revoked_tokens`; every authenticated request checks the
+  list first and answers 401 `TOKEN_REVOKED`. A refresh mints a new
+  access token with the SAME `session_id`, so revoking the session
+  kills the refreshed tokens too. In Supabase mode the logout route
+  also signs out globally, revoking the refresh token.
 - Tokens last 1 h (stub) / 1 h (Supabase access token).
 
 ## What HttpOnly actually protects against
@@ -29,23 +33,28 @@ claiming anything about session security.**
    from DevTools, a proxy log, a leaked `Authorization` header, a
    compromised device, or a user pasting a token. "HttpOnly" is not
    "unstealable".
-2. **Logout revokes only the token presented at logout time.**
-   If an attacker copied the access token *before* the user logged
-   out, that copy is revoked by the logout (its `jti` is the one
-   recorded) — but a *different* token for the same user (another
-   device, another session, a refreshed token) is NOT revoked by
-   that logout. There is no "revoke all sessions for this user"
-   endpoint; the Supabase global sign-out revokes the refresh token
-   of the session it signs out, not every session the user ever had.
+2. **Logout revokes only the token presented at logout time — plus
+   any refreshed token from the same session.** If an attacker
+   copied the access token *before* the user logged out, that copy
+   is revoked by the logout (its revocation key is the one
+   recorded) — and so is any *refreshed* access token minted from
+   the same session, because it carries the same `session_id`. But
+   a *different* session for the same user (another device, another
+   sign-in) is NOT revoked by that logout. There is no "revoke all
+   sessions for this user" endpoint; the Supabase global sign-out
+   revokes the refresh token of the session it signs out, not every
+   session the user ever had.
 3. **A stolen refresh token can mint fresh access tokens** until
    the global sign-out revokes it (Supabase mode). The access-token
    revocation list does not cover refresh tokens.
-4. **Tokens without a `jti` cannot be revoked.** Older tokens (and
-   any token minted without a JWT ID) are not in the list and are
-   not treated as revoked; only their 1 h expiry bounds them.
-   `create_token` now always sets `jti`, so this shrinks to zero
-   for new tokens, but a token minted before this change is
-   unrevocable.
+4. **Tokens with NEITHER `jti` NOR `session_id` cannot be revoked.**
+   Such a token is not in the list and is not treated as revoked;
+   only its 1 h expiry bounds it. Before the Gate 4 fix this
+   covered every real GoTrue token (they carry `session_id`, not
+   `jti`); the fix keys revocation on `session_id` when `jti` is
+   absent, so the residual is now only tokens minted with neither
+   claim. `create_token` always sets `jti`, and GoTrue always sets
+   `session_id`, so a token minted after this change is revocable.
 5. **Revocation is checked before membership, not instead of it.**
    A revoked token answers 401 even if the membership was already
    removed; a valid token for a removed membership answers 403.

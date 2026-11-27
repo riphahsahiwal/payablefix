@@ -17,7 +17,7 @@ from uuid import UUID
 from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from ap_invoice.auth import AuthUser, decode_token
+from ap_invoice.auth import AuthUser, decode_token, revocation_key
 from ap_invoice.config import settings
 from ap_invoice.db import get_conn, set_rls_context
 from ap_invoice.services import repo
@@ -52,7 +52,9 @@ class RequestContext:
     approval_limit: Decimal | None
 
 
-def _load_user(user_id: UUID, email: str | None = None, jti: str | None = None) -> AuthUser:
+def _load_user(
+    user_id: UUID, email: str | None = None, revocation_key: str | None = None
+) -> AuthUser:
     """Load a user + their memberships.
 
     With ``email`` (Supabase provider) the email comes from the
@@ -63,12 +65,12 @@ def _load_user(user_id: UUID, email: str | None = None, jti: str | None = None) 
     (migration 20261115130000), so it can never dump the user table.
     Memberships are always read from this project's own DB, with the
     caller's RLS context set — a token alone grants no tenant access.
-    With ``jti`` the revocation list is checked first (FR-16 (a)):
-    a revoked token raises 401 TOKEN_REVOKED before any membership
-    is loaded.
+    With a revocation key the revocation list is checked first
+    (FR-16 (a)): a revoked token raises 401 TOKEN_REVOKED before any
+    membership is loaded.
     """
     with get_conn() as conn:
-        if _is_revoked(conn, jti):
+        if _is_revoked(conn, revocation_key):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail={
@@ -91,20 +93,21 @@ def _load_user(user_id: UUID, email: str | None = None, jti: str | None = None) 
     return AuthUser(id=user_id, email=email, memberships=memberships)
 
 
-def _is_revoked(conn: Any, jti: str | None) -> bool:
-    """True when the token id is on the revocation list (FR-16 (a)).
+def _is_revoked(conn: Any, key: str | None) -> bool:
+    """True when the token's revocation key is on the revocation
+    list (FR-16 (a)).
 
     Runs on the caller's connection (``_load_user``'s): one indexed
     lookup, before any membership is loaded, so a revoked token 401s
-    even for a user whose membership was since removed. No jti (a
-    token minted before ``jti`` was added, or a Supabase token
-    without the claim) cannot be looked up and is not treated as
-    revoked — the 1 h expiry still bounds it.
+    even for a user whose membership was since removed. No key (a
+    token carrying neither ``jti`` nor ``session_id``) cannot be
+    looked up and is not treated as revoked — the 1 h expiry still
+    bounds it.
     """
-    if not jti:
+    if not key:
         return False
     with conn.cursor() as cur:
-        cur.execute("SELECT 1 FROM public.revoked_tokens WHERE jti = %s", (jti,))
+        cur.execute("SELECT 1 FROM public.revoked_tokens WHERE jti = %s", (key,))
         return cur.fetchone() is not None
 
 
@@ -146,7 +149,7 @@ def get_current_user(
             detail={"code": "UNAUTHENTICATED", "message": "Missing bearer token."},
         )
     payload = decode_token(credentials.credentials)
-    jti = payload.get("jti")
+    key = revocation_key(payload)
     try:
         user_id = UUID(str(payload["sub"]))
     except (KeyError, ValueError) as exc:
@@ -160,7 +163,7 @@ def get_current_user(
     user = _load_user(
         user_id,
         email=email if isinstance(email, str) else None,
-        jti=jti if isinstance(jti, str) else None,
+        revocation_key=key,
     )
     if not user.memberships:
         raise HTTPException(

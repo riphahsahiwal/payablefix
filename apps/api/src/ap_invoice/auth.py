@@ -72,6 +72,8 @@ def create_token(user_id: UUID, email: str) -> str:
     The ``jti`` claim is the token's revocation key: ``POST
     /auth/logout`` records it in ``public.revoked_tokens`` and
     ``get_current_user`` rejects it afterwards (Phase 4a, FR-16).
+    Tokens without a ``jti`` fall back to ``session_id`` — see
+    ``revocation_key``.
     """
     now = datetime.now(UTC)
     payload = {
@@ -82,6 +84,24 @@ def create_token(user_id: UUID, email: str) -> str:
         "exp": now + timedelta(hours=settings.jwt_expiry_hours),
     }
     return jwt.encode(payload, settings.jwt_secret, algorithm=ALGORITHM)
+
+
+def revocation_key(payload: dict[str, Any]) -> str | None:
+    """Revocation key for a decoded token payload (FR-16 (a), Gate 4).
+
+    Real Supabase GoTrue access tokens carry ``session_id``, NOT
+    ``jti`` — so the revocation list keys on the JWT ID when present
+    and falls back to the session id. A refresh mints a new access
+    token with the SAME session_id, so revoking it kills the whole
+    session's access tokens. Returns None when the token carries
+    neither claim: such a token cannot be revoked (only its 1 h
+    expiry bounds it).
+    """
+    for claim in ("jti", "session_id"):
+        value = payload.get(claim)
+        if isinstance(value, str) and value:
+            return value
+    return None
 
 
 def decode_token(token: str) -> dict[str, Any]:
