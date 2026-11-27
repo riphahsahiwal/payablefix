@@ -1,14 +1,14 @@
-"""Gate C / N-15 — monitoring workflow schema-version assertion (TDD).
+"""Gate C / N-15 / B-05 — monitoring workflow schema-version assertion (TDD).
 
 The monitoring workflow (``.github/workflows/monitoring.yml``) runs an
 inline Python snippet against the hosted ``/health`` body. Since B-04,
 ``/health`` reports the exact applied migration filename instead of the
-old ``v1+v2-applied`` heuristic.
+old ``v1+v2-applied`` heuristic — specifically ``max(filename)`` from
+``public.schema_migrations`` (see ``apps/api/src/ap_invoice/main.py``).
 
-N-15 (2026-11-25, Phase 4b): the allowlist is narrowed to the single
-deployed filename — the deploy is confirmed live (main ``f6487d4``,
-Render ``dep-dc2pc0jrjlhs73ddj880``, ``/health`` reports the filename)
-— and the snippet runs via a quoted heredoc (``python3 - <<'PY'``).
+N-15 (2026-11-25, Phase 4b): the allowlist was narrowed to the single
+deployed filename and the snippet runs via a quoted heredoc
+(``python3 - <<'PY'``).
 
 Why the heredoc: the previous ``python3 -c "..."`` form stripped the
 inner double quotes at the shell level, so the first scheduled run on
@@ -21,15 +21,33 @@ executes the shipped step through ``bash`` itself — the old
 tests invoked the snippet via subprocess argv and bypassed the shell
 entirely, which is exactly how the defect shipped with 9/9 green.
 
-Accepted (narrowed, exact value only):
-- ``20261123120002_auth_user_by_id_revoke_anon.sql`` — the deployed state
-  (the FR-40 migration; the newest migration on this tree).
+B-05 fix (2026-11-28): the N-15 exact-filename assertion went stale
+twice — Gate 2 migration ``20261125120001_membership_limit_admin.sql``
+and Gate 4 migration ``20261125120002_set_approval_limit_revoke_anon.sql``
+— and failed every scheduled run deterministically on a healthy backend
+(runs 45707001301, 45782782836, 45899269013, 45967284481; B-05 interim
+verdict FAIL, 10/20 slots covered, zero successful probes since
+2026-11-24 09:57 UTC). The assertion is now a FLOOR, not an exact
+filename: the reported value must match the migration-filename pattern
+and be lexicographically at or past the floor. This is monotone-safe
+because ``/health`` reports ``max(filename)`` and that max never moves
+backward as migrations are added — so a future migration passes
+automatically, and the probe can never again fail a healthy post-deploy
+backend for being too new. The probe's job is to catch a backend that
+is BEHIND (missing the floor migration), not one that is ahead.
+
+Accepted (at or past the floor):
+- ``20261125120002_set_approval_limit_revoke_anon.sql`` — the floor
+  (the live Gate 4 migration; the newest migration on this tree).
+- Any later migration filename (e.g. a future ``20261128…`` file).
 
 Rejected: the transitional ``v1+v2-applied`` value, the superseded
 post-deploy values ``20261123120000_decider_membership_lookup.sql``
-(Gate C) and ``20261123120001_membership_lookup_revoke_anon.sql``
-(Gate B), missing / unknown / malformed ``schema_version``, a non-``ok``
-``status``, and a down database.
+(Gate C), ``20261123120001_membership_lookup_revoke_anon.sql``
+(Gate B) and ``20261123120002_auth_user_by_id_revoke_anon.sql``
+(FR-40 — the value the old exact assertion pinned), any older
+filename, missing / non-string / malformed ``schema_version``, a
+non-``ok`` ``status``, and a down database.
 """
 
 from __future__ import annotations
@@ -47,7 +65,12 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[4]
 WORKFLOW = REPO_ROOT / ".github" / "workflows" / "monitoring.yml"
 
-NEW_SCHEMA_VERSION = "20261123120002_auth_user_by_id_revoke_anon.sql"
+# Floor (B-05 fix): the newest migration on this tree (Gate 4 corrective).
+# The probe accepts this value and anything lexicographically later.
+FLOOR_SCHEMA_VERSION = "20261125120002_set_approval_limit_revoke_anon.sql"
+# A future migration filename: must pass — the probe must not fail a
+# healthy post-deploy backend for being too new (the B-05 defect).
+FUTURE_SCHEMA_VERSION = "20261128120000_some_future_migration.sql"
 # Transitional pre-deploy value: no longer accepted since N-15 narrowed
 # the allowlist to the deployed filename.
 OLD_SCHEMA_VERSION = "v1+v2-applied"
@@ -59,6 +82,10 @@ SUPERSEDED_SCHEMA_VERSION = "20261123120000_decider_membership_lookup.sql"
 # FR-40 hotfix added migration 20261123120002 without updating the
 # workflow allowlist, the same defect class Gate G caught as G-01).
 SUPERSEDED_GATEB_SCHEMA_VERSION = "20261123120001_membership_lookup_revoke_anon.sql"
+# Superseded FR-40 post-deploy value: the value the N-15 exact
+# assertion pinned. A /health reporting this is missing the Gate 2
+# and Gate 4 migrations and must FAIL the probe (B-05).
+SUPERSEDED_FR40_SCHEMA_VERSION = "20261123120002_auth_user_by_id_revoke_anon.sql"
 
 
 def _extract_health_snippet() -> str:
@@ -147,7 +174,7 @@ def _ok_body(**overrides: object) -> dict:
         "llm_provider": "none",
         "erp_adapter": "mock",
         "db": "up",
-        "schema_version": NEW_SCHEMA_VERSION,
+        "schema_version": FLOOR_SCHEMA_VERSION,
     }
     body.update(overrides)
     return body
@@ -176,9 +203,20 @@ def test_workflow_uses_heredoc_not_double_quoted_c():
     assert "python3 - <<'PY'" in text
 
 
-def test_new_schema_version_accepted_after_deploy():
-    """(b) Post-deploy state (FR-40 migration filename) must pass."""
-    result = _run_snippet(_ok_body(schema_version=NEW_SCHEMA_VERSION))
+def test_floor_schema_version_accepted():
+    """(b) The live state (Gate 4 migration filename) must pass."""
+    result = _run_snippet(_ok_body(schema_version=FLOOR_SCHEMA_VERSION))
+    assert result.returncode == 0, result.stderr
+
+
+def test_future_schema_version_accepted():
+    """(b2) B-05 fix: a later migration filename must pass.
+
+    The exact-filename assertion failed every scheduled run after the
+    Gate 2 / Gate 4 migrations landed. The floor accepts anything at
+    or past it, so the next migration cannot re-break the schedule.
+    """
+    result = _run_snippet(_ok_body(schema_version=FUTURE_SCHEMA_VERSION))
     assert result.returncode == 0, result.stderr
 
 
@@ -206,6 +244,14 @@ def test_superseded_gateb_schema_version_rejected():
     assert result.returncode != 0
 
 
+def test_superseded_fr40_schema_version_rejected():
+    """(b4) B-05: the FR-40 value the old exact assertion pinned must
+    now fail — a DB reporting it is missing the Gate 2 and Gate 4
+    migrations (below the floor)."""
+    result = _run_snippet(_ok_body(schema_version=SUPERSEDED_FR40_SCHEMA_VERSION))
+    assert result.returncode != 0
+
+
 def test_missing_schema_version_rejected():
     """(c) A /health body without schema_version must fail the probe."""
     body = _ok_body()
@@ -215,17 +261,20 @@ def test_missing_schema_version_rejected():
 
 
 def test_unknown_schema_version_rejected():
-    """(d) Any schema value other than the deployed filename must fail."""
+    """(d) Any schema value below the floor, or malformed, must fail."""
     for bad in (
         OLD_SCHEMA_VERSION,  # pre-deploy value: no longer accepted (N-15)
         SUPERSEDED_SCHEMA_VERSION,  # Gate C value: missing Gate B migration
         SUPERSEDED_GATEB_SCHEMA_VERSION,  # Gate B value: missing FR-40 migration
-        "20261199999999_some_future_migration.sql",
+        SUPERSEDED_FR40_SCHEMA_VERSION,  # FR-40 value: below the floor (B-05)
         "20261115130001_fix_auth_uid_empty_claims.sql",  # older filename
+        "20261125120001_membership_limit_admin.sql",  # Gate 2 value: below the floor
         "v1-applied",
         "v1-not-applied",
         "",
-        "20261123120002_auth_user_by_id_revoke_anon.sql ",  # trailing whitespace: not the exact value
+        "20261125120002_set_approval_limit_revoke_anon.sql ",  # trailing whitespace: not the exact value
+        "not-a-migration",
+        123,  # non-string schema_version
     ):
         result = _run_snippet(_ok_body(schema_version=bad))
         assert result.returncode != 0, f"unexpectedly accepted: {bad!r}"

@@ -56,22 +56,27 @@ without a paid monitor. Do not tell a pilot user — or a future customer
 ### 2. Render API health (JSON database status and schema version)
 
 - **Check:** `GET https://payablefix.onrender.com/health` returns
-  200 with `{"status":"ok","db":"up","schema_version":<allowlisted>,
-  "llm_provider":"none","erp_adapter":"mock"}` — allowlisted value
-  (N-15, 2026-11-25): exactly
-  `20261123120002_auth_user_by_id_revoke_anon.sql` (the deployed
-  canonical tree; post-Path H correction — the `02` file is the max
-  applied migration). The transitional `v1+v2-applied` value and the
-  superseded `20261123120000…` / `20261123120001…` values are all
-  rejected by the probe: a backend reporting any of them is missing a
-  migration and must fail. (History: the two-value transitional
+  200 with `{"status":"ok","db":"up","schema_version":<at-or-past-floor>,
+  "llm_provider":"none","erp_adapter":"mock"}` — floor value
+  (B-05 fix, 2026-11-28): `20261125120002_set_approval_limit_revoke_anon.sql`
+  (the live Gate 4 migration). The probe accepts that value and any
+  later migration filename: `/health` reports `max(filename)` from
+  `public.schema_migrations`, and that max never moves backward, so a
+  floor is monotone-safe and a future migration cannot re-break the
+  schedule (the N-15 exact-filename assertion did exactly that after
+  the Gate 2 / Gate 4 migrations — B-05 interim verdict FAIL). The
+  transitional `v1+v2-applied` value and the superseded
+  `20261123120000…` / `20261123120001…` / `20261123120002…` values are
+  all rejected by the probe: a backend reporting any of them is missing
+  a migration and must fail. (History: the two-value transitional
   allowlist lived in the workflow from Gate C through the FR-40
-  hotfix; it was narrowed once the deploy was confirmed live.)
+  hotfix; N-15 narrowed it to one filename once the deploy was
+  confirmed live; B-05 replaced the filename with the floor.)
 - **What each field means:** `status: ok` = service up *and* database
   reachable; `degraded` = service up but database down;
   `db: up/down` = the app-role database connection;
   `schema_version` = the latest applied migration filename (B-04;
-  see the B-04 note below). A value outside the allowlist — including
+  see the B-04 note below). A value below the floor — including
   the legacy `v1-not-applied` / `v1-applied` — means the migrations did
   not all apply; treat as an incident, not a warning. **B-04 (candidate, `work/21pct-final-combined` @ `df333b8`):
   `schema_version` is no longer the heuristic — it is the latest
@@ -378,9 +383,9 @@ application, the demo, or any billing — it only stops the probes.
 1. Open the three dashboards; record Netlify credits, Render hours,
    Supabase usage in the weekly note (a line in `PLAN.md` is enough).
 2. `curl https://payablefix.onrender.com/health` — confirm `ok` /
-   `up` / allowlisted `schema_version`
-   (`20261123120002_auth_user_by_id_revoke_anon.sql` — N-15 narrowed
-   the probe to this filename only; anything else fails it) / `mock`.
+   `up` / `schema_version` at or past the floor
+   (`20261125120002_set_approval_limit_revoke_anon.sql` — B-05 replaced
+   the N-15 exact filename with a floor; anything below it fails it) / `mock`.
 3. `curl https://payablefix.netlify.app/login` — confirm 200.
 4. Run `scripts/verify-audit-chain.py` — confirm PASS.
 5. `gh run list --branch main --limit 5` — confirm green.
