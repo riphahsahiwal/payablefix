@@ -54,15 +54,27 @@ jobs:
           test -s /tmp/health.json
           python3 - <<'PY'
           import json
+          import re
           h = json.load(open('/tmp/health.json'))
           assert h['status'] == 'ok', h
           assert h['db'] == 'up', h
-          # N-15 (2026-11-25, Phase 4b): narrowed to the filename only.
-          # The deploy is confirmed live (main f6487d4, Render
-          # dep-dc2pc0jrjlhs73ddj880, /health reports this value), so the
-          # transitional pre-deploy value "v1+v2-applied" is no longer
-          # accepted: a backend reporting anything else is missing a
-          # migration (or the schema tracker), and must FAIL the probe.
+          # B-05 fix (2026-11-28): FLOOR, not exact filename. The N-15
+          # exact-filename assertion went stale twice (Gate 2 migration
+          # 20261125120001, Gate 4 migration 20261125120002) and failed
+          # every scheduled run deterministically on a healthy backend
+          # (runs 45707001301, 45782782836, 45899269013, 45967284481;
+          # B-05 interim verdict FAIL). /health reports max(filename)
+          # from public.schema_migrations, and that max never moves
+          # backward as migrations are added, so a FLOOR is
+          # monotone-safe: any backend at or past the floor passes,
+          # any backend missing the floor migration fails. A future
+          # migration passes automatically — the probe's job is to
+          # catch a backend that is BEHIND, not one that is ahead.
+          # The floor is raised only deliberately, when a new
+          # migration is a security requirement the probe must enforce
+          # (the Gate G rule). The pattern check rejects the legacy
+          # heuristic values (v1+v2-applied, v1-not-applied) and any
+          # malformed value before the comparison.
           # The heredoc (quoted 'PY') is deliberate: the previous
           # `python3 -c "..."` form stripped the inner double quotes at
           # the shell level, so every scheduled run on f6487d4 failed
@@ -73,7 +85,10 @@ jobs:
           # apps/api/tests/unit/test_monitoring_workflow.py executes the
           # shipped step through bash itself, so a quoting regression
           # fails the suite instead of the schedule.
-          assert h.get("schema_version") == "20261123120002_auth_user_by_id_revoke_anon.sql", h
+          MIN_SCHEMA_VERSION = "20261125120002_set_approval_limit_revoke_anon.sql"
+          sv = h.get("schema_version")
+          assert isinstance(sv, str) and re.fullmatch(r"\d{14}_[a-z0-9_]+\.sql", sv), h
+          assert sv >= MIN_SCHEMA_VERSION, h
           assert h['llm_provider'] == 'none', h
           assert h['erp_adapter'] == 'mock', h
           print('health OK:', h)
