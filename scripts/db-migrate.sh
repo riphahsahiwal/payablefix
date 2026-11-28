@@ -35,6 +35,7 @@ MIGRATIONS=(
   20261125120000_session_revocation.sql
   20261125120001_membership_limit_admin.sql
   20261125120002_set_approval_limit_revoke_anon.sql
+  20261125120003_auth_user_credential_revoke_anon.sql
 )
 for db in $DBS; do
   psql -h 127.0.0.1 -U postgres -d "$db" -q -v ON_ERROR_STOP=1 \
