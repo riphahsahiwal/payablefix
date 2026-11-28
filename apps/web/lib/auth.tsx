@@ -25,6 +25,11 @@ export interface AuthContextValue {
   /** True when the session exists but MFA must still be completed
    *  (approver/admin at AAL1) — the app routes to /mfa/verify. */
   mfaRequired: boolean;
+  /** True when the last restore failed because a presented session
+   *  was refused (expired / revoked) — as opposed to no session at
+   *  all. The shell routes to /login?session=ended so the login
+   *  page can tell the user their session ended. */
+  sessionEnded: boolean;
   login: (email: string, password: string) => Promise<LoginResult>;
   logout: () => void;
   /** Re-read the session from the server (after MFA verify, when
@@ -35,6 +40,7 @@ export interface AuthContextValue {
 export const AuthContext = createContext<AuthContextValue>({
   user: null,
   mfaRequired: false,
+  sessionEnded: false,
   login: async () => ({}),
   logout: () => {},
   refresh: async () => {},
@@ -53,6 +59,7 @@ export function useAuth(): AuthContextValue {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Me | null | undefined>(null);
   const [mfaRequired, setMfaRequired] = useState(false);
+  const [sessionEnded, setSessionEnded] = useState(false);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -69,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!mountedRef.current) return;
       setUser(me);
       setMfaRequired(false);
+      setSessionEnded(false);
     } catch (err) {
       if (!mountedRef.current) return;
       // MFA_REQUIRED (403) means the session exists but the
@@ -81,6 +89,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ) {
         setMfaRequired(true);
       }
+      // SESSION_ENDED means a session was presented and refused
+      // (expired / revoked) — distinct from "no session at all",
+      // so the login page can explain the redirect.
+      setSessionEnded(
+        err !== null &&
+          typeof err === "object" &&
+          "code" in err &&
+          (err as { code?: unknown }).code === "SESSION_ENDED",
+      );
       setUser(undefined);
     }
   }
@@ -99,6 +116,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (result.user) {
       setUser(result.user);
       setMfaRequired(false);
+      setSessionEnded(false);
     }
     return result;
   }, []);
@@ -116,12 +134,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // can never race with a still-valid session.
     setUser(undefined);
     setMfaRequired(false);
+    setSessionEnded(false);
     void apiLogout();
   }, []);
 
   const value = useMemo(
-    () => ({ user, mfaRequired, login, logout, refresh }),
-    [user, mfaRequired, login, logout, refresh],
+    () => ({ user, mfaRequired, sessionEnded, login, logout, refresh }),
+    [user, mfaRequired, sessionEnded, login, logout, refresh],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

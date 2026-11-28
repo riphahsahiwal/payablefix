@@ -37,7 +37,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       // session cookies so the browser stops sending a dead token
       // on every load. (MFA_REQUIRED is 403 and must NOT clear —
       // that session is valid, only the second factor is owed.)
-      const res = authError(401, "UNAUTHENTICATED", "Session is not valid.");
+      // The code is SESSION_ENDED, not UNAUTHENTICATED: a token
+      // was presented and refused, so the user had a session that
+      // ended — the login page says so instead of silently
+      // redirecting to a bare sign-in form.
+      const res = authError(401, "SESSION_ENDED", "Session ended. Sign in again.");
       clearSessionCookies(res, secure);
       return res;
     }
@@ -59,7 +63,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       }
       return authError(403, "FORBIDDEN", "User has no tenant membership.");
     }
-    return authError(401, "UNAUTHENTICATED", "Session is not valid.");
+    // A token was presented and refused: the session ended (expired,
+    // revoked, or membership removed) — SESSION_ENDED, not
+    // UNAUTHENTICATED, so the login page can say so.
+    return authError(401, "SESSION_ENDED", "Session ended. Sign in again.");
   }
   const response = NextResponse.json({ user: me.body });
   ensureCsrfCookie(request, response, secure);

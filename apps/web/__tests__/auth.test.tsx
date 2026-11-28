@@ -10,8 +10,10 @@
  *   mfaRequired and leaves the user unset (the /mfa/verify step).
  * - a login error propagates and changes nothing.
  * - on mount, getMe restores the user; a 403 MFA_REQUIRED from
- *   getMe sets mfaRequired (a live session at AAL1), any other
- *   failure leaves the user unset.
+ *   getMe sets mfaRequired (a live session at AAL1), a 401
+ *   SESSION_ENDED sets sessionEnded (a session was presented and
+ *   refused — expired / revoked), any other failure leaves the
+ *   user unset with sessionEnded false.
  * - logout clears local state synchronously and calls the server.
  * - refresh() re-reads the session (used after MFA verify).
  */
@@ -136,6 +138,18 @@ describe("AuthProvider mount + logout + refresh", () => {
     await waitFor(() => expect(provider.auth.user).toEqual(CLERK));
     expect(apiMocks.getMe).toHaveBeenCalledTimes(1);
     expect(provider.auth.mfaRequired).toBe(false);
+    expect(provider.auth.sessionEnded).toBe(false);
+  });
+
+  it("mount with SESSION_ENDED marks the session ended, not just signed-out", async () => {
+    apiMocks.getMe.mockRejectedValue(
+      new ApiError(401, "SESSION_ENDED", "Session ended. Sign in again.", null),
+    );
+    const provider = await renderProvider();
+
+    await waitFor(() => expect(provider.auth.user).toBeUndefined());
+    expect(provider.auth.mfaRequired).toBe(false);
+    expect(provider.auth.sessionEnded).toBe(true);
   });
 
   it("mount with MFA_REQUIRED sets mfaRequired, not signed-out", async () => {
@@ -161,6 +175,7 @@ describe("AuthProvider mount + logout + refresh", () => {
 
     await waitFor(() => expect(provider.auth.user).toBeUndefined());
     expect(provider.auth.mfaRequired).toBe(false);
+    expect(provider.auth.sessionEnded).toBe(false);
   });
 
   it("logout clears local state synchronously and calls the server", async () => {
