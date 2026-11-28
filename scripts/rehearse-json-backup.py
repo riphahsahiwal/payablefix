@@ -476,7 +476,6 @@ def main() -> int:
             cur.execute("SELECT count(*) FROM public.invoices")
             noclaim_inv = cur.fetchone()[0]
         cross_rejected = False
-        own_ok = False
         with AsUser(APPROVER_ID) as cur:
             try:
                 cur.execute(
@@ -485,6 +484,12 @@ def main() -> int:
                     "'F-PROBE', 1, 'PKR', 'uploaded')")
             except Exception:
                 cross_rejected = True
+        # NOTE: the rejected INSERT aborts its transaction, so the
+        # own-tenant probe MUST run in a fresh transaction (a second
+        # statement in the same transaction raises
+        # InFailedSqlTransaction and would falsely fail this check).
+        own_ok = False
+        with AsUser(APPROVER_ID) as cur:
             try:
                 cur.execute(
                     "INSERT INTO public.invoices (id, tenant_id, invoice_number, total, currency, status) "
@@ -510,29 +515,39 @@ def main() -> int:
                 "SELECT relname, relacl FROM pg_class "
                 "WHERE relnamespace='public'::regnamespace AND relkind IN ('r','S')").fetchall()}
         grants = json.loads((backup / "data/grants.json").read_text())
+        # psycopg returns pg_class.relacl as a LIST of aclitem strings,
+        # not the "{a=b/c,...}" text the JSON export holds; parse both.
+        def acl_parts(acl):
+            if acl is None:
+                return []
+            if isinstance(acl, (list, tuple)):
+                return list(acl)
+            return acl.strip("{}").split(",")
         mismatches = []
         for g in grants:
             want = None
-            for part in (g.get("relacl") or "").strip("{}").split(","):
+            for part in acl_parts(g.get("relacl") or ""):
                 if part.startswith("ap_invoice_app="):
                     want = part.split("=", 1)[1].split("/")[0]
             if want is None:
                 continue
-            got_acl = relacl.get(g["relname"]) or ""
             got = None
-            for part in got_acl.strip("{}").split(","):
+            for part in acl_parts(relacl.get(g["relname"])):
                 if part.startswith(f"{ROLE}="):
                     got = part.split("=", 1)[1].split("/")[0]
             if got != want:
                 mismatches.append((g["relname"], want, got))
         neg = {}
-        with AsUser(APPROVER_ID) as cur:
-            for label, stmt in [
-                ("select_pg_authid", "SELECT count(*) FROM pg_authid"),
-                ("delete_invoice", "DELETE FROM public.invoices WHERE false"),
-                ("create_table", "CREATE TABLE public.f_probe (id int)"),
-                ("truncate_invoices", "TRUNCATE public.invoices"),
-            ]:
+        # Each probe in its own transaction: a denied statement aborts
+        # its transaction, so sharing one would mask the later probes
+        # behind InFailedSqlTransaction instead of the real denial.
+        for label, stmt in [
+            ("select_pg_authid", "SELECT count(*) FROM pg_authid"),
+            ("delete_invoice", "DELETE FROM public.invoices WHERE false"),
+            ("create_table", "CREATE TABLE public.f_probe (id int)"),
+            ("truncate_invoices", "TRUNCATE public.invoices"),
+        ]:
+            with AsUser(APPROVER_ID) as cur:
                 try:
                     cur.execute(stmt)
                     neg[label] = "ALLOWED (unexpected)"
