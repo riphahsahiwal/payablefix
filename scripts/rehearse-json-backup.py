@@ -476,14 +476,22 @@ def main() -> int:
             cur.execute("SELECT count(*) FROM public.invoices")
             noclaim_inv = cur.fetchone()[0]
         cross_rejected = False
+        cross_err = None
         with AsUser(APPROVER_ID) as cur:
             try:
+                # Full column list: file_sha256 is NOT NULL, so a minimal
+                # insert would fail on the constraint instead of on RLS
+                # and the probe would prove nothing.
                 cur.execute(
-                    "INSERT INTO public.invoices (id, tenant_id, invoice_number, total, currency, status) "
-                    "VALUES (gen_random_uuid(), '22222222-2222-4222-8222-222222222222', "
-                    "'F-PROBE', 1, 'PKR', 'uploaded')")
-            except Exception:
+                    "INSERT INTO public.invoices (tenant_id, vendor_id, invoice_number, "
+                    "invoice_date, currency, subtotal, tax_total, total, status, file_sha256) "
+                    "VALUES (%s, (SELECT id FROM public.vendors LIMIT 1), 'F-PROBE', "
+                    "'2026-11-25', 'PKR', 100, 0, 100, 'exception', "
+                    "'0000000000000000000000000000000000000000000000000000000000000000')",
+                    ("22222222-2222-4222-8222-222222222222",))
+            except Exception as e:
                 cross_rejected = True
+                cross_err = f"{getattr(e, 'sqlstate', '?')}: {str(e).splitlines()[0]}"
         # NOTE: the rejected INSERT aborts its transaction, so the
         # own-tenant probe MUST run in a fresh transaction (a second
         # statement in the same transaction raises
@@ -492,10 +500,15 @@ def main() -> int:
         with AsUser(APPROVER_ID) as cur:
             try:
                 cur.execute(
-                    "INSERT INTO public.invoices (id, tenant_id, invoice_number, total, currency, status) "
-                    "VALUES (gen_random_uuid(), %s, 'F-PROBE-OWN', 1, 'PKR', 'uploaded')",
+                    "INSERT INTO public.invoices (tenant_id, vendor_id, invoice_number, "
+                    "invoice_date, currency, subtotal, tax_total, total, status, file_sha256) "
+                    "VALUES (%s, (SELECT id FROM public.vendors LIMIT 1), 'F-PROBE-OWN', "
+                    "'2026-11-25', 'PKR', 100, 0, 100, 'exception', "
+                    "'0000000000000000000000000000000000000000000000000000000000000000')",
                     (PILOT_TENANT,))
-                own_ok = True
+                own_ok = cur.execute(
+                    "SELECT count(*) FROM public.invoices WHERE invoice_number='F-PROBE-OWN'"
+                ).fetchone()[0] == 1
             except Exception:
                 own_ok = False
         f4_ok = (appr_inv == 24 and appr_audit == 81 and clerk_inv == 24
@@ -503,7 +516,7 @@ def main() -> int:
         record("F4_rls_enforcement", "PASS" if f4_ok else "FAIL",
                f"approver invoices={appr_inv}/24 audit_events={appr_audit}/81; clerk invoices="
                f"{clerk_inv}/24; unknown user invoices={unknown_inv}; no JWT claim invoices="
-               f"{noclaim_inv}; cross-tenant INSERT rejected={cross_rejected}; own-tenant INSERT "
+               f"{noclaim_inv}; cross-tenant INSERT rejected={cross_rejected} ({cross_err}); own-tenant INSERT "
                f"(rolled-back txn) succeeded={own_ok}; auth.uid() is the repo stub reading "
                f"request.jwt.claims, not hosted GoTrue.")
         if not f4_ok:
@@ -561,12 +574,18 @@ def main() -> int:
         if not f5_ok:
             failed = True
 
-        # F6 tenant isolation (superuser-inserted probe in tenant B)
+        # F6 tenant isolation (superuser-inserted probe in tenant B).
+        # Full column list again: file_sha256 is NOT NULL.
         with super_conn(DB) as c:
+            vendor_b = c.execute(
+                "SELECT id FROM public.vendors WHERE tenant_id=%s",
+                ("22222222-2222-4222-8222-222222222222",)).fetchone()[0]
             c.execute(
-                "INSERT INTO public.invoices (id, tenant_id, invoice_number, total, currency, status) "
-                "VALUES (gen_random_uuid(), '22222222-2222-4222-8222-222222222222', "
-                "'F-PROBE-B', 1, 'PKR', 'uploaded')")
+                "INSERT INTO public.invoices (tenant_id, vendor_id, invoice_number, "
+                "invoice_date, currency, subtotal, tax_total, total, status, file_sha256) "
+                "VALUES (%s, %s, 'F-PROBE-B', '2026-11-25', 'PKR', 100, 0, 100, 'exception', "
+                "'0000000000000000000000000000000000000000000000000000000000000000')",
+                ("22222222-2222-4222-8222-222222222222", vendor_b))
         with AsUser(APPROVER_ID) as cur:
             cur.execute("SELECT count(*) FROM public.invoices WHERE tenant_id = "
                         "'22222222-2222-4222-8222-222222222222'")
