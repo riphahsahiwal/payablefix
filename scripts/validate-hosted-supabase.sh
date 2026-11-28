@@ -72,10 +72,17 @@ MIGRATIONS=(
   20261123120001_membership_lookup_revoke_anon.sql
   20261123120002_auth_user_by_id_revoke_anon.sql
 )
-# Drift guard: the list above must match scripts/db-migrate.sh.
+# Drift guard: the list above must be a PREFIX of scripts/db-migrate.sh
+# (the first N entries, in order). It is deliberately NOT the full list:
+# the hosted DB does not have the 20261125* migrations yet (DATABASE.md
+# §6), so this validator checks only the migrations the hosted DB is
+# expected to have. The previous equality check could never pass while
+# that documented exception holds (10 entries vs 14 in db-migrate.sh),
+# so any run of this script failed at this guard. If the prefix itself
+# drifts, fix the list above — do not run.
 if ! diff <(printf '%s\n' "${MIGRATIONS[@]}") \
-        <(sed -n '/^MIGRATIONS=(/,/^)/p' scripts/db-migrate.sh | grep '\.sql' | tr -d ' ') >/dev/null; then
-  bad "migration list differs from scripts/db-migrate.sh — fix the drift, do not run"
+        <(sed -n '/^MIGRATIONS=(/,/^)/p' scripts/db-migrate.sh | grep '\.sql' | tr -d ' ' | head -n "${#MIGRATIONS[@]}") >/dev/null; then
+  bad "migration list is not a PREFIX of scripts/db-migrate.sh — fix the drift, do not run"
   exit 1
 fi
 missing=()
