@@ -341,6 +341,15 @@ a {
   justify-content: flex-start;
 }
 
+/* The global ghost-button hover fills a LIGHT surface — on the dark
+ * navy sidebar that made the light sidebar text unreadable on hover
+ * (1.10:1, measured live 2026-11-28). The sidebar keeps its own
+ * hover treatment instead. */
+.sidebar-footer .button-ghost:hover {
+  background: var(--sidebar-hover);
+  color: var(--sidebar-active-text);
+}
+
 .main {
   flex: 1;
   min-width: 0;

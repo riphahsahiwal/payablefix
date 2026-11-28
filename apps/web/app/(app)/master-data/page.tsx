@@ -10,6 +10,7 @@ import {
   listPurchaseOrders,
   listVendors,
 } from "../../../lib/api";
+import { formatDate } from "../../../lib/dates";
 import { EmptyState } from "../../../components/EmptyState";
 import { LoadingSkeleton } from "../../../components/LoadingSkeleton";
 import { PageHeader } from "../../../components/PageHeader";
@@ -147,7 +148,7 @@ function GoodsReceiptsTable() {
           <tr key={grn.id}>
             <td className="mono">{grn.grn_number ?? grn.id}</td>
             <td className="mono">{grn.po_number ?? grn.po_id ?? "—"}</td>
-            <td>{grn.received_date ?? "—"}</td>
+            <td>{formatDate(grn.received_date)}</td>
             <td>{grn.lines?.length ?? "—"}</td>
           </tr>
         ))}
@@ -180,8 +181,8 @@ function ContractsTable() {
           <tr key={c.id}>
             <td className="mono">{c.contract_no ?? c.id}</td>
             <td>{c.vendor_name ?? c.vendor_id ?? "—"}</td>
-            <td>{c.valid_from ?? "—"}</td>
-            <td>{c.valid_to ?? "—"}</td>
+            <td>{formatDate(c.valid_from)}</td>
+            <td>{formatDate(c.valid_to)}</td>
             <td>{c.prices?.length ?? "—"}</td>
           </tr>
         ))}

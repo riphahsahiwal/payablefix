@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { DEMO_USER, navMocks, renderPage } from "./helpers";
@@ -10,6 +10,7 @@ import { LoadingSkeleton } from "../components/LoadingSkeleton";
 import { Shell } from "../components/Shell";
 import { StatusBadge } from "../components/StatusBadge";
 import { Tabs } from "../components/Tabs";
+import { AuthContext, type AuthContextValue } from "../lib/auth";
 import type { Me } from "../lib/types";
 
 describe("StatusBadge", () => {
@@ -102,9 +103,13 @@ describe("EmptyState and LoadingSkeleton", () => {
     expect(screen.getByRole("button", { name: "Do it" })).toBeDefined();
   });
 
-  it("renders a busy skeleton", () => {
+  it("renders a busy skeleton with a valid loading role", () => {
     render(<LoadingSkeleton lines={2} />);
-    expect(screen.getByLabelText("Loading")).toBeDefined();
+    // role="status" is what makes aria-label legal here: axe flags
+    // aria-prohibited-attr on a bare div (invoices page, a11y E2E).
+    const skeleton = screen.getByRole("status");
+    expect(skeleton.getAttribute("aria-label")).toBe("Loading");
+    expect(skeleton.getAttribute("aria-busy")).toBe("true");
   });
 });
 
@@ -145,6 +150,52 @@ describe("Shell", () => {
     expect(screen.getByRole("button", { name: /Expand sidebar/i })).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: /Expand sidebar/i }));
     expect(shell?.classList.contains("shell-collapsed")).toBe(false);
+  });
+
+  it("redirects an ended session to login with ?session=ended", async () => {
+    vi.clearAllMocks();
+    navMocks.pathname = "/invoices";
+    // renderPage defaults an omitted user to DEMO_USER, so an
+    // explicitly-unauthenticated Shell needs its own provider.
+    const authValue: AuthContextValue = {
+      user: undefined,
+      mfaRequired: false,
+      sessionEnded: true,
+      login: vi.fn(),
+      logout: vi.fn(),
+      refresh: vi.fn(),
+    };
+    render(
+      <AuthContext.Provider value={authValue}>
+        <Shell>
+          <p>content</p>
+        </Shell>
+      </AuthContext.Provider>,
+    );
+    await waitFor(() =>
+      expect(navMocks.replace).toHaveBeenCalledWith("/login?session=ended"),
+    );
+  });
+
+  it("redirects a fresh visit with no session to the bare login page", async () => {
+    vi.clearAllMocks();
+    navMocks.pathname = "/invoices";
+    const authValue: AuthContextValue = {
+      user: undefined,
+      mfaRequired: false,
+      sessionEnded: false,
+      login: vi.fn(),
+      logout: vi.fn(),
+      refresh: vi.fn(),
+    };
+    render(
+      <AuthContext.Provider value={authValue}>
+        <Shell>
+          <p>content</p>
+        </Shell>
+      </AuthContext.Provider>,
+    );
+    await waitFor(() => expect(navMocks.replace).toHaveBeenCalledWith("/login"));
   });
 });
 

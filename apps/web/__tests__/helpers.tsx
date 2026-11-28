@@ -34,7 +34,7 @@ vi.mock("next/navigation", () => ({
   }),
   usePathname: () => navMocks.pathname,
   useParams: () => navMocks.params,
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(navMocks.search),
 }));
 
 vi.mock("next/link", () => ({
@@ -113,7 +113,11 @@ export function installFetchMock(): FetchMock {
 
 export function renderPage(
   ui: ReactNode,
-  options: { user?: Me | null | undefined; login?: AuthContextValue["login"] } = {},
+  options: {
+    user?: Me | null | undefined;
+    login?: AuthContextValue["login"];
+    sessionEnded?: boolean;
+  } = {},
 ): RenderResult {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: 0 } },
@@ -121,6 +125,7 @@ export function renderPage(
   const authValue: AuthContextValue = {
     user: options.user === undefined ? DEMO_USER : options.user,
     mfaRequired: false,
+    sessionEnded: options.sessionEnded ?? false,
     login: options.login ?? (vi.fn() as AuthContextValue["login"]),
     logout: vi.fn(),
     refresh: vi.fn(),

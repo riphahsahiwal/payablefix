@@ -63,6 +63,13 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
   if (!user && !isPublicPath(request.nextUrl.pathname)) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
+    // A Supabase auth cookie was presented but the session is no
+    // longer valid (expired / revoked) — say so on the login page.
+    // No cookie at all means a fresh visit: bare sign-in form.
+    const hadSessionCookie = request.cookies
+      .getAll()
+      .some((c) => c.name.startsWith("sb-") && c.name.endsWith("-auth-token"));
+    if (hadSessionCookie) loginUrl.searchParams.set("session", "ended");
     return NextResponse.redirect(loginUrl);
   }
   return response;
