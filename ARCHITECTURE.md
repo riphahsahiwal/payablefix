@@ -1,6 +1,6 @@
 # ARCHITECTURE: PayableFix — AP Invoice Exception Agent
 
-**Status of this document:** rewritten 2026-11-18 (docs overhaul), updated 2026-11-22 for the RC-3 release (`main` @ `23d622d`: F1/F2/F3 security fixes merged, reliability fixes, config-root and Docker-root fixes, B1 fix, CI coverage work). It describes the code on `main` as it is — including the parts that are not yet built. Where an older version of this file claimed something the code does not do, the claim is corrected here and the correction is called out. Do not treat design intent as implemented behaviour.
+**Status of this document:** rewritten 2026-11-18 (docs overhaul), updated 2026-11-28 for `main` @ `db3fd9a` (Phase 4a merged, Gate 4 logout fix merged, monitoring schema floor fix). It describes the code on `main` as it is — including the parts that are not yet built. Where an older version of this file claimed something the code does not do, the claim is corrected here and the correction is called out. Do not treat design intent as implemented behaviour. **Deployment split to keep in mind throughout:** `main` @ `db3fd9a` is not what is published — the published frontend is Netlify deploy `f6487d4` (2026-11-24, predates Phase 4a) and the live API is the Render `b95c7c2` build; the `db3fd9a` Netlify auto-build CANCELED. A claim marked "on `main`" is not a claim about the live site until Gate 5 publishes `db3fd9a`.
 
 ## 1. Design principles & constraints
 
@@ -62,7 +62,7 @@ payablefix/
 │        ├─ integrations/  # erp/ (mock adapter only)
 │        ├─ storage.py     # disk / Supabase Storage backends
 │        └─ mcp_server/    # MCP tools (read-only)
-├─ supabase/migrations/    # SQL migrations (7 files: v1 core + auth stub + settings + RLS fixes + force-RLS)
+├─ supabase/migrations/    # SQL migrations (15 files: v1 core + auth stub + settings + RLS fixes + force-RLS + decider/revoke lookups + Phase 5 financial policy + Phase 4a revocation + approval-limit admin + approval-limit revoke + auth_user_credential revoke)
 ├─ eval/                   # synthetic generator, frozen sets, metrics
 ├─ scripts/                # seed, backup drill, hosted validators
 ├─ docs/                   # flows, ADRs (docs/adr/), operations, reports
@@ -91,7 +91,7 @@ Dependency direction: UI → API → services → domain/data/integrations. Doma
 4. Match engine (pure): returns `MatchResult` + list of `ExceptionFinding(reason_code, evidence_refs, variance)`. Eleven reason codes.
 5. Clean + confidence ≥ thresholds → `cleared`; else create exceptions → explainer step.
 6. Explainer: for each exception, the LangGraph graph drafts a template explanation from the evidence bundle (a citation validator rejects any number not present in the evidence). The graph's human-checkpoint node is **auto-confirmed by the service immediately** (`confirm_explanation(exception_id, True)` in `services/invoices.py`) — no human ever sees that checkpoint. The real human gate is step 7.
-7. Approver decision (RBAC, limits, segregation of duties — see §11 and [API.md](API.md)) → audit. The approval guards are fail-closed (F1, merged 2026-11-19 as PR #4, deployed on `main` @ `23d622d`): a NULL approver limit, a NULL/non-finite/zero/negative total, or a non-PKR currency blocks approval for every role including admin (admin may still reject or defer a foreign-currency invoice). See [API.md](API.md) §5 for the exact checks and error codes.
+7. Approver decision (RBAC, limits, segregation of duties — see §11 and [API.md](API.md)) → audit. The approval guards are fail-closed (F1, merged 2026-11-19 as PR #4): a NULL approver limit, a NULL/non-finite/zero/negative total, or a non-PKR currency blocks approval for every role including admin (admin may still reject or defer a foreign-currency invoice). See [API.md](API.md) §5 for the exact checks and error codes.
 8. ERP adapter posts a **mock draft** with idempotency key = hash(tenant, invoice_id, version) → record `erp_postings`. No real ERP exists.
 
 ## 7. LLM fallback ladder — NOT IMPLEMENTED
@@ -123,11 +123,19 @@ Web app is online-only. Cache: TanStack Query for lists; static assets via the N
 
 ## 11. Auth (Phase 4a — SSR HttpOnly session cookies + MFA)
 
-**Status: implemented on branch `work/final-p4a-session`, NOT deployed.
-The hosted pilot still runs the pre-4a build (JS-readable `ap_token`
-cookie, browser Supabase client). Everything in this section describes
-the branch; the previous version's claims about the old token model
-are kept only in the history below the new model, marked as superseded.**
+**Status: merged to `main` (`1a3a9ee`, 2026-11-25) and split across the
+live deployments — it is NOT "branch only, not deployed". The API half
+is live: the Render `b95c7c2` build contains `POST /auth/logout`
+revocation (Gate 4 fix `f3a7d58`), and logout evidence was obtained
+hosted 2026-11-27 (hosted `revoked_tokens` count 1). The web half is
+NOT live yet: the published frontend is Netlify deploy `f6487d4`
+(2026-11-24), which predates the Phase 4a merge, has no BFF route,
+and still uses the browser Supabase client with a JS-readable
+`ap_token` cookie. The BFF / HttpOnly / CSRF / reset / MFA surface
+below reaches the live site only when Gate 5 publishes `db3fd9a`.
+Everything in this section describes the code on `main`; read "the
+hosted pilot still runs the pre-4a build" as true of the published
+frontend only, not of the API.**
 
 ### FR-16 — which option was implemented
 
@@ -142,7 +150,7 @@ inconsistency, not a different recommendation.
 ### Methods
 
 - **Email + password only.** No Google sign-in, no magic link, no biometrics.
-- **Password reset is now Supabase-native** (FR-18, see below) — self-service recovery exists on the branch; it did not exist before.
+- **Password reset is now Supabase-native** (FR-18, see below) — self-service recovery exists on `main`; it did not exist before. (It is not yet on the published frontend `f6487d4`, which predates Phase 4a.)
 - **No self-registration.** Pilot accounts are created by the founder.
 
 ### Two auth modes (unchanged)
@@ -220,7 +228,10 @@ The browser **never sees a token and never calls the API directly**:
   token presented at logout time. A stolen *refresh* token in
   Supabase mode can mint fresh access tokens until the global
   sign-out revokes it. The full limits are in
-  `docs/security/SESSION_REVOCATION_LIMITS.md`.
+  `docs/security/SESSION_REVOCATION_LIMITS.md` — including the Gate 4
+  hosted-evidence limits: expired-row pruning is not demonstrable
+  hosted, and old-token re-presentation after logout is untested
+  hosted.
 - Tokens with neither a `jti` nor a `session_id` are not treated as
   revoked; their 1 h expiry still bounds them.
 
@@ -291,7 +302,7 @@ Roles (`admin`, `ap_clerk`, `approver`, `viewer`) live in `memberships`; the API
 
 ### Logout (supersedes the F3 paragraph)
 
-`logout()` (`apps/web/lib/auth.tsx`) clears the UI state synchronously and calls `POST /api/auth/logout`, which revokes the token (see "Revocation" above) and clears the session cookies; in Supabase mode it also signs out globally. Issued JWTs stay valid until expiry even after a successful sign-out unless revoked — and on this branch a stub-mode logout *does* revoke (the `revoked_tokens` list), while a Supabase-mode logout revokes the refresh token globally. The pre-4a limitation ("no revocation list") no longer applies to the branch.
+`logout()` (`apps/web/lib/auth.tsx`) clears the UI state synchronously and calls `POST /api/auth/logout`, which revokes the token (see "Revocation" above) and clears the session cookies; in Supabase mode it also signs out globally. Issued JWTs stay valid until expiry even after a successful sign-out unless revoked — and on `main` a stub-mode logout *does* revoke (the `revoked_tokens` list), while a Supabase-mode logout revokes the refresh token globally. The pre-4a limitation ("no revocation list") no longer applies to `main`. Hosted evidence: logout revocation evidenced on the live API 2026-11-27 (Gate 4); the limits of that evidence are in `docs/security/SESSION_REVOCATION_LIMITS.md`.
 
 ### Rate limiting
 
@@ -321,14 +332,14 @@ There is **no staging environment**. The previous table's Vercel rows were wrong
 
 - **CI/CD:** GitHub Actions — five jobs in `.github/workflows/ci.yml` (API: ruff, mypy, pytest; Web: lint, Vitest, production build; secret scan; `pip-audit` dependency audit; E2E smoke: login + exception-approve + reject specs against a Postgres service container), plus a separate `docker-smoke` workflow (`.github/workflows/docker-smoke.yml`: builds the production API image and boots it with `/health` ok, on every PR touching `apps/api/**` and every push to `main` — the RC-2 `_ROOT` Docker-layout regression guard), plus the 6-hourly monitoring probe (`.github/workflows/monitoring.yml`). The eval harness (false-auto-approval = 0 gate) still does not run in CI; the full 39-test E2E suite runs locally as a release gate. `make ci` runs lint + API tests + web tests only.
 - **Migrations** are applied by scripts (`scripts/db-migrate.sh` locally; `scripts/migrate-ci.py` migrates the ephemeral service database for the CI E2E smoke job). They are **not** applied automatically to any hosted database. Never edit an applied migration; add a new one — and add it to the integration-test conftest's hardcoded migration list too (`apps/api/tests/integration/conftest.py::_apply_migrations` does not scan `supabase/migrations/`; a missing entry makes every test touching the new column 500). A migration's `_ROOT`-style path resolution must carry the same kind of test as `test_config_root_is_the_repository_root` (see `config.py`).
-- **Deploys are manual and founder-approved.** Netlify auto-publishes on merge to `main` (a production publish costs a flat 15 credits); Render has auto-deploy off and is redeployed manually from the dashboard. Rollback targets are the known-good deploys recorded in `docs/operations/RELEASE_CHECKLIST.md`.
+- **Deploys are manual and founder-approved.** Netlify auto-publishing is **locked** (published deploy is still `f6487d4`); a production publish is a manual dashboard action costing a flat 15 credits (last known balance 177.4/300, expires 2026-12-15 — recheck the billing page before any publish). The `db3fd9a` auto-build CANCELED (build completed, deploy phase skipped), so Gate 5 needs a manual build/retry of `db3fd9a`; if the retry also cancels, stop and report — do not burn credits retrying blindly. Fallback is the Completed `b95c7c2` deploy (one merge behind `main`, identical frontend). Render has auto-deploy off and is redeployed manually from the dashboard. Rollback targets are the known-good deploys recorded in `docs/operations/RELEASE_CHECKLIST.md`.
 - **Hosting note (ADR-005 decided 2026-11-15):** the public demo runs text-layer extraction only on Render Free (`OCR_ENGINE=text_layer`). The OCR worker is deferred to a founder decision on a ≥ 1 GB host. `render.yaml` is a blueprint reference only: it names the service `ap-invoice-api` (the live service is `payablefix`) and says the frontend runs on Vercel (it runs on Netlify). The live service was created manually in the dashboard, not from the blueprint.
 
 ## 14. Integrations
 
 ### 14.1 Supabase
 
-Purpose: Postgres, Auth, Storage. The API talks to Postgres directly via psycopg as the restricted `ap_invoice_app` role; it verifies Supabase Auth JWTs itself rather than calling Supabase Auth. Env: `SUPABASE_URL`, `SUPABASE_JWT_SECRET` (legacy HS256 only; current ES256 projects need none — keys come from the JWKS), `DATABASE_URL` (app role), `ADMIN_DATABASE_URL` (superuser, seed/migration scripts only, never the API). Code: `apps/api/src/data/`, `apps/api/src/ap_invoice/storage.py`, `apps/web/lib/supabase.ts`. **The `@supabase/ssr` package is not installed and no SSR helpers are used** — the browser uses a custom cookie-backed storage adapter for supabase-js. There is no 503 dependency-unavailable path in the code; a database failure surfaces as a 500. Privacy: synthetic data only.
+Purpose: Postgres, Auth, Storage. The API talks to Postgres directly via psycopg as the restricted `ap_invoice_app` role; it verifies Supabase Auth JWTs itself rather than calling Supabase Auth. Env: `SUPABASE_URL`, `SUPABASE_JWT_SECRET` (legacy HS256 only; current ES256 projects need none — keys come from the JWKS), `DATABASE_URL` (app role), `ADMIN_DATABASE_URL` (superuser, seed/migration scripts only, never the API). Code: `apps/api/src/data/`, `apps/api/src/ap_invoice/storage.py`, `apps/web/lib/supabase-server.ts` (server client) and the BFF proxy (`apps/web/app/api/bff/[...path]/route.ts`). `@supabase/ssr` **is** installed (`^0.12.7` in `apps/web/package.json`); the old browser client `apps/web/lib/supabase.ts` is deleted. There is no 503 dependency-unavailable path in the code; a database failure surfaces as a 500. Privacy: synthetic data only.
 
 ### 14.2 LLM providers
 
@@ -352,7 +363,7 @@ FBR/PRAL: out of scope; future integration through a licensed integrator only.
 
 ## 15. Testing strategy (summary)
 
-Pyramid: many domain unit tests → service/integration tests with a test DB → Playwright E2E → eval harness on frozen synthetic sets. Details in [TESTING.md](TESTING.md). Last verified on `main` @ `f2ced52` (Phase A, 2026-11-18): API 252 passed / 2 skipped, web 118 / 118, E2E 39 / 39 on rerun. No coverage is measured; E2E and the eval harness do not run in CI.
+Pyramid: many domain unit tests → service/integration tests with a test DB → Playwright E2E → eval harness on frozen synthetic sets. Details in [TESTING.md](TESTING.md). Last CI on `main` @ `db3fd9a` (run `46044731539`): 7/7 jobs success, API 590 passed / 4 skipped. Web coverage floor is at WARN (68.43% < 79.0). The full E2E suite was last verified 57/57 on the frozen post-hotfix tree; 62 test calls exist in the spec files on `db3fd9a` — re-measure before citing a current pass figure.
 
 ## 16. Technical risks & mitigations
 

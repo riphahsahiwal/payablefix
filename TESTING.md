@@ -20,6 +20,19 @@
 | Eval harness | `make eval` (outputs `eval/reports/<date>.md` + JSON) |
 | Everything (CI) | `make ci` |
 
+**Worktree web setup (2026-11-28):** a fresh worktree has no
+`apps/web/node_modules`. Do NOT copy it by hand — plain copies are
+unreliable (missing `@supabase/ssr`, symlinks pointing at another
+worktree) and a symlink is rejected by Turbopack. Run
+`bash scripts/setup-worktree-web.sh [--from <known-good-dir>]` and let
+it verify the sentinels (`@supabase/ssr`, `.bin/next`,
+`.bin/playwright`). **pnpm 12:** the VM carries pnpm 12 while the repo
+targets pnpm 9 — `pnpm dev` / `pnpm exec` refuse with
+`ERR_PNPM_VERIFY_DEPS_BEFORE_RUN`. Run the binaries directly
+(`./node_modules/.bin/next dev -p 3000`,
+`./node_modules/.bin/playwright test`); `scripts/e2e-servers.sh`
+already does this, so `make e2e` works without `pnpm dev`.
+
 ## 4. Layout & naming
 ```
 apps/api/tests/{unit,integration}/test_<module>.py
@@ -55,7 +68,7 @@ Status 2026-11-15 — all implemented: RLS 5/5 (`tests/integration/test_rls.py`)
 ## 9. Coverage targets — targets, not measured gates
 Domain 100% branch · services/API ≥ 80% · overall ≥ 75% · E2E covers 5 core journeys (upload→clear, upload→exception→approve, duplicate, reject, audit verify).
 
-**These targets are prose, not enforcement.** No coverage is measured anywhere: no coverage flags, no coverage service, no coverage gate in CI (Phase A §4). Do not cite the percentages as achieved. E2E currently covers far more than the 5 core journeys: 39 tests (login, upload-clear, duplicate, exception-approve, reject, audit, errors, accessibility, screen-reader, 200% zoom, 320px reflow) — last verified 39/39 on rerun, 2026-11-18 (Phase A). The older version of this section said "18 tests over 8 journeys, all green 2026-11-14"; that count is four days out of date.
+**Coverage is measured, but no coverage figure is an enforced gate.** Since Phase 4b (FR-24, C-09 Stage 2), CI measures API + web coverage and runs `scripts/coverage_gate.py --warn` after each upload: a below-floor report prints `GATE WARN` and the job still passes. The floors are the measured baselines (API 90%, web 79% — see `docs/testing/COVERAGE_GATE.md`); the web floor is currently at WARN (68.43% < 79.0). Stage 3 (block) is NOT wired into CI or the Makefile: blocking on a floor needs a founder decision (FR-24). Do not cite the §9 percentages as achieved, and do not cite a `GATE WARN` as a failure. E2E covers far more than the 5 core journeys: 17 spec files, 62 test calls (58 baseline + 4 Stream C no-bypass tests: login, upload-clear, duplicate, exception-approve, reject, audit, errors, accessibility, screen-reader, 200% zoom, 320px reflow, session security, no-bypass) — last verified full run 62/62 on the Stream H integration candidate `work/master-integration` @ `241b296` (13.9m, 2026-11-28). The older version of this section said "18 tests over 8 journeys, all green 2026-11-14" and later "39 tests … 39/39, 2026-11-18" and "57/57 on the frozen post-hotfix tree"; all three counts are superseded.
 
 ## 10. Browser / device matrix
 Chrome, Edge, Firefox, Safari (latest 2) at 1280×800; mobile viewport 390×844 (Chrome DevTools + one real phone); dark and light modes.

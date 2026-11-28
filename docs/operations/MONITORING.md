@@ -78,15 +78,17 @@ without a paid monitor. Do not tell a pilot user — or a future customer
   `schema_version` = the latest applied migration filename (B-04;
   see the B-04 note below). A value below the floor — including
   the legacy `v1-not-applied` / `v1-applied` — means the migrations did
-  not all apply; treat as an incident, not a warning. **B-04 (candidate, `work/21pct-final-combined` @ `df333b8`):
-  `schema_version` is no longer the heuristic — it is the latest
-  filename recorded in `public.schema_migrations` (e.g.
-  `20261115130001_fix_auth_uid_empty_claims.sql`), with the heuristic
-  only as a fallback when the tracker table is absent. The production
-  value today is still `v1+v2-applied` (old code, `804e36f`); the
-  monitoring probe's assertion keeps the old value UNTIL the B-04 deploy
-  lands, then it must be updated to the filename pattern (the probe
-  carries that comment).** `llm_provider: none` and `erp_adapter: mock` confirm the
+  not all apply; treat as an incident, not a warning. **B-04: the
+  live value is the latest filename recorded in
+  `public.schema_migrations` (floor
+  `20261125120002_set_approval_limit_revoke_anon.sql`), and the
+  probe accepts that value and any later one. The transitional
+  `v1+v2-applied` value is rejected by the probe — a backend
+  reporting it is running pre-B-04 code and is missing migrations.
+  (The older paragraph here that said "the production value today is
+  still `v1+v2-applied` and the probe keeps the old value until the
+  B-04 deploy lands" described the pre-Gate-4 state and is
+  superseded.)** `llm_provider: none` and `erp_adapter: mock` confirm the
   demo is in its approved configuration; any other value means the
   service is running with the wrong environment.
 - **Cold starts:** the free service sleeps after ~15 minutes idle.
@@ -201,6 +203,9 @@ without a paid monitor. Do not tell a pilot user — or a future customer
   the append-only trigger blocks UPDATE (inside a rolled-back
   transaction; no write lands). Exit 0 only when the chain is
   intact. Last run 2026-11-18: **PASS, 81 events, chain intact**.
+  The hosted count has since moved to 82 audit events (Gate 4 probe,
+  2026-11-27) — that is growth from live use, not a chain break; the
+  script itself was last run 2026-11-18.
 - **Frequency:** weekly (manual, founder-run — it needs the
   connected Supabase PAT, which lives in the secure connector, not
   in the repo). Optionally add it to the scheduled workflow later;
@@ -244,12 +249,13 @@ without a paid monitor. Do not tell a pilot user — or a future customer
   API-based quota check in the automated workflow — billing APIs
   need tokens the workflow does not have, and a weekly human look
   is proportionate for a demo that changes slowly.
-  - **Netlify:** Billing → General. Current: **192.8/300 credits
-    remaining** (verified 2026-11-22 00:42 PKT: 7 production deploys /
-    105 credits, 107.2 consumed, period Nov 15 – Dec 14, 2026). Each
-    production publish costs a flat 15 credits. Watch the balance
-    before any release (`RELEASE_CHECKLIST.md`). At 0, all sites pause
-    until the next cycle.
+  - **Netlify:** Billing → General. Current: **177.4/300 credits
+    remaining** (last known; expires 2026-12-15 — the balance is NOT
+    shown on the deploys page, so re-read it on the billing/usage
+    page before any publish). Each production publish costs a flat
+    15 credits. Watch the balance before any release
+    (`RELEASE_CHECKLIST.md`). At 0, all sites pause until the next
+    cycle.
   - **Render:** service usage. Current: **4.33/750 free hours, as of
     Nov 17 — not re-checked since; confirm in the dashboard at the
     weekly check** (see `COLD_START_AND_RESOURCE_LIMITS.md`).
@@ -278,11 +284,13 @@ without a paid monitor. Do not tell a pilot user — or a future customer
   (44939877740, 2026-11-22) is all 5 jobs success. A red run on `main`
   blocks the next release until it is fixed (`RELEASE_CHECKLIST.md`).
 - **Deploy status:** Netlify deploys page (latest published deploy
-  must be the known-good `6b01eda00da4112d6b93b5c8` @ `23d622d`);
-  Render deploys page (latest live deploy must be
-  `dep-dc0jj5m1egvs7385fp1g` @ `804e36f`).
+  must be the known-good `f6487d4`); Render deploys page (latest live
+  deploy must be `dep-dc4r94lg1s2s73fheccg` @ `b95c7c2`).
   Any other live deploy means something published that was not
-  the approved release.
+  the approved release. Note: the `db3fd9a` Netlify auto-build
+  CANCELED (build completed, deploy phase skipped) — there is no
+  completed `db3fd9a` deploy and no preview URL for it; Gate 5 needs
+  a manual build/retry (see `RELEASE_CHECKLIST.md` §6).
 
 ## 3. Scheduled check (enabled 2026-11-18)
 
@@ -299,8 +307,14 @@ not copied, so there is only one copy.
   scheduled runs fire late or not at all. Measured adherence is
   logged in `MONITORING_SCHEDULE_LOG.md` (B-05): baseline
   2026-11-18 → 2026-11-22 is 9 of 16 slots covered (56%), 7
-  missed, delays 8–343 min (median 62 min). The 1-week observation
-  window runs 2026-11-22 → 2026-11-29; the remedy is D-11,
+  missed, delays 8–343 min (median 62 min). **Interim verdict
+  (2026-11-27 ~17:44 UTC): FAIL** — 10 of 20 decided slots covered
+  (50.0%), 10 missed; of the covered slots, 4 succeeded and 6 failed
+  (all 6 failures are the stale schema assertion, fixed on `main` by
+  the monitoring floor change in `db3fd9a`). Zero successful probes
+  since 2026-11-24 09:57 UTC. The 1-week observation window runs
+  2026-11-22 → 2026-11-29; the final 28-slot verdict is owed after
+  the window completes 2026-11-29 17:17 PKT. The remedy is D-11,
   founder-owned.
 - **Permissions:** `contents: read` only. The workflow performs no
   checkout and writes nothing.

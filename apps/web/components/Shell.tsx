@@ -39,15 +39,19 @@ const COLLAPSE_KEY = "payablefix-sidebar-collapsed";
  *  user's membership for the active tenant, and nothing is shown
  *  when no single membership is unambiguous. */
 export function Shell({ children }: { children: ReactNode }) {
-  const { user, mfaRequired, logout } = useAuth();
+  const { user, mfaRequired, sessionEnded, logout } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
 
   useEffect(() => {
     if (mfaRequired) router.replace("/mfa/verify");
-    else if (user === undefined) router.replace("/login");
-  }, [user, mfaRequired, router]);
+    // A session that ended (expired / revoked) routes with
+    // ?session=ended so the login page can say so; a fresh visit
+    // with no session at all gets the bare sign-in form.
+    else if (user === undefined)
+      router.replace(sessionEnded ? "/login?session=ended" : "/login");
+  }, [user, mfaRequired, sessionEnded, router]);
 
   useEffect(() => {
     try {

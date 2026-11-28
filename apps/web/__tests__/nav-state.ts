@@ -9,6 +9,7 @@ import { vi } from "vitest";
 export const navMocks = {
   params: {} as Record<string, string>,
   pathname: "/",
+  search: "",
   push: vi.fn(),
   replace: vi.fn(),
 };

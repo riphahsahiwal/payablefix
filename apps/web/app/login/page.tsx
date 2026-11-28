@@ -1,13 +1,27 @@
 "use client";
 
 import { Eye, EyeOff } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState, type FormEvent } from "react";
 
 import { ApiError } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { isSupabaseAuthEnabled } from "../../lib/session-cookies";
 import { useToast } from "../../components/Toast";
+
+/** Shown when the user arrives here because a session ended
+ *  (expired / revoked): without it the redirect looks like a bare
+ *  sign-in form and the user cannot tell whether they were signed
+ *  out. `useSearchParams` needs a Suspense boundary (Next 15). */
+function SessionEndedNotice() {
+  const params = useSearchParams();
+  if (params.get("session") !== "ended") return null;
+  return (
+    <p className="banner" role="status">
+      Your session ended. Sign in again to continue.
+    </p>
+  );
+}
 
 /** Login screen. Stub mode (local dev / E2E) — demo accounts (seeded
  *  locally, contract §1): clerk@demo.test, approver@demo.test,
@@ -71,6 +85,9 @@ export default function LoginPage() {
         </p>
       </div>
       <form onSubmit={handleSubmit} className="card" aria-label="Sign in">
+        <Suspense>
+          <SessionEndedNotice />
+        </Suspense>
         <div className="field">
           <label htmlFor="email">Email</label>
           <input

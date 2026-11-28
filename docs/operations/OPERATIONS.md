@@ -26,18 +26,22 @@ notifications, and runbooks for the failures that matter. It does
 | Part | Where | State |
 |---|---|---|
 | Web | https://payablefix.netlify.app | HTTP 200; login page shows the PayableFix wordmark and tagline |
-| API | https://payablefix.onrender.com | Live deploy `dep-dc0jj5m1egvs7385fp1g` @ `804e36f`; Free, Oregon, autoDeploy off |
-| API health | https://payablefix.onrender.com/health | `{"status":"ok","db":"up","schema_version":"v1+v2-applied","llm_provider":"none","erp_adapter":"mock"}` (production value; the candidate returns the latest migration filename instead — B-04, see `MONITORING.md` §2 item 2) |
+| API | https://payablefix.onrender.com | Live deploy `dep-dc4r94lg1s2s73fheccg` @ `b95c7c2`; Free, Oregon, autoDeploy off |
+| API health | https://payablefix.onrender.com/health | `{"status":"ok","db":"up","schema_version":"20261125120002_set_approval_limit_revoke_anon.sql","llm_provider":"none","erp_adapter":"mock"}` (live value at the monitoring floor — see `MONITORING.md` §2 item 2) |
 | Database/Auth/Storage | Supabase project `ap-invoice-pilot` (`aizmwpvdherbyuznpzur`), ap-southeast-1, PostgreSQL 17.11 | `ACTIVE_HEALTHY`; Free, spend cap on |
-| Repo | https://github.com/riphahsahiwal/payablefix (private) | `main` @ `23d622d`; post-merge CI run 44939877740, all 5 jobs success |
-| Known-good web deploy | Netlify `6b01eda00da4112d6b93b5c8` (commit `23d622d`) | Published 2026-11-22 ~00:19 PKT; rollback target |
-| Known-good API deploy | Render `dep-dc0jj5m1egvs7385fp1g` @ `804e36f` | Live since 2026-11-21 ~11:27 PKT; rollback target |
+| Repo | https://github.com/riphahsahiwal/payablefix (private) | `main` @ `db3fd9a`; hosted CI run 46044731539, 7/7 jobs success |
+| Known-good web deploy | Netlify `f6487d4` (commit `f6487d4`) | Published 2026-11-24; rollback target |
+| Known-good API deploy | Render `dep-dc4r94lg1s2s73fheccg` @ `b95c7c2` | Live since 2026-11-27; rollback target |
 
 Data at last check (2026-11-22, read-only): 24 invoices, 81 audit events,
 15 exceptions (9 open), 21 vendors, 3 postings, 2 memberships. Storage
 bucket `invoice-originals` is private, 3 objects. Audit hash chain
 verified intact (`scripts/verify-audit-chain.py`, PASS, 81 events, the
 append-only trigger blocks UPDATE).
+
+Data at last check (2026-11-27 Gate 4 probe, read-only): 24 invoices,
+82 audit events, 15 exceptions (9 open), 6 approvals, 2 memberships,
+1 revoked token; INV-2026-207 open/undecided.
 
 ## Who does what
 
@@ -171,9 +175,9 @@ gaps as of 2026-11-15), `docs/backup-restore.md` (local drill only).
 4. **Single owner, single point of failure.** Every recovery step
    needs the founder and his dashboard access. There is no second
    operator and no documented credential handover.
-5. **Netlify credit exhaustion pauses the site.** 192.8 of 300 credits
-   remain this period (verified 2026-11-22 00:42 PKT); each production
-   publish costs a flat 15.
+5. **Netlify credit exhaustion pauses the site.** 177.4 of 300 credits
+   remain this period (last known; expires Dec 15, 2026 — recheck on
+   the billing page); each production publish costs a flat 15.
    Credits reset Dec 15, 2026. A run of publishes (or a docs push
    that is not skipped) can pause all sites on the account with no
    warning beyond the dashboard.
@@ -182,7 +186,7 @@ gaps as of 2026-11-15), `docs/backup-restore.md` (local drill only).
 
 | Service | Allowance | At the limit | Current use |
 |---|---|---|---|
-| Netlify Free | 300 credits/month; production deploy 15; 1 GB bandwidth 20; 10k requests 2; 1 GB-hour compute 10 | All sites pause until next cycle; no charge possible (no card on file) | 192.8/300 left (verified 2026-11-22 00:42 PKT, period Nov 15 – Dec 14, 2026); 7 production deploys used |
+| Netlify Free | 300 credits/month; production deploy 15; 1 GB bandwidth 20; 10k requests 2; 1 GB-hour compute 10 | All sites pause until next cycle; no charge possible (no card on file) | 177.4/300 left (last known; expires Dec 15, 2026 — recheck the billing page) |
 | Render Free | 750 instance-hours/month; 512 MB RAM; 0.1 CPU; 5 GB bandwidth; 500 build minutes | Services suspend for the rest of the month | 4.33/750 hours (Nov 17 figure — not re-checked since; confirm in the dashboard); service sleeps after ~15 min idle, first request can take minutes to wake |
 | Supabase Free | 500 MB database; 1 GB storage; 5 GB egress; 50k monthly active users; no automatic backups | Project pauses after 7 days without activity; spend cap prevents charges | Within limits; data is kilobytes; spend cap on |
 | GitHub Actions (private repo) | Published free allowance 2,000 minutes/month — confirm in Settings → Billing before enabling scheduled work | Extra minutes are billable (do not enable without checking) | CI ~80–190 min/mo (41 runs in Nov) + monitoring ~240 min/mo; Nov actual 705 min used, $0 billed (2026-11-18 reading — re-read before relying on it) |

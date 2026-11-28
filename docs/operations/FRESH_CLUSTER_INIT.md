@@ -83,12 +83,87 @@ above; the third run from scratch passed clean).
 - `public.schema_migrations`: **10 rows in each of `ap_invoice_dev`
   and `ap_invoice_test`**, max filename
   `20261123120002_auth_user_by_id_revoke_anon.sql` — matches live.
+  (Historical record: the repo has 14 migrations as of `db3fd9a`,
+  max `20261125120002_set_approval_limit_revoke_anon.sql`, and the
+  hosted ledger holds 13. A fresh init today records 14 rows in
+  each database; the 10-row figure above is the 2026-11-25
+  validation, not a current expectation.)
 - Refuse-to-clobber: second run with the same `--pgdata` exits 1 with
   "already exists; refusing to clobber it"; the running cluster was
   untouched.
 - Cleanup: cluster stopped, scratch data dir removed; the live cluster
   on 5432 was verified still up afterwards. No live data touched at
   any point (separate PGDATA, separate port, separate databases).
+
+## Validation record — 2026-11-28 ~13:36 PKT (Stream B, master mission)
+
+Command (documented procedure, reproduced exactly):
+`bash scripts/db-init.sh --pgdata ~/workspace/release2-exec-logs/master-mission/scratch-b/pgdata-fresh --port 5433`
+(worktree `work/master-b-db`, from `db3fd9a`; the scratch parent needed
+`chmod 711` on the two log dirs above it first, so the `postgres` user
+could traverse to it — the script's own parent-writable check reports
+this, see below).
+
+- initdb + start: OK (`127.0.0.1:5433 - accepting connections`).
+- All **14** migrations applied in order to BOTH `ap_invoice_dev` and
+  `ap_invoice_test` (exit 0); `public.schema_migrations`: **14 rows**
+  in each, max filename
+  `20261125120002_set_approval_limit_revoke_anon.sql` — the monitoring
+  floor. No duplicate table/function identifiers (0 rows).
+- App role (`scripts/db-create-app-role.sql`, run afterwards on both
+  scratch DBs): `ap_invoice_app` is non-superuser, no BYPASSRLS.
+  Verified FROM an app-role session: `revoked_tokens` grants are
+  exactly SELECT/INSERT/DELETE (no UPDATE — an UPDATE attempt fails
+  with `permission denied`); `set_approval_limit` EXECUTE only for
+  the app role (`proacl {postgres=X, ap_invoice_app=X}` — the
+  anon/authenticated/service_role roles do not exist on local plain
+  Postgres); the RLS delete policy holds (DELETE of a live revocation
+  affects 0 rows; DELETE of an expired row succeeds). All 21 tables
+  (20 app tables + `revoked_tokens`) have RLS enabled AND forced.
+- Hardening drills (same scratch dir, full logs in
+  `~/workspace/release2-exec-logs/master-mission/scratch-b/`):
+  re-run with the same `--pgdata` exits 1, "already exists; refusing
+  to clobber it", cluster untouched; `--port 5432` while the dev
+  cluster holds it now exits 1 BEFORE initdb with "port 5432 is
+  already in use" (pre-flight added 2026-11-28 — previously it failed
+  only at `pg_ctl start` and the reason lived in the logfile); a
+  dangling-symlink `--pgdata` now exits 1 with the clobber message
+  (guard added 2026-11-28 — previously initdb failed with "could not
+  create directory … File exists"). No drill touched the dev cluster
+  (verified still accepting on 5432 afterwards); partial drill dirs
+  removed.
+- Cleanup: scratch cluster stopped with the printed `pg_ctl stop`
+  command; scratch data kept under `scratch-b/` for the mission
+  record (not in the repo). The live cluster on 5432 was verified
+  still up afterwards. No live data touched at any point.
+
+## Validation record — 2026-11-28 ~16:2x PKT (Stream H, master mission)
+
+- Command: `bash scripts/db-init.sh --pgdata ~/workspace/release2-exec-logs/master-mission/scratch-h/pgdata-h --port 5544`
+  (port 5544: 5432 is the dev cluster, 5433 is PactScope's).
+  Full logs in `~/workspace/release2-exec-logs/master-mission/scratch-h/`
+  (`db-init-h.log`, `clean-init-verify-h.log`).
+- initdb + start: OK (`127.0.0.1:5544 - accepting connections`).
+- All **15** migrations applied in order to BOTH `ap_invoice_dev` and
+  `ap_invoice_test` (exit 0); `public.schema_migrations`: **15 rows**
+  in each, max filename
+  `20261125120003_auth_user_credential_revoke_anon.sql`. No duplicate
+  table/function identifiers (0 rows).
+- App role (`scripts/db-create-app-role.sql`, run afterwards on both
+  scratch DBs): `ap_invoice_app` is non-superuser, no BYPASSRLS.
+  Verified FROM an app-role session: `revoked_tokens` grants are
+  exactly SELECT/INSERT/DELETE (no UPDATE); `set_approval_limit`
+  EXECUTE only for the app role; the RLS delete policy holds (DELETE
+  of a live revocation affects 0 rows; DELETE of an expired row
+  succeeds). All 21 tables have RLS enabled AND forced.
+- The 15th migration (`20261125120003`, A-01) applies cleanly from
+  scratch and its grants hold. This verifies the FILE, not the hosted
+  state: the hosted ledger is still 13 — `...003` is not applied
+  hosted and awaits founder approval.
+- Cleanup: scratch cluster stopped with the printed `pg_ctl stop`
+  command; scratch data kept under `scratch-h/` for the mission
+  record (not in the repo). The live cluster on 5432 was verified
+  still up afterwards. No live data touched at any point.
 
 ## Related documents
 

@@ -11,6 +11,16 @@
 - Live `gh pr list` 2026-11-22 (8 open draft PRs: #3, #6, #7, #8, #9, #10, #11, #14)
 - Fresh check run by this workstream: `ruff format --check` on `8dcb9a9` (ruff 0.17.5)
 
+**Status note (2026-11-28, Stream E — framing only, no scores or gap
+statuses changed):** this register's baseline is 2026-11-22 (`main` @
+`23d622d`, RC-3). Current `main` is `db3fd9a` (merged 2026-11-27);
+published frontend is Netlify deploy `f6487d4`; live API is Render
+deploy `dep-dc4r94lg1s2s73fheccg` @ `b95c7c2`; hosted ledger is 13
+migrations; one hosted backup exists (2026-11-25, stale). The dated
+entries below retain their original commit/deploy/credit figures as
+the historical record of what was verified when — do not read them as
+current production state.
+
 **Method:** every one of the 78 gaps in `docs/project/GAP_MATRIX_27_PERCENT.md` was
 re-opened and re-checked against the actual code/docs/evidence on the refs above
 (`git show` / `git grep` / `git diff` per gap). Old classifications were NOT copied:

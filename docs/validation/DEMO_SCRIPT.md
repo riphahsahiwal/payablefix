@@ -21,13 +21,22 @@ the start — do not pretend the numbers are the ones in this script.
 
 ## Demo data (live, as of 2026-11-18)
 
-- 24 invoices, 9 open exceptions, 21 vendors.
-- The invoice to show: **INV-2026-204**, total **PKR 11,800.00**.
+- 24 invoices, 9 open exceptions, 20 vendors. (The database holds a
+  21st vendor in the second, isolation-test tenant — it does not
+  appear on the demo dashboard, which is tenant-scoped.)
+- The invoice to show for clean evidence: **INV-2026-101** (a clean
+  invoice — read its total off the screen).
+- The unknown-vendor case: **INV-2026-204**, total **PKR 11,800.00**
+  (no vendor, no PO — **not** a clean approval case).
 - The duplicate case: invoice number **INV-2026-100**, which appears
   twice.
 - The segregation-of-duties case: invoice **E2E-1002**, uploaded by
   the approver's own account — the system blocks the approver from
-  approving it.
+  approving it. **Confirm E2E-1002 still exists on the hosted demo
+  before the call: it is not part of the seed data** (it was uploaded
+  during hosted validation, and a re-seed wipes it). If it is gone,
+  say so and skip it — do not claim the block on an invoice that is
+  not there.
 - The approver limit: **PKR 500,000**.
 
 ## The 20-minute flow
@@ -79,13 +88,19 @@ Keep it to two exceptions. The point is the pattern, not the count.
 
 ### 0:09–0:13 — The evidence
 
-On the invoice detail for INV-2026-204, show:
+On the invoice detail for INV-2026-101 (clean), show:
 
 - The purchase order it refers to.
 - The goods receipt — what was actually delivered.
 - The contract price it is checked against.
 - Where evidence is missing, say it is missing. Do not skip past a
   gap and hope nobody notices.
+
+Then, briefly, open INV-2026-204 and show the opposite: no vendor,
+no purchase order, no goods receipt, no contract price — the
+evidence is the absence itself, and the exception is
+`VENDOR_UNKNOWN`. Do not present 204 as an invoice with a PO, GRN,
+and contract to show: it has none.
 
 Say: "Every decision here is made from evidence you can see. If the
 evidence is not there, the product says so instead of guessing."
@@ -96,7 +111,10 @@ Open the approvals queue as the Approver.
 
 - Open INV-2026-204. Show the decision dialog: the invoice total
   (PKR 11,800.00), the approval limit (PKR 500,000), and the reason
-  the invoice is here.
+  the invoice is here — `VENDOR_UNKNOWN`: no vendor record, no
+  purchase order. This is a dialog demo, **not** an approval example:
+  the correct disposition for an unknown vendor is reject (or send
+  it back for correction), not approve.
 - **Do not approve it live.** This is a shared demo and an approval
   is a write. Instead, say: "I am not going to approve this on the
   shared demo — but this is the moment where the approver sees the

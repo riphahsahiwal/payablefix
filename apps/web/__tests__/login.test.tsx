@@ -9,6 +9,7 @@ describe("Login page", () => {
     vi.clearAllMocks();
     navMocks.pathname = "/login";
     navMocks.params = {};
+    navMocks.search = "";
     installFetchMock();
   });
 
@@ -61,5 +62,18 @@ describe("Login page", () => {
       expect(screen.getByText(/Invalid credentials/)).toBeDefined();
       expect(screen.getByText(/req_9/)).toBeDefined();
     });
+  });
+
+  it("says the session ended when redirected with ?session=ended", () => {
+    navMocks.search = "session=ended";
+    renderPage(<LoginPage />, { user: undefined, login: vi.fn() });
+
+    expect(screen.getByText(/Your session ended\. Sign in again/)).toBeDefined();
+  });
+
+  it("shows no session notice on a plain visit", () => {
+    renderPage(<LoginPage />, { user: undefined, login: vi.fn() });
+
+    expect(screen.queryByText(/Your session ended/)).toBeNull();
   });
 });

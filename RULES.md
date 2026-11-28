@@ -10,7 +10,7 @@
 ## 2. Commit & branching
 - Trunk-based with short-lived branches: `feature/<id>-slug`, `fix/<id>-slug`, `chore/...`, `docs/...`.
 - **Conventional Commits:** `feat(match): add contract price check`, `fix(api): reject oversize upload`.
-- PRs ≤ 400 changed lines where possible; squash-merge; PR template includes checklist (tests, docs, migration, RLS).
+- PRs ≤ 400 changed lines where possible; squash-merge; PR template includes checklist (tests, docs, migration, RLS). Exception: `docs/operations/RELEASE_CHECKLIST.md` §6 requires a **merge commit (not squash)** when the branch contains a `[skip netlify]` docs commit — a squash would carry the marker into the merge and skip the release deploy.
 
 ## 3. Documentation standards
 - Public functions/classes: docstring (Python) / TSDoc (TS) stating purpose, inputs, errors.
@@ -46,7 +46,7 @@
 
 ## 8. Testing rules
 - Domain: 100% branch coverage on match engine, tolerances, money, audit chain.
-- Services/API: ≥ 80% line coverage; overall ≥ 75% gate in CI.
+- Services/API: ≥ 80% line coverage; overall ≥ 75% gate in CI. **These are targets, not an enforced gate:** coverage is measured and Stage 2 warn runs in CI, but Stage 3 (block) is NOT wired — blocking needs a founder decision (FR-24; see TESTING.md §9 and `scripts/coverage_gate.py`). Do not cite the percentages as enforced or achieved.
 - Naming: `test_<unit>_<scenario>_<expected>` (Python); `*.spec.ts` (E2E/unit TS).
 - **Mock only external I/O** (LLM, ERP, OCR, email). Never mock the database in integration tests; use the local Supabase/Postgres.
 - Any bug fix starts with a failing regression test.
