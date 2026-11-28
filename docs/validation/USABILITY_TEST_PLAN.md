@@ -80,9 +80,9 @@ These are real records in the seeded data (same set live and local):
 
 | Record | What it is | Why it is used |
 |---|---|---|
-| `INV-2026-204` | Invoice, total PKR 11,800.00 | A clean approval case, inside the PKR 500,000 limit |
+| `INV-2026-204` | Invoice, total PKR 11,800.00 | The unknown-vendor case (`VENDOR_UNKNOWN`): no vendor, no PO — **not** a clean approval case. Total is inside the PKR 500,000 limit, but the correct disposition is reject / ask the clerk to correct it, not approve. |
 | `INV-2026-100` | Invoice number that appears twice | The duplicate-invoice case |
-| `E2E-1002` | Invoice uploaded by the approver account | The segregation-of-duties case: the approver must NOT be able to approve their own upload |
+| `E2E-1002` | Invoice uploaded by the approver account | The segregation-of-duties case: the approver must NOT be able to approve their own upload. **Not in the seed data** — confirm it exists on the demo before relying on it (see A3). |
 | 9 open exceptions | Across 8 reason codes | The exception cases below |
 
 Open-exception reason codes in the demo (9 total): CURRENCY_MISMATCH
@@ -225,16 +225,26 @@ VENDOR_UNKNOWN (1).
   participant can explain why: you cannot approve your own upload.
 - **Success:** the block is hit, understood, and explained in under
   3 minutes. The participant does NOT try to work around it.
+- **Presence:** E2E-1002 is **not** in the seed data
+  (`scripts/seed.py`, `scripts/seed-hosted.py` contain no such
+  invoice) — locally it exists only after an E2E run uploads it, so
+  confirm it is present before the session (or run the upload first)
+  instead of assuming it is there.
 - **Common errors:** thinking the block is a bug; trying another
   route to approve the same invoice; not reading the block message.
 - **Live demo:** this task is NOT run on the live demo. The SoD block
   was already verified live on 2026-11-17 and must not be re-tested
   with live writes.
 
-### A4 — Approve a clean invoice (local only)
+### A4 — Approve an exception (local only)
 
-- **Scenario (local environment only):** "Approve INV-2026-204.
-  Before you confirm, tell me what you checked."
+- **Scenario (local environment only):** "Approve the
+  `LOW_CONFIDENCE_FIELD` exception on INV-2026-208. Before you
+  confirm, tell me what you checked." (INV-2026-204 is **not** the
+  approval example: it is the unknown-vendor case — see the demo-data
+  table above. A clean invoice has no exception to approve, so the
+  approval task always uses an open exception; the approver verifies
+  the flagged field first, then decides.)
 - **Expected outcome:** the participant states the total, the limit,
   the exception state, and the evidence — then approves, and can
   confirm the approval is recorded.

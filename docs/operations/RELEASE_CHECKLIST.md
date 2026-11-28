@@ -173,7 +173,7 @@ event — P5 §3.1):
       action is performed merely to test a UI change** — no decision
       is approved or rejected, nothing is posted, nothing is
       uploaded for the sake of a check.
-- [ ] SoD still blocks the approver on his own upload (E2E-1002).
+- [ ] SoD still blocks the approver on his own upload (E2E-1002 — not seeded, so confirm it still exists on the hosted demo first; if it is gone, record the SoD check as not verifiable rather than passing it).
 - [ ] CORS re-verified live (§4 above).
 - [ ] Netlify credits after the publish recorded (balance minus 15).
 

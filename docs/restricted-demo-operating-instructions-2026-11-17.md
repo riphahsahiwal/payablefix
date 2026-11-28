@@ -38,7 +38,9 @@ the Supabase dashboard.
   exceptions as the approver, and post approved invoices.
 - Everything is audited: every state change writes an audit event.
 - The demo data is the current synthetic dataset (22 seeded invoices
-  plus 2 test uploads, and 21 vendors) plus whatever the two pilot
+  plus 2 test uploads, and 20 vendors in the demo tenant — a 21st
+  vendor belongs to the second, isolation-test tenant and does not
+  appear on the demo dashboard) plus whatever the two pilot
   users upload. These counts change as pilot users test the app. One
   synthetic test invoice (E2E-1002) has an exception nobody can
   decide — the approver uploaded it, so segregation of duties blocks

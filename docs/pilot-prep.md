@@ -12,8 +12,8 @@ dashboard action; this document is the preparation for it.
 - **What**: the full workflow on synthetic data — upload a synthetic
   invoice → extraction → matching → exception → explanation → human
   approval → mock ERP posting → audit verification.
-- **Data**: the existing synthetic seed only (21 vendors, 60 POs,
-  80 GRNs, 15 contracts, 22 invoices, 14 exceptions — `make seed`).
+- **Data**: the existing synthetic seed only (20 vendors, 60 POs,
+  80 GRNs, 15 contracts, 24 invoices, 14 exceptions — `make seed`).
   No real supplier invoices, no real PO/GRN data, no real money.
 - **ERP**: the mock adapter only (`ERP_ADAPTER=mock`). Posting
   creates a `MOCK-…` draft id, never a real ERP document.
@@ -79,7 +79,7 @@ dashboard action; this document is the preparation for it.
    to the pilot web URL only.
 6. **Seed synthetic data**: run `make seed` against the hosted DB
    (or the seed step in the deploy checklist). Confirm the seed counts
-   match local (21 vendors, 60 POs, 80 GRNs, 15 contracts).
+   match local (20 vendors, 60 POs, 80 GRNs, 15 contracts).
 7. **Pilot accounts**: create one account per pilot user with an
    individual strong password (clerk + approver roles at minimum),
    using `scripts/pilot-users.template.sql` — the founder replaces
