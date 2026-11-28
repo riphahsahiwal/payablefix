@@ -20,6 +20,19 @@
 | Eval harness | `make eval` (outputs `eval/reports/<date>.md` + JSON) |
 | Everything (CI) | `make ci` |
 
+**Worktree web setup (2026-11-28):** a fresh worktree has no
+`apps/web/node_modules`. Do NOT copy it by hand — plain copies are
+unreliable (missing `@supabase/ssr`, symlinks pointing at another
+worktree) and a symlink is rejected by Turbopack. Run
+`bash scripts/setup-worktree-web.sh [--from <known-good-dir>]` and let
+it verify the sentinels (`@supabase/ssr`, `.bin/next`,
+`.bin/playwright`). **pnpm 12:** the VM carries pnpm 12 while the repo
+targets pnpm 9 — `pnpm dev` / `pnpm exec` refuse with
+`ERR_PNPM_VERIFY_DEPS_BEFORE_RUN`. Run the binaries directly
+(`./node_modules/.bin/next dev -p 3000`,
+`./node_modules/.bin/playwright test`); `scripts/e2e-servers.sh`
+already does this, so `make e2e` works without `pnpm dev`.
+
 ## 4. Layout & naming
 ```
 apps/api/tests/{unit,integration}/test_<module>.py
