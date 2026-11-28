@@ -59,6 +59,7 @@ import shutil
 import subprocess
 import sys
 import time
+import uuid
 from pathlib import Path
 
 # ---------------------------------------------------------------- guards
@@ -606,9 +607,13 @@ def main() -> int:
         if not f6_ok:
             failed = True
 
-        # F7 audit chain (repo's own verify_chain) + append-only trigger
-        with super_conn(DB) as c:
-            chain = verify_chain(c, __import__("uuid").UUID(PILOT_TENANT))
+        # F7 audit chain (repo's own verify_chain) + append-only trigger.
+        # verify_chain indexes rows by column name, so this connection
+        # needs dict rows (psycopg's default is tuples).
+        from psycopg.rows import dict_row  # noqa: E402
+        with psycopg.connect(f"host={SOCK} dbname={DB} user=postgres",
+                             autocommit=True, row_factory=dict_row) as c:
+            chain = verify_chain(c, uuid.UUID(PILOT_TENANT))
         trigger_blocks = False
         with super_conn(DB) as c:
             try:
