@@ -19,7 +19,8 @@
  *    exactly as before.
  *
  * Public pages (no redirect): /login, /forgot-password,
- * /reset-password, /mfa/* — the MFA pages need an AAL1 session to
+ * /reset-password, /register (static UI only — the backend has no
+ * sign-up yet), /mfa/* — the MFA pages need an AAL1 session to
  * run, and the login page must be reachable without one.
  */
 
@@ -29,7 +30,7 @@ import { buildReportOnlyCsp, newNonce } from "./lib/csp";
 import { isHttpsRequest, isSupabaseAuthEnabled } from "./lib/session-cookies";
 import { createMiddlewareClient } from "./lib/supabase-server";
 
-const PUBLIC_PATHS = ["/login", "/forgot-password", "/reset-password"];
+const PUBLIC_PATHS = ["/login", "/forgot-password", "/reset-password", "/register"];
 const PUBLIC_PREFIXES = ["/mfa/"];
 
 function isPublicPath(pathname: string): boolean {

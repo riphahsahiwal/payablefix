@@ -1,5 +1,7 @@
 import {
+  AlertCircle,
   AlertTriangle,
+  Ban,
   CheckCircle2,
   Clock,
   FileWarning,
@@ -23,6 +25,10 @@ const STATUS_MAP: Record<string, { label: string; className: string; Icon: Lucid
   extracting: { label: "Extracting", className: "badge-info", Icon: Hourglass },
   open: { label: "Open", className: "badge-warning", Icon: Clock },
   pending: { label: "Pending approval", className: "badge-warning", Icon: Clock },
+  // Phase 5 statuses (design system §badges): disputed is an outlined
+  // warning, voided is muted.
+  disputed: { label: "Disputed", className: "badge-warning badge-out", Icon: AlertCircle },
+  voided: { label: "Void", className: "badge-neutral badge-out", Icon: Ban },
 };
 
 export function StatusBadge({ status }: { status: string }) {

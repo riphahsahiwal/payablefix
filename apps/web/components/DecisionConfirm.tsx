@@ -55,57 +55,38 @@ export function DecisionConfirm({
       <p>
         You are about to <strong>{decision}</strong> this exception.
       </p>
-      <dl>
-        <div style={{ display: "flex", gap: 8 }}>
-          <dt className="muted" style={{ minWidth: 120 }}>
-            Invoice
-          </dt>
-          <dd style={{ margin: 0 }}>{invoiceText}</dd>
-        </div>
-        <div style={{ display: "flex", gap: 8 }}>
-          <dt className="muted" style={{ minWidth: 120 }}>
-            Invoice total
-          </dt>
-          <dd style={{ margin: 0 }} className="amount">
-            {amountText}
-          </dd>
-        </div>
+      <dl className="kv">
+        <dt>Invoice</dt>
+        <dd>{invoiceText}</dd>
+        <dt>Invoice total</dt>
+        <dd className="amount">{amountText}</dd>
         {varianceText ? (
-          <div style={{ display: "flex", gap: 8 }}>
-            <dt className="muted" style={{ minWidth: 120 }}>
-              Variance
-            </dt>
-            <dd style={{ margin: 0 }} className="amount">
-              {varianceText}
-            </dd>
-          </div>
+          <>
+            <dt>Variance</dt>
+            <dd className="amount">{varianceText}</dd>
+          </>
         ) : null}
-        <div style={{ display: "flex", gap: 8 }}>
-          <dt className="muted" style={{ minWidth: 120 }}>
-            Your approval limit
-          </dt>
-          <dd style={{ margin: 0 }} className="amount">
-            {limitText}
-          </dd>
-        </div>
-        <div style={{ display: "flex", gap: 8 }}>
-          <dt className="muted" style={{ minWidth: 120 }}>
-            Reason
-          </dt>
-          <dd style={{ margin: 0 }}>{reason}</dd>
-        </div>
+        <dt>Your approval limit</dt>
+        <dd className="amount">{limitText}</dd>
+        <dt>Reason</dt>
+        <dd>{reason}</dd>
       </dl>
-      <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+      <p className="muted" style={{ fontSize: 13, marginTop: 12 }}>
+        This is recorded in the audit trail and cannot be undone.
+      </p>
+      <div style={{ display: "flex", gap: 8, marginTop: 12, justifyContent: "flex-end" }}>
+        <button type="button" className="button button-secondary" disabled={pending} onClick={onCancel}>
+          Back
+        </button>
         <button
           type="button"
-          className={decision === "reject" ? "button button-danger" : "button"}
+          className={
+            decision === "reject" ? "button button-danger button-fill" : "button"
+          }
           disabled={pending}
           onClick={onConfirm}
         >
           {pending ? "Submitting…" : `Confirm ${verb}`}
-        </button>
-        <button type="button" className="button button-secondary" disabled={pending} onClick={onCancel}>
-          Back
         </button>
       </div>
     </div>

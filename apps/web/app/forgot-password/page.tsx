@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 
 import { ApiError, requestPasswordReset } from "../../lib/api";
+import { AuthLayout } from "../../components/AuthLayout";
 
 /** Forgot-password screen (Phase 4a, FR-18). Sends a Supabase-native
  *  reset link. The response is the same whether or not the email has
@@ -34,56 +35,52 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <main className="main" style={{ maxWidth: 480 }}>
-      <div style={{ textAlign: "center", marginBottom: 24 }}>
-        <h1
-          style={{ fontSize: 28, lineHeight: "36px", fontWeight: 700, letterSpacing: "-0.01em", margin: 0 }}
-        >
-          Payable<span className="brand-mark">Fix</span>
-        </h1>
-        <p className="muted" style={{ marginTop: 4, marginBottom: 0 }}>
-          Reset your password
+    <main>
+      <AuthLayout>
+        <h1 style={{ margin: 0 }}>Reset your password</h1>
+        <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+          Enter your email and we will send a reset link.
         </p>
-      </div>
-      {sent ? (
-        <div className="card" role="status">
-          <p style={{ marginTop: 0 }}>
-            If an account exists for <strong>{email}</strong>, a reset link
-            is on its way. The link expires — use it promptly, and check
-            spam if it does not arrive.
-          </p>
-          <p style={{ marginBottom: 0 }}>
-            <a href="/login">Back to sign in</a>
-          </p>
-        </div>
-      ) : (
-        <form onSubmit={handleSubmit} className="card" aria-label="Request password reset">
-          <div className="field">
-            <label htmlFor="email">Email</label>
-            <input
-              id="email"
-              type="email"
-              autoComplete="username"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              aria-invalid={error ? true : undefined}
-              aria-describedby={error ? "reset-error" : undefined}
-            />
-          </div>
-          {error ? (
-            <p id="reset-error" className="field-error" role="alert">
-              {error}
+        {sent ? (
+          <div className="card" role="status">
+            <p style={{ marginTop: 0 }}>
+              If an account exists for <strong>{email}</strong>, a reset link
+              is on its way. The link expires — use it promptly, and check
+              spam if it does not arrive.
             </p>
-          ) : null}
-          <button type="submit" className="button" disabled={busy}>
-            {busy ? "Sending…" : "Send reset link"}
-          </button>
-        </form>
-      )}
-      <p style={{ textAlign: "center" }}>
-        <a href="/login">Back to sign in</a>
-      </p>
+            <p style={{ marginBottom: 0 }}>
+              <a href="/login">Back to sign in</a>
+            </p>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} aria-label="Request password reset" noValidate>
+            <div className="field">
+              <label htmlFor="email">Email</label>
+              <input
+                id="email"
+                type="email"
+                autoComplete="username"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? "reset-error" : undefined}
+              />
+            </div>
+            {error ? (
+              <p id="reset-error" className="field-error" role="alert">
+                {error}
+              </p>
+            ) : null}
+            <button type="submit" className="button" disabled={busy}>
+              {busy ? "Sending…" : "Send reset link"}
+            </button>
+          </form>
+        )}
+        <p style={{ margin: 0 }}>
+          <a href="/login">Back to sign in</a>
+        </p>
+      </AuthLayout>
     </main>
   );
 }

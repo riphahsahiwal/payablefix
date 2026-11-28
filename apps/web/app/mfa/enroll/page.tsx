@@ -11,6 +11,8 @@ import {
   verifyMfa,
 } from "../../../lib/api";
 import { useAuth } from "../../../lib/auth";
+import { AuthLayout } from "../../../components/AuthLayout";
+import { OtpInput } from "../../../components/OtpInput";
 
 /** MFA enrolment screen (Phase 4a, FR-18). Enrols a TOTP factor:
  *  the server returns the secret + otpauth URI, the user adds it
@@ -90,71 +92,61 @@ export default function MfaEnrollPage() {
   }
 
   return (
-    <main className="main" style={{ maxWidth: 480 }}>
-      <div style={{ textAlign: "center", marginBottom: 24 }}>
-        <h1
-          style={{ fontSize: 28, lineHeight: "36px", fontWeight: 700, letterSpacing: "-0.01em", margin: 0 }}
-        >
-          Payable<span className="brand-mark">Fix</span>
-        </h1>
-        <p className="muted" style={{ marginTop: 4, marginBottom: 0 }}>
-          Set up two-factor authentication
+    <main>
+      <AuthLayout>
+        <h1 style={{ margin: 0 }}>Set up two-factor authentication</h1>
+        <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+          Add the secret to your authenticator app, then verify one code.
         </p>
-      </div>
-      <div className="card">
-        {step === "loading" ? (
-          <p role="status" style={{ margin: 0 }}>
-            Starting enrolment…
-          </p>
-        ) : step === "error" ? (
-          <p role="alert" className="field-error" style={{ margin: 0 }}>
-            {error}
-          </p>
-        ) : (
-          <>
-            <p style={{ marginTop: 0 }}>
-              Add this account to your authenticator app, then enter
-              one code to activate it.
+        <div className="card">
+          {step === "loading" ? (
+            <p role="status" style={{ margin: 0 }}>
+              Starting enrolment…
             </p>
-            <div className="field">
-              <label htmlFor="secret">Secret (enter manually in your app)</label>
-              <input id="secret" type="text" readOnly value={secret} />
-            </div>
-            <p>
-              <small className="muted">
-                Or add it by URI:{" "}
-                <code className="mono" style={{ overflowWrap: "anywhere" }}>
-                  {uri}
-                </code>
-              </small>
+          ) : step === "error" ? (
+            <p role="alert" className="field-error" style={{ margin: 0 }}>
+              {error}
             </p>
-            <form onSubmit={handleSubmit} aria-label="Verify enrolment code">
+          ) : (
+            <>
+              <p style={{ marginTop: 0 }}>
+                Add this account to your authenticator app, then enter
+                one code to activate it.
+              </p>
               <div className="field">
-                <label htmlFor="code">Authenticator code</label>
-                <input
-                  id="code"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                  required
-                  pattern="[0-9]{6}"
-                  maxLength={6}
-                />
+                <label htmlFor="secret">Secret (enter manually in your app)</label>
+                <input id="secret" type="text" readOnly value={secret} />
               </div>
-              {error ? (
-                <p className="field-error" role="alert">
-                  {error}
-                </p>
-              ) : null}
-              <button type="submit" className="button" disabled={busy}>
-                {busy ? "Verifying…" : "Activate"}
-              </button>
-            </form>
-          </>
-        )}
-      </div>
+              <p>
+                <small className="muted">
+                  Or add it by URI:{" "}
+                  <code className="mono" style={{ overflowWrap: "anywhere" }}>
+                    {uri}
+                  </code>
+                </small>
+              </p>
+              <form onSubmit={handleSubmit} aria-label="Verify enrolment code">
+                <fieldset
+                  style={{ border: 0, padding: 0, margin: "0 0 12px" }}
+                >
+                  <legend className="muted" style={{ padding: "0 0 6px", fontWeight: 500 }}>
+                    Authenticator code
+                  </legend>
+                  <OtpInput value={code} onChange={setCode} />
+                </fieldset>
+                {error ? (
+                  <p className="field-error" role="alert">
+                    {error}
+                  </p>
+                ) : null}
+                <button type="submit" className="button" disabled={busy || code.length < 6}>
+                  {busy ? "Verifying…" : "Activate"}
+                </button>
+              </form>
+            </>
+          )}
+        </div>
+      </AuthLayout>
     </main>
   );
 }
