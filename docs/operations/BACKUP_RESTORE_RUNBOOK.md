@@ -328,11 +328,15 @@ failure; do not skip verification to save time.**
 
 ```sh
 # In the backup dir: every file's SHA-256 must match MANIFEST.txt.
-sha256sum -c <(awk '/^\[files\]/{f=1;next} f && NF' MANIFEST.txt)  # adapt to the manifest format
-# For the Nov 25 manifest: 41/41 files must match; the manifest's own
-# SHA-256 is recorded in the rehearsal log. A mismatch means: do NOT
-# restore from it; fall back to the previous day's backup (within
-# retention) and record the corrupt one (AT-R2).
+# The [files] section lists "<sha>  <rel>  <size> <unit>" per line;
+# extract the first two fields and check them (filenames are relative
+# to the backup dir, so run this from inside it).
+cd backup-<STAMP>
+sed -n '/^\[files\]/,/^$/p' MANIFEST.txt \
+  | awk 'NF==4 && $1 ~ /^[0-9a-f]{64}$/ {print $1"  "$2}' | sha256sum -c -
+# Expect: every listed file "OK". For backup-20261125: 41/41 files.
+# A mismatch means: do NOT restore from it; fall back to the previous
+# day's backup (within retention) and record the corrupt one (AT-R2).
 ```
 
 ### 5.2 Step 2 — Restore the database
