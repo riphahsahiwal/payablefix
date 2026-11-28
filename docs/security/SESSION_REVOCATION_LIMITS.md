@@ -6,6 +6,9 @@ claiming anything about session security.**
 ## What changed
 
 - Sessions live in HttpOnly cookies the server sets (SSR, option (b)).
+  (On `main`; the published frontend `f6487d4` predates this change
+  and still uses the browser client — see `ARCHITECTURE.md` §11 for
+  the deployment split.)
 - Logout revokes: `POST /auth/logout` records the access token's
   revocation key — its `jti` when present, else its `session_id`
   (real GoTrue tokens carry `session_id`, not `jti`) — in
@@ -66,6 +69,25 @@ claiming anything about session security.**
    expiry, because after expiry the token is dead anyway.
 
 ## What to say, and what not to say
+
+## Gate 4 hosted-evidence limits (2026-11-27)
+
+Logout revocation was evidenced hosted on 2026-11-27 (Gate 4 probe:
+hosted `revoked_tokens` count 1; a logged-out token answers 401
+`TOKEN_REVOKED`). That evidence has two limits — do not over-claim
+it:
+
+1. **Expired-row pruning is not demonstrable hosted.** The delete
+   policy permits deleting *expired* revocation rows only, so a live
+   revocation cannot be removed by the app role — but no hosted
+   demonstration of pruning exists (it would require observing an
+   expired row being deleted on the hosted project, which has not
+   been done). The pruning rule is code + policy, not hosted evidence.
+2. **Old-token re-presentation after logout is untested hosted.**
+   Nobody has taken a token, logged out, and then re-presented the
+   old token against the hosted API to observe the 401. The 401 path
+   is unit/integration-tested locally; the hosted re-presentation
+   check is still owed (post-Gate 5, on the published site).
 
 - Say: "Logout revokes the session token; stolen tokens are usable
   for at most 1 hour; HttpOnly stops JavaScript from reading the

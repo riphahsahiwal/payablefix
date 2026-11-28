@@ -40,7 +40,7 @@ itself. Local development does not need Docker at all: the database
 is a local PostgreSQL 16 cluster installed via apt
 (`scripts/db-start.sh`), and the v1 migration and all later
 migrations are applied to it — the "not yet applied" note in older
-versions of this file is years out of date in project terms (7
+versions of this file is years out of date in project terms (14
 migrations, applied). Build container images with
 `buildah --isolation=chroot --storage-driver vfs` if you need one.
 
@@ -110,7 +110,7 @@ The local PostgreSQL cluster has two roles, and the boundary between them is the
 ## 6. Hosting setup (demo)
 Netlify: connect the repo, set `apps/web` as base directory (see `apps/web/netlify.toml`), add the three `NEXT_PUBLIC_*` variables in Site settings. API: Render service `payablefix` (Docker, Free, Oregon, auto-deploy off) — created manually in the dashboard, not from `render.yaml`; see [ARCHITECTURE.md](ARCHITECTURE.md) §13. Supabase: the pilot project `ap-invoice-pilot`; never reuse dev keys. There is no staging environment. The older version of this section said Vercel; the web runs on Netlify (founder decision 2026-11-16).
 
-**Live deployments (RC-3, 2026-11-22):** frontend Netlify deploy `6b01eda00da4112d6b93b5c8` (`main` @ `23d622d`, "Published main @23d622d"); backend Render deploy `dep-dc0jj5m1egvs7385fp1g` @ `804e36f` (the API code is unchanged since the RC-2 recovery release — `apps/api` is identical to production, so no backend redeploy was needed for RC-3). A Netlify production publish costs a flat 15 credits; the RC-3 publish posted as expected (192.8/300 credits remaining, verified 2026-11-22 00:42 PKT). **Do not deploy, merge, or publish without a separate founder approval naming the exact commit** — see `docs/operations/RELEASE_CHECKLIST.md`.
+**Live deployments (2026-11-28):** `main` @ `db3fd9a` (merged 2026-11-27). Published frontend: Netlify deploy `f6487d4` (commit `f6487d4`, 2026-11-24 — predates Phase 4a). Live API: Render deploy `dep-dc4r94lg1s2s73fheccg` @ `b95c7c2`. **The `db3fd9a` Netlify auto-build CANCELED** (build completed, deploy phase skipped — no completed deploy, no preview URL); Gate 5 needs a manual build/retry of `db3fd9a`, and if the retry also cancels, stop and report — do not burn credits retrying blindly. Fallback is the Completed `b95c7c2` deploy (one merge behind `main`, identical frontend). A Netlify production publish costs a flat 15 credits; last known balance 177.4/300, expires 2026-12-15 — recheck the billing page before any publish. **Do not deploy, merge, or publish without a separate founder approval naming the exact commit** — see `docs/operations/RELEASE_CHECKLIST.md`.
 
 ## 7. First-run checklist
 - [ ] `make setup` succeeds
@@ -142,7 +142,7 @@ Netlify: connect the repo, set `apps/web` as base directory (see `apps/web/netli
 - **Crash reporting:** none configured. Structured logs + the monitoring workflow are the only observability; Langfuse/Sentry are not integrated.
 - **Performance:** Python `py-spy`/`cProfile` for extraction; Lighthouse for web; `llm_calls` is empty (no LLM calls are made).
 - **Reproducing production bugs:** copy the `request_id`, fetch related `audit_events` and `extraction_runs`, replay the stored document hash against the same `engine_version` and `rules_version` locally, add a regression test.
-- **Backups/restore drill:** local drill only (`scripts/backup-drill.sh`, passed 2026-11-15 on dev data). There is **no hosted backup** — hosted backup/restore is deferred by founder decision. Do not run a hosted backup, export, or restore without explicit approval.
+- **Backups/restore drill:** local drill only (`scripts/backup-drill.sh`, passed 2026-11-15 on dev data). One hosted backup exists (created 2026-11-25) and is already **stale** (9 migrations captured vs 13 live); the daily schedule was never installed and no hosted restore has ever been performed — hosted recovery is **NOT VERIFIED**. Do not run a hosted backup, export, or restore without explicit approval.
 ## 10. Coding-agent skills and MCP setup
 
 This section configures the **development agent**, not the MCP server exposed by the finished AP product. For the complete host-aware install, safety checks and verification flow, follow [AGENT_BOOTSTRAP.md](AGENT_BOOTSTRAP.md).

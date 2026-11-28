@@ -1,42 +1,53 @@
 # PayableFix — Known-Good Deployment Register
 
-**Scope:** production only. **Status:** 2026-11-22 (RC-3 released).
+**Scope:** production only. **Status:** 2026-11-28 (current production
+updated from RC-3; the RC-3 rows moved to "Previous known-good").
 **Purpose:** one page that names, for each live service, the deploy that is
 known good, the deploy that came before it, and how to tell whether something
 else published without approval. If the live deploy is not on this page, that
 is an incident until explained.
 
-## Current production (RC-3, released 2026-11-22)
+## Current production (2026-11-28)
 
 | Service | Live deploy | Commit | Released | Verified |
-|---|---|---|---|---|
-| Netlify web (`payablefix`) | `6b01eda00da4112d6b93b5c8` | `main` @ `23d622d` (merge of PR #18; parents `804e36f` + `90ea8ac`) | 2026-11-22 ~00:19 PKT, via dashboard publish; "Published main @23d622d" | Post-merge CI run 44939877740, all 5 jobs success; live `/login` headers: all five security headers, CSP `script-src 'self' 'unsafe-inline'` (no `unsafe-eval`); approver sign-in; dashboard 24 invoices / 9 open exceptions; B1 total renders (PKR 11,800.00); SELECT-only DB counts unchanged (24 / 15 / 9 open / 6 / 2 / 81); INV-2026-207 open. $0 charged. |
-| Render API (`payablefix`, `srv-dbt2h6mi0phs73egp68g`) | `dep-dc0jj5m1egvs7385fp1g` | `804e36f` | 2026-11-21 ~11:27 PKT (RC-2 recovery) | Clean startup log; `/health` ok / db up / `v1+v2-applied`; read-only smoke passed. Backend unchanged by RC-3 (`apps/api` tree identical on `804e36f` and `90ea8ac`), so no Render redeploy was needed or performed for RC-3. |
-| Supabase (`ap-invoice-pilot`, `aizmwpvdherbyuznpzur`) | — (no deploy ID; project state) | 7 migrations applied hosted (incl. `20261123120002`, applied 2026-11-24 ~06:32–06:36 PKT, Path H; verified read-only 2026-11-24); 10 migration files in the repo, the newest two (`20261123120000` / `20261123120001`) not yet applied hosted; schema `v1+v2-applied` (pre-B-04 code still serving) | — | `ACTIVE_HEALTHY`, Free, ap-southeast-1, spend cap on. |
+|---|---|---|---|---:|
+| Netlify web (`payablefix`) | `f6487d4` | `main` @ `f6487d4` (2026-11-24; predates the Phase 4a auth change, so the live site still runs the pre-4a auth model) | 2026-11-24, via dashboard publish | Published deploy on the deploys page; Auto Publishing Locked. |
+| Render API (`payablefix`, `srv-dbt2h6mi0phs73egp68g`) | `dep-dc4r94lg1s2s73fheccg` | `b95c7c2` (merge of the Gate 4 logout fix) | 2026-11-27 | `/health` ok / db up / `schema_version` at the `20261125120002` floor; logout revocation evidenced hosted 2026-11-27 (Gate 4 probe, `revoked_tokens` 1). |
+| Supabase (`ap-invoice-pilot`, `aizmwpvdherbyuznpzur`) | — (no deploy ID; project state) | 13 migrations applied hosted (ledger 13, latest `20261125120002_set_approval_limit_revoke_anon.sql`); 14 migration files in the repo (the local-dev auth stub is correctly not applied hosted) | — | `ACTIVE_HEALTHY`, Free, ap-southeast-1, spend cap on. |
 
-**Netlify credits at RC-3 (verified 2026-11-22 00:42 PKT):** 7 production
-deploys / 105 credits, 107.2 consumed, **192.8/300 remaining**, Free plan
-$0.00, no payment method, period Nov 15 – Dec 14, 2026. (The 15-credit
-deduction posted after the release; the 0.1 difference from the expected
-192.9 is compute-usage drift.)
+**Netlify `db3fd9a` auto-build CANCELED (2026-11-27/28):** the auto-build for
+current `main` @ `db3fd9a` CANCELED — build completed, deploy phase skipped,
+no completed deploy, no preview URL. Gate 5 needs a manual build/retry of
+`db3fd9a`; if the retry also cancels, stop and report — do not burn credits
+retrying blindly. Fallback is the Completed `b95c7c2` deploy (one merge behind
+`main`, identical frontend).
+
+**Netlify credits (last known): 177.4/300 remaining**, expires 2026-12-15.
+The balance is NOT shown on the deploys page — re-read it on the
+billing/usage page before any publish.
 
 ## Previous known-good (fallback rollback targets)
 
 | Service | Deploy | Commit | Notes |
 |---|---|---|---|
-| Netlify web | `6aff0d15` | `e79a952` | Published 2026-11-21; the RC-2 recovery deploy. Rollback target if `6b01eda0` fails verification. |
-| Render API | `dep-dbtscvh42hec73ascn9g` | `5a32504` | Live 2026-11-17 03:14 UTC until the RC-2 recovery redeploy. Rollback target if `dep-dc0jj5m1egvs7385fp1g` fails. Note: this is the pre-F1-fix code — rolling back to it reintroduces the approval-bypass holes fixed by PR #4. Roll back to it only on founder instruction, with the hosted financial-action hold in force and the demo closed until re-verified. |
+| Netlify web | `6b01eda00da4112d6b93b5c8` | `23d622d` | Published 2026-11-22; the RC-3 deploy. Rollback target if `f6487d4` fails verification. |
+| Netlify web | `6aff0d15` | `e79a952` | Published 2026-11-21; the RC-2 recovery deploy. |
+| Render API | `dep-dc0jj5m1egvs7385fp1g` | `804e36f` | Live 2026-11-21 → 2026-11-27 (RC-2 recovery). Rollback target if `dep-dc4r94lg1s2s73fheccg` fails. |
+| Render API | `dep-dbtscvh42hec73ascn9g` | `5a32504` | Live 2026-11-17 03:14 UTC until the RC-2 recovery redeploy. Note: this is the pre-F1-fix code — rolling back to it reintroduces the approval-bypass holes fixed by PR #4. Roll back to it only on founder instruction, with the hosted financial-action hold in force and the demo closed until re-verified. |
 
 ## How to verify the live deploys (weekly, or after any incident)
 
 1. Netlify dashboard → Deploys: published deploy must be
-   `6b01eda00da4112d6b93b5c8` ("Published main @23d622d").
+   `f6487d4`.
 2. Render dashboard → Deploys: live deploy must be
-   `dep-dc0jj5m1egvs7385fp1g` @ `804e36f`.
+   `dep-dc4r94lg1s2s73fheccg` @ `b95c7c2`.
 3. `curl https://payablefix.onrender.com/health` → `ok` / `up` /
-   `v1+v2-applied` / `llm_provider: none` / `erp_adapter: mock`.
-   (Production value today; the candidate returns the latest migration
-   filename instead — B-04, see `MONITORING.md` §2 item 2.)
+   `schema_version` at or past the floor
+   (`20261125120002_set_approval_limit_revoke_anon.sql`) /
+   `llm_provider: none` / `erp_adapter: mock`.
+   (The `v1+v2-applied` value in older versions of this register
+   meant pre-B-04 code; a backend reporting it today is missing
+   migrations.)
 4. `gh run list --branch main --limit 5` → recent runs green.
 5. Any other live deploy = something published that was not the approved
    release — SEV-2 (`INCIDENT_RUNBOOK.md` §8).

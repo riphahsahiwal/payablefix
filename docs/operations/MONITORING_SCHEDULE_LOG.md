@@ -79,16 +79,31 @@ date/time here and split the window into before/after.
 | 2026-11-24 12:17 | — | — | **MISSED** |
 | 2026-11-24 18:17 | 22:28 | +251 min | **FAILURE** (run 45501320105 — workflow defect, not an outage; see failure note below) |
 | 2026-11-25 00:17 | — | — | **MISSED** (no `schedule` run by the 2026-11-25 ~04:34 UTC check — 257 min elapsed, exceeding the maximum observed *coverage* lateness pattern; the last run remains 45501320105 at 22:28) |
+| 2026-11-25 06:17 | 08:39 | +142 min | **FAILURE** (run 45578197632 — `SyntaxError: invalid decimal literal`, pre-N-15 workflow; queued at slot time before the N-15 merge reached main 07:44 UTC; backend healthy) |
+| 2026-11-25 12:17 | — | — | **MISSED** |
+| 2026-11-25 18:17 | 21:43 | +206 min | **FAILURE** (run 45707001301 — stale schema assertion: live `20261125120001_membership_limit_admin.sql` vs asserted `20261123120002…`; backend healthy) |
+| 2026-11-26 00:17 | — | — | **MISSED** |
+| 2026-11-26 06:17 | 08:23 | +126 min | **FAILURE** (run 45782782836 — stale schema assertion, live `…20001…`) |
+| 2026-11-26 12:17 | — | — | **MISSED** |
+| 2026-11-26 18:17 | 21:36 | +199 min | **FAILURE** (run 45899269013 — stale schema assertion, live `20261125120002_set_approval_limit_revoke_anon.sql`) |
+| 2026-11-27 00:17 | — | — | **MISSED** |
+| 2026-11-27 06:17 | 08:38 | +141 min | **FAILURE** (run 45967284481 — stale schema assertion, live `…20002…`) |
+| 2026-11-27 12:17 | — | — | PENDING at the 2026-11-27 ~17:44 UTC check (327 min elapsed; callable as missed only after 343 min, i.e. 18:00 UTC) |
 
-**Interim (Phase 4b, 2026-11-25 ~04:34 UTC, from live `gh run list`):
-4 of 11 decided slots covered (36.4%), 7 missed; of the covered slots,
-3 succeeded and 1 failed. Delays on covered slots: 85–338 min,
-median 220 min, max 338 min.** Worst gap between probes so far in
-this window: 16h13m (2026-11-23 07:42 → 23:55). The window completes
-2026-11-29 12:17 UTC; verdict still owed. No remedy has been applied
-yet (see below); no manual dispatch was fired to "catch up" — the
-only out-of-schedule probes were read-only `curl` checks, not
-workflow runs. The 2026-11-25 06:17 slot is pending at this check.
+**Interim (2026-11-27 ~17:44 UTC, from live `gh` API data — full verdict in
+`~/workspace/release2-exec-logs/b05/B05_VERDICT_2026-11-28.md`):
+10 of 20 decided slots covered (50.0%), 10 missed; of the covered slots,
+4 succeeded and 6 failed. Delays on covered slots: 85–338 min, median
+170.5 min, max 338 min.** Worst gap between probes so far in this window:
+16h13m (2026-11-23 07:42 → 23:55). Zero successful probes since 2026-11-24
+09:57 UTC. **Interim verdict: FAIL** — coverage down from the 56% baseline,
+and the stale schema assertion fails every run deterministically until
+`monitoring.yml` is fixed. The window completes 2026-11-29 12:17 UTC; final
+28-slot verdict still owed after that. Remedy split recorded: the N-15
+re-save reached main 2026-11-25 07:44 UTC (merge `502746b3f`); post-remedy
+decided slots are 4 covered / 4 missed with 0 successes — the re-save did
+not restore the schedule. No manual dispatch was fired to "catch up" — the
+only out-of-schedule probes were read-only `curl` checks, not workflow runs.
 
 **Failure note — run 45501320105 (2026-11-24 18:17 slot, headSha
 `f6487d4`, created 22:28:53Z).** The site step passed ("site OK");
@@ -147,6 +162,14 @@ Remedy status as of 2026-11-25 ~03:40 UTC: **not applied** (founder
 step owed). The N-15 workflow fix is a separate code change on
 `work/final-p4b-ops` (not merged); it fixes the red runs, not the
 missed/late slots.
+
+Update 2026-11-27 ~17:44 UTC (B-05 verdict): the re-save remedy (b)
+**was effectively applied 2026-11-25 07:44 UTC** when merge `502746b3f`
+brought the N-15 workflow change onto main — it was never recorded here
+until now, and the window is split at that point (see the interim verdict
+above). The Actions disable/re-enable toggle was never applied. The
+re-save did not restore the schedule: post-remedy decided slots are
+4 covered / 4 missed with 0 successes.
 
 ## How to update this log
 

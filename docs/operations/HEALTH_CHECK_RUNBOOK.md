@@ -1,27 +1,27 @@
 # PayableFix — Health-Check Runbook
 
-**Scope:** the restricted, synthetic-data-only internal demo (production `main` @ `23d622d`, RC-3).
-**Status:** 2026-11-22. **Supersedes figures in:** `docs/operations/OPERATIONS.md`,
+**Scope:** the restricted, synthetic-data-only internal demo (production `main` @ `db3fd9a`).
+**Status:** 2026-11-28 (deploy refs, health floor, and counts updated from the RC-3 release). **Supersedes figures in:** `docs/operations/OPERATIONS.md`,
 `MONITORING.md`, `INCIDENT_RUNBOOK.md` (all dated 2026-11-18) where the live deploy
 IDs, credit balances, or counts below differ — those documents remain the
 detailed references; this runbook is the single current checklist to run.
 **Rules:** read-only checks only. No financial action (no approval, rejection,
 upload, or ERP posting) is ever performed as a health check. $0 budget.
 
-## Live system (verified 2026-11-22, RC-3 release)
+## Live system (verified 2026-11-27, Gate 4 probe + register)
 
 | Part | Where | Current known-good state |
 |---|---|---|
-| Web | https://payablefix.netlify.app | Netlify deploy `6b01eda00da4112d6b93b5c8` @ `23d622d`, published 2026-11-22 ~00:19 PKT |
-| API | https://payablefix.onrender.com | Render deploy `dep-dc0jj5m1egvs7385fp1g` @ `804e36f` (backend unchanged by RC-3) |
-| API health | https://payablefix.onrender.com/health | `{"status":"ok","db":"up","schema_version":"v1+v2-applied","llm_provider":"none","erp_adapter":"mock"}` — production value today (pre-B-04 code); after the release deploy expect `20261123120002_auth_user_by_id_revoke_anon.sql` (post-Path H correction — the `02` file is the max applied migration) |
+| Web | https://payablefix.netlify.app | Netlify deploy `f6487d4` @ `f6487d4`, published 2026-11-24 |
+| API | https://payablefix.onrender.com | Render deploy `dep-dc4r94lg1s2s73fheccg` @ `b95c7c2` |
+| API health | https://payablefix.onrender.com/health | `{"status":"ok","db":"up","schema_version":"20261125120002_set_approval_limit_revoke_anon.sql","llm_provider":"none","erp_adapter":"mock"}` — the live value is at the monitoring floor; any value below the floor means migrations did not all apply |
 | Database/Auth/Storage | Supabase project `ap-invoice-pilot` (`aizmwpvdherbyuznpzur`), ap-southeast-1, PostgreSQL 17.11 | `ACTIVE_HEALTHY`; Free, spend cap on |
-| Repo | https://github.com/riphahsahiwal/payablefix (private) | `main` @ `23d622d`; post-merge CI run 44939877740, all 5 jobs success |
-| Hosted data (read-only, 2026-11-22) | — | 24 invoices, 15 exceptions (9 open), 6 approvals, 2 memberships, 81 audit events; INV-2026-207 open/undecided |
+| Repo | https://github.com/riphahsahiwal/payablefix (private) | `main` @ `db3fd9a`; hosted CI run 46044731539, 7/7 jobs success |
+| Hosted data (read-only, 2026-11-27) | — | 24 invoices, 15 exceptions (9 open), 6 approvals, 2 memberships, 82 audit events; INV-2026-207 open/undecided |
 
 Previous known-good deploys (kept as fallback targets — see
-`KNOWN_GOOD_DEPLOYMENTS.md`): Netlify `6aff0d15` @ `e79a952`; Render
-`dep-dbtscvh42hec73ascn9g` @ `5a32504`.
+`KNOWN_GOOD_DEPLOYMENTS.md`): Netlify `6b01eda00da4112d6b93b5c8` @ `23d622d` (RC-3); Render
+`dep-dc0jj5m1egvs7385fp1g` @ `804e36f` (RC-2 recovery).
 
 ## Check 1 — Web serves (2 minutes)
 
@@ -34,7 +34,7 @@ Previous known-good deploys (kept as fallback targets — see
    which is client-side JavaScript. That needs a browser check — see Check 5.
 4. **Failure:** anything other than 200 → SEV-2, `INCIDENT_RUNBOOK.md` §1.
    First confirm in the Netlify dashboard that the published deploy is still
-   `6b01eda00da4112d6b93b5c8`; a different published deploy means something
+   `f6487d4`; a different published deploy means something
    published that was not the approved release.
 
 ## Check 2 — API health, with cold-start retries (up to ~5 minutes)
@@ -44,18 +44,16 @@ take minutes to wake it. **One slow first response is a cold start, not an
 outage.**
 
 1. `curl -s --max-time 60 https://payablefix.onrender.com/health`
-2. Expect HTTP 200 and `status: ok`, `db: up`, `schema_version` in the
-   allowlist (`v1+v2-applied` while production runs pre-B-04 code;
-   `20261123120002_auth_user_by_id_revoke_anon.sql` after the release
-   deploy — post-Path H correction), `llm_provider: none`,
+2. Expect HTTP 200 and `status: ok`, `db: up`, `schema_version` at or
+   past the floor (`20261125120002_set_approval_limit_revoke_anon.sql`),
+   `llm_provider: none`,
    `erp_adapter: mock`. (See `MONITORING.md` §2.)
 3. If it times out or fails: wait 90 seconds and retry. **Bounded retries: at
    most 3 attempts, 90 seconds apart, 60-second timeout each.** Three
    consecutive failures = incident (SEV-2), not a cold start.
-4. `schema_version` outside the allowlist in step 2 (including the
-   superseded `20261123120000_decider_membership_lookup.sql`, which means
-   the Gate B migration is missing) = migrations did not all apply —
-   treat as an incident, not a warning. (Wave 4 correction, G-01.)
+4. `schema_version` below the floor in step 2 (including the
+   superseded `v1+v2-applied` and `20261123120000…` values) = migrations
+   did not all apply — treat as an incident, not a warning.
 5. `llm_provider` anything other than `none`, or `erp_adapter` anything other
    than `mock`, means the service is running with the wrong environment —
    SEV-2, contain (pause the API) and tell the founder.
@@ -127,10 +125,10 @@ editing audit rows — that destroys the evidence.
 
 ## Check 7 — Live deploys are still the known-good ones (weekly, 2 minutes)
 
-- Netlify Deploys page: published deploy must be `6b01eda00da4112d6b93b5c8`.
-- Render Deploys page: live deploy must be `dep-dc0jj5m1egvs7385fp1g` @ `804e36f`.
-- `gh run list --branch main --limit 5`: recent runs green (post-merge CI run
-  44939877740, all 5 jobs success).
+- Netlify Deploys page: published deploy must be `f6487d4`.
+- Render Deploys page: live deploy must be `dep-dc4r94lg1s2s73fheccg` @ `b95c7c2`.
+- `gh run list --branch main --limit 5`: recent runs green (hosted CI run
+  46044731539 on `db3fd9a`, 7/7 jobs success).
 - Any other live deploy = something published that was not the approved
   release — SEV-2, runbook §8.
 

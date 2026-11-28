@@ -1,22 +1,23 @@
 # PayableFix — Backup and recovery
 
-**Scope:** the restricted, synthetic-data-only demo. **Status:** 2026-11-18;
-re-checked 2026-11-23 (Phase 13) — no change: no hosted restore ever performed, capability NOT VERIFIED; 9 migration
-files in the candidate tree (7 prior + `20261123120000` P6-01 +
-`20261123120001` Gate B) and 6 applied on hosted (the local-dev auth stub
-is correctly not applied hosted — Gate B read-only check 2026-11-23).
-(Wave 4 correction.)
+**Scope:** the restricted, synthetic-data-only demo. **Status:** 2026-11-28
+(re-checked: one hosted backup now exists — created 2026-11-25, already
+stale; no hosted restore ever performed, capability NOT VERIFIED; 14
+migration files in the repo, 13 applied on hosted).
 
 ## Recovery capability: NOT VERIFIED
 
-There is **no backup of the hosted data** and **no restore has ever been
-performed against the hosted project**. The local backup drill
-(2026-11-15) proved the tooling works on the *dev* database; that does
-not prove a hosted restore works. Do not tell anyone the demo is
-backed up. It is not.
+There is **one hosted backup, and it is stale** — created 2026-11-25
+(66 tables, 8 auth users, 23 storage files, 3.6 MB); it captured only
+9 migrations vs 13 live, the daily schedule was never installed, and
+**no restore has ever been performed against the hosted project**.
+The local backup drill (2026-11-15) proved the tooling works on the
+*dev* database; that does not prove a hosted restore works. Do not
+tell anyone the demo is backed up as a standing capability. It is not.
 
-**Founder decision (2026-11-16, still in force):** manual backups and
-restore drills are **DEFERRED**. Do not create backups, collect database
+**Founder decision (2026-11-16, still in force for further work):** beyond
+the single 2026-11-25 backup, manual backups and restore drills need
+explicit permission. Do not create backups, collect database
 credentials, install backup infrastructure, create scratch projects, or
 initiate a restore without explicit permission. This document audits
 what exists, states what would be lost, and defines what a future
