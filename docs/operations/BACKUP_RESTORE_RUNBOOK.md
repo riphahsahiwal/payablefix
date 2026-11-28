@@ -108,7 +108,7 @@ Created 2026-11-25 03:45:18 UTC from `ap-invoice-pilot` (Postgres
 
 | Item | Backup 2026-11-25 | Live / repo now (2026-11-28) |
 |---|---|---|
-| `schema_migrations` | 9 rows | **13 hosted** (14 files in `supabase/migrations/`, incl. the local-only auth stub `20261114130000_auth_stub.sql`) |
+| `schema_migrations` | 9 rows | **13 hosted** (15 files in `supabase/migrations/`, incl. the local-only auth stub `20261114130000_auth_stub.sql`) |
 | `audit_events` | 81 | **82** |
 | `revoked_tokens` | 0 rows | **1 row** (Gate 4 logout evidence, 2026-11-27) |
 | Approvals | 6 | 6 |

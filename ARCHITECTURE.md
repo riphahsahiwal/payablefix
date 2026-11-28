@@ -62,7 +62,7 @@ payablefix/
 │        ├─ integrations/  # erp/ (mock adapter only)
 │        ├─ storage.py     # disk / Supabase Storage backends
 │        └─ mcp_server/    # MCP tools (read-only)
-├─ supabase/migrations/    # SQL migrations (14 files: v1 core + auth stub + settings + RLS fixes + force-RLS + decider/revoke lookups + Phase 5 financial policy + Phase 4a revocation + approval-limit admin + approval-limit revoke)
+├─ supabase/migrations/    # SQL migrations (15 files: v1 core + auth stub + settings + RLS fixes + force-RLS + decider/revoke lookups + Phase 5 financial policy + Phase 4a revocation + approval-limit admin + approval-limit revoke + auth_user_credential revoke)
 ├─ eval/                   # synthetic generator, frozen sets, metrics
 ├─ scripts/                # seed, backup drill, hosted validators
 ├─ docs/                   # flows, ADRs (docs/adr/), operations, reports

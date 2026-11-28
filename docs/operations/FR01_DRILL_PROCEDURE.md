@@ -57,7 +57,7 @@ $125–130/mo) and is not $0.
 
 | Item | Backup 2026-11-25 03:45 UTC | Live / repo now |
 |---|---|---|
-| `schema_migrations` | 9 rows | **13 hosted** (14 files in `supabase/migrations/`) |
+| `schema_migrations` | 9 rows | **13 hosted** (15 files in `supabase/migrations/`) |
 | `audit_events` | 81 | **82** |
 | `revoked_tokens` | 0 rows | **1 row** (Gate 4 logout evidence) |
 

@@ -60,8 +60,11 @@ if "${PSQL[@]}" -c "SELECT 1" >/dev/null 2>&1; then ok "Postgres reachable"; els
 
 # --- 2. Migration state (order = db-migrate.sh, the source of truth) ---
 say "== 2. Migrations =="
+# Expected-hosted list: every migration db-migrate.sh applies, EXCEPT the
+# entries in NOT_HOSTED below. The hosted ledger holds 13 (last verified
+# 2026-11-27): the local-dev auth stub is never applied hosted, and
+# 20261125120003 awaits founder approval (A-01 corrective migration).
 MIGRATIONS=(
-  20261114130000_auth_stub.sql
   20261114120000_v1_core_schema.sql
   20261114130001_tenant_settings.sql
   20261114130002_fix_memberships_rls.sql
@@ -71,18 +74,32 @@ MIGRATIONS=(
   20261123120000_decider_membership_lookup.sql
   20261123120001_membership_lookup_revoke_anon.sql
   20261123120002_auth_user_by_id_revoke_anon.sql
+  20261125120000_p5_financial_policy.sql
+  20261125120000_session_revocation.sql
+  20261125120001_membership_limit_admin.sql
+  20261125120002_set_approval_limit_revoke_anon.sql
 )
-# Drift guard: the list above must be a PREFIX of scripts/db-migrate.sh
-# (the first N entries, in order). It is deliberately NOT the full list:
-# the hosted DB does not have the 20261125* migrations yet (DATABASE.md
-# §6), so this validator checks only the migrations the hosted DB is
-# expected to have. The previous equality check could never pass while
-# that documented exception holds (10 entries vs 14 in db-migrate.sh),
-# so any run of this script failed at this guard. If the prefix itself
-# drifts, fix the list above — do not run.
+# Migrations db-migrate.sh applies that must NEVER be expected or
+# applied on the hosted pilot. Each entry needs a reason; a new
+# migration lands here only by an explicit decision, never silently.
+# - 20261114130000_auth_stub.sql: local-only. It creates a stub
+#   auth.users table for local dev (no GoTrue there); hosted GoTrue
+#   already provides auth.users. The apply path below only ever
+#   applies entries of MIGRATIONS, never this file.
+# - 20261125120003_auth_user_credential_revoke_anon.sql: corrective
+#   migration (A-01) not yet applied hosted; awaits founder approval.
+#   Once applied, move it into MIGRATIONS above and delete this line.
+NOT_HOSTED=(
+  20261114130000_auth_stub.sql
+  20261125120003_auth_user_credential_revoke_anon.sql
+)
+# Drift guard: MIGRATIONS must equal db-migrate.sh's list minus
+# NOT_HOSTED, in order. If db-migrate.sh gains a migration, the guard
+# fails until a human decides its hosted status (add to MIGRATIONS or
+# to NOT_HOSTED with a reason) — never silently assume.
 if ! diff <(printf '%s\n' "${MIGRATIONS[@]}") \
-        <(sed -n '/^MIGRATIONS=(/,/^)/p' scripts/db-migrate.sh | grep '\.sql' | tr -d ' ' | head -n "${#MIGRATIONS[@]}") >/dev/null; then
-  bad "migration list is not a PREFIX of scripts/db-migrate.sh — fix the drift, do not run"
+        <(sed -n '/^MIGRATIONS=(/,/^)/p' scripts/db-migrate.sh | grep '\.sql' | tr -d ' ' | grep -v -F -f <(printf '%s\n' "${NOT_HOSTED[@]}")) >/dev/null; then
+  bad "migration list differs from scripts/db-migrate.sh minus NOT_HOSTED — fix the drift, do not run"
   exit 1
 fi
 missing=()
@@ -134,14 +151,17 @@ forced=$("${PSQL[@]}" -c "
 say "  tables with FORCE RLS: $forced"
 if [[ "$forced" -ge 20 ]]; then ok "FORCE RLS on 20+ tables"; else bad "FORCE RLS on fewer than 20 tables"; fi
 
-# App-role grant check: DELETE on exactly the three correction tables.
+# App-role grant check: DELETE on exactly the three correction tables
+# plus revoked_tokens (the session-revocation migration grants DELETE
+# there so logout can prune expired rows; the RLS delete policy
+# revoked_tokens_app_prune_expired restricts it to expired rows only).
 del_tables=$("${PSQL[@]}" -c "
   SELECT string_agg(table_name, ',' ORDER BY table_name)
   FROM information_schema.role_table_grants
   WHERE grantee = 'ap_invoice_app' AND privilege_type = 'DELETE'
     AND table_schema = 'public';" 2>/dev/null || echo "")
-if [[ "$del_tables" == "exceptions,invoice_lines,match_results" ]]; then
-  ok "app role DELETE on exactly exceptions, invoice_lines, match_results"
+if [[ "$del_tables" == "exceptions,invoice_lines,match_results,revoked_tokens" ]]; then
+  ok "app role DELETE on exactly exceptions, invoice_lines, match_results, revoked_tokens"
 else
   bad "app role DELETE grants unexpected: '${del_tables}'"
 fi
