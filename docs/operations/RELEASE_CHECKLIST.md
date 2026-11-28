@@ -38,12 +38,9 @@ the FR-05 hold lift, real data, or any spend beyond the 15 credits.
       before every production publish — no exceptions, not only when
       the change touches the UI.** CI runs only the smoke specs; a green
       CI badge does not prove the journeys work.
-      Last full run: **57/57 clean rerun** on the frozen post-hotfix candidate `work/posthotfix-candidate` @ `949a5ba` (final battery,
-      2026-11-24). 62 test calls exist in the spec files on current `main` (`db3fd9a`) — re-measure the full suite on `db3fd9a` before
-      citing a current pass figure. Prior: 57/57 FIRST run on `60e6e4e` (Gate G2 confirmation, 2026-11-23); 57/57 run 2 on `4eab8b7` (Gate G; run 1
-      interrupted by a runtime restart). History: 57/57 clean rerun on `ae0e757` (Phase 14; first run 55/57 on two navigation timeouts).
-      The suite is 57 specs. A red full run blocks the release — fix it,
-      do not merge around it. (Wave 4 update.)
+      Last full run: **62/62 clean** on the Stream H integration candidate `work/master-integration` @ `241b296` (13.9m, 2026-11-28; log `release2-exec-logs/master-mission/stream-h/e2e-full.log`). 62 test calls in 17 files (58 baseline + 4 Stream C no-bypass tests). Prior: 57/57 clean rerun on the frozen post-hotfix candidate `work/posthotfix-candidate` @ `949a5ba` (final battery, 2026-11-24); 57/57 FIRST run on `60e6e4e` (Gate G2 confirmation, 2026-11-23); 57/57 run 2 on `4eab8b7` (Gate G; run 1 interrupted by a runtime restart). History: 57/57 clean rerun on `ae0e757` (Phase 14; first run 55/57 on two navigation timeouts).
+      The suite is 62 tests. A red full run blocks the release — fix it,
+      do not merge around it. (Wave 4 update; count updated 2026-11-28 — Stream H integration, 62/62 on `241b296`.)
       (History: pre-RC-3, a CSP defect broke 33/39 journeys while
       smoke was the only CI E2E — exactly what this gate prevents.)
 - [ ] If the change renames any UI control, grep `apps/web/e2e/`
