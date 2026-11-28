@@ -21,7 +21,7 @@ sys.path.insert(0, str(REPO / "apps" / "api" / "src"))
 from generator import _render_pdf  # noqa: E402
 
 OUT = Path(__file__).resolve().parent
-COUNT = 13
+COUNT = 16
 
 
 def _database_url() -> str:
