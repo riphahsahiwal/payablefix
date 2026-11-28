@@ -102,9 +102,13 @@ describe("EmptyState and LoadingSkeleton", () => {
     expect(screen.getByRole("button", { name: "Do it" })).toBeDefined();
   });
 
-  it("renders a busy skeleton", () => {
+  it("renders a busy skeleton with a valid loading role", () => {
     render(<LoadingSkeleton lines={2} />);
-    expect(screen.getByLabelText("Loading")).toBeDefined();
+    // role="status" is what makes aria-label legal here: axe flags
+    // aria-prohibited-attr on a bare div (invoices page, a11y E2E).
+    const skeleton = screen.getByRole("status");
+    expect(skeleton.getAttribute("aria-label")).toBe("Loading");
+    expect(skeleton.getAttribute("aria-busy")).toBe("true");
   });
 });
 
