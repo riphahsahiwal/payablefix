@@ -79,8 +79,8 @@ or returns 5xx; pilot users see connection errors.
   retries (3 attempts, 90 s apart). One slow first response is a
   cold start (free services sleep after ~15 min idle), not an outage.
 - Check the Netlify deploys page: is the published deploy still
-  `6b01eda00da4112d6b93b5c8`? Check the Render deploys page: is the live deploy
-  still `dep-dc0jj5m1egvs7385fp1g`? A different live deploy means
+  `f6487d4`? Check the Render deploys page: is the live deploy
+  still `dep-dc4r94lg1s2s73fheccg`? A different live deploy means
   something published that was not the approved release.
 
 **Contain:** if the cause is unknown and the app is serving errors,
@@ -221,7 +221,8 @@ audit rows — that destroys the evidence.
 the code that broke the hash path, verify the chain from the
 earliest event forward, and record the incident. If the chain
 cannot be verified, the demo stays closed and the recovery options
-in `RECOVERY.md` apply. There is no backup to restore from (see
+in `RECOVERY.md` apply. The only hosted backup is the single 2026-11-25
+one, already stale — there is no restore to fall back on (see
 `RECOVERY.md` — capability NOT VERIFIED).
 
 ## 6. Private file-access exposure (SEV-1)
@@ -277,7 +278,8 @@ UI alone is SEV-3; a permission bug in the API is SEV-1.
 
 **Resolve:** fix in code, pass the SoD and limit tests, release
 through the checklist, verify with the smoke test (including the
-E2E-1002 SoD case: the approver must still be blocked on his own
+E2E-1002 SoD case — not seeded, so confirm it still exists on the
+hosted demo first: the approver must still be blocked on his own
 upload). If a wrong decision was recorded, only the founder
 decides how to handle it — the audit row is not edited to hide it.
 
@@ -297,12 +299,12 @@ never went live, leave the live deploy alone and diagnose the
 build.
 
 **Rollback — web (Netlify):** in the dashboard, open Deployments,
-find the known-good deploy `6b01eda00da4112d6b93b5c8` (commit `23d622d`), redeploy
+find the known-good deploy `f6487d4` (commit `f6487d4`), redeploy
 it. Re-run the corrected release smoke (see the note at the top of this
 runbook) before reopening.
 
 **Rollback — API (Render):** in the dashboard, open Deploys, find
-the known-good deploy `dep-dc0jj5m1egvs7385fp1g` (@ `804e36f`),
+the known-good deploy `dep-dc4r94lg1s2s73fheccg` (@ `b95c7c2`),
 redeploy it. Wait for healthy, check `GET /health`, re-run the corrected
 release smoke before reopening.
 

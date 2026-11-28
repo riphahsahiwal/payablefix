@@ -15,7 +15,7 @@ step in this document performs or authorises a deletion.
 - **Service ID:** `srv-dbt1s58ae00c739dvbdg`.
 - **State:** failed, not running. It is not the live API. The live API is the
   separate service `payablefix` (`srv-dbt2h6mi0phs73egp68g`), Free, Oregon,
-  Auto-Deploy Off, live deploy `dep-dc0jj5m1egvs7385fp1g` @ `804e36f`.
+  Auto-Deploy Off, live deploy `dep-dc4r94lg1s2s73fheccg` @ `b95c7c2`.
 - **Why it still exists:** it was left in place when the four Render services
   were recreated on 2026-11-10 (the old services were deleted then, verified
   404s — this one survived as a failed, non-running service), and its fate has
