@@ -65,11 +65,12 @@ the Supabase dashboard.
 - **Supabase pauses after 7 days without activity.** If the app
   stops answering with a database error after a quiet week, tell
   the founder — the project is resumed from the Supabase dashboard.
-- **Quotas (as last checked on November 18, 2026):** Netlify 223.7 of
-  300 credits left this period (Nov 15 – Dec 14, 2026; each production
-  publish costs a flat 15 credits); Render 4.33 of 750 free hours;
-  Supabase within free limits. Current charges are $0; monitor usage
-  and billing.
+- **Quotas (as last checked):** Netlify 177.4 of 300 credits left
+  this period (last known; expires Dec 15, 2026 — recheck on the
+  billing page; each production publish costs a flat 15 credits);
+  Render 4.33 of 750 free hours (Nov 17 figure — not re-checked
+  since); Supabase within free limits. Current charges are $0;
+  monitor usage and billing.
 
 ## If something goes wrong
 
@@ -77,9 +78,13 @@ the Supabase dashboard.
   retry a payment or a posting more than once — re-posting with a
   different key is blocked by design (409).
 - Do not touch the Render, Netlify, or Supabase dashboards yourself.
-- **There is no backup.** Backup and restore are deferred by the
-  founder. If the hosted data is lost, it is re-seeded and every
-  pilot decision since seeding is lost. That is the accepted risk.
+- **There is one backup, and it is stale.** One hosted backup was
+  created 2026-11-25 (66 tables, 8 auth users, 23 storage files,
+  3.6 MB) — it captured only 9 migrations vs 13 live, the daily
+  schedule was never installed, and no restore has ever been
+  performed. Hosted recovery is **NOT VERIFIED**. If the hosted data
+  is lost, it is re-seeded and every pilot decision since that backup
+  is lost. That is the accepted risk.
 
 ## Before any real-data use (standing condition)
 

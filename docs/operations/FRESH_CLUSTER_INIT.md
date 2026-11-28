@@ -83,6 +83,11 @@ above; the third run from scratch passed clean).
 - `public.schema_migrations`: **10 rows in each of `ap_invoice_dev`
   and `ap_invoice_test`**, max filename
   `20261123120002_auth_user_by_id_revoke_anon.sql` — matches live.
+  (Historical record: the repo has 14 migrations as of `db3fd9a`,
+  max `20261125120002_set_approval_limit_revoke_anon.sql`, and the
+  hosted ledger holds 13. A fresh init today records 14 rows in
+  each database; the 10-row figure above is the 2026-11-25
+  validation, not a current expectation.)
 - Refuse-to-clobber: second run with the same `--pgdata` exits 1 with
   "already exists; refusing to clobber it"; the running cluster was
   untouched.
