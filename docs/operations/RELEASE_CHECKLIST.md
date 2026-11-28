@@ -7,7 +7,7 @@ routine push. Do not merge or deploy automatically.
 **Latest tested tree (post-hotfix, frozen):** `work/posthotfix-candidate` @ `949a5ba7f8976d2e086fb4b3c9697c1efc08d0ac`, tree
 `72223e07d72a051e9c72adc928c40c4653e1e22b` — final battery on the frozen tree (API 512/2/0, web 145/145, E2E 57/57 clean
 rerun, Docker + drills PASS, zero failures). This checklist names that tree; do not release any other tree without re-running the battery on
-it. **Deployment requirements:** separate founder approvals FR-34 (Netlify lock re-verification) → FR-02 (merge + deploy `949a5ba`) →
+it. **Current `main` is `db3fd9a` (merged 2026-11-27) — Gate 5 is a release of `db3fd9a`, not of `949a5ba`, so the battery must be re-run on `db3fd9a` first; the frozen-tree figures above are the post-hotfix record, not a Gate 5 pass.** **Deployment requirements:** separate founder approvals FR-34 (Netlify lock re-verification) → FR-02 (merge + deploy `949a5ba`) →
 FR-03 (merge of the docs branch `work/finalunblock-finaldocs` @ `65c6a5037526f76b0bb78820e4764eebaac0dcaf`) → FR-39 (hosted migration authorization —
 BOTH migrations, D-9 channel) → post-merge CI green on the merge SHA → Render redeploy, then Netlify publish (15 credits; balance NOT freshly
 verified — re-read the dashboard first), then the §7 smoke. FR-03 approves the docs branch separately. Nothing here authorizes
@@ -39,7 +39,8 @@ the FR-05 hold lift, real data, or any spend beyond the 15 credits.
       the change touches the UI.** CI runs only the smoke specs; a green
       CI badge does not prove the journeys work.
       Last full run: **57/57 clean rerun** on the frozen post-hotfix candidate `work/posthotfix-candidate` @ `949a5ba` (final battery,
-      2026-11-24). Prior: 57/57 FIRST run on `60e6e4e` (Gate G2 confirmation, 2026-11-23); 57/57 run 2 on `4eab8b7` (Gate G; run 1
+      2026-11-24). 62 test calls exist in the spec files on current `main` (`db3fd9a`) — re-measure the full suite on `db3fd9a` before
+      citing a current pass figure. Prior: 57/57 FIRST run on `60e6e4e` (Gate G2 confirmation, 2026-11-23); 57/57 run 2 on `4eab8b7` (Gate G; run 1
       interrupted by a runtime restart). History: 57/57 clean rerun on `ae0e757` (Phase 14; first run 55/57 on two navigation timeouts).
       The suite is 57 specs. A red full run blocks the release — fix it,
       do not merge around it. (Wave 4 update.)
@@ -76,10 +77,11 @@ the FR-05 hold lift, real data, or any spend beyond the 15 credits.
 - [ ] Check the Netlify credit balance (Billing → General). Each
       production publish costs a **flat 15 credits**.
 - [ ] Balance after this publish must stay above zero for the rest
-      of the period (current: 192.8/300, verified 2026-11-22 00:42 PKT,
-      period ends Dec 14, 2026; billing lags –15–30 min, so a
-      reading less than 30 minutes old is provisional — re-read
-      before deciding).
+      of the period (current: last known 177.4/300, expires
+      2026-12-15 — re-read the billing/usage page before deciding;
+      the balance is NOT shown on the deploys page. Billing lags
+      –15–30 min, so a reading less than 30 minutes old is
+      provisional — re-read before deciding).
       If it would not, stop and tell the founder — do not publish.
 - [ ] Confirm this release is worth a publish. Docs-only changes do
       **not** get a publish: put `[skip netlify]` in the commit
@@ -110,12 +112,12 @@ Before publishing, write down the rollback target. If the release
 goes wrong, this is what gets redeployed — no searching during an
 incident.
 
-- [ ] **Web rollback target:** Netlify deploy `6b01eda00da4112d6b93b5c8`
-      (commit `23d622d`, published 2026-11-22 ~00:19 PKT). Update this
-      line after every successful release.
-- [ ] **API rollback target:** Render deploy `dep-dc0jj5m1egvs7385fp1g`
-      (@ `804e36f`, live since 2026-11-21 ~11:27 PKT). Update this line
-      after every successful API release.
+- [ ] **Web rollback target:** Netlify deploy `f6487d4`
+      (commit `f6487d4`, published 2026-11-24). Previous: `6b01eda00da4112d6b93b5c8`
+      (commit `23d622d`, RC-3). Update this line after every successful release.
+- [ ] **API rollback target:** Render deploy `dep-dc4r94lg1s2s73fheccg`
+      (@ `b95c7c2`, live since 2026-11-27). Previous: `dep-dc0jj5m1egvs7385fp1g`
+      (@ `804e36f`, RC-2 recovery). Update this line after every successful API release.
 - [ ] The rollback is a dashboard redeploy of that deploy — never a
       new commit, never an environment-variable change unless the bad
       deploy itself changed one.
@@ -126,6 +128,16 @@ incident.
 BEFORE the frontend — never publish the frontend against a stale
 backend. Order: (1) Render API live on the expected commit +
 `/health` ok (see §7); (2) only then the Netlify production deploy.
+
+**Gate 5 — manual build of `db3fd9a` (the auto-build CANCELED):**
+the `db3fd9a` Netlify auto-build CANCELED — build completed, deploy
+phase skipped, no completed deploy and no preview URL. The publish
+is a manual dashboard build/retry of `db3fd9a` (recheck the credit
+balance on the billing page first; one manual build/retry, ≤ 15
+credits). **Stop rule: if the retry also cancels, STOP and report —
+do not burn credits retrying blindly.** Fallback is publishing the
+Completed `b95c7c2` deploy (one merge behind `main`, identical
+frontend) — a founder decision, not an operator improvisation.
 
 - [ ] Confirm the Render service is Live on the expected commit (if
       the release touched the API) and `GET /health` is ok / db up
@@ -156,9 +168,10 @@ log lines from the bogus-login probe (the probe writes no hosted audit
 event — P5 §3.1):
 
 - [ ] `GET /health` returns `ok` / `db: up` /
-      `schema_version` in the allowlist (`v1+v2-applied` while production
-      runs pre-B-04 code; `20261123120002_auth_user_by_id_revoke_anon.sql`
-      after the release deploy — post-Path H correction) /
+      `schema_version` at or past the floor
+      (`20261125120002_set_approval_limit_revoke_anon.sql` — the
+      `v1+v2-applied` / `20261123120002…` values in older versions of
+      this checklist are superseded) /
       `llm_provider: none` / `erp_adapter: mock`. (See `MONITORING.md` §2.)
 - [ ] Production login page loads (wordmark + tagline), and
       protected routes redirect to `/login` when signed out.
