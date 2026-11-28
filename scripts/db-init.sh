@@ -5,7 +5,9 @@
 # Defaults: PGDATA=$PWD/.pgdata, PORT=5432.
 #
 # What it does, in order:
-#   1. Refuses if the target PGDATA already exists (never clobbers).
+#   1. Refuses if the target PGDATA already exists (never clobbers —
+#      the check also catches a dangling symlink, which `-e` alone
+#      misses) or if the requested port is already in use.
 #   2. initdb's a new cluster as the postgres OS user (initdb refuses
 #      to run as root), with local trust + host scram-sha-256 — the same
 #      auth layout as the existing .pgdata cluster.
@@ -48,7 +50,7 @@ case "$PORT" in ''|*[!0-9]*)
   echo "error: --port must be a number, got '$PORT'" >&2; exit 2 ;;
 esac
 
-if [ -e "$PGDATA" ]; then
+if [ -e "$PGDATA" ] || [ -L "$PGDATA" ]; then
   echo "error: $PGDATA already exists; refusing to clobber it." >&2
   echo "Remove it first (only if you mean to start over), or pass --pgdata." >&2
   exit 1
@@ -84,6 +86,17 @@ _parent="$(dirname "$PGDATA")"
 if ! sudo -u postgres test -w "$_parent" 2>/dev/null; then
   echo "error: the postgres user cannot write in $_parent." >&2
   echo "Fix with (example): sudo chown postgres:postgres $_parent   (or chmod 711 the path)" >&2
+  exit 1
+fi
+
+# Refuse an occupied port BEFORE initdb creates anything: without
+# this, a clash fails only at pg_ctl start ("could not start server /
+# Examine the log output") and the reason ("could not bind …
+# Address already in use") lives only in the new cluster's logfile.
+# pg_isready exit 0 means something is accepting connections there.
+if "$PG_BIN/pg_isready" -h 127.0.0.1 -p "$PORT" >/dev/null 2>&1; then
+  echo "error: port $PORT is already in use (something is accepting connections on 127.0.0.1:$PORT)." >&2
+  echo "Pick a free port with --port, or stop the cluster that holds it first." >&2
   exit 1
 fi
 
