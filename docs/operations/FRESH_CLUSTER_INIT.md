@@ -137,6 +137,34 @@ this, see below).
   record (not in the repo). The live cluster on 5432 was verified
   still up afterwards. No live data touched at any point.
 
+## Validation record — 2026-11-28 ~16:2x PKT (Stream H, master mission)
+
+- Command: `bash scripts/db-init.sh --pgdata ~/workspace/release2-exec-logs/master-mission/scratch-h/pgdata-h --port 5544`
+  (port 5544: 5432 is the dev cluster, 5433 is PactScope's).
+  Full logs in `~/workspace/release2-exec-logs/master-mission/scratch-h/`
+  (`db-init-h.log`, `clean-init-verify-h.log`).
+- initdb + start: OK (`127.0.0.1:5544 - accepting connections`).
+- All **15** migrations applied in order to BOTH `ap_invoice_dev` and
+  `ap_invoice_test` (exit 0); `public.schema_migrations`: **15 rows**
+  in each, max filename
+  `20261125120003_auth_user_credential_revoke_anon.sql`. No duplicate
+  table/function identifiers (0 rows).
+- App role (`scripts/db-create-app-role.sql`, run afterwards on both
+  scratch DBs): `ap_invoice_app` is non-superuser, no BYPASSRLS.
+  Verified FROM an app-role session: `revoked_tokens` grants are
+  exactly SELECT/INSERT/DELETE (no UPDATE); `set_approval_limit`
+  EXECUTE only for the app role; the RLS delete policy holds (DELETE
+  of a live revocation affects 0 rows; DELETE of an expired row
+  succeeds). All 21 tables have RLS enabled AND forced.
+- The 15th migration (`20261125120003`, A-01) applies cleanly from
+  scratch and its grants hold. This verifies the FILE, not the hosted
+  state: the hosted ledger is still 13 — `...003` is not applied
+  hosted and awaits founder approval.
+- Cleanup: scratch cluster stopped with the printed `pg_ctl stop`
+  command; scratch data kept under `scratch-h/` for the mission
+  record (not in the repo). The live cluster on 5432 was verified
+  still up afterwards. No live data touched at any point.
+
 ## Related documents
 
 - `SETUP.md` — setup flow (points here for the missing-cluster case).
