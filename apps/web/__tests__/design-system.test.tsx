@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { useState } from "react";
@@ -143,6 +145,118 @@ describe("DecisionConfirm", () => {
     fireEvent.click(scope.getByRole("button", { name: /Back/i }));
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(document.activeElement).toBe(reviewButton);
+  });
+});
+
+describe("badge contrast tokens (T3-F1)", () => {
+  // WCAG 2.2 relative luminance + contrast ratio, implemented here
+  // from the spec. The test reads the token values out of
+  // app/globals.css and computes the ratios — never a hardcoded
+  // pass value — so a future token change that re-breaks contrast
+  // fails loudly instead of waiting for the next E2E run.
+  function channelLuminance(c: number): number {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  }
+  function luminance(hex: string): number {
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    return (
+      0.2126 * channelLuminance(r) +
+      0.7152 * channelLuminance(g) +
+      0.0722 * channelLuminance(b)
+    );
+  }
+  function contrastRatio(fg: string, bg: string): number {
+    const [hi, lo] = [luminance(fg), luminance(bg)].sort((a, b) => b - a);
+    return (hi + 0.05) / (lo + 0.05);
+  }
+  function mixOver(fg: string, bg: string, amount: number): string {
+    // color-mix(in srgb, fg amount%, bg) — srgb-space blend.
+    const ch = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16);
+    const out = [1, 3, 5].map((i) =>
+      Math.round(amount * ch(fg, i) + (1 - amount) * ch(bg, i)),
+    );
+    return `#${out.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+  }
+  type Theme = "dark" | "light";
+  function themeTokens(css: string, theme: Theme): Record<string, string> {
+    // Collect every top-level rule in file order; a definition
+    // applies to a theme only if its selector list mentions that
+    // theme, and later rules override earlier ones at equal
+    // specificity — the same resolution the browser performs.
+    // Comments are stripped first: they may quote token
+    // definitions as prose (e.g. "no `--info: var(--info)` here")
+    // that must never be parsed as real declarations.
+    const clean = css.replace(/\/\*[\s\S]*?\*\//g, "");
+    const tokens: Record<string, string> = {};
+    const ruleRe = /([^{]+)\{([\s\S]*?)\n\}/g;
+    let m: RegExpExecArray | null;
+    while ((m = ruleRe.exec(clean)) !== null) {
+      const selectors = m[1];
+      const applies =
+        theme === "dark"
+          ? selectors.includes(":root")
+          : selectors.includes('[data-theme="light"]');
+      if (!applies) continue;
+      for (const dm of m[2].matchAll(/--([\w-]+):\s*([^;]+);/g)) {
+        tokens[dm[1]] = dm[2].trim();
+      }
+    }
+    return tokens;
+  }
+  function resolveToken(tokens: Record<string, string>, name: string, seen = new Set<string>()): string {
+    if (seen.has(name)) {
+      throw new Error(`token --${name} is cyclic (self-referential alias)`);
+    }
+    seen.add(name);
+    const raw = tokens[name];
+    if (raw === undefined) throw new Error(`token --${name} not defined`);
+    const varMatch = raw.match(/^var\(--([\w-]+)\)$/);
+    if (varMatch) return resolveToken(tokens, varMatch[1], seen);
+    if (!/^#[0-9a-fA-F]{6}$/.test(raw)) {
+      throw new Error(`token --${name} is not a hex color: ${raw}`);
+    }
+    return raw.toLowerCase();
+  }
+
+  const css = readFileSync(path.join(__dirname, "../app/globals.css"), "utf8");
+
+  it.each([
+    ["ok", "success-text"],
+    ["warn", "warning-text"],
+    ["bad", "danger-text"],
+    ["info", "info-text"],
+  ] as const)(
+    "badge %s label meets 4.5:1 on its 14%% tint in both themes and on both card surfaces",
+    (base, text) => {
+      for (const theme of ["dark", "light"] as const) {
+        const tokens = themeTokens(css, theme);
+        const textColor = resolveToken(tokens, text);
+        const baseColor = resolveToken(tokens, base);
+        for (const surface of ["card", "card-h"]) {
+          const surfaceColor = resolveToken(tokens, surface);
+          const tint = mixOver(baseColor, surfaceColor, 0.14);
+          const ratio = contrastRatio(textColor, tint);
+          expect(ratio).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    },
+  );
+
+  it("light badge text tokens are darker than the base state colors (guards aliasing back)", () => {
+    const tokens = themeTokens(css, "light");
+    for (const [base, text] of [
+      ["ok", "success-text"],
+      ["warn", "warning-text"],
+      ["bad", "danger-text"],
+      ["info", "info-text"],
+    ] as const) {
+      expect(luminance(resolveToken(tokens, text))).toBeLessThan(
+        luminance(resolveToken(tokens, base)),
+      );
+    }
   });
 });
 
