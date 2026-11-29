@@ -145,7 +145,13 @@
   --success: var(--ok);
   --warning: var(--warn);
   --danger: var(--bad);
-  --info: var(--info);
+  /* NOTE: there is deliberately NO `--info: var(--info)` alias
+   * here. The theme blocks above already define --info, and a
+   * self-referential alias would shadow them with a cyclic value
+   * (guaranteed-invalid per the CSS custom-properties spec), which
+   * silently killed every var(--info) consumer — the info badge
+   * tint/border, --info-bg, and the dark --info-text alias. This
+   * line existed until T3-F1 removed it (2026-11-29). */
 
   /* --success-text / --warning-text / --danger-text / --info-text
    * are defined per theme above (dark = base color, light =
