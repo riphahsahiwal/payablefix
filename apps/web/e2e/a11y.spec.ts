@@ -15,6 +15,11 @@ async function expectNoViolations(page: Page) {
 test('dashboard has no accessibility violations', async ({ browser }) => {
   const { ctx, page } = await pageAs(browser, 'clerk');
   try {
+    // Wait for the real metric cards: the page renders a loading
+    // skeleton first, and axe on the skeleton would miss the
+    // metric-value contrast (T3-F1: the accent value only exists
+    // once the dashboard data loads).
+    await expect(page.locator('.metric-value').first()).toBeVisible({ timeout: 30000 });
     await expectNoViolations(page);
   } finally {
     await ctx.close();
@@ -88,6 +93,7 @@ test('dashboard has no accessibility violations in dark mode', async ({ browser 
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+    await expect(page.locator('.metric-value').first()).toBeVisible({ timeout: 30000 });
     await expectNoViolations(page);
   } finally {
     await ctx.close();
@@ -113,6 +119,48 @@ test('login page has no accessibility violations in dark mode', async ({ browser
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.goto('/login');
     await expect(page.getByRole('heading', { name: /PayableFix/ })).toBeVisible();
+    await expectNoViolations(page);
+  } finally {
+    await ctx.close();
+  }
+});
+
+// T3-F1 (2026-11-29): the light-mode color-contrast failures lived on
+// the exceptions, exception detail and approvals pages, but only the
+// dashboard, invoices and login pages had a dark-mode pass. These
+// three close the gap so a future token change that re-breaks contrast
+// in EITHER theme fails loudly on the exact page.
+test('exceptions page has no accessibility violations in dark mode', async ({ browser }) => {
+  const { ctx, page } = await pageAs(browser, 'approver');
+  try {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.goto('/exceptions');
+    await expect(page.getByRole('heading', { name: 'Exceptions' })).toBeVisible();
+    await expectNoViolations(page);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('exception detail page has no accessibility violations in dark mode', async ({ browser }) => {
+  const { ctx, page } = await pageAs(browser, 'approver');
+  try {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.goto('/exceptions');
+    await openFirstExceptionFromList(page);
+    await expect(page.getByText(/Rule-based explanation|AI-generated explanation/)).toBeVisible();
+    await expectNoViolations(page);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('approvals page has no accessibility violations in dark mode', async ({ browser }) => {
+  const { ctx, page } = await pageAs(browser, 'approver');
+  try {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.goto('/approvals');
+    await expect(page.getByRole('heading', { name: 'Approvals' })).toBeVisible();
     await expectNoViolations(page);
   } finally {
     await ctx.close();
