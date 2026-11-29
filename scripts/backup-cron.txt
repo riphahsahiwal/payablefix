@@ -9,10 +9,15 @@
 #   0 2 * * * PGURL='postgresql://BACKUP_ROLE:PASSWORD@HOST:5432' SRC_DB=ap_invoice_pilot STORAGE_SOURCE=/path/to/storage BACKUP_ROOT=/path/to/backups /bin/bash /path/to/ap-invoice-exception-agent/scripts/backup-scheduled.sh >> /var/log/ap-invoice-backup.log 2>&1
 #
 # Notes:
-# - PGURL must be a backup role with SELECT on all tables (the app
-#   role ap_invoice_app can dump the data; the superuser is NOT
-#   needed and must not be used from a cron job). The password lives
-#   in the host's own credential store, never in this file.
+# - PGURL must be the dedicated backup-role DSN (role with SELECT on
+#   all tables AND the BYPASSRLS attribute — see
+#   release2-exec-logs/fr01/FR01_BACKUP_RESTORE_PLAN_2026-11-29.md §7).
+#   The app role ap_invoice_app CANNOT dump data: RLS makes COPY fail
+#   (proven twice — Nov 25 pg_dump.log and the Task 6 B1 re-run, both
+#   exit 1 with "query would be affected by row-level security policy
+#   for table approvals"). The superuser is NOT needed and must not be
+#   used from a cron job. The password lives in the host's own
+#   credential store, never in this file.
 # - STORAGE_SOURCE is the directory the API writes uploads to. On
 #   the pilot host that is the Supabase Storage bucket's local mirror
 #   or the container volume — set it to whatever holds the files; a
