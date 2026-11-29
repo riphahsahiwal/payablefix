@@ -27,6 +27,7 @@ from uuid import UUID, uuid4
 
 import jwt
 import psycopg
+from psycopg.rows import dict_row
 import pytest
 
 from ap_invoice import supabase_auth
@@ -275,7 +276,7 @@ def test_two_seats_clerk_first_approver_can_decide(client, tokens, super_conn):
 
     with super_conn.cursor() as cur:
         cur.execute(
-            "SELECT event_type FROM public.audit_events WHERE tenant_id = %s ORDER BY created_at",
+            "SELECT event_type FROM public.audit_events WHERE tenant_id = %s ORDER BY occurred_at",
             (tenant_id,),
         )
         events = [r[0] for r in cur.fetchall()]
@@ -317,7 +318,11 @@ def test_two_seats_approver_first_sod_still_binds(client, tokens, super_conn):
     from ap_invoice.services.trial_seed import _insert_trial_invoice, _line
 
     clerk_id = _user_id(super_conn, "t14-sod-clerk@trial.test")
-    conn = psycopg.connect(TEST_DSN, autocommit=False)
+    # _insert_trial_invoice -> write_audit reads row["hash"], so the
+    # connection must use dict_row — exactly what the production seed
+    # path gets from get_conn() (db.py). A plain tuple cursor 500s
+    # here with TypeError, not a product bug.
+    conn = psycopg.connect(TEST_DSN, autocommit=False, row_factory=dict_row)
     try:
         _insert_trial_invoice(
             conn,
@@ -468,9 +473,10 @@ def test_retention_delete_removes_trial_completely(client, tokens, super_conn):
             "SELECT 1 FROM public.memberships WHERE tenant_id = %s", (tenant_id,)
         )
         assert cur.fetchone() is None
-        # First-seat invite row survives (tenant_id NULL).
+        # First-seat invite row survives (tenant_id NULL). code_prefix
+        # is code[:8] ("eval-" + 3 hex chars), never the bare "eval-".
         cur.execute(
-            "SELECT tenant_id FROM public.evaluation_invites WHERE code_prefix = 'eval-'"
+            "SELECT tenant_id FROM public.evaluation_invites WHERE code_prefix LIKE 'eval-%%'"
             " AND used_by_user_id = %s",
             (_user_id(super_conn, "t14-del-clerk@trial.test"),),
         )
