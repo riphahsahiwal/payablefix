@@ -107,6 +107,11 @@ test("evaluation: second seat approves, admin sees the feedback dashboard", asyn
   const stamp = Date.now();
   const clerkEmail = `eval2-clerk-${stamp}@trial.test`;
   const approverEmail = `eval2-appr-${stamp}@trial.test`;
+  // Company name is stamped per run: the admin dashboard lists EVERY
+  // trial's feedback, so a fixed name would match rows from earlier
+  // runs and break strict-mode assertions (and the trial lookup below
+  // could find a stale trial).
+  const company = `E2E Two Seat Co ${stamp}`;
   const trialPassword = "TrialPass123!x";
 
   // 1. Admin issues the first-seat (clerk) invite via the API.
@@ -118,7 +123,7 @@ test("evaluation: second seat approves, admin sees the feedback dashboard", asyn
   const issuedClerk = await request.post(`${API}/evaluation/invites`, {
     headers: { Authorization: `Bearer ${adminToken}` },
     data: {
-      company_name: "E2E Two Seat Co",
+      company_name: company,
       role: "ap_clerk",
       expires_in_days: 14,
     },
@@ -164,13 +169,13 @@ test("evaluation: second seat approves, admin sees the feedback dashboard", asyn
   });
   expect(trials.ok()).toBeTruthy();
   const trial = (await trials.json()).items.find(
-    (t: { name: string }) => t.name === "E2E Two Seat Co",
+    (t: { name: string }) => t.name === company,
   ) as { id: string; trial_expires_at: string };
   expect(trial).toBeDefined();
   const issuedApprover = await request.post(`${API}/evaluation/invites`, {
     headers: { Authorization: `Bearer ${adminToken}` },
     data: {
-      company_name: "E2E Two Seat Co",
+      company_name: company,
       role: "approver",
       approval_limit: "500000",
       expires_in_days: 14,
@@ -212,7 +217,13 @@ test("evaluation: second seat approves, admin sees the feedback dashboard", asyn
   await expect(
     page.getByRole("heading", { name: "Evaluation feedback" }),
   ).toBeVisible();
-  await expect(page.getByText("E2E Two Seat Co")).toBeVisible();
-  await expect(page.getByText(/ERP: Tally/)).toBeVisible();
-  await expect(page.getByText(/data deleted after/)).toBeVisible();
+  // Scope the assertions to THIS trial's row: the dashboard lists
+  // feedback from every trial, and both tests submit ERP "Tally", so
+  // unscoped getByText(/ERP: Tally/) matches two rows (strict-mode
+  // violation). Scoping is stronger, not weaker — it proves the ERP
+  // value and retention date are attached to this trial's row.
+  const trialRow = page.locator("li", { hasText: company });
+  await expect(trialRow).toBeVisible();
+  await expect(trialRow.getByText(/ERP: Tally/)).toBeVisible();
+  await expect(trialRow.getByText(/data deleted after/)).toBeVisible();
 });
