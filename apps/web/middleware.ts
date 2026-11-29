@@ -30,7 +30,7 @@ import { buildReportOnlyCsp, newNonce } from "./lib/csp";
 import { isHttpsRequest, isSupabaseAuthEnabled } from "./lib/session-cookies";
 import { createMiddlewareClient } from "./lib/supabase-server";
 
-const PUBLIC_PATHS = ["/login", "/forgot-password", "/reset-password", "/register"];
+const PUBLIC_PATHS = ["/login", "/forgot-password", "/reset-password", "/register", "/evaluation/redeem"];
 const PUBLIC_PREFIXES = ["/mfa/"];
 
 function isPublicPath(pathname: string): boolean {

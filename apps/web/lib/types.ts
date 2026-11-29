@@ -205,6 +205,10 @@ export interface Membership {
   tenant_id: string;
   role: string;
   approval_limit?: string | number | null;
+  /** Task 7 (evaluation): trial flags, exactly as GET /auth/me
+   *  returns them. The server enforces expiry; the UI only displays. */
+  is_trial?: boolean;
+  trial_expires_at?: string | null;
 }
 
 /** Current user, exactly as GET /auth/me returns it: the role lives

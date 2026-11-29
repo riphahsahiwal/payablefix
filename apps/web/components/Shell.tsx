@@ -22,6 +22,7 @@ import { activeMembership, roleLabel } from "../lib/membership";
 import { useTheme, type ThemeMode } from "../lib/theme";
 import { BrandMark } from "./BrandMark";
 import { LoadingSkeleton } from "./LoadingSkeleton";
+import { TrialBanner } from "./TrialBanner";
 
 const NAV = [
   { href: "/", label: "Dashboard", Icon: LayoutDashboard },
@@ -136,6 +137,17 @@ export function Shell({ children }: { children: ReactNode }) {
               </Link>
             );
           })}
+          {/* Task 7 (evaluation): trial tenants get a Feedback link;
+              it is never shown for non-trial tenants. */}
+          {membership?.is_trial ? (
+            <Link
+              href="/feedback"
+              aria-current={pathname === "/feedback" ? "page" : undefined}
+            >
+              <ScrollText size={20} aria-hidden="true" />
+              <span>Feedback</span>
+            </Link>
+          ) : null}
         </nav>
         <div className="sidebar-footer">
           <div className="sidebar-theme">
@@ -193,6 +205,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </aside>
       <main className="main" id="main-content" tabIndex={-1}>
+        <TrialBanner membership={membership} />
         {children}
       </main>
     </div>
