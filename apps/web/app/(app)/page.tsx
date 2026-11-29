@@ -20,13 +20,23 @@ import { StatusBadge } from "../../components/StatusBadge";
  *  exceptions that needs a human next. */
 export default function DashboardPage() {
   const { user } = useAuth();
+  const membership = user ? activeMembership(user) : undefined;
+  // Task 7 (evaluation): an expired trial shows the expired state
+  // and issues NO data queries (the API would 403 them all anyway —
+  // the enabled flags stop the retry loop, not the enforcement).
+  const trialExpired =
+    !!membership?.is_trial &&
+    !!membership.trial_expires_at &&
+    new Date(membership.trial_expires_at) <= new Date();
   const { data, isPending, isError, error } = useQuery({
     queryKey: ["metrics"],
     queryFn: getMetrics,
+    enabled: !trialExpired,
   });
   const attention = useQuery({
     queryKey: ["exceptions", "attention"],
     queryFn: () => listExceptions({ status: "open", limit: 5 }),
+    enabled: !trialExpired,
   });
 
   const role = user ? activeMembership(user)?.role : undefined;
@@ -34,6 +44,21 @@ export default function DashboardPage() {
     role === "approver"
       ? "Open exceptions, decisions, and what has already been approved."
       : "Review what is waiting, upload new invoices, and prepare exceptions for approval.";
+
+  if (trialExpired) {
+    return (
+      <div>
+        <PageHeader title="Dashboard" subtitle={subtitle} />
+        <div className="error-box" role="alert">
+          This evaluation has expired
+          {membership?.trial_expires_at
+            ? ` on ${new Date(membership.trial_expires_at).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}`
+            : ""}
+          . Contact us if you need more time.
+        </div>
+      </div>
+    );
+  }
 
   if (isPending) {
     return (

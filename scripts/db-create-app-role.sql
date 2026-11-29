@@ -105,6 +105,21 @@ BEGIN
     EXECUTE 'REVOKE UPDATE ON TABLE public.revoked_tokens FROM ap_invoice_app';
   END IF;
 END $$;
+-- Task 7 (evaluation): evaluation_invites carries bearer credentials
+-- (invite-code hashes) and has NO RLS policies by design — the app
+-- role must never read it, even though the blanket SELECT grant above
+-- would otherwise cover it. Revoke all access here (guarded on the
+-- table existing); the SECURITY DEFINER functions run as postgres and
+-- do not need the app role's table grants. Same pattern as the
+-- revoked_tokens REVOKE above.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND tablename = 'evaluation_invites'
+  ) THEN
+    EXECUTE 'REVOKE ALL ON TABLE public.evaluation_invites FROM ap_invoice_app';
+  END IF;
+END $$;
 -- Phase 4a (FR-16): re-assert the DELETE grant on revoked_tokens.
 -- The migration (20261125120000) grants SELECT/INSERT/DELETE on this
 -- table, but guarded on the role existing at migration time; on a

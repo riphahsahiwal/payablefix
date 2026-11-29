@@ -10,6 +10,7 @@ import json
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated, Any
 from uuid import UUID
@@ -50,6 +51,22 @@ class RequestContext:
     tenant_id: UUID
     role: str
     approval_limit: Decimal | None
+    # Task 7 (evaluation): trial flags of the acting tenant, loaded by
+    # get_context so endpoints and the UI can tell a trial from a
+    # regular tenant (and so expiry is enforced in exactly one place).
+    is_trial: bool = False
+    trial_expires_at: datetime | None = None
+
+
+def is_trial_expired(
+    is_trial: bool | None, trial_expires_at: datetime | None, now: datetime | None = None
+) -> bool:
+    """True when a trial tenant's expiry has passed. Non-trials and
+    trials without an expiry never expire (the migration CHECK
+    requires an expiry for trials, so the None case is defensive)."""
+    if not is_trial or trial_expires_at is None:
+        return False
+    return trial_expires_at <= (now or datetime.now(UTC))
 
 
 def _load_user(
@@ -195,12 +212,26 @@ def get_context(
     membership = user.membership(tenant_id)
     if membership is None:
         raise ApiError("FORBIDDEN", "User is not a member of the requested tenant.", 403)
+    # Task 7 (evaluation): trial expiry is enforced HERE, in the one
+    # place every tenant endpoint passes through — never UI-only.
+    # Non-trials are unaffected: is_trial is False and the check is a
+    # no-op. (A deleted trial's memberships are gone with the tenant,
+    # so a deleted trial's user has no membership at all.)
+    trial_expires_at = membership.get("trial_expires_at")
+    if is_trial_expired(membership.get("is_trial"), trial_expires_at):
+        raise ApiError(
+            "TRIAL_EXPIRED",
+            "This evaluation has expired. Contact us if you need more time.",
+            403,
+        )
     limit = membership.get("approval_limit")
     return RequestContext(
         user=user,
         tenant_id=membership["tenant_id"],
         role=membership["role"],
         approval_limit=Decimal(str(limit)) if limit is not None else None,
+        is_trial=bool(membership.get("is_trial")),
+        trial_expires_at=trial_expires_at,
     )
 
 
