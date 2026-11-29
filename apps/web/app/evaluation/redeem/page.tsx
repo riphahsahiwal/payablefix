@@ -102,6 +102,12 @@ export default function RedeemPage() {
           financial records and live ERP connections are NOT supported
           in this evaluation.
         </p>
+        <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+          Each company gets two seats — an AP Clerk and an Approver —
+          each with their own invite. The evaluation runs 14 days from
+          redemption. Your data is kept for 30 days after expiry, then
+          deleted.
+        </p>
         {redeemed ? (
           <div role="status">
             <p>

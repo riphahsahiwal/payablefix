@@ -148,6 +148,21 @@ export function Shell({ children }: { children: ReactNode }) {
               <span>Feedback</span>
             </Link>
           ) : null}
+          {/* Task 14 (evaluation): the program admin's feedback
+              dashboard — admins of non-trial tenants only; trial
+              tenants never see it (they have no admin, and the API
+              403s them on the dashboard endpoint). */}
+          {membership?.role === "admin" && !membership?.is_trial ? (
+            <Link
+              href="/admin/feedback"
+              aria-current={
+                pathname === "/admin/feedback" ? "page" : undefined
+              }
+            >
+              <ScrollText size={20} aria-hidden="true" />
+              <span>Feedback (admin)</span>
+            </Link>
+          ) : null}
         </nav>
         <div className="sidebar-footer">
           <div className="sidebar-theme">

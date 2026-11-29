@@ -28,7 +28,8 @@ export function TrialBanner({ membership }: { membership: Membership | undefined
           {" "}
           This evaluation expires on <time dateTime={membership.trial_expires_at ?? undefined}>{expires}</time>.
         </>
-      ) : null}
+      ) : null}{" "}
+      Data is kept for 30 days after expiry, then deleted.
     </div>
   );
 }
