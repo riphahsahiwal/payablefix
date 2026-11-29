@@ -105,6 +105,21 @@ create policy "evaluation_feedback_tenant_insert" on public.evaluation_feedback
     tenant_id in (select tenant_id from public.memberships where user_id = auth.uid())
   );
 
+-- Grants (guarded on the role existing): the app role needs
+-- SELECT + INSERT for the feedback endpoints; the RLS policies above
+-- are the second control. No UPDATE/DELETE grants (feedback is
+-- immutable once sent). Without this grant the endpoints fail with
+-- "permission denied for table" — RLS policies alone do not grant
+-- access (found by the E2E evaluation spec, 2026-11-29: the
+-- integration tests passed only because conftest's role setup grants
+-- all tables after applying migrations).
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'ap_invoice_app') then
+    grant select, insert on public.evaluation_feedback to ap_invoice_app;
+  end if;
+end $$;
+
 -- ------------------------------------------------- issue_evaluation_invite
 create or replace function public.issue_evaluation_invite(
   p_issuer_tenant uuid,
