@@ -67,15 +67,20 @@ EXPECTED_ORDER = [
     "20261125120001_membership_limit_admin.sql",
     "20261125120002_set_approval_limit_revoke_anon.sql",
     "20261125120003_auth_user_credential_revoke_anon.sql",
+    "20261129120001_evaluation_trials.sql",
 ]
 
 # Migrations db-migrate.sh applies that the hosted pilot must never
 # be expected to have (see validate-hosted-supabase.sh NOT_HOSTED):
 # the local-only auth stub, and the A-01 corrective migration until
-# its founder approval lands and it is applied hosted.
+# its founder approval lands and it is applied hosted, and the
+# Task 7 evaluation-trials migration until its founder approval lands
+# (evaluation redemption is stub-mode only; never apply hosted
+# without the founder's decision).
 EXPECTED_NOT_HOSTED = [
     "20261114130000_auth_stub.sql",
     "20261125120003_auth_user_credential_revoke_anon.sql",
+    "20261129120001_evaluation_trials.sql",
 ]
 
 

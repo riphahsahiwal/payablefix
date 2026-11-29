@@ -80,6 +80,8 @@ TABLES = [
     "llm_calls",
     "jobs",
     "revoked_tokens",
+    "evaluation_invites",
+    "evaluation_feedback",
 ]
 
 
@@ -126,6 +128,7 @@ def _apply_migrations() -> None:
             "20261125120001_membership_limit_admin.sql",
             "20261125120002_set_approval_limit_revoke_anon.sql",
             "20261125120003_auth_user_credential_revoke_anon.sql",
+            "20261129120001_evaluation_trials.sql",
         ):
             cur.execute((MIGRATIONS / name).read_text())
         # Record the same tracking db-migrate.sh uses, so a later
@@ -152,6 +155,7 @@ def _apply_migrations() -> None:
             "20261125120001_membership_limit_admin.sql",
             "20261125120002_set_approval_limit_revoke_anon.sql",
             "20261125120003_auth_user_credential_revoke_anon.sql",
+            "20261129120001_evaluation_trials.sql",
         ):
             cur.execute(
                 "INSERT INTO public.schema_migrations (filename) VALUES (%s)"

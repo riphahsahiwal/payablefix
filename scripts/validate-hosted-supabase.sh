@@ -89,9 +89,14 @@ MIGRATIONS=(
 # - 20261125120003_auth_user_credential_revoke_anon.sql: corrective
 #   migration (A-01) not yet applied hosted; awaits founder approval.
 #   Once applied, move it into MIGRATIONS above and delete this line.
+# - 20261129120001_evaluation_trials.sql: Task 7 evaluation surface
+#   (trial tenants, invites, feedback). Never applied hosted without
+#   a founder decision; redemption is stub-mode only. Once approved
+#   and applied, move it into MIGRATIONS above and delete this line.
 NOT_HOSTED=(
   20261114130000_auth_stub.sql
   20261125120003_auth_user_credential_revoke_anon.sql
+  20261129120001_evaluation_trials.sql
 )
 # Drift guard: MIGRATIONS must equal db-migrate.sh's list minus
 # NOT_HOSTED, in order. If db-migrate.sh gains a migration, the guard
