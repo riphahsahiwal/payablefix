@@ -937,6 +937,32 @@ input[type="radio"] {
   margin-bottom: 12px;
 }
 
+/* MFA enrolment QR code (Task 5): the code itself must stay
+ * dark-on-light to scan, so the box is white in both themes —
+ * intentional, not a theme bug. Padding is the quiet zone. */
+.qr-code {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.qr-code-label {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg2);
+}
+
+.qr-code-box {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  line-height: 0;
+}
+
 /* Definition-list key/value rows (spec .kv, confirm modal etc.). */
 .kv {
   display: grid;
