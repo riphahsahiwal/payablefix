@@ -16,6 +16,7 @@ from starlette.exceptions import HTTPException
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from ap_invoice.api import auth as auth_router
+from ap_invoice.api import evaluation as evaluation_router
 from ap_invoice.api import exceptions as exceptions_router
 from ap_invoice.api import invoices as invoices_router
 from ap_invoice.api import memberships as memberships_router
@@ -183,6 +184,7 @@ async def unhandled_handler(request: Request, exc: Exception) -> JSONResponse:
 
 
 app.include_router(auth_router.router, prefix="/api/v1")
+app.include_router(evaluation_router.router, prefix="/api/v1")
 app.include_router(memberships_router.router, prefix="/api/v1")
 app.include_router(invoices_router.router, prefix="/api/v1")
 app.include_router(exceptions_router.router, prefix="/api/v1")

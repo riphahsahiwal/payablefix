@@ -15,11 +15,16 @@ from ap_invoice.db import jsonb
 
 
 def get_memberships(conn: psycopg.Connection[Any], user_id: UUID) -> list[dict[str, Any]]:
-    """All tenant memberships for a user (role + approval limit)."""
+    """All tenant memberships for a user (role + approval limit + the
+    tenant's trial flags, so callers can enforce trial expiry and the
+    UI can display it — see api/deps.get_context)."""
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT tenant_id, role, approval_limit FROM public.memberships"
-            " WHERE user_id = %s ORDER BY created_at",
+            "SELECT m.tenant_id, m.role, m.approval_limit,"
+            " t.is_trial, t.trial_expires_at"
+            " FROM public.memberships m"
+            " JOIN public.tenants t ON t.id = m.tenant_id"
+            " WHERE m.user_id = %s ORDER BY m.created_at",
             (user_id,),
         )
         return [dict(r) for r in cur.fetchall()]
