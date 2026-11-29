@@ -1,4 +1,4 @@
-"""Evaluation (trial) surface (Task 7).
+"""Evaluation (trial) surface (Task 7, completed Task 14).
 
 Invite-gated trial onboarding for controlled, no-cost business
 evaluations. Every endpoint is synthetic-data only, mock-ERP only,
@@ -12,32 +12,44 @@ membership, and the seeded dataset in ONE transaction.
   tenant issues a single-use invite code (the code is returned once,
   in the response; only its SHA-256 hash is stored). Approver invites
   need a finite limit at or below the issuer's own. Trial tenants
-  may not issue invites (no admin exists in a trial).
-- ``POST /api/v1/evaluation/redeem`` — public, rate-limited,
-  stub-mode only (501 in Supabase mode; creating auth users through
-  the SECURITY DEFINER function is stub-only by design). A valid
-  code creates a trial tenant + a restricted membership (ap_clerk or
-  approver — NEVER admin) + the deterministic synthetic dataset, all
-  in one transaction, and marks the invite used. Timing-safe 400 for
-  unknown / used / expired codes (the endpoint does not tell the
-  caller which). Returns no token: the user signs in through the
-  normal login flow.
+  may not issue invites (no admin exists in a trial). A
+  ``tenant_id`` makes it a SECOND-seat invite for that existing
+  trial tenant (the role must not already be seated there).
+- ``POST /api/v1/evaluation/redeem`` — public, rate-limited.
+  A valid code creates a trial tenant + a restricted membership
+  (ap_clerk or approver — NEVER admin) + the deterministic synthetic
+  dataset, all in one transaction, and marks the invite used. In
+  Supabase mode the user is created first through the GoTrue Auth
+  Admin API and the seat is provisioned for that GoTrue user id
+  (``provision_trial_membership``); if the DB provision fails, the
+  GoTrue user is deleted best-effort so a retry is not blocked.
+  Timing-safe 400 for unknown / used / expired codes (the endpoint
+  does not tell the caller which). Returns no token: the user signs
+  in through the normal login flow.
 - ``GET /api/v1/evaluation/trials`` — admin of a non-trial tenant
-  lists trial tenants (their own tenant is never listed).
+  lists trial tenants (their own tenant is never listed), with
+  trial expiry, the computed retention date (expiry + 30 days),
+  and whether retention is due.
 - ``DELETE /api/v1/evaluation/trials/{tenant_id}`` — admin of a
   non-trial tenant deletes a trial tenant (operational rows + its own
   audit chain + the tenant row; the deletion is recorded as a
   ``trial_deleted`` audit event in the CALLER's tenant).
 - ``POST /api/v1/evaluation/feedback`` + ``GET`` — trial tenants
   only, optional, never blocks using the evaluation.
+- ``GET /api/v1/evaluation/feedback/all`` — program-admin feedback
+  dashboard: feedback across all trials, with tenant + expiry +
+  retention attached. Admin of a non-trial tenant only.
 
-Founder review is required before any prospect sees this (see the
-Task 7 design doc §5). The hosted migration is NOT applied.
+Founder approval 2026-11-29 ~19:58 PKT closed Task 7 D-1 (the
+evaluation as proposed). The hosted migration (D-2), merge +
+publish (D-4), and trial onboarding (D-5) are still separate
+founder decisions. The hosted migration is NOT applied.
 """
 
 from __future__ import annotations
 
 import hashlib
+import logging
 import secrets
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -60,6 +72,9 @@ from ap_invoice.config import settings
 from ap_invoice.db import get_conn, set_rls_context
 from ap_invoice.services import audit_log
 from ap_invoice.services.trial_seed import seed_trial_tenant
+from ap_invoice.supabase_admin import SupabaseAdminClient, SupabaseAdminError
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/evaluation", tags=["evaluation"])
 
@@ -99,6 +114,12 @@ class InviteCreateRequest(BaseModel):
     approval_limit: Decimal | None = None
     expires_in_days: int = Field(default=TRIAL_DEFAULT_DAYS, ge=1, le=TRIAL_MAX_DAYS)
     note: str | None = Field(default=None, max_length=500)
+    # Second seat (Task 14): the id of an EXISTING trial tenant to
+    # join. NULL means "create a new trial tenant" (first seat).
+    # The target must exist, be a trial, and not already seat the
+    # role — validated by the SECURITY DEFINER function (the app
+    # role cannot SELECT a trial tenant's row: tenants_read_own).
+    tenant_id: UUID | None = None
 
 
 class RedeemRequest(BaseModel):
@@ -176,26 +197,47 @@ def issue_invite(
     code = "eval-" + secrets.token_hex(16)
     with get_conn() as conn:
         set_rls_context(conn, ctx.user.id)
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT public.issue_evaluation_invite(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-                (
-                    ctx.tenant_id,
-                    ctx.user.id,
-                    _hash_code(code),
-                    code[:8],
-                    body.company_name,
-                    body.role,
-                    body.approval_limit,
-                    expires_at,
-                    ctx.user.email,
-                    body.note,
-                ),
-            )
-            row = cur.fetchone()
-            if row is None:
-                raise RuntimeError("issue_evaluation_invite returned no row")
-            invite_id = row["issue_evaluation_invite"]
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT public.issue_evaluation_invite(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                    (
+                        ctx.tenant_id,
+                        ctx.user.id,
+                        _hash_code(code),
+                        code[:8],
+                        body.company_name,
+                        body.role,
+                        body.approval_limit,
+                        expires_at,
+                        ctx.user.email,
+                        body.note,
+                        body.tenant_id,
+                    ),
+                )
+                row = cur.fetchone()
+                if row is None:
+                    raise RuntimeError("issue_evaluation_invite returned no row")
+                invite_id = row["issue_evaluation_invite"]
+        except psycopg.Error as exc:
+            # The function re-validates the second-seat target as
+            # defense-in-depth (the API cannot SELECT the trial
+            # tenant's row — tenants_read_own — so the function is
+            # the only check). P0002 unknown tenant, P0003 not a
+            # trial, P0004 role already seated.
+            if exc.sqlstate == "P0002":
+                raise ApiError("NOT_FOUND", "Unknown trial tenant.", 404) from exc
+            if exc.sqlstate == "P0003":
+                raise ApiError(
+                    "VALIDATION_ERROR", "The target tenant is not a trial.", 400
+                ) from exc
+            if exc.sqlstate == "P0004":
+                raise ApiError(
+                    "VALIDATION_ERROR",
+                    "That role is already seated in this trial.",
+                    400,
+                ) from exc
+            raise
         audit_log.write_audit(
             conn,
             ctx.tenant_id,
@@ -215,78 +257,166 @@ def issue_invite(
     }
 
 
+def _redeem_error(exc: psycopg.Error) -> ApiError:
+    """Map the redeem/provision functions' P-codes to API errors.
+    Unknown, used, and expired codes are one timing-safe 400; a
+    taken email is a 409. The transaction rolls back with the error
+    (get_conn)."""
+    if exc.sqlstate == "P0002":
+        return ApiError("EMAIL_TAKEN", "Email already registered.", 409)
+    if exc.sqlstate == "P0003":
+        # provision_trial_membership only: the GoTrue user the API
+        # just created is not visible in auth.users — GoTrue and the
+        # DB disagree, a server-side inconsistency, not the caller's
+        # fault.
+        return ApiError(
+            "AUTH_ADMIN_ERROR",
+            "Redemption could not be completed; please retry.",
+            502,
+        )
+    if exc.sqlstate == "P0004":
+        return ApiError("NOT_FOUND", "Unknown trial tenant.", 404)
+    if exc.sqlstate == "P0005":
+        return ApiError("VALIDATION_ERROR", "The target tenant is not a trial.", 400)
+    if exc.sqlstate == "P0006":
+        return ApiError("VALIDATION_ERROR", "The trial has expired.", 400)
+    if exc.sqlstate == "P0007":
+        return ApiError(
+            "VALIDATION_ERROR", "That role is already seated in this trial.", 400
+        )
+    return ApiError("VALIDATION_ERROR", "Invalid or expired invite code.", 400)
+
+
+def _invite_is_valid(code_hash: str) -> bool:
+    """Fast pre-check for the Supabase-mode path (read-only, no
+    lock): the API checks the code BEFORE creating a GoTrue user, so
+    an invalid code never creates an orphan auth user. The provision
+    function re-validates under lock, so a race still fails safely.
+    (Timing: a valid code is observably slower than an invalid one —
+    the code is 128-bit random, so enumeration is infeasible and the
+    timing difference leaks nothing usable.)"""
+    with get_conn() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT is_valid FROM public.check_evaluation_invite(%s)",
+            (code_hash,),
+        )
+        row = cur.fetchone()
+        return bool(row and row["is_valid"])
+
+
+def _delete_gotrue_user_best_effort(user_id: str) -> None:
+    """Delete a GoTrue user created for a redemption whose DB
+    provision then failed. Best effort only: the orphan is visible
+    in the GoTrue dashboard and the invite itself stays unused, so
+    the prospect can retry; log the failure rather than masking the
+    original error."""
+    try:
+        SupabaseAdminClient.from_settings().delete_user(user_id)
+    except SupabaseAdminError as exc:
+        logger.warning("failed to delete orphan GoTrue user %s: %s", user_id, exc)
+
+
 @router.post("/redeem", status_code=200)
 def redeem_invite(request: Request, body: RedeemRequest) -> dict[str, Any]:
     """Redeem an invite code: creates the trial tenant + restricted
-    membership + synthetic dataset in one transaction. Public and
-    rate-limited (5/60s per IP and per email, same shape as login);
-    stub-mode only (501 in Supabase mode). Returns no token — the
-    user signs in through the normal login flow."""
+    membership + synthetic dataset in one transaction (or joins the
+    existing trial tenant for a second seat — no re-seed, the trial
+    period is shared). Public and rate-limited (5/60s per IP and per
+    email, same shape as login). Returns no token — the user signs
+    in through the normal login flow.
+
+    Supabase mode (Task 14): the user is created first through the
+    GoTrue Auth Admin API (email pre-confirmed — the invite code is
+    the verification), then the seat is provisioned for that GoTrue
+    user id. If the DB provision fails, the GoTrue user is deleted
+    best-effort. If the Admin API is unconfigured, redemption fails
+    closed with 503 — never silently stubbed."""
     rate_limiter.check(f"evaluation_redeem_ip:{client_ip(request)}", 5, 60)
     rate_limiter.check(f"evaluation_redeem_email:{body.email.strip().lower()}", 5, 60)
-    if settings.auth_provider != "stub":
-        raise ApiError(
-            "NOT_SUPPORTED",
-            "Evaluation redemption is not available in Supabase auth mode.",
-            501,
-        )
     if not _password_is_strong(body.password):
         raise ApiError(
             "VALIDATION_ERROR",
             "Password must be at least 12 characters with mixed case, a digit, and a symbol.",
             400,
         )
-    with get_conn() as conn:
+    email = body.email.strip().lower()
+    code_hash = _hash_code(body.code)
+    # The PBKDF2 hash is computed even in Supabase mode (where
+    # GoTrue hashes the password itself): it keeps the timing
+    # profile uniform across providers.
+    password_hash = hash_password(body.password)
+    gotrue_user_id: str | None = None
+    if settings.auth_provider == "supabase":
+        if not _invite_is_valid(code_hash):
+            raise ApiError("VALIDATION_ERROR", "Invalid or expired invite code.", 400)
         try:
-            with conn.cursor() as cur:
-                cur.execute(
-                    "SELECT * FROM public.redeem_evaluation_invite(%s, %s, %s, %s)",
-                    (
-                        _hash_code(body.code),
-                        body.email.strip().lower(),
-                        hash_password(body.password),
-                        body.contact_name,
-                    ),
-                )
-                row = cur.fetchone()
-        except psycopg.Error as exc:
-            # The function raises P0001 (invalid/used/expired invite)
-            # and P0002 (email already registered). Both are mapped to
-            # the same timing-safe surface as the pre-check: unknown,
-            # used, and expired codes are one 400; a taken email is a
-            # 409. The transaction rolls back with the error (get_conn).
-            if exc.sqlstate == "P0002":
-                raise ApiError("EMAIL_TAKEN", "Email already registered.", 409) from exc
-            raise ApiError("VALIDATION_ERROR", "Invalid or expired invite code.", 400) from exc
-        if row is None:
-            raise RuntimeError("redeem_evaluation_invite returned no row")
-        tenant_id = row["tenant_id"]
-        user_id = row["user_id"]
-        role = row["role"]
-        trial_expires_at = row["trial_expires_at"]
-        invite_id = row["invite_id"]
-        # The redeem function runs as postgres (SECURITY DEFINER), but
-        # the seed + audit below run as the app role under RLS: set
-        # the context to the new trial user first (they are a member
-        # of the new tenant from the function's membership insert).
-        set_rls_context(conn, user_id)
-        seed_trial_tenant(conn, tenant_id, user_id)
-        audit_log.write_audit(
-            conn,
-            tenant_id,
-            user_id,
-            "trial_created",
-            "tenant",
-            tenant_id,
-            {
-                "invite_id": str(invite_id),
-                "role": role,
-                "contact_name": body.contact_name,
-            },
-        )
+            admin = SupabaseAdminClient.from_settings()
+            created = admin.create_user(
+                email, body.password, contact_name=body.contact_name
+            )
+        except SupabaseAdminError as exc:
+            raise ApiError(exc.code, str(exc), exc.http_status) from exc
+        gotrue_user_id = str(created["id"])
+    try:
+        with get_conn() as conn:
+            try:
+                with conn.cursor() as cur:
+                    if gotrue_user_id is not None:
+                        cur.execute(
+                            "SELECT * FROM public.provision_trial_membership(%s, %s, %s, %s)",
+                            (code_hash, email, gotrue_user_id, body.contact_name),
+                        )
+                    else:
+                        cur.execute(
+                            "SELECT * FROM public.redeem_evaluation_invite(%s, %s, %s, %s)",
+                            (code_hash, email, password_hash, body.contact_name),
+                        )
+                    row = cur.fetchone()
+            except psycopg.Error as exc:
+                raise _redeem_error(exc) from exc
+            if row is None:
+                raise RuntimeError("redeem/provision returned no row")
+            tenant_id = row["tenant_id"]
+            user_id = row["user_id"]
+            role = row["role"]
+            trial_expires_at = row["trial_expires_at"]
+            invite_id = row["invite_id"]
+            tenant_created = bool(row["tenant_created"])
+            # The redeem/provision function runs as postgres (SECURITY
+            # DEFINER), but the seed + audit below run as the app role
+            # under RLS: set the context to the new trial user first
+            # (they are a member of the tenant from the function's
+            # membership insert). The seed runs ONLY on first
+            # redemption; a second seat joins the seeded tenant.
+            set_rls_context(conn, user_id)
+            if tenant_created:
+                seed_trial_tenant(conn, tenant_id, user_id)
+                event = "trial_created"
+            else:
+                event = "trial_seat_added"
+            audit_log.write_audit(
+                conn,
+                tenant_id,
+                user_id,
+                event,
+                "tenant",
+                tenant_id,
+                {
+                    "invite_id": str(invite_id),
+                    "role": role,
+                    "contact_name": body.contact_name,
+                },
+            )
+    except Exception:
+        # The DB transaction rolled back; a GoTrue user created for
+        # this redemption would now be an orphan — delete it
+        # best-effort so a retry with the same email is not blocked.
+        if gotrue_user_id is not None:
+            _delete_gotrue_user_best_effort(gotrue_user_id)
+        raise
     return {
         "tenant_id": str(tenant_id),
-        "email": body.email.strip().lower(),
+        "email": email,
         "role": role,
         "trial_expires_at": (trial_expires_at.isoformat() if trial_expires_at else None),
         "notice": _EVALUATION_NOTICE,
@@ -307,6 +437,21 @@ def list_trials(ctx: Annotated[RequestContext, Depends(get_context)]) -> dict[st
     for trial in trials:
         trial["id"] = str(trial["id"])
         trial["trial_expires_at"] = trial["trial_expires_at"].isoformat()
+        # Retention (Task 14): expiry + 30 days, computed by the
+        # database (tenants.trial_retention_until). retention_due
+        # marks trials whose retention window has closed — the
+        # founder-triggered deletion list. Compare BEFORE converting
+        # to strings: isoformat() first would compare str <= datetime
+        # and 500 (found by the Task 14 retention tests, 2026-11-29).
+        trial["retention_due"] = bool(
+            trial["trial_retention_until"] is not None
+            and trial["trial_retention_until"] <= datetime.now(UTC)
+        )
+        trial["trial_retention_until"] = (
+            trial["trial_retention_until"].isoformat()
+            if trial["trial_retention_until"] is not None
+            else None
+        )
         trial["created_at"] = trial["created_at"].isoformat()
     return {"items": trials, "notice": _EVALUATION_NOTICE}
 
@@ -461,3 +606,36 @@ def list_feedback(ctx: Annotated[RequestContext, Depends(get_context)]) -> dict[
         row["id"] = str(row["id"])
         row["created_at"] = row["created_at"].isoformat()
     return {"items": rows}
+
+
+@router.get("/feedback/all")
+def list_all_feedback(ctx: Annotated[RequestContext, Depends(get_context)]) -> dict[str, Any]:
+    """Feedback dashboard (Task 14): the program admin reads
+    feedback across ALL trials, with the tenant name + trial expiry
+    + retention date attached so the retention-driven deletion
+    workflow can find it. Admin of a non-trial tenant only; trial
+    users keep GET /evaluation/feedback (own tenant, RLS-enforced).
+    The SECURITY DEFINER function is the data source; this gate is
+    the authorization."""
+    if ctx.role != "admin":
+        raise ApiError("FORBIDDEN", f"Role {ctx.role} cannot perform this action.", 403)
+    if ctx.is_trial:
+        raise ApiError(
+            "FORBIDDEN", "Trial tenants cannot list other trials' feedback.", 403
+        )
+    with get_conn() as conn, conn.cursor() as cur:
+        cur.execute("SELECT * FROM public.list_all_evaluation_feedback()")
+        rows = [dict(r) for r in cur.fetchall()]
+    for row in rows:
+        row["id"] = str(row["id"])
+        row["tenant_id"] = str(row["tenant_id"])
+        row["trial_expires_at"] = (
+            row["trial_expires_at"].isoformat() if row["trial_expires_at"] else None
+        )
+        row["trial_retention_until"] = (
+            row["trial_retention_until"].isoformat()
+            if row["trial_retention_until"]
+            else None
+        )
+        row["created_at"] = row["created_at"].isoformat()
+    return {"items": rows, "notice": _EVALUATION_NOTICE}
