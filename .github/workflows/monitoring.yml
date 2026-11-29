@@ -39,7 +39,16 @@ jobs:
           set -euo pipefail
           curl -fsS -m 60 -o /tmp/site.html https://payablefix.netlify.app/
           curl -fsS -m 60 -o /tmp/login.html https://payablefix.netlify.app/login
-          grep -q "AI reads and explains. Deterministic code decides. Humans approve." /tmp/login.html
+          # 2026-11-29: the old assertion grepped for the pre-design-system
+          # tagline "AI reads and explains. Deterministic code decides.
+          # Humans approve." — the design-system publish changed the login
+          # copy, so run 46238408480 (06:17 UTC slot) failed here on a
+          # healthy site. Assert the VISIBLE login copy instead, as a
+          # fixed string (grep -F): a future copy change fails this
+          # probe loudly rather than matching by regex accident, and
+          # the unit test in test_monitoring_workflow.py pins this
+          # exact string — update both together when the copy changes.
+          grep -F -q "Every mismatch, explained" /tmp/login.html
           echo "site OK"
       - name: Check Render API health (bounded retries for cold starts)
         run: |

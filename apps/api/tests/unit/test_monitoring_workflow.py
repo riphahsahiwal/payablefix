@@ -48,6 +48,14 @@ post-deploy values ``20261123120000_decider_membership_lookup.sql``
 (FR-40 — the value the old exact assertion pinned), any older
 filename, missing / non-string / malformed ``schema_version``, a
 non-``ok`` ``status``, and a down database.
+
+Login-page assertion (2026-11-29 fix): the same staleness defect
+class hit the login-page check — the workflow grepped for the
+pre-design-system tagline, the design-system publish changed the
+login copy, and run 46238408480 (06:17 UTC slot) failed on a healthy
+site. The assertion is now ``grep -F`` on the visible copy
+("Every mismatch, explained"), pinned by tests (h)–(h3) below, so a
+future copy change fails the suite instead of the schedule.
 """
 
 from __future__ import annotations
@@ -86,6 +94,14 @@ SUPERSEDED_GATEB_SCHEMA_VERSION = "20261123120001_membership_lookup_revoke_anon.
 # assertion pinned. A /health reporting this is missing the Gate 2
 # and Gate 4 migrations and must FAIL the probe (B-05).
 SUPERSEDED_FR40_SCHEMA_VERSION = "20261123120002_auth_user_by_id_revoke_anon.sql"
+# Login-page assertion (2026-11-29 fix): the visible login copy the
+# probe asserts, as a fixed string. The old tagline assertion went
+# stale when the design-system publish changed the login copy
+# (run 46238408480, 06:17 UTC slot, healthy site).
+LOGIN_PAGE_ASSERTION = "Every mismatch, explained"
+# The stale pre-design-system tagline the old assertion grepped for.
+# It occurs 0 times in the live login HTML since the publish.
+STALE_LOGIN_TAGLINE = "AI reads and explains. Deterministic code decides. Humans approve."
 
 
 def _extract_health_snippet() -> str:
@@ -158,6 +174,34 @@ def _run_step_through_shell(payload: dict) -> subprocess.CompletedProcess[str]:
         health_file = Path(tmp) / "health.json"
         health_file.write_text(json.dumps(payload), encoding="utf-8")
         patched = step.replace("/tmp/health.json", str(health_file))
+        return subprocess.run(
+            ["bash", "-c", patched],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+
+
+def _extract_login_grep() -> str:
+    """Return the shipped login-page grep line from the workflow file."""
+    text = WORKFLOW.read_text(encoding="utf-8")
+    match = re.search(r"(?m)^\s*grep .* /tmp/login\.html$", text)
+    assert match is not None, "login-page grep line not found in monitoring.yml"
+    return match.group(0).strip()
+
+
+def _run_login_grep(html: str) -> subprocess.CompletedProcess[str]:
+    """Run the shipped login-page grep against fixture HTML.
+
+    The path /tmp/login.html is substituted with a scratch file, so
+    the real shipped command runs exactly as the runner runs it.
+    """
+    step = _extract_login_grep()
+    with tempfile.TemporaryDirectory() as tmp:
+        page = Path(tmp) / "login.html"
+        page.write_text(html, encoding="utf-8")
+        patched = step.replace("/tmp/login.html", str(page))
         return subprocess.run(
             ["bash", "-c", patched],
             check=False,
@@ -307,3 +351,40 @@ def test_workflow_step_survives_shell():
     assert "health OK" in good.stdout
     bad = _run_step_through_shell(_ok_body(schema_version=SUPERSEDED_GATEB_SCHEMA_VERSION))
     assert bad.returncode != 0
+
+
+def test_login_page_assertion_is_fixed_string_visible_copy():
+    """(h) 2026-11-29 fix: the login assertion must be grep -F on the
+    visible copy. The old regex grep for the pre-design-system tagline
+    failed run 46238408480 on a healthy site after the publish changed
+    the copy. A regex (or the old string) fails this test loudly
+    instead of the schedule failing."""
+    step = _extract_login_grep()
+    assert step == f'grep -F -q "{LOGIN_PAGE_ASSERTION}" /tmp/login.html'
+    assert STALE_LOGIN_TAGLINE not in step
+
+
+def test_login_page_grep_accepts_live_copy():
+    """(h2) The shipped grep passes against HTML carrying the live
+    login copy (visible heading + metadata description)."""
+    html = (
+        '<html><head><meta name="description" content="PayableFix: '
+        "AI reads and explains supplier invoices. Deterministic code "
+        'decides. Humans approve."></head><body><h1>Every mismatch, '
+        "explained</h1></body></html>"
+    )
+    result = _run_login_grep(html)
+    assert result.returncode == 0, result.stderr
+
+
+def test_login_page_grep_rejects_old_copy_only():
+    """(h3) The shipped grep fails against HTML carrying only the old
+    pre-design-system tagline — the exact page state that made run
+    46238408480 fail. If the copy regresses, the probe fails loudly
+    instead of silently passing on a stale string."""
+    html = (
+        "<html><body><p>AI reads and explains. Deterministic code "
+        "decides. Humans approve.</p></body></html>"
+    )
+    result = _run_login_grep(html)
+    assert result.returncode != 0
