@@ -217,21 +217,24 @@ test('dashboard Tab order announces every stop, nav first', async ({ browser }) 
 });
 
 // Phase 4a (FR-18): the login page gained a "Forgot password?" link
-// (the password-recovery entry point), so the tab order has five
-// stops — the link comes last, after Sign in, and stays
-// keyboard-reachable by design.
-test('login Tab order is email, password, show password, sign in, forgot password', async ({ browser }) => {
+// (the password-recovery entry point). The design-system redesign
+// (2026-11-29) added a "Create one" register link after it — the
+// backend has no sign-up yet, but the static /register page is
+// reachable. The tab order is now six stops, in this order, by
+// design.
+test('login Tab order is email, password, show password, sign in, forgot password, create one', async ({ browser }) => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   try {
     await page.goto('/login');
     const stops = await tabStops(page);
-    expect(stops.length).toBe(5);
+    expect(stops.length).toBe(6);
     expect(stops[0]).toMatch(/email/i);
     expect(stops[1]).toMatch(/password/i);
     expect(stops[2]).toMatch(/show password/i);
     expect(stops[3]).toMatch(/sign in/i);
     expect(stops[4]).toMatch(/forgot password/i);
+    expect(stops[5]).toMatch(/create one/i);
   } finally {
     await ctx.close();
   }

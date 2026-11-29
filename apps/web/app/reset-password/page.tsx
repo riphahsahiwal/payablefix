@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 
 import { ApiError, confirmPasswordReset } from "../../lib/api";
+import { AuthLayout } from "../../components/AuthLayout";
 
 /** Reset-password screen (Phase 4a, FR-18). The Supabase recovery
  *  link lands here with the tokens in the URL hash
@@ -64,67 +65,63 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <main className="main" style={{ maxWidth: 480 }}>
-      <div style={{ textAlign: "center", marginBottom: 24 }}>
-        <h1
-          style={{ fontSize: 28, lineHeight: "36px", fontWeight: 700, letterSpacing: "-0.01em", margin: 0 }}
-        >
-          Payable<span className="brand-mark">Fix</span>
-        </h1>
-        <p className="muted" style={{ marginTop: 4, marginBottom: 0 }}>
-          Choose a new password
+    <main>
+      <AuthLayout>
+        <h1 style={{ margin: 0 }}>Choose a new password</h1>
+        <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+          You will be signed out of other devices.
         </p>
-      </div>
-      {done ? (
-        <div className="card" role="status">
-          <p style={{ marginTop: 0 }}>Your password has been reset.</p>
-          <p style={{ marginBottom: 0 }}>
-            <a href="/login">Sign in with your new password</a>
-          </p>
-        </div>
-      ) : linkError ? (
-        <div className="card" role="alert">
-          <p style={{ marginTop: 0 }}>{linkError}</p>
-          <p style={{ marginBottom: 0 }}>
-            <a href="/forgot-password">Request a new reset link</a>
-          </p>
-        </div>
-      ) : (
-        <form onSubmit={handleSubmit} className="card" aria-label="Choose a new password">
-          <div className="field">
-            <label htmlFor="password">New password</label>
-            <input
-              id="password"
-              type="password"
-              autoComplete="new-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              minLength={8}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="confirm">Confirm new password</label>
-            <input
-              id="confirm"
-              type="password"
-              autoComplete="new-password"
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-              required
-              minLength={8}
-            />
-          </div>
-          {error ? (
-            <p className="field-error" role="alert">
-              {error}
+        {done ? (
+          <div className="card" role="status">
+            <p style={{ marginTop: 0 }}>Your password has been reset.</p>
+            <p style={{ marginBottom: 0 }}>
+              <a href="/login">Sign in with your new password</a>
             </p>
-          ) : null}
-          <button type="submit" className="button" disabled={busy}>
-            {busy ? "Resetting…" : "Reset password"}
-          </button>
-        </form>
-      )}
+          </div>
+        ) : linkError ? (
+          <div className="card" role="alert">
+            <p style={{ marginTop: 0 }}>{linkError}</p>
+            <p style={{ marginBottom: 0 }}>
+              <a href="/forgot-password">Request a new reset link</a>
+            </p>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} aria-label="Choose a new password" noValidate>
+            <div className="field">
+              <label htmlFor="password">New password</label>
+              <input
+                id="password"
+                type="password"
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                minLength={8}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="confirm">Confirm new password</label>
+              <input
+                id="confirm"
+                type="password"
+                autoComplete="new-password"
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+                required
+                minLength={8}
+              />
+            </div>
+            {error ? (
+              <p className="field-error" role="alert">
+                {error}
+              </p>
+            ) : null}
+            <button type="submit" className="button" disabled={busy}>
+              {busy ? "Resetting…" : "Reset password"}
+            </button>
+          </form>
+        )}
+      </AuthLayout>
     </main>
   );
 }

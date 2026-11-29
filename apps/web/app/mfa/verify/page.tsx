@@ -10,6 +10,8 @@ import {
   verifyMfa,
 } from "../../../lib/api";
 import { useAuth } from "../../../lib/auth";
+import { AuthLayout } from "../../../components/AuthLayout";
+import { OtpInput } from "../../../components/OtpInput";
 
 /** MFA verify screen (Phase 4a, FR-18). Reached after sign-in when
  *  the API answers MFA_REQUIRED: the session exists at AAL1, and
@@ -82,63 +84,50 @@ export default function MfaVerifyPage() {
   }
 
   return (
-    <main className="main" style={{ maxWidth: 480 }}>
-      <div style={{ textAlign: "center", marginBottom: 24 }}>
-        <h1
-          style={{ fontSize: 28, lineHeight: "36px", fontWeight: 700, letterSpacing: "-0.01em", margin: 0 }}
-        >
-          Payable<span className="brand-mark">Fix</span>
-        </h1>
-        <p className="muted" style={{ marginTop: 4, marginBottom: 0 }}>
-          Two-factor verification
+    <main>
+      <AuthLayout>
+        <h1 style={{ margin: 0 }}>Two-factor verification</h1>
+        <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+          Enter the 6-digit code from your authenticator app.
         </p>
-      </div>
-      <div className="card">
-        {status === "loading" ? (
-          <p role="status" style={{ margin: 0 }}>
-            Starting verification…
-          </p>
-        ) : status === "error" ? (
-          <p role="alert" className="field-error" style={{ margin: 0 }}>
-            {error}
-          </p>
-        ) : (
-          <form onSubmit={handleSubmit} aria-label="Verify authenticator code">
-            <p style={{ marginTop: 0 }}>
-              Enter the 6-digit code from your authenticator app.
+        <div className="card">
+          {status === "loading" ? (
+            <p role="status" style={{ margin: 0 }}>
+              Starting verification…
             </p>
-            <div className="field">
-              <label htmlFor="code">Authenticator code</label>
-              <input
-                id="code"
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                required
-                pattern="[0-9]{6}"
-                maxLength={6}
-              />
-            </div>
-            {error ? (
-              <p className="field-error" role="alert">
-                {error}
-              </p>
-            ) : null}
-            <button type="submit" className="button" disabled={busy}>
-              {busy ? "Verifying…" : "Verify"}
-            </button>
-          </form>
-        )}
-        <p style={{ marginBottom: 0 }}>
-          <small className="muted">
-            Lost your authenticator? Contact the founder — only a
-            Supabase dashboard reset can recover a lost second factor
-            (see the lost-device note in the security docs).
-          </small>
-        </p>
-      </div>
+          ) : status === "error" ? (
+            <p role="alert" className="field-error" style={{ margin: 0 }}>
+              {error}
+            </p>
+          ) : (
+            <form onSubmit={handleSubmit} aria-label="Verify authenticator code">
+              <fieldset
+                style={{ border: 0, padding: 0, margin: "0 0 12px" }}
+              >
+                <legend className="muted" style={{ padding: "0 0 6px", fontWeight: 500 }}>
+                  Authenticator code
+                </legend>
+                <OtpInput value={code} onChange={setCode} />
+              </fieldset>
+              {error ? (
+                <p className="field-error" role="alert">
+                  {error}
+                </p>
+              ) : null}
+              <button type="submit" className="button" disabled={busy || code.length < 6}>
+                {busy ? "Verifying…" : "Verify"}
+              </button>
+            </form>
+          )}
+          <p style={{ marginBottom: 0, marginTop: 16 }}>
+            <small className="muted">
+              Lost your authenticator? Contact the founder — only a
+              Supabase dashboard reset can recover a lost second factor
+              (see the lost-device note in the security docs).
+            </small>
+          </p>
+        </div>
+      </AuthLayout>
     </main>
   );
 }

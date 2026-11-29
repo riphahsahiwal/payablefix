@@ -19,6 +19,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "../lib/auth";
 import { formatMoney } from "../lib/api";
 import { activeMembership, roleLabel } from "../lib/membership";
+import { useTheme, type ThemeMode } from "../lib/theme";
+import { BrandMark } from "./BrandMark";
 import { LoadingSkeleton } from "./LoadingSkeleton";
 
 const NAV = [
@@ -33,13 +35,22 @@ const NAV = [
 
 const COLLAPSE_KEY = "payablefix-sidebar-collapsed";
 
-/** App shell (DESIGN.md §6): dark navy sidebar + signed-in user
- *  footer. Redirects unauthenticated visitors to /login. The role
- *  display is unchanged from the 2026-11-17 fix: it comes from the
- *  user's membership for the active tenant, and nothing is shown
- *  when no single membership is unambiguous. */
+const THEME_OPTIONS: { mode: ThemeMode; label: string }[] = [
+  { mode: "light", label: "Light" },
+  { mode: "dark", label: "Dark" },
+  { mode: "system", label: "System" },
+];
+
+/** App shell (design system §"Live prototype" sidebar + signed-in
+ *  user footer). The sidebar follows the theme (--nav) instead of the
+ *  old hardcoded navy; the active link carries the pink left bar.
+ *  Redirects unauthenticated visitors to /login. The role display is
+ *  unchanged from the 2026-11-17 fix: it comes from the user's
+ *  membership for the active tenant, and nothing is shown when no
+ *  single membership is unambiguous. */
 export function Shell({ children }: { children: ReactNode }) {
   const { user, mfaRequired, sessionEnded, logout } = useAuth();
+  const { mode, setMode } = useTheme();
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
@@ -86,6 +97,7 @@ export function Shell({ children }: { children: ReactNode }) {
   // (GET /auth/me nests it under `memberships`); with no unambiguous
   // membership, no role is shown rather than another tenant's.
   const membership = activeMembership(user);
+  const initials = user.email.slice(0, 2).toUpperCase();
 
   return (
     <div className={`shell${collapsed ? " shell-collapsed" : ""}`}>
@@ -107,7 +119,10 @@ export function Shell({ children }: { children: ReactNode }) {
           )}
         </button>
         <div className="sidebar-brand" aria-label="PayableFix">
-          Payable<span className="brand-mark">Fix</span>
+          <BrandMark size={22} />
+          <span>
+            Payable<span className="brand-mark">Fix</span>
+          </span>
         </div>
         <div className="sidebar-tagline">Invoice exception management</div>
         <nav>
@@ -123,21 +138,45 @@ export function Shell({ children }: { children: ReactNode }) {
           })}
         </nav>
         <div className="sidebar-footer">
+          <div className="sidebar-theme">
+            <div
+              className="seg"
+              role="radiogroup"
+              aria-label="Theme"
+            >
+              {THEME_OPTIONS.map(({ mode: m, label }) => (
+                <button
+                  key={m}
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === m}
+                  onClick={() => setMode(m)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
           <div>
-            <div>{user.email}</div>
-            {membership ? (
-              <small className="muted">Role: {roleLabel(membership.role)}</small>
-            ) : null}
-            {membership?.approval_limit ? (
-              <div>
+            <div className="sidebar-who">
+              <Link href="/profile">
+                <span className="av" aria-hidden="true">
+                  {initials}
+                </span>
+                <span>{user.email}</span>
+              </Link>
+              {membership ? (
+                <small className="muted">Role: {roleLabel(membership.role)}</small>
+              ) : null}
+              {membership?.approval_limit ? (
                 <small className="muted">
                   Approval limit:{" "}
                   <span className="amount">
                     {formatMoney(membership.approval_limit, "PKR")}
                   </span>
                 </small>
-              </div>
-            ) : null}
+              ) : null}
+            </div>
           </div>
           <span className="sidebar-demo">Restricted demo</span>
           <button

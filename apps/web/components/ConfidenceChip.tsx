@@ -14,7 +14,7 @@ export function ConfidenceChip({ value }: { value: number | null | undefined }) 
   const percent = Math.round(value * 100);
   if (value >= 0.9) {
     return (
-      <span className="chip" style={{ color: "var(--success)" }}>
+      <span className="chip chip-success">
         <CheckCircle2 size={12} aria-hidden="true" />
         {percent}% high
       </span>
@@ -22,14 +22,14 @@ export function ConfidenceChip({ value }: { value: number | null | undefined }) 
   }
   if (value >= 0.7) {
     return (
-      <span className="chip" style={{ color: "var(--warning)" }}>
+      <span className="chip chip-warning">
         <Info size={12} aria-hidden="true" />
         {percent}% medium
       </span>
     );
   }
   return (
-    <span className="chip" style={{ color: "var(--danger)" }}>
+    <span className="chip chip-danger">
       <AlertTriangle size={12} aria-hidden="true" />
       {percent}% low
     </span>
