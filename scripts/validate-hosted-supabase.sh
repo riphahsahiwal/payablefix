@@ -93,10 +93,23 @@ MIGRATIONS=(
 #   (trial tenants, invites, feedback). Never applied hosted without
 #   a founder decision; redemption is stub-mode only. Once approved
 #   and applied, move it into MIGRATIONS above and delete this line.
+# - 20261129120002_evaluation_two_seats_supabase.sql: Task 14
+#   completion (two seats, Supabase-mode redemption, retention
+#   tracking, feedback dashboard). Same status as ...001: Task 7 D-1
+#   is closed by founder approval of the evaluation as proposed, but
+#   the HOSTED migration (D-2) is still a separate decision.
+# - 20261129120003_evaluation_trial_seat_ambiguity_fix.sql: Task 14
+#   fix for a 42702 in provision_trial_seat (same hosted status).
+# - 20261129120004_evaluation_trial_seat_ambiguity_fix2.sql: Task 14
+#   fix for a SECOND 42702 in the same function (unqualified
+#   tenant_id/role in the role-seated check; same hosted status).
 NOT_HOSTED=(
   20261114130000_auth_stub.sql
   20261125120003_auth_user_credential_revoke_anon.sql
   20261129120001_evaluation_trials.sql
+  20261129120002_evaluation_two_seats_supabase.sql
+  20261129120003_evaluation_trial_seat_ambiguity_fix.sql
+  20261129120004_evaluation_trial_seat_ambiguity_fix2.sql
 )
 # Drift guard: MIGRATIONS must equal db-migrate.sh's list minus
 # NOT_HOSTED, in order. If db-migrate.sh gains a migration, the guard

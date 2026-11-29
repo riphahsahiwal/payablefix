@@ -129,6 +129,9 @@ def _apply_migrations() -> None:
             "20261125120002_set_approval_limit_revoke_anon.sql",
             "20261125120003_auth_user_credential_revoke_anon.sql",
             "20261129120001_evaluation_trials.sql",
+            "20261129120002_evaluation_two_seats_supabase.sql",
+            "20261129120003_evaluation_trial_seat_ambiguity_fix.sql",
+            "20261129120004_evaluation_trial_seat_ambiguity_fix2.sql",
         ):
             cur.execute((MIGRATIONS / name).read_text())
         # Record the same tracking db-migrate.sh uses, so a later
@@ -156,6 +159,9 @@ def _apply_migrations() -> None:
             "20261125120002_set_approval_limit_revoke_anon.sql",
             "20261125120003_auth_user_credential_revoke_anon.sql",
             "20261129120001_evaluation_trials.sql",
+            "20261129120002_evaluation_two_seats_supabase.sql",
+            "20261129120003_evaluation_trial_seat_ambiguity_fix.sql",
+            "20261129120004_evaluation_trial_seat_ambiguity_fix2.sql",
         ):
             cur.execute(
                 "INSERT INTO public.schema_migrations (filename) VALUES (%s)"

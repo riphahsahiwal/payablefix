@@ -68,6 +68,9 @@ EXPECTED_ORDER = [
     "20261125120002_set_approval_limit_revoke_anon.sql",
     "20261125120003_auth_user_credential_revoke_anon.sql",
     "20261129120001_evaluation_trials.sql",
+    "20261129120002_evaluation_two_seats_supabase.sql",
+    "20261129120003_evaluation_trial_seat_ambiguity_fix.sql",
+    "20261129120004_evaluation_trial_seat_ambiguity_fix2.sql",
 ]
 
 # Migrations db-migrate.sh applies that the hosted pilot must never
@@ -76,11 +79,17 @@ EXPECTED_ORDER = [
 # its founder approval lands and it is applied hosted, and the
 # Task 7 evaluation-trials migration until its founder approval lands
 # (evaluation redemption is stub-mode only; never apply hosted
-# without the founder's decision).
+# without the founder's decision), and the Task 14 completion
+# migration alongside it (same hosted status; D-1 closed by founder
+# approval of the evaluation as proposed, D-2 still a separate
+# decision), and the Task 14 42702 fix migrations alongside those.
 EXPECTED_NOT_HOSTED = [
     "20261114130000_auth_stub.sql",
     "20261125120003_auth_user_credential_revoke_anon.sql",
     "20261129120001_evaluation_trials.sql",
+    "20261129120002_evaluation_two_seats_supabase.sql",
+    "20261129120003_evaluation_trial_seat_ambiguity_fix.sql",
+    "20261129120004_evaluation_trial_seat_ambiguity_fix2.sql",
 ]
 
 
