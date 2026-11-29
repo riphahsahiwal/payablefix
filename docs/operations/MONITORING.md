@@ -37,10 +37,14 @@ without a paid monitor. Do not tell a pilot user — or a future customer
 
 - **Check:** `GET https://payablefix.netlify.app/` returns 200;
   `GET /login` returns 200 and contains the PayableFix wordmark and
-  the tagline "AI reads and explains. Deterministic code decides.
-  Humans approve." The automated check greps the tagline only; the
-  wordmark is verified by the manual browser check after a web
-  release (see below).
+  the visible login copy "Every mismatch, explained". The automated
+  check greps that copy as a fixed string (`grep -F`); the wordmark
+  is verified by the manual browser check after a web release (see
+  below). (Changed 2026-11-29: the check previously grepped the
+  pre-design-system tagline "AI reads and explains. Deterministic
+  code decides. Humans approve." — the design-system publish removed
+  that copy, so run 46238408480 failed here on a healthy site. Live
+  page verified 2026-11-29: new copy 1 occurrence, old tagline 0.)
 - **Redirects, honestly:** the protected-route redirect (`/invoices`
   → `/login` when signed out) happens *client-side* in JavaScript,
   so a plain HTTP check cannot see it — `GET /invoices` without a
@@ -284,13 +288,15 @@ without a paid monitor. Do not tell a pilot user — or a future customer
   (44939877740, 2026-11-22) is all 5 jobs success. A red run on `main`
   blocks the next release until it is fixed (`RELEASE_CHECKLIST.md`).
 - **Deploy status:** Netlify deploys page (latest published deploy
-  must be the known-good `f6487d4`); Render deploys page (latest live
+  must be the known-good `6b0b7c67` @ `491c65a`, published 2026-11-29
+  ~06:20 PKT; auto-publishing Locked); Render deploys page (latest live
   deploy must be `dep-dc4r94lg1s2s73fheccg` @ `b95c7c2`).
   Any other live deploy means something published that was not
   the approved release. Note: the `db3fd9a` Netlify auto-build
   CANCELED (build completed, deploy phase skipped) — there is no
-  completed `db3fd9a` deploy and no preview URL for it; Gate 5 needs
-  a manual build/retry (see `RELEASE_CHECKLIST.md` §6).
+  completed `db3fd9a` deploy and no preview URL for it; Gate 5
+  published `491c65a` (deploy `6b0b7c67`) by manual locked build on
+  2026-11-29 (see `RELEASE_CHECKLIST.md` §6).
 
 ## 3. Scheduled check (enabled 2026-11-18)
 
@@ -307,22 +313,31 @@ not copied, so there is only one copy.
   scheduled runs fire late or not at all. Measured adherence is
   logged in `MONITORING_SCHEDULE_LOG.md` (B-05): baseline
   2026-11-18 → 2026-11-22 is 9 of 16 slots covered (56%), 7
-  missed, delays 8–343 min (median 62 min). **Interim verdict
-  (2026-11-27 ~17:44 UTC): FAIL** — 10 of 20 decided slots covered
-  (50.0%), 10 missed; of the covered slots, 4 succeeded and 6 failed
-  (all 6 failures are the stale schema assertion, fixed on `main` by
-  the monitoring floor change in `db3fd9a`). Zero successful probes
-  since 2026-11-24 09:57 UTC. The 1-week observation window runs
-  2026-11-22 → 2026-11-29; the final 28-slot verdict is owed after
-  the window completes 2026-11-29 17:17 PKT. The remedy is D-11,
-  founder-owned.
+  missed, delays 8–343 min (median 62 min). **FINAL verdict
+  (2026-11-29, Task 5): FAIL** — on the complete 28-slot window
+  2026-11-22 12:17 → 2026-11-29 12:17 UTC: **14 of 28 slots covered
+  (50.0%), 14 missed; of the covered slots, 7 succeeded and 7 failed**
+  (2 quoting-SyntaxError, 4 stale schema assertion, 1 stale
+  login-page assertion — all three are workflow defects, zero real
+  outages). Delay median 142 min, max 339 min, min 75 min; worst gap
+  16h13m; zero successful probes Nov 24 09:57 → Nov 27 21:20 UTC.
+  Full evidence: `~/workspace/release2-exec-logs/b05/B05_EVIDENCE_REPORT_2026-11-29.md`.
+  The D-11 remedy as applied (re-save at N-15 merge `502746b3f`)
+  changed nothing on coverage (50% before, 50% after); the
+  disable/re-enable toggle was never applied. **N-15 stays OPEN:**
+  it closes only after the current workflow (`763a1a8`/`c972d53`)
+  produces scheduled successes across a fresh 6–12 slot observation
+  window, starting with the Nov 29 12:17 UTC run (slot 1 of the next
+  window — tracked in `MONITORING_SCHEDULE_LOG.md`; as of the
+  2026-11-29 ~14:52 UTC check it had not appeared yet — PENDING, not
+  missed). The remedy is D-11, founder-owned.
 - **Permissions:** `contents: read` only. The workflow performs no
   checkout and writes nothing.
 - **Overlap:** `concurrency: group: monitoring-probe,
   cancel-in-progress: false` — a new scheduled run waits for a
   running one instead of overlapping it.
 - **What it does (read-only):** fetches the Netlify site and `/login`
-  (expects 200 + wordmark/tagline), fetches `/health` with bounded
+  (expects 200 + the visible login copy "Every mismatch, explained"), fetches `/health` with bounded
   retries for cold starts (3 attempts, 90 s apart, 60 s timeouts),
   checks the `status`/`db`/`schema_version`/`llm_provider`/
   `erp_adapter` fields, performs one bogus-login probe expecting

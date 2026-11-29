@@ -20,8 +20,11 @@ worked.
 - `createdAt` is when GitHub created the run (queue time); it is the
   closest available proxy for the actual start — the runs themselves
   take under a minute (`updatedAt` follows `createdAt` by ~30 s).
-- Every covered run so far concluded `success`; the failure mode is
-  lateness and absence, not red runs.
+- In the baseline every covered run concluded `success`; the failure
+  mode was lateness and absence. In the 28-slot window 7 of 14 covered
+  slots FAILED (all workflow defects, zero real outages — see the
+  failure notes); lateness/absence remains the dominant failure
+  (14 missed).
 
 ## Baseline — retrospective, 2026-11-18 12:17 → 2026-11-22 06:17 UTC (16 slots)
 
@@ -88,7 +91,14 @@ date/time here and split the window into before/after.
 | 2026-11-26 18:17 | 21:36 | +199 min | **FAILURE** (run 45899269013 — stale schema assertion, live `20261125120002_set_approval_limit_revoke_anon.sql`) |
 | 2026-11-27 00:17 | — | — | **MISSED** |
 | 2026-11-27 06:17 | 08:38 | +141 min | **FAILURE** (run 45967284481 — stale schema assertion, live `…20002…`) |
-| 2026-11-27 12:17 | — | — | PENDING at the 2026-11-27 ~17:44 UTC check (327 min elapsed; callable as missed only after 343 min, i.e. 18:00 UTC) |
+| 2026-11-27 12:17 | — | — | **MISSED** (resolved after the interim check: 1,072 min elapsed by the final report, no run) |
+| 2026-11-27 18:17 | 21:20 | +183 min | success (run 46069654615) |
+| 2026-11-28 00:17 | — | — | **MISSED** |
+| 2026-11-28 06:17 | 07:52 | +96 min | success (run 46123194455) |
+| 2026-11-28 12:17 | — | — | **MISSED** |
+| 2026-11-28 18:17 | 20:07 | +111 min | success (run 46184759529) |
+| 2026-11-29 00:17 | — | — | **MISSED** (also the API-outage window 02:40–11:08 PKT: no run exists for this slot) |
+| 2026-11-29 06:17 | 07:31 | +75 min | **FAILURE** (run 46238408480 — stale login-page assertion, mode 3; the site step failed, health + auth steps skipped, backend never tested by that run) |
 
 **Interim (2026-11-27 ~17:44 UTC, from live `gh` API data — full verdict in
 `~/workspace/release2-exec-logs/b05/B05_VERDICT_2026-11-28.md`):
@@ -104,6 +114,57 @@ re-save reached main 2026-11-25 07:44 UTC (merge `502746b3f`); post-remedy
 decided slots are 4 covered / 4 missed with 0 successes — the re-save did
 not restore the schedule. No manual dispatch was fired to "catch up" — the
 only out-of-schedule probes were read-only `curl` checks, not workflow runs.
+
+**Final verdict (2026-11-29, Task 5) — FAIL.** On the complete 28-slot
+window: **14 of 28 slots covered (50.0%), 14 missed; 7 successes + 7
+failures.** Delays on covered slots: 75–339 min, median 142 min, max 339
+min, min 75 min, mean 161 min. Worst gap between probes 16h13m
+(2026-11-23 07:42 → 23:55 UTC). Zero successful probes between
+2026-11-24 09:57 UTC and 2026-11-27 21:20 UTC. Failure modes (all
+workflow defects, zero real outages): (1) quoting `SyntaxError` — 2 runs,
+fixed by heredoc, no recurrence; (2) stale schema assertion — 4 runs,
+fixed by the floor, verified by 3 post-fix scheduled successes
+(`46069654615`, `46123194455`, `46184759529`); (3) stale login-page
+assertion — 1 run (`46238408480`), fix on main (`763a1a8`/`c972d53`),
+live page verified to contain the new copy, zero scheduled runs yet on
+the fixed workflow. Post-remedy split (remedy = re-save at N-15 merge
+`502746b3f`, 2026-11-25 07:44 UTC): before 6 covered / 6 missed (50.0%,
+delay median 181 min); after 8 covered / 8 missed (50.0%, delay median
+134.5 min) — the remedy changed nothing on coverage. Full evidence:
+`~/workspace/release2-exec-logs/b05/B05_EVIDENCE_REPORT_2026-11-29.md`
+(raw run list + failed-run logs in the same directory). **N-15 stays
+OPEN** until the current workflow produces scheduled successes across a
+fresh 6–12 slot observation window (below); the founder decides.
+
+## Fresh post-fix observation window — 2026-11-29 12:17 UTC → (12 slots)
+
+Started 2026-11-29 (Task 15). Same method as above. Slot 1 is the first
+scheduled probe on the fixed workflow (`c972d53`); its result belongs
+here, not to the historical verdict. A slot is MISSED once elapsed time
+exceeds the maximum observed lateness (339 min).
+
+| # | Slot (UTC) | Started (UTC) | Delay | Outcome |
+|---|---|---|---|---|
+| 1 | 2026-11-29 12:17 | — (none as of 2026-11-29 ~14:52 UTC check; 155 min elapsed) | — | **PENDING** |
+| 2 | 2026-11-29 18:17 | — | — | PENDING |
+| 3 | 2026-11-30 00:17 | — | — | PENDING |
+| 4 | 2026-11-30 06:17 | — | — | PENDING |
+| 5 | 2026-11-30 12:17 | — | — | PENDING |
+| 6 | 2026-11-30 18:17 | — | — | PENDING |
+| 7 | 2026-12-01 00:17 | — | — | PENDING |
+| 8 | 2026-12-01 06:17 | — | — | PENDING |
+| 9 | 2026-12-01 12:17 | — | — | PENDING |
+| 10 | 2026-12-01 18:17 | — | — | PENDING |
+| 11 | 2026-12-02 00:17 | — | — | PENDING |
+| 12 | 2026-12-02 06:17 | — | — | PENDING |
+
+**Observed so far: 0 of 6 minimum (0 of 12 full).** Earliest the window
+could complete: slot 6 starts Nov 30 18:17 UTC; the 6th observation
+could land as late as ~Dec 1 00:00 UTC. Slot 12 starts Dec 2 06:17 UTC;
+the 12th observation could land as late as ~Dec 2 12:00 UTC. A verdict
+on 6 slots is therefore earliest Dec 1; a full 12-slot verdict earliest
+Dec 2. Fill in as runs arrive, by the same method. Only `schedule`
+runs count; `workflow_dispatch` runs never count.
 
 **Failure note — run 45501320105 (2026-11-24 18:17 slot, headSha
 `f6487d4`, created 22:28:53Z).** The site step passed ("site OK");
