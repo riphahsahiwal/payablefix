@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
+import { QRCodeSVG } from "qrcode.react";
+
 import {
   ApiError,
   challengeMfa,
@@ -113,6 +115,24 @@ export default function MfaEnrollPage() {
                 Add this account to your authenticator app, then enter
                 one code to activate it.
               </p>
+              {uri ? (
+                <div className="qr-code">
+                  <p className="qr-code-label">
+                    Scan with your authenticator app
+                  </p>
+                  <div className="qr-code-box">
+                    <QRCodeSVG
+                      value={uri}
+                      size={192}
+                      bgColor="#ffffff"
+                      fgColor="#0a0a0c"
+                      level="M"
+                      role="img"
+                      aria-label="QR code — scan with your authenticator app to add this account"
+                    />
+                  </div>
+                </div>
+              ) : null}
               <div className="field">
                 <label htmlFor="secret">Secret (enter manually in your app)</label>
                 <input id="secret" type="text" readOnly value={secret} />
