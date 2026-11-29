@@ -221,8 +221,11 @@ def test_redeem_rejects_weak_password_and_duplicate_email(client, tokens):
     assert _redeem(client, issued2.json()["code"], "ok@trial.test").status_code == 409
 
 
-def test_redeem_refused_in_supabase_mode(client, tokens, monkeypatch):
-    """Hosted redemption needs GoTrue user creation — not built here.
+def test_redeem_in_supabase_mode_without_service_key_503(client, tokens, monkeypatch):
+    """Task 14: the 501 is gone. In Supabase mode redemption goes
+    through the GoTrue Admin API; with no service-role key it fails
+    closed with 503 (never silently stubbed). The configured path —
+    fake GoTrue end to end — is covered in test_evaluation_task14.py.
     The invite is issued BEFORE the provider switch: a stub token is
     rejected once auth_provider=supabase, so issuance cannot happen
     after it."""
@@ -231,7 +234,10 @@ def test_redeem_refused_in_supabase_mode(client, tokens, monkeypatch):
     issued = _issue(client, tokens["admin@demo.test"])
     code = issued.json()["code"]
     monkeypatch.setattr(settings, "auth_provider", "supabase")
-    assert _redeem(client, code, "hosted@trial.test").status_code == 501
+    monkeypatch.setattr(settings, "supabase_service_role_key", "")
+    resp = _redeem(client, code, "hosted@trial.test")
+    assert resp.status_code == 503
+    assert resp.json()["error"]["code"] == "AUTH_ADMIN_UNAVAILABLE"
 
 
 # ---------------------------------------------------------------- isolation
