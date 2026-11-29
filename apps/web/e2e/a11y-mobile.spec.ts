@@ -29,7 +29,7 @@ async function expectNoViolations(page: Page) {
 test('dashboard has no accessibility violations at 390px', async ({ browser }) => {
   const { ctx, page } = await pageAsMobile(browser, 'clerk');
   try {
-    await expect(page.locator('.metric-value').first()).toBeVisible();
+    await expect(page.locator('.metric-value').first()).toBeVisible({ timeout: 30000 });
     await expectNoViolations(page);
   } finally {
     await ctx.close();

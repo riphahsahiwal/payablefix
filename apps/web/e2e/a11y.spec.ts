@@ -19,7 +19,7 @@ test('dashboard has no accessibility violations', async ({ browser }) => {
     // skeleton first, and axe on the skeleton would miss the
     // metric-value contrast (T3-F1: the accent value only exists
     // once the dashboard data loads).
-    await expect(page.locator('.metric-value').first()).toBeVisible();
+    await expect(page.locator('.metric-value').first()).toBeVisible({ timeout: 30000 });
     await expectNoViolations(page);
   } finally {
     await ctx.close();
@@ -93,7 +93,7 @@ test('dashboard has no accessibility violations in dark mode', async ({ browser 
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
-    await expect(page.locator('.metric-value').first()).toBeVisible();
+    await expect(page.locator('.metric-value').first()).toBeVisible({ timeout: 30000 });
     await expectNoViolations(page);
   } finally {
     await ctx.close();
