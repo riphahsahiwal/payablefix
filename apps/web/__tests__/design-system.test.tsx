@@ -258,6 +258,21 @@ describe("badge contrast tokens (T3-F1)", () => {
       );
     }
   });
+
+  it("accent metric value meets 4.5:1 on the plain card in both themes", () => {
+    // T3-F1 follow-up: .metric-accent .metric-value is 36px text on
+    // the bare card (no tint), so it needs 3:1 as large text — this
+    // asserts the stricter 4.5:1. The pale --accent (#f5b8d0) was
+    // 1.66:1 in light mode; --accent-text is the deep pink there.
+    for (const theme of ["dark", "light"] as const) {
+      const tokens = themeTokens(css, theme);
+      const textColor = resolveToken(tokens, "accent-text");
+      for (const surface of ["card", "card-h"]) {
+        const surfaceColor = resolveToken(tokens, surface);
+        expect(contrastRatio(textColor, surfaceColor)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
 });
 
 describe("reasonLabel", () => {

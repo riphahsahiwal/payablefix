@@ -58,6 +58,7 @@
   /* Semantic aliases */
   --accent: var(--pink);
   --accent-h: var(--pink-dim);
+  --accent-text: var(--accent); /* metric value: same pink in dark (10.75:1 on card) */
   --on-accent: #0a0a0c;
   --link: var(--pink);
   --focus: #22d3ee; /* deliberately not pink (spec §a11y) */
@@ -97,6 +98,13 @@
   --accent-h: #e9a2c1;
   --on-accent: #17171d;
   --link: #b8296b; /* pink deepens for text on light */
+  /* T3-F1 (2026-11-29): --accent is the pale pink #f5b8d0, which as
+   * the 36px metric value on a white card is 1.66:1 (needs 3:1 for
+   * large text). --accent itself must stay pale: primary buttons and
+   * the skip link use it as a BACKGROUND with dark --on-accent text.
+   * So the metric value uses this separate text token in the same
+   * deep pink as --link (5.89:1 on white, 5.34:1 on card-h). */
+  --accent-text: #b8296b;
   --focus: #0e7490;
 
   --ok: #047857;
@@ -414,7 +422,7 @@ td.num {
 }
 
 .metric-accent .metric-value {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* --- Layout ------------------------------------------------------- */
