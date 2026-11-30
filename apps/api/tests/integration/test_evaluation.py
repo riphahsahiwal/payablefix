@@ -240,6 +240,72 @@ def test_redeem_in_supabase_mode_without_service_key_503(client, tokens, monkeyp
     assert resp.json()["error"]["code"] == "AUTH_ADMIN_UNAVAILABLE"
 
 
+def test_redeem_in_supabase_mode_missing_check_function_400(client, tokens, monkeypatch):
+    """F-01: with check_evaluation_invite absent (the pre-D-2 hosted
+    state), redeem returns the timing-safe 400, never a 500 — for a
+    bogus code AND for a genuinely issued code (it cannot be
+    validated, so it is not valid). The function is dropped and
+    restored in this test only; the restore is verified by calling
+    _invite_is_valid directly afterwards. Before the fix this test
+    raised psycopg.errors.UndefinedFunction out of the endpoint
+    (the hosted 500); after the fix both redeems are 400.
+    """
+    from ap_invoice.api.evaluation import _hash_code, _invite_is_valid
+    from ap_invoice.config import settings
+
+    issued = _issue(client, tokens["admin@demo.test"])
+    code = issued.json()["code"]
+    monkeypatch.setattr(settings, "auth_provider", "supabase")
+    # Exact DDL from migration ...002 (the function it creates).
+    _CHECK_DDL = (
+        "create or replace function public.check_evaluation_invite(p_code_hash text)\n"
+        "returns table (is_valid boolean, role text, tenant_id uuid)\n"
+        "language sql security definer set search_path = public, pg_temp stable\n"
+        "as $$ select (used_at is null and expires_at > now()), role, tenant_id"
+        " from public.evaluation_invites where code_hash = p_code_hash; $$"
+    )
+    try:
+        with super_conn() as conn, conn.cursor() as cur:
+            cur.execute("DROP FUNCTION IF EXISTS public.check_evaluation_invite(text)")
+        # Direct contract: an unvalidatable code is not valid.
+        assert _invite_is_valid(_hash_code(code)) is False
+        rate_limiter._hits.clear()
+        resp = _redeem(client, "eval-doesnotexist00000000000000000000", "f01a@trial.test")
+        assert resp.status_code == 400, resp.text
+        assert resp.json()["error"]["code"] == "VALIDATION_ERROR"
+        assert resp.json()["error"]["message"] == "Invalid or expired invite code."
+        # A genuinely issued code fails identically while the
+        # function is absent — no hint about which it was.
+        rate_limiter._hits.clear()
+        resp = _redeem(client, code, "f01b@trial.test")
+        assert resp.status_code == 400, resp.text
+        assert resp.json()["error"]["message"] == "Invalid or expired invite code."
+    finally:
+        with super_conn() as conn, conn.cursor() as cur:
+            cur.execute(_CHECK_DDL)
+            cur.execute("REVOKE ALL ON FUNCTION public.check_evaluation_invite(text) FROM PUBLIC")
+            cur.execute(
+                "GRANT EXECUTE ON FUNCTION public.check_evaluation_invite(text) TO ap_invoice_app"
+            )
+    # Restore verified: the issued code validates again.
+    assert _invite_is_valid(_hash_code(code)) is True
+
+
+def test_redeem_error_maps_missing_function_to_invalid_code_400():
+    """F-01 (stub-mode path): an unmapped DB error — e.g. 42883 when
+    redeem_evaluation_invite is absent pre-D-2 — maps to the
+    timing-safe 400, never a 500."""
+    from ap_invoice.api.evaluation import _redeem_error
+
+    err = psycopg.errors.UndefinedFunction(
+        "function public.redeem_evaluation_invite(text, text, text, text) does not exist"
+    )
+    api_err = _redeem_error(err)
+    assert api_err.http_status == 400
+    assert api_err.code == "VALIDATION_ERROR"
+    assert api_err.message == "Invalid or expired invite code."
+
+
 # ---------------------------------------------------------------- isolation
 
 

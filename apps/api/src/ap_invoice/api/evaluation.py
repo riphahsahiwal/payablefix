@@ -325,14 +325,34 @@ def _invite_is_valid(code_hash: str) -> bool:
     function re-validates under lock, so a race still fails safely.
     (Timing: a valid code is observably slower than an invalid one —
     the code is 128-bit random, so enumeration is infeasible and the
-    timing difference leaks nothing usable.)"""
-    with get_conn() as conn, conn.cursor() as cur:
-        cur.execute(
-            "SELECT is_valid FROM public.check_evaluation_invite(%s)",
-            (code_hash,),
+    timing difference leaks nothing usable.)
+
+    F-01: if check_evaluation_invite does not exist yet (42883
+    undefined_function — the evaluation migrations are not applied,
+    e.g. the pre-D-2 hosted state), the code cannot be validated, so
+    it is NOT valid: fail closed with the same timing-safe 400 the
+    caller raises for an unknown/used/expired code, never a 500 and
+    never a hint about which of those it was. Any other DB error
+    re-raises — a genuinely broken database must still surface as a
+    5xx, not be masked as an invalid code. This mirrors the stub-mode
+    path, where _redeem_error's default branch already maps an
+    unmapped sqlstate (including 42883) to the same 400.
+    """
+    try:
+        with get_conn() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT is_valid FROM public.check_evaluation_invite(%s)",
+                (code_hash,),
+            )
+            row = cur.fetchone()
+            return bool(row and row["is_valid"])
+    except psycopg.Error as exc:
+        if exc.sqlstate != "42883":
+            raise
+        logger.warning(
+            "check_evaluation_invite is missing (42883); treating invite as invalid"
         )
-        row = cur.fetchone()
-        return bool(row and row["is_valid"])
+        return False
 
 
 def _delete_gotrue_user_best_effort(user_id: str) -> None:
