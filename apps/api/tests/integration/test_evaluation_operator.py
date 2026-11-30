@@ -178,7 +178,7 @@ def test_operator_can_issue_first_seat_invite(client, operator_setup):
     assert body["role"] == "ap_clerk"
     with super_conn() as conn, conn.cursor() as cur:
         cur.execute(
-            "SELECT actor_id, entity_type, details FROM public.audit_events"
+            "SELECT actor_id, entity_type, payload FROM public.audit_events"
             " WHERE tenant_id = %s AND event_type = 'evaluation_invite_issued'",
             (PROGRAM_TENANT,),
         )
@@ -186,9 +186,9 @@ def test_operator_can_issue_first_seat_invite(client, operator_setup):
     assert len(rows) == 1
     assert rows[0]["actor_id"] == OPERATOR
     assert rows[0]["entity_type"] == "evaluation_invite"
-    assert rows[0]["details"]["role"] == "ap_clerk"
-    assert rows[0]["details"]["company"] == "Operator Corp"
-    assert "eval-" not in str(rows[0]["details"])
+    assert rows[0]["payload"]["role"] == "ap_clerk"
+    assert rows[0]["payload"]["company"] == "Operator Corp"
+    assert "eval-" not in str(rows[0]["payload"])
 
 
 def test_operator_approver_invite_bounded_by_own_limit(client, operator_setup):
@@ -249,10 +249,15 @@ def test_operator_can_use_program_admin_surface(client, operator_setup, tokens):
 # ---------------------------------------------------------------------------
 
 
-def test_operator_cannot_approve_or_read_invoices(client, operator_setup, tokens):
-    """The operator holds no approver/clerk role: the approval gate,
-    the invoice-read gate, and the admin-only limit endpoint all
-    refuse it — before any data is touched."""
+def test_operator_cannot_approve_or_post_or_set_limits(client, operator_setup, tokens):
+    """The operator holds no approver/clerk/admin role: the approval
+    gate, the ERP-posting gate, and the admin-only limit endpoint
+    all refuse it — before any data is touched. (The invoice LIST
+    is deliberately not one of them: it uses plain get_context, so
+    any member may list their OWN tenant's invoices — the operator's
+    program tenant holds none, and the list returns empty, not
+    pilot data. See test_operator_cannot_read_another_trial_data
+    for the cross-tenant proof.)"""
     token = _operator_login(client, "operator@demo.test")
     decide = client.post(
         "/api/v1/exceptions/00000000-0000-4000-8000-000000000000/decision",
@@ -261,8 +266,15 @@ def test_operator_cannot_approve_or_read_invoices(client, operator_setup, tokens
     )
     assert decide.status_code == 403, decide.text
     assert decide.json()["error"]["code"] == "FORBIDDEN"
-    invoices = client.get("/api/v1/invoices", headers=auth_headers(token))
-    assert invoices.status_code == 403, invoices.text
+    post = client.post(
+        "/api/v1/invoices/00000000-0000-4000-8000-000000000000/post",
+        headers=auth_headers(token),
+    )
+    assert post.status_code == 403, post.text
+    assert post.json()["error"]["code"] == "FORBIDDEN"
+    own_list = client.get("/api/v1/invoices", headers=auth_headers(token))
+    assert own_list.status_code == 200, own_list.text
+    assert own_list.json()["items"] == []
     limit = client.put(
         "/api/v1/memberships/00000000-0000-4000-8000-000000000000",
         json={"approval_limit": "1.00"},
