@@ -349,9 +349,7 @@ def _invite_is_valid(code_hash: str) -> bool:
     except psycopg.Error as exc:
         if exc.sqlstate != "42883":
             raise
-        logger.warning(
-            "check_evaluation_invite is missing (42883); treating invite as invalid"
-        )
+        logger.warning("check_evaluation_invite is missing (42883); treating invite as invalid")
         return False
 
 
