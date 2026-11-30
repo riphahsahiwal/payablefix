@@ -1,0 +1,285 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { DEMO_USER, installFetchMock, navMocks, renderPage } from "./helpers";
+import DashboardPage from "../app/(app)/page";
+import AdminFeedbackPage from "../app/(app)/admin/feedback/page";
+import RedeemPage from "../app/evaluation/redeem/page";
+import { TrialBanner } from "../components/TrialBanner";
+import type { Me } from "../lib/types";
+
+const TRIAL_USER: Me = {
+  id: "user-trial",
+  email: "eval@acme.example",
+  memberships: [
+    {
+      tenant_id: "trial-tenant",
+      role: "ap_clerk",
+      approval_limit: null,
+      is_trial: true,
+      trial_expires_at: "2026-12-13T00:00:00.000Z",
+    },
+  ],
+};
+
+const EXPIRED_TRIAL_USER: Me = {
+  ...TRIAL_USER,
+  memberships: [
+    {
+      tenant_id: "trial-tenant",
+      role: "ap_clerk",
+      approval_limit: null,
+      is_trial: true,
+      trial_expires_at: "2026-11-01T00:00:00.000Z",
+    },
+  ],
+};
+
+describe("TrialBanner", () => {
+  it("shows the evaluation notice and expiry for a trial membership", () => {
+    render(<TrialBanner membership={TRIAL_USER.memberships[0]} />);
+    expect(screen.getByText(/Evaluation only/)).toBeDefined();
+    expect(screen.getByText(/Real financial records/)).toBeDefined();
+    expect(screen.getByText(/live ERP connections are NOT supported/)).toBeDefined();
+    expect(screen.getByText(/expires on/)).toBeDefined();
+  });
+
+  it("states the 30-day post-expiry retention (Task 14)", () => {
+    render(<TrialBanner membership={TRIAL_USER.memberships[0]} />);
+    expect(
+      screen.getByText(/Data is kept for 30 days after expiry, then deleted/),
+    ).toBeDefined();
+  });
+
+  it("renders nothing for a non-trial membership", () => {
+    const { container } = render(<TrialBanner membership={DEMO_USER.memberships[0]} />);
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("renders nothing with no membership", () => {
+    const { container } = render(<TrialBanner membership={undefined} />);
+    expect(container.innerHTML).toBe("");
+  });
+});
+
+describe("Redeem page", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    navMocks.pathname = "/evaluation/redeem";
+    navMocks.params = {};
+  });
+
+  it("renders the evaluation notice and the invite form", () => {
+    render(<RedeemPage />);
+    expect(screen.getByRole("heading", { name: /Redeem your evaluation invite/ })).toBeDefined();
+    expect(screen.getByText(/Real financial records/)).toBeDefined();
+    expect(screen.getByText(/two seats — an AP Clerk and an Approver/)).toBeDefined();
+    expect(screen.getByText(/14 days from redemption/)).toBeDefined();
+    expect(screen.getByText(/kept for 30 days after expiry/)).toBeDefined();
+    expect(screen.getByLabelText("Invite code")).toBeDefined();
+    expect(screen.getByLabelText("Work email")).toBeDefined();
+    expect(screen.getByLabelText("Password")).toBeDefined();
+  });
+
+  it("shows client-side errors for an empty submit", async () => {
+    render(<RedeemPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Redeem invite" }));
+    expect(await screen.findByText("Enter your invite code.")).toBeDefined();
+    expect(screen.getByText("Enter a valid work email.")).toBeDefined();
+  });
+
+  it("redeems a valid invite and shows the sign-in state", async () => {
+    const fetchMock = installFetchMock();
+    fetchMock.routes.push({
+      match: (url) => url.includes("/api/evaluation/redeem"),
+      response: {
+        tenant_id: "trial-tenant",
+        email: "eval@acme.example",
+        role: "ap_clerk",
+        trial_expires_at: "2026-12-13T00:00:00.000Z",
+      },
+    });
+    render(<RedeemPage />);
+    fireEvent.change(screen.getByLabelText("Invite code"), {
+      target: { value: "eval-0123456789abcdef0123456789abcdef" },
+    });
+    fireEvent.change(screen.getByLabelText("Your name"), {
+      target: { value: "Trial User" },
+    });
+    fireEvent.change(screen.getByLabelText("Work email"), {
+      target: { value: "eval@acme.example" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "TrialPass123!x" },
+    });
+    fireEvent.change(screen.getByLabelText("Confirm password"), {
+      target: { value: "TrialPass123!x" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Redeem invite" }));
+    await waitFor(() => {
+      expect(screen.getByText(/Your evaluation workspace is ready/)).toBeDefined();
+    });
+    expect(screen.getByRole("link", { name: "Sign in" })).toBeDefined();
+  });
+
+  it("shows the server error for an invalid invite", async () => {
+    const fetchMock = installFetchMock();
+    fetchMock.routes.push({
+      match: (url) => url.includes("/api/evaluation/redeem"),
+      status: 400,
+      response: { error: { code: "VALIDATION_ERROR", message: "Invalid or expired invite code." } },
+    });
+    render(<RedeemPage />);
+    fireEvent.change(screen.getByLabelText("Invite code"), {
+      target: { value: "eval-0123456789abcdef0123456789abcdef" },
+    });
+    fireEvent.change(screen.getByLabelText("Work email"), {
+      target: { value: "eval@acme.example" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "TrialPass123!x" },
+    });
+    fireEvent.change(screen.getByLabelText("Confirm password"), {
+      target: { value: "TrialPass123!x" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Redeem invite" }));
+    expect(await screen.findByText("Invalid or expired invite code.")).toBeDefined();
+  });
+});
+
+describe("Dashboard expired trial", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    navMocks.pathname = "/";
+    navMocks.params = {};
+  });
+
+  it("shows the expired state and issues no data queries", async () => {
+    const fetchMock = installFetchMock();
+    renderPage(<DashboardPage />, { user: EXPIRED_TRIAL_USER });
+    await waitFor(() => {
+      expect(screen.getByText(/This evaluation has expired/)).toBeDefined();
+    });
+    expect(screen.queryByText("Total invoices")).toBeNull();
+    expect(fetchMock.calls.filter((c) => c.url.includes("/metrics"))).toHaveLength(0);
+    expect(fetchMock.calls.filter((c) => c.url.includes("/exceptions"))).toHaveLength(0);
+  });
+
+  it("shows the trial banner state for a live trial (queries still run)", async () => {
+    const fetchMock = installFetchMock();
+    fetchMock.routes.push({
+      match: (url) => url.includes("/metrics/summary"),
+      response: {
+        total_invoices: 3,
+        open_exceptions: 2,
+        exception_rate: 0.6667,
+        counts_by_status: { matched: 1, exception: 2 },
+        open_by_reason: { PRICE_ABOVE_CONTRACT: 1 },
+        flagged_savings: "2000.0000",
+      },
+    });
+    fetchMock.routes.push({
+      match: (url) => url.includes("/exceptions?"),
+      response: { items: [], next_cursor: null },
+    });
+    renderPage(<DashboardPage />, { user: TRIAL_USER });
+    await waitFor(() => {
+      expect(screen.getByText("Total invoices")).toBeDefined();
+    });
+    expect(fetchMock.calls.filter((c) => c.url.includes("/metrics"))).toHaveLength(1);
+  });
+});
+
+describe("Feedback dashboard (admin, Task 14)", () => {
+  const ADMIN_USER: Me = {
+    id: "user-admin",
+    email: "admin@demo.test",
+    memberships: [
+      {
+        tenant_id: "11111111-1111-4111-8111-111111111111",
+        role: "admin",
+        approval_limit: "10000000.0000",
+      },
+    ],
+  };
+
+  const FEEDBACK_ALL = {
+    items: [
+      {
+        id: "fb-1",
+        tenant_id: "trial-a",
+        tenant_name: "Dash A",
+        trial_expires_at: "2026-12-13T00:00:00.000Z",
+        trial_retention_until: "2027-01-12T00:00:00.000Z",
+        usability_rating: 4,
+        usability_notes: "The exception list was clear.",
+        exception_workflow_notes: null,
+        approx_invoice_volume: "200 per month",
+        current_erp: "Tally",
+        decision_role: "Finance manager",
+        procurement_process: null,
+        willingness_to_pay: "Yes, if priced per invoice.",
+        created_at: "2026-11-29T10:00:00.000Z",
+      },
+      {
+        id: "fb-2",
+        tenant_id: "trial-b",
+        tenant_name: "Dash B",
+        trial_expires_at: "2026-12-13T00:00:00.000Z",
+        trial_retention_until: "2027-01-12T00:00:00.000Z",
+        usability_rating: null,
+        usability_notes: null,
+        exception_workflow_notes: "Approvals were easy to follow.",
+        approx_invoice_volume: null,
+        current_erp: "SAP",
+        decision_role: null,
+        procurement_process: null,
+        willingness_to_pay: null,
+        created_at: "2026-11-29T11:00:00.000Z",
+      },
+    ],
+  };
+
+  it("lists feedback across trials with tenant, expiry, and retention", async () => {
+    const fetchMock = installFetchMock();
+    fetchMock.routes.push({
+      match: (url) => url.includes("/evaluation/feedback/all"),
+      response: FEEDBACK_ALL,
+    });
+    renderPage(<AdminFeedbackPage />, { user: ADMIN_USER });
+    await waitFor(() => {
+      expect(screen.getByText("Dash A")).toBeDefined();
+    });
+    expect(screen.getByText("Dash B")).toBeDefined();
+    expect(screen.getByText(/ERP: Tally/)).toBeDefined();
+    expect(screen.getByText(/usability: 4\/5/)).toBeDefined();
+    // Both rows carry a retention date.
+    expect(screen.getAllByText(/data deleted after/)).toHaveLength(2);
+    expect(
+      screen.getByText(/deleted with each trial's data 30 days after/),
+    ).toBeDefined();
+  });
+
+  it("shows the empty state when no feedback exists", async () => {
+    installFetchMock();
+    renderPage(<AdminFeedbackPage />, { user: ADMIN_USER });
+    await waitFor(() => {
+      expect(screen.getByText("No feedback submitted yet.")).toBeDefined();
+    });
+  });
+
+  it("shows the load failure when the API refuses (non-admin)", async () => {
+    const fetchMock = installFetchMock();
+    fetchMock.routes.push({
+      match: (url) => url.includes("/evaluation/feedback/all"),
+      status: 403,
+      response: {
+        error: { code: "FORBIDDEN", message: "Role ap_clerk cannot perform this action." },
+      },
+    });
+    renderPage(<AdminFeedbackPage />, { user: ADMIN_USER });
+    await waitFor(() => {
+      expect(screen.getByText("Feedback could not be loaded.")).toBeDefined();
+    });
+  });
+});

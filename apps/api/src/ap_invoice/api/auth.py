@@ -13,6 +13,7 @@ from ap_invoice.api.deps import (
     ApiError,
     client_ip,
     get_current_user,
+    is_trial_expired,
     rate_limiter,
 )
 from ap_invoice.auth import (
@@ -153,6 +154,16 @@ def login(body: LoginRequest, request: Request) -> LoginResponse:
         memberships = repo.get_memberships(conn, row["id"])
     if not memberships:
         raise ApiError("FORBIDDEN", "User has no tenant membership.", 403)
+    # Task 7 (evaluation): an expired trial cannot sign in at all —
+    # every data call would 403 in get_context anyway, and a session
+    # that looks alive but can do nothing is worse than a clear
+    # refusal. A user with another valid membership signs in normally.
+    if all(is_trial_expired(m.get("is_trial"), m.get("trial_expires_at")) for m in memberships):
+        raise ApiError(
+            "TRIAL_EXPIRED",
+            "This evaluation has expired. Contact us if you need more time.",
+            403,
+        )
     # Log the user id only — never the email, and never the token.
     logger.info(
         "login succeeded",
@@ -173,6 +184,14 @@ def me(user: Annotated[AuthUser, Depends(get_current_user)]) -> dict[str, object
                 "role": m["role"],
                 "approval_limit": (
                     str(m["approval_limit"]) if m["approval_limit"] is not None else None
+                ),
+                # Task 7: the UI renders the trial banner + expiry
+                # date from these; the server remains the enforcer.
+                "is_trial": bool(m.get("is_trial")),
+                "trial_expires_at": (
+                    m["trial_expires_at"].isoformat()
+                    if m.get("trial_expires_at") is not None
+                    else None
                 ),
             }
             for m in user.memberships

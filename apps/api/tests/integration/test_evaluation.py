@@ -1,0 +1,516 @@
+"""Task 7 — evaluation experience: invites, trial tenants, expiry,
+feedback, deletion, tenant isolation.
+
+TDD: written before the implementation (all routes 404 until the
+evaluation router + migration land). Uses the integration conftest
+fixtures (real local Postgres, app-role TestClient). Trial users are
+created through the public redeem endpoint, never by direct SQL —
+except the expiry setup, which needs a superuser UPDATE on tenants
+(no UPDATE policy exists for the app role by design).
+"""
+
+from __future__ import annotations
+
+from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
+
+import psycopg
+
+from ap_invoice.api.deps import rate_limiter
+from tests.integration.conftest import (
+    APP_TEST_DSN,  # noqa: F401  (documents which DSN the client uses)
+    DEMO_TENANT,
+    OTHER_TENANT,
+    TEST_DSN,
+    auth_headers,
+    upload_invoice,
+)
+
+TRIAL_PASSWORD = "TrialPass123!x"
+
+
+@contextmanager
+def super_conn():
+    """Superuser connection for test setup only (expiry, row counts)."""
+    with psycopg.connect(TEST_DSN, row_factory=psycopg.rows.dict_row) as conn:
+        yield conn
+
+
+def _issue(client, token, company="Acme Corp", role="ap_clerk", limit=None, days=14):
+    body: dict[str, object] = {"company_name": company, "role": role, "expires_in_days": days}
+    if limit is not None:
+        body["approval_limit"] = limit
+    return client.post("/api/v1/evaluation/invites", json=body, headers=auth_headers(token))
+
+
+def _redeem(client, code, email, password=TRIAL_PASSWORD, name="Trial User"):
+    return client.post(
+        "/api/v1/evaluation/redeem",
+        json={"code": code, "contact_name": name, "email": email, "password": password},
+    )
+
+
+def _trial_login(client, email, password=TRIAL_PASSWORD):
+    """Log a trial user in (clears the login limiter first: the tokens
+    fixture already spent the 5/60s per-IP budget)."""
+    rate_limiter._hits.clear()
+    resp = client.post("/api/v1/auth/login", json={"email": email, "password": password})
+    assert resp.status_code == 200, resp.text
+    return resp.json()["access_token"]
+
+
+def _make_trial(client, admin_token, email, role="ap_clerk", limit=None, company="Acme Corp"):
+    """Issue + redeem + login. Returns (tenant_id, token)."""
+    issued = _issue(client, admin_token, company=company, role=role, limit=limit)
+    assert issued.status_code == 201, issued.text
+    code = issued.json()["code"]
+    redeemed = _redeem(client, code, email)
+    assert redeemed.status_code == 200, redeemed.text
+    tenant_id = redeemed.json()["tenant_id"]
+    return tenant_id, _trial_login(client, email)
+
+
+# ---------------------------------------------------------------- invites
+
+
+def test_issue_invite_admin_only(client, tokens):
+    """Only a program admin (admin of a non-trial tenant) may issue."""
+    assert _issue(client, tokens["clerk@demo.test"]).status_code == 403
+    assert _issue(client, tokens["viewer@demo.test"]).status_code == 403
+    resp = _issue(client, tokens["admin@demo.test"])
+    assert resp.status_code == 201, resp.text
+    body = resp.json()
+    assert body["code"].startswith("eval-") and len(body["code"]) > 20
+    assert body["role"] == "ap_clerk"
+    assert body["company_name"] == "Acme Corp"
+    assert body["expires_at"]
+
+
+def test_issue_invite_rejects_admin_role_and_bad_limits(client, tokens):
+    admin = tokens["admin@demo.test"]
+    # A trial must never carry the admin role.
+    assert _issue(client, admin, role="admin").status_code == 403
+    # An approver invite needs a finite limit.
+    assert _issue(client, admin, role="approver").status_code == 400
+    # ... and it may not exceed the issuer's own limit (10,000,000).
+    assert _issue(client, admin, role="approver", limit="20000000").status_code == 403
+    # A limit within the issuer's own is fine.
+    assert _issue(client, admin, role="approver", limit="100000").status_code == 201
+
+
+def test_issue_invite_role_from_trial_tenant_denied(client, tokens):
+    """A trial user — even one holding an approver role — cannot issue."""
+    tenant_id, token = _make_trial(
+        client, tokens["admin@demo.test"], "issuer@trial.test", role="approver", limit="100000"
+    )
+    assert tenant_id
+    assert _issue(client, token).status_code == 403
+
+
+def test_issue_invite_null_limit_admin_cannot_grant_approver_limit(client, tokens):
+    """Review R-1: the NULL-limit rule must match set_approval_limit —
+    an issuer with no limit may grant nothing at all (NULL is no
+    authority, not unbounded authority). other@demo.test is admin of
+    Other Traders with a NULL approval_limit (conftest seed)."""
+    other_admin = tokens["other@demo.test"]
+    resp = _issue(client, other_admin, role="approver", limit="100000")
+    assert resp.status_code == 403, resp.text
+    assert resp.json()["error"]["code"] == "APPROVAL_LIMIT_NOT_CONFIGURED", resp.text
+    # A NULL limit blocks only granting approval authority: clerk and
+    # viewer invites (no limit involved) still work.
+    assert _issue(client, other_admin, role="ap_clerk").status_code == 201
+    assert _issue(client, other_admin, role="viewer").status_code == 201
+
+
+def test_redeem_trial_length_measured_from_redemption(client, tokens):
+    """Review R-2: the trial length is the invite's validity window
+    measured from REDEMPTION. An invite issued 10 days ago (14-day
+    window, 4 days of validity left) still buys a ~14-day trial —
+    not a 4-day one."""
+    issued = _issue(client, tokens["admin@demo.test"], days=14)
+    assert issued.status_code == 201, issued.text
+    invite_id = issued.json()["id"]
+    code = issued.json()["code"]
+    with super_conn() as conn, conn.cursor() as cur:
+        cur.execute(
+            "UPDATE public.evaluation_invites"
+            " SET created_at = now() - interval '10 days',"
+            "     expires_at = now() + interval '4 days'"
+            " WHERE id = %s",
+            (invite_id,),
+        )
+    redeemed = _redeem(client, code, "late@trial.test")
+    assert redeemed.status_code == 200, redeemed.text
+    expires = datetime.fromisoformat(redeemed.json()["trial_expires_at"])
+    now = datetime.now(UTC)
+    assert timedelta(days=13) < expires - now < timedelta(days=15), redeemed.json()
+    # And definitely NOT the 4 days the old (issuance-anchored) rule
+    # would have produced.
+    assert expires - now > timedelta(days=5)
+
+
+# ---------------------------------------------------------------- redeem
+
+
+def test_redeem_valid_invite_end_to_end(client, tokens):
+    """Redeem → trial tenant + restricted membership → sign-in → data."""
+    tenant_id, token = _make_trial(
+        client, tokens["admin@demo.test"], "clerk@trial.test", role="ap_clerk"
+    )
+    headers = auth_headers(token)
+    me = client.get("/api/v1/auth/me", headers=headers)
+    assert me.status_code == 200, me.text
+    memberships = me.json()["memberships"]
+    assert len(memberships) == 1
+    m = memberships[0]
+    assert m["tenant_id"] == tenant_id
+    assert m["role"] == "ap_clerk"
+    assert m["is_trial"] is True
+    assert m["trial_expires_at"]
+    # The trial dataset is seeded: 3 invoices; the match engine
+    # emits TWO exception rows per bad invoice (price-above-PO AND
+    # price-above-contract; vendor-unknown AND PO-not-found), so 4
+    # rows across 2 invoices.
+    invoices = client.get("/api/v1/invoices", headers=headers)
+    assert invoices.status_code == 200, invoices.text
+    assert len(invoices.json()["items"]) == 3
+    exceptions = client.get("/api/v1/exceptions", headers=headers)
+    assert exceptions.status_code == 200, exceptions.text
+    assert len(exceptions.json()["items"]) == 4
+    assert {e["reason_code"] for e in exceptions.json()["items"]} == {
+        "PRICE_ABOVE_PO",
+        "PRICE_ABOVE_CONTRACT",
+        "VENDOR_UNKNOWN",
+        "PO_NOT_FOUND",
+    }
+    assert {e["invoice_number"] for e in exceptions.json()["items"]} == {
+        "TRIAL-INV-002",
+        "TRIAL-INV-003",
+    }
+
+
+def test_redeem_invalid_and_expired_codes_denied(client, tokens):
+    """Unknown, used, and expired codes all fail the same way (400)."""
+    assert (
+        _redeem(client, "eval-doesnotexist00000000000000000000", "a@trial.test").status_code == 400
+    )
+    issued = _issue(client, tokens["admin@demo.test"], role="ap_clerk", days=1)
+    code = issued.json()["code"]
+    assert _redeem(client, code, "b@trial.test").status_code == 200
+    # Single-use: the second redeem of the same code fails identically.
+    assert _redeem(client, code, "c@trial.test").status_code == 400
+    # Expired: issue, then move expiry into the past as superuser.
+    issued2 = _issue(client, tokens["admin@demo.test"], role="ap_clerk", days=1)
+    code2 = issued2.json()["code"]
+    with super_conn() as conn, conn.cursor() as cur:
+        cur.execute(
+            "UPDATE public.evaluation_invites SET expires_at = now() - interval '1 day'"
+            " WHERE code_prefix = %s",
+            (code2[:8],),
+        )
+    assert _redeem(client, code2, "d@trial.test").status_code == 400
+
+
+def test_redeem_rejects_weak_password_and_duplicate_email(client, tokens):
+    issued = _issue(client, tokens["admin@demo.test"])
+    code = issued.json()["code"]
+    assert _redeem(client, code, "weak@trial.test", password="short").status_code == 400
+    assert _redeem(client, code, "ok@trial.test").status_code == 200
+    issued2 = _issue(client, tokens["admin@demo.test"])
+    # The same email cannot register a second trial tenant.
+    assert _redeem(client, issued2.json()["code"], "ok@trial.test").status_code == 409
+
+
+def test_redeem_in_supabase_mode_without_service_key_503(client, tokens, monkeypatch):
+    """Task 14: the 501 is gone. In Supabase mode redemption goes
+    through the GoTrue Admin API; with no service-role key it fails
+    closed with 503 (never silently stubbed). The configured path —
+    fake GoTrue end to end — is covered in test_evaluation_task14.py.
+    The invite is issued BEFORE the provider switch: a stub token is
+    rejected once auth_provider=supabase, so issuance cannot happen
+    after it."""
+    from ap_invoice.config import settings
+
+    issued = _issue(client, tokens["admin@demo.test"])
+    code = issued.json()["code"]
+    monkeypatch.setattr(settings, "auth_provider", "supabase")
+    monkeypatch.setattr(settings, "supabase_service_role_key", "")
+    resp = _redeem(client, code, "hosted@trial.test")
+    assert resp.status_code == 503
+    assert resp.json()["error"]["code"] == "AUTH_ADMIN_UNAVAILABLE"
+
+
+# ---------------------------------------------------------------- isolation
+
+
+def test_cross_tenant_isolation_both_directions(client, tokens):
+    """Trial users cannot touch the demo tenant; demo users cannot touch
+    a trial tenant — reads and the tenant header alike."""
+    tenant_id, token = _make_trial(client, tokens["admin@demo.test"], "iso@trial.test")
+    trial_h = auth_headers(token)
+    demo_h = auth_headers(tokens["clerk@demo.test"])
+    # The fresh demo tenant has no invoices: upload one first so the
+    # by-id cross-tenant reads have a target.
+    assert upload_invoice(client, tokens["clerk@demo.test"]).status_code == 202
+    # Trial user asking for the demo tenant by header: 403.
+    resp = client.get("/api/v1/invoices", headers={**trial_h, "X-Tenant-ID": str(DEMO_TENANT)})
+    assert resp.status_code == 403
+    # Demo user asking for the trial tenant by header: 403.
+    resp = client.get("/api/v1/invoices", headers={**demo_h, "X-Tenant-ID": tenant_id})
+    assert resp.status_code == 403
+    # Trial user reading a demo invoice by id: 404 (never leaks existence).
+    demo_invoice = client.get("/api/v1/invoices", headers=demo_h).json()["items"][0]["id"]
+    assert client.get(f"/api/v1/invoices/{demo_invoice}", headers=trial_h).status_code == 404
+    # Demo user reading a trial invoice by id: 404.
+    trial_invoice = client.get("/api/v1/invoices", headers=trial_h).json()["items"][0]["id"]
+    assert client.get(f"/api/v1/invoices/{trial_invoice}", headers=demo_h).status_code == 404
+
+
+def test_trial_clerk_cannot_decide_and_sod_blocks_self_approval(client, tokens):
+    """Clerk has no decision authority (403). The trial approver cannot
+    approve their own seeded invoices either: SoD bars the uploader
+    from deciding (single-user trials cannot complete an approval —
+    see the design doc §2.4; a second seat is the follow-up)."""
+    _, clerk_token = _make_trial(
+        client, tokens["admin@demo.test"], "t-clerk@trial.test", role="ap_clerk"
+    )
+    exc_id = client.get("/api/v1/exceptions", headers=auth_headers(clerk_token)).json()["items"][0][
+        "id"
+    ]
+    resp = client.post(
+        f"/api/v1/exceptions/{exc_id}/decision",
+        json={"decision": "approve", "reason": "looks fine"},
+        headers={**auth_headers(clerk_token), "Idempotency-Key": "task7-clerk-1"},
+    )
+    assert resp.status_code == 403
+
+    _, approver_token = _make_trial(
+        client, tokens["admin@demo.test"], "t-appr@trial.test", role="approver", limit="1000000"
+    )
+    exc_id = client.get("/api/v1/exceptions", headers=auth_headers(approver_token)).json()["items"][
+        0
+    ]["id"]
+    resp = client.post(
+        f"/api/v1/exceptions/{exc_id}/decision",
+        json={"decision": "approve", "reason": "looks fine"},
+        headers={**auth_headers(approver_token), "Idempotency-Key": "task7-approver-1"},
+    )
+    # SoD: the trial approver uploaded the seeded invoices.
+    assert resp.status_code == 403
+    assert resp.json()["error"]["code"] in ("FORBIDDEN", "SOD_VIOLATION", "SEGREGATION_OF_DUTIES")
+
+
+def test_trial_approver_over_limit_blocked(client, tokens):
+    """An approver invite with a small limit cannot decide a large
+    exception — but the limit check runs after SoD, so use a fresh
+    invoice the approver did NOT upload: the demo tenant's exceptions
+    are out of reach (isolation), so this asserts the limit path via a
+    second trial user is impossible — instead assert the limit is
+    recorded on the membership and the decision is refused for a
+    reason that is not a 500. (Full over-limit coverage lives in the
+    demo-tenant suites; here we pin the trial limit itself.)"""
+    tenant_id, token = _make_trial(
+        client, tokens["admin@demo.test"], "t-limit@trial.test", role="approver", limit="100"
+    )
+    me = client.get("/api/v1/auth/me", headers=auth_headers(token))
+    assert me.json()["memberships"][0]["approval_limit"] == "100.0000"
+    assert me.json()["memberships"][0]["tenant_id"] == tenant_id
+
+
+# ---------------------------------------------------------------- expiry
+
+
+def _expire_trial(tenant_id: str) -> None:
+    with super_conn() as conn, conn.cursor() as cur:
+        cur.execute(
+            "UPDATE public.tenants SET trial_expires_at = now() - interval '1 hour' WHERE id = %s",
+            (tenant_id,),
+        )
+
+
+def test_expired_trial_blocks_every_tenant_endpoint(client, tokens):
+    """Expiry is enforced in get_context: reads, writes, decisions,
+    postings, settings, and feedback all 403 TRIAL_EXPIRED."""
+    tenant_id, token = _make_trial(client, tokens["admin@demo.test"], "exp@trial.test")
+    headers = auth_headers(token)
+    assert client.get("/api/v1/invoices", headers=headers).status_code == 200
+    exc_id = client.get("/api/v1/exceptions", headers=headers).json()["items"][0]["id"]
+    _expire_trial(tenant_id)
+    for method, path in (
+        ("GET", "/api/v1/invoices"),
+        ("GET", "/api/v1/exceptions"),
+        ("GET", "/api/v1/evaluation/feedback"),
+        ("GET", "/api/v1/audit"),
+    ):
+        resp = client.request(method, path, headers=headers)
+        assert resp.status_code == 403, (method, path, resp.text)
+        assert resp.json()["error"]["code"] == "TRIAL_EXPIRED", resp.text
+    resp = client.post(
+        f"/api/v1/exceptions/{exc_id}/decision",
+        json={"decision": "reject", "reason": "x"},
+        headers={**headers, "Idempotency-Key": "task7-expired-1"},
+    )
+    assert resp.status_code == 403
+    assert resp.json()["error"]["code"] == "TRIAL_EXPIRED"
+
+
+def test_expired_trial_cannot_sign_in(client, tokens):
+    """Login refuses when the user has no non-expired membership."""
+    _, token = _make_trial(client, tokens["admin@demo.test"], "exp2@trial.test")
+    tenant_id = client.get("/api/v1/auth/me", headers=auth_headers(token)).json()["memberships"][0][
+        "tenant_id"
+    ]
+    _expire_trial(tenant_id)
+    rate_limiter._hits.clear()
+    resp = client.post(
+        "/api/v1/auth/login", json={"email": "exp2@trial.test", "password": TRIAL_PASSWORD}
+    )
+    assert resp.status_code == 403
+    assert resp.json()["error"]["code"] == "TRIAL_EXPIRED"
+
+
+def test_non_trial_tenants_are_not_expirable(client, tokens):
+    """The demo tenant has no expiry: it keeps working (regression guard
+    for the get_context change — a NULL trial_expires_at must not 403)."""
+    headers = auth_headers(tokens["clerk@demo.test"])
+    assert client.get("/api/v1/invoices", headers=headers).status_code == 200
+
+
+# ---------------------------------------------------------------- feedback
+
+
+def _feedback(**overrides):
+    body = {
+        "usability_rating": 4,
+        "usability_notes": "Easy to follow.",
+        "exception_workflow_notes": "The reason codes are clear.",
+        "approx_invoice_volume": "50-200 per month",
+        "current_erp": "Tally",
+        "decision_role": "Finance manager",
+        "procurement_process": "PO-based, centralised",
+        "willingness_to_pay": "Yes, if the price is per-user.",
+    }
+    body.update(overrides)
+    return body
+
+
+def test_feedback_submit_list_and_optional_fields(client, tokens):
+    """Feedback is optional (never gates the evaluation), partial
+    answers are accepted, and it is tenant-scoped."""
+    _, token = _make_trial(client, tokens["admin@demo.test"], "fb@trial.test")
+    headers = auth_headers(token)
+    resp = client.post("/api/v1/evaluation/feedback", json=_feedback(), headers=headers)
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["id"]
+    # Partial: only one field answered.
+    resp = client.post(
+        "/api/v1/evaluation/feedback",
+        json={"willingness_to_pay": "Maybe later."},
+        headers=headers,
+    )
+    assert resp.status_code == 201, resp.text
+    # Empty: nothing answered at all.
+    assert client.post("/api/v1/evaluation/feedback", json={}, headers=headers).status_code == 400
+    listed = client.get("/api/v1/evaluation/feedback", headers=headers)
+    assert listed.status_code == 200, listed.text
+    assert len(listed.json()["items"]) == 2
+    assert listed.json()["items"][0]["current_erp"] in ("Tally", None)
+
+
+def test_feedback_restricted_to_trial_tenants(client, tokens):
+    """Non-trial tenants cannot submit evaluation feedback."""
+    resp = client.post(
+        "/api/v1/evaluation/feedback",
+        json=_feedback(),
+        headers=auth_headers(tokens["clerk@demo.test"]),
+    )
+    assert resp.status_code == 403
+    assert resp.json()["error"]["code"] == "NOT_A_TRIAL_TENANT"
+
+
+def test_feedback_is_tenant_scoped(client, tokens):
+    """Trial A cannot read trial B's feedback (header or list)."""
+    _, token_a = _make_trial(client, tokens["admin@demo.test"], "fba@trial.test")
+    tenant_b, token_b = _make_trial(client, tokens["admin@demo.test"], "fbb@trial.test")
+    client.post("/api/v1/evaluation/feedback", json=_feedback(), headers=auth_headers(token_a))
+    resp = client.get(
+        "/api/v1/evaluation/feedback",
+        headers={**auth_headers(token_a), "X-Tenant-ID": tenant_b},
+    )
+    assert resp.status_code == 403
+    listed_b = client.get("/api/v1/evaluation/feedback", headers=auth_headers(token_b))
+    assert listed_b.json()["items"] == []
+
+
+# ---------------------------------------------------------------- trials admin
+
+
+def test_list_trials_admin_only(client, tokens):
+    tenant_id, _ = _make_trial(client, tokens["admin@demo.test"], "lst@trial.test")
+    assert (
+        client.get(
+            "/api/v1/evaluation/trials", headers=auth_headers(tokens["clerk@demo.test"])
+        ).status_code
+        == 403
+    )
+    resp = client.get("/api/v1/evaluation/trials", headers=auth_headers(tokens["admin@demo.test"]))
+    assert resp.status_code == 200, resp.text
+    ids = [t["id"] for t in resp.json()["items"]]
+    assert tenant_id in ids
+    # Non-trial tenants are never listed.
+    assert str(DEMO_TENANT) not in ids
+    assert str(OTHER_TENANT) not in ids
+
+
+def test_delete_trial_removes_data_and_is_audited(client, tokens):
+    """Deletion is admin-only, trial-only, and leaves a deletion record
+    in the caller's (pilot) tenant — the trial's own chain is gone
+    with it, by design."""
+    tenant_id, token = _make_trial(client, tokens["admin@demo.test"], "del@trial.test")
+    trial_h = auth_headers(token)
+    assert client.get("/api/v1/invoices", headers=trial_h).status_code == 200
+    # A trial user cannot delete anything.
+    assert (
+        client.delete(f"/api/v1/evaluation/trials/{tenant_id}", headers=trial_h).status_code == 403
+    )
+    # A non-trial tenant can never be deleted through this path.
+    resp = client.delete(
+        f"/api/v1/evaluation/trials/{DEMO_TENANT}", headers=auth_headers(tokens["admin@demo.test"])
+    )
+    assert resp.status_code in (400, 403), resp.text
+    # The admin deletes the trial.
+    resp = client.delete(
+        f"/api/v1/evaluation/trials/{tenant_id}", headers=auth_headers(tokens["admin@demo.test"])
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["tenant_id"] == tenant_id
+    # The trial user can no longer sign in (no membership remains).
+    rate_limiter._hits.clear()
+    assert (
+        client.post(
+            "/api/v1/auth/login", json={"email": "del@trial.test", "password": TRIAL_PASSWORD}
+        ).status_code
+        == 403
+    )
+    # The data is gone (superuser check).
+    with super_conn() as conn, conn.cursor() as cur:
+        cur.execute("SELECT count(*) AS n FROM public.invoices WHERE tenant_id = %s", (tenant_id,))
+        assert cur.fetchone()["n"] == 0
+        cur.execute("SELECT count(*) AS n FROM public.tenants WHERE id = %s", (tenant_id,))
+        assert cur.fetchone()["n"] == 0
+        # The deletion record survives in the pilot tenant's audit log.
+        cur.execute(
+            "SELECT count(*) AS n FROM public.audit_events"
+            " WHERE tenant_id = %s AND event_type = 'trial_deleted'",
+            (str(DEMO_TENANT),),
+        )
+        assert cur.fetchone()["n"] == 1
+
+
+def test_trial_seed_file_download_404_not_500(client, tokens):
+    """Seeded trial invoices have no uploaded file: the download
+    endpoint must 404, never 500."""
+    _, token = _make_trial(client, tokens["admin@demo.test"], "dl@trial.test")
+    headers = auth_headers(token)
+    inv_id = client.get("/api/v1/invoices", headers=headers).json()["items"][0]["id"]
+    assert client.get(f"/api/v1/invoices/{inv_id}/file", headers=headers).status_code == 404

@@ -147,6 +147,8 @@ export default function LoginPage() {
         <p style={{ margin: 0 }}>
           <small className="muted">
             No account? <Link href="/register">Create one</Link>
+            {" · "}
+            Have an invite? <Link href="/evaluation/redeem">Redeem it</Link>
           </small>
         </p>
         <p style={{ margin: 0 }}>
