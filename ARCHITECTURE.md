@@ -247,9 +247,11 @@ The browser **never sees a token and never calls the API directly**:
   the hash from the URL. 501 in stub mode. Pages:
   `/forgot-password`, `/reset-password`.
 - **MFA (authenticator/TOTP, Supabase mode).** Required for
-  approvers and administrators, optional for clerks. Enforcement is
-  server-side: the API's `_mfa_required_for` (Supabase provider
-  only, role approver/admin, `aal != "aal2"` → **403 `MFA_REQUIRED`**)
+  approvers, administrators, and evaluation operators, optional
+  for clerks. Enforcement is server-side: the API's
+  `_mfa_required_for` (Supabase provider only, role
+  approver/admin/evaluation_operator, `aal != "aal2"` → **403
+  `MFA_REQUIRED`**)
   runs on every authenticated request, so an AAL1 session cannot
   reach any data. Enrolment/verify/unenrol live under
   `/api/auth/mfa/*` (`status`, `enroll`, `challenge`, `verify`,
@@ -282,7 +284,10 @@ The browser **never sees a token and never calls the API directly**:
 
 ### Roles and permissions — admin least privilege (FR-38)
 
-Roles (`admin`, `ap_clerk`, `approver`, `viewer`) live in `memberships`; the API enforces them and RLS enforces tenant scope. The frontend's role checks are informational only — the backend is the authority.
+Roles (`admin`, `ap_clerk`, `approver`, `viewer`,
+`evaluation_operator`) live in `memberships`; the API enforces them
+and RLS enforces tenant scope. The frontend's role checks are
+informational only — the backend is the authority.
 | Action | clerk | approver | admin | viewer |
 |---|---|---|---|---|
 | Upload invoice | ✔ | ✔ | ✔ | ✘ |
@@ -298,7 +303,24 @@ Roles (`admin`, `ap_clerk`, `approver`, `viewer`) live in `memberships`; the API
 - **Approval limits are settable only downward.** `PUT /memberships/{user_id}` (admin-only, migration `20261125120001_membership_limit_admin.sql`, SECURITY DEFINER `set_approval_limit`): an admin cannot set their own limit, must hold a finite limit themselves, and cannot grant a limit above their own; `null` removes the limit (fail-closed). Every change writes an `approval_limit_changed` audit event in the same transaction. The seeded demo admin limit is PKR 10,000,000.00.
 - **Admin config changes are audited.** Settings changes already wrote `settings_updated` audit events (`services/readonly.py::update_settings`); Phase 4a added a test proving it. Admin status bypasses no self-approval restriction, financial limit, audit requirement, or the financial-action hold.
 - **No account deletion** is implemented. The previous version's account-deletion paragraph was invented; there is no code for it and no anonymisation flow.
-- **No new hosted Admin memberships** were provisioned by this change.
+- **Evaluation operator (Phase B, T22-F1 — `evaluation_operator`).**
+  A dedicated, least-privilege program role for issuing evaluation
+  invites, after the hosted pilot was found to have no Admin
+  membership (nobody could issue an invite). The operator is a
+  founder-controlled user in a dedicated non-trial program tenant
+  (NOT the pilot tenant — no Admin membership is added there). It
+  may only run the program-admin surface: issue invites, list
+  trials, delete an expired trial, read the cross-trial feedback
+  dashboard. It may NOT approve/reject invoices or exceptions, read
+  pilot/trial invoices, set approval limits, or change settings —
+  the approval and invoice-read gates require approver/admin or
+  clerk roles, which the operator does not hold. Its own membership
+  approval_limit bounds the approver invites it may issue (a NULL
+  limit grants nothing), exactly as an admin's limit does, and
+  confers no approval authority. MFA is required in Supabase mode
+  (`_mfa_required_for`). Every issuance writes an
+  `evaluation_invite_issued` audit event in the operator's tenant.
+  Migration `20261130120000_evaluation_operator_role.sql`.
 
 ### Logout (supersedes the F3 paragraph)
 

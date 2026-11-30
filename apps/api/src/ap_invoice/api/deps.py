@@ -129,21 +129,26 @@ def _is_revoked(conn: Any, key: str | None) -> bool:
 
 
 def _mfa_required_for(payload: dict[str, Any], memberships: list[dict[str, Any]]) -> bool:
-    """True when an approver/admin is presenting a non-AAL2 token.
+    """True when an approver/admin/evaluation-operator is presenting
+    a non-AAL2 token.
 
-    FR-18: MFA is required for approvers and administrators, optional
-    for clerks. Supabase Auth puts the assurance level in the
-    access-token ``aal`` claim (``aal1`` = password only, ``aal2`` =
-    password + a verified factor). The stub provider mints no ``aal``
-    claim, so this gate only fires in Supabase mode — local stub
-    logins are dev/test only and carry no MFA. The gate lives here,
-    in the one place every authenticated endpoint passes through, so
-    it binds the BFF proxy and direct API calls alike; the web login
-    route reads the 403 code to steer the user to enrol/verify.
+    FR-18: MFA is required for approvers, administrators, and
+    evaluation operators, optional for clerks. (Phase B, T22-F1: the
+    operator is a founder-controlled program identity with the power
+    to issue evaluation invites, so it carries the same strong-auth
+    requirement as an admin.) Supabase Auth puts the assurance level
+    in the access-token ``aal`` claim (``aal1`` = password only,
+    ``aal2`` = password + a verified factor). The stub provider
+    mints no ``aal`` claim, so this gate only fires in Supabase
+    mode — local stub logins are dev/test only and carry no MFA. The
+    gate lives here, in the one place every authenticated endpoint
+    passes through, so it binds the BFF proxy and direct API calls
+    alike; the web login route reads the 403 code to steer the user
+    to enrol/verify.
     """
     if settings.auth_provider != "supabase":
         return False
-    if not any(m.get("role") in ("approver", "admin") for m in memberships):
+    if not any(m.get("role") in ("approver", "admin", "evaluation_operator") for m in memberships):
         return False
     return payload.get("aal") != "aal2"
 
@@ -157,8 +162,9 @@ def get_current_user(
     dev/test, Supabase Auth in hosted environments — see
     ``auth.decode_token``). Identity comes from the verified token;
     authorization always comes from this project's memberships.
-    A revoked token 401s as TOKEN_REVOKED; an approver/admin token
-    below AAL2 403s as MFA_REQUIRED (FR-18).
+    A revoked token 401s as TOKEN_REVOKED; an approver/admin/
+    evaluation-operator token below AAL2 403s as MFA_REQUIRED
+    (FR-18).
     """
     if credentials is None:
         raise HTTPException(

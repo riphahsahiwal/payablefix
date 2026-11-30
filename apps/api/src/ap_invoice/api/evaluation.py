@@ -9,12 +9,19 @@ other endpoint — the redeem path creates the trial tenant, the
 membership, and the seeded dataset in ONE transaction.
 
 - ``POST /api/v1/evaluation/invites`` — an admin of a NON-trial
-  tenant issues a single-use invite code (the code is returned once,
-  in the response; only its SHA-256 hash is stored). Approver invites
-  need a finite limit at or below the issuer's own. Trial tenants
-  may not issue invites (no admin exists in a trial). A
-  ``tenant_id`` makes it a SECOND-seat invite for that existing
-  trial tenant (the role must not already be seated there).
+  tenant, or an ``evaluation_operator`` of the dedicated program
+  tenant (Phase B, T22-F1), issues a single-use invite code (the
+  code is returned once, in the response; only its SHA-256 hash is
+  stored). Approver invites need a finite limit at or below the
+  issuer's own. Trial tenants may not issue invites (no admin or
+  operator exists in a trial). A ``tenant_id`` makes it a
+  SECOND-seat invite for that existing trial tenant (the role must
+  not already be seated there). The operator is a least-privilege
+  role (migration ``20261130120000_evaluation_operator_role.sql``):
+  it can run the program-admin surface only — it cannot approve or
+  reject invoices, cannot read pilot/trial invoices, cannot set
+  approval limits, and cannot touch the pilot tenant. MFA is
+  required for the operator in Supabase mode (``_mfa_required_for``).
 - ``POST /api/v1/evaluation/redeem`` — public, rate-limited.
   A valid code creates a trial tenant + a restricted membership
   (ap_clerk or approver — NEVER admin) + the deterministic synthetic
@@ -26,19 +33,31 @@ membership, and the seeded dataset in ONE transaction.
   Timing-safe 400 for unknown / used / expired codes (the endpoint
   does not tell the caller which). Returns no token: the user signs
   in through the normal login flow.
-- ``GET /api/v1/evaluation/trials`` — admin of a non-trial tenant
-  lists trial tenants (their own tenant is never listed), with
-  trial expiry, the computed retention date (expiry + 30 days),
-  and whether retention is due.
+- ``GET /api/v1/evaluation/trials`` — admin of a non-trial tenant,
+  or the evaluation operator, lists trial tenants (their own tenant
+  is never listed), with trial expiry, the computed retention date
+  (expiry + 30 days), and whether retention is due.
 - ``DELETE /api/v1/evaluation/trials/{tenant_id}`` — admin of a
-  non-trial tenant deletes a trial tenant (operational rows + its own
-  audit chain + the tenant row; the deletion is recorded as a
-  ``trial_deleted`` audit event in the CALLER's tenant).
+  non-trial tenant, or the evaluation operator, deletes a trial
+  tenant (operational rows + its own audit chain + the tenant row;
+  the deletion is recorded as a ``trial_deleted`` audit event in the
+  CALLER's tenant).
 - ``POST /api/v1/evaluation/feedback`` + ``GET`` — trial tenants
   only, optional, never blocks using the evaluation.
 - ``GET /api/v1/evaluation/feedback/all`` — program-admin feedback
   dashboard: feedback across all trials, with tenant + expiry +
-  retention attached. Admin of a non-trial tenant only.
+  retention attached. Admin of a non-trial tenant, or the
+  evaluation operator, only.
+
+T22-F1 (Phase B): the hosted pilot has no Admin membership, so no
+existing hosted user can issue an invite. The ``evaluation_operator``
+role (``PROGRAM_ADMIN_ROLES`` below) closes that gap without adding
+an Admin membership to the pilot tenant: the operator is a
+founder-controlled user in a dedicated non-trial program tenant,
+MFA-enforced in Supabase mode, and can only run the program-admin
+surface above. The operator identity + program tenant + membership
+are provisioned by the founder at activation time (Phase G) — this
+module creates none of them.
 
 Founder approval 2026-11-29 ~19:58 PKT closed Task 7 D-1 (the
 evaluation as proposed). The hosted migration (D-2), merge +
@@ -77,6 +96,19 @@ from ap_invoice.supabase_admin import SupabaseAdminClient, SupabaseAdminError
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/evaluation", tags=["evaluation"])
+
+# Roles allowed on the program-admin surface (issue invites, list
+# trials, delete a trial, cross-trial feedback dashboard). Phase B
+# (T22-F1): `evaluation_operator` is the dedicated, least-privilege
+# program operator — a founder-controlled user in a dedicated
+# non-trial program tenant. It is NOT an admin: it cannot approve or
+# reject invoices, cannot read pilot/trial invoices, cannot set
+# approval limits, and cannot touch the pilot tenant (the approval
+# and invoice-read gates require approver/admin or clerk roles, and
+# the operator holds none of them). The operator's own membership
+# approval_limit bounds the approver invites it may issue, exactly
+# as an admin's limit does — and confers no approval authority.
+PROGRAM_ADMIN_ROLES = ("admin", "evaluation_operator")
 
 # Default trial length and the hard cap (design doc §2.5). Both are
 # server-side; the invite payload may request fewer days, never more.
@@ -149,9 +181,10 @@ def issue_invite(
     body: InviteCreateRequest, ctx: Annotated[RequestContext, Depends(get_context)]
 ) -> dict[str, Any]:
     """Issue a single-use evaluation invite. Admin of a non-trial
-    tenant only; trial tenants have no admin, so they cannot issue
-    invites at all."""
-    if ctx.role != "admin":
+    tenant, or the evaluation operator of the program tenant, only;
+    trial tenants have neither role, so they cannot issue invites
+    at all."""
+    if ctx.role not in PROGRAM_ADMIN_ROLES:
         raise ApiError("FORBIDDEN", f"Role {ctx.role} cannot perform this action.", 403)
     if ctx.is_trial:
         raise ApiError("FORBIDDEN", "Trial tenants cannot issue invites.", 403)
@@ -421,9 +454,10 @@ def redeem_invite(request: Request, body: RedeemRequest) -> dict[str, Any]:
 
 @router.get("/trials")
 def list_trials(ctx: Annotated[RequestContext, Depends(get_context)]) -> dict[str, Any]:
-    """List trial tenants. Admin of a non-trial tenant only — trial
-    tenants see no other trial, and never their own operator."""
-    if ctx.role != "admin":
+    """List trial tenants. Admin of a non-trial tenant, or the
+    evaluation operator, only — trial tenants see no other trial,
+    and never their own operator."""
+    if ctx.role not in PROGRAM_ADMIN_ROLES:
         raise ApiError("FORBIDDEN", f"Role {ctx.role} cannot perform this action.", 403)
     if ctx.is_trial:
         raise ApiError("FORBIDDEN", "Trial tenants cannot list other trials.", 403)
@@ -456,13 +490,13 @@ def list_trials(ctx: Annotated[RequestContext, Depends(get_context)]) -> dict[st
 def delete_trial(
     tenant_id: UUID, ctx: Annotated[RequestContext, Depends(get_context)]
 ) -> dict[str, Any]:
-    """Delete a trial tenant (founder/admin operation). Purges the
+    """Delete a trial tenant (founder/admin/operator operation). Purges the
     trial's operational rows, its own audit chain, and the tenant row
     itself (design doc §2.6 — hard, irreversible deletion). The
     ``trial_deleted`` audit event is written in the CALLER's tenant
     in the same transaction, so the deletion record survives the
     trial it describes."""
-    if ctx.role != "admin":
+    if ctx.role not in PROGRAM_ADMIN_ROLES:
         raise ApiError("FORBIDDEN", f"Role {ctx.role} cannot perform this action.", 403)
     if ctx.is_trial:
         raise ApiError("FORBIDDEN", "Trial tenants cannot delete other trials.", 403)
@@ -609,11 +643,12 @@ def list_all_feedback(ctx: Annotated[RequestContext, Depends(get_context)]) -> d
     """Feedback dashboard (Task 14): the program admin reads
     feedback across ALL trials, with the tenant name + trial expiry
     + retention date attached so the retention-driven deletion
-    workflow can find it. Admin of a non-trial tenant only; trial
-    users keep GET /evaluation/feedback (own tenant, RLS-enforced).
-    The SECURITY DEFINER function is the data source; this gate is
-    the authorization."""
-    if ctx.role != "admin":
+    workflow can find it. Admin of a non-trial tenant, or the
+    evaluation operator, only; trial users keep GET
+    /evaluation/feedback (own tenant, RLS-enforced). The SECURITY
+    DEFINER function is the data source; this gate is the
+    authorization."""
+    if ctx.role not in PROGRAM_ADMIN_ROLES:
         raise ApiError("FORBIDDEN", f"Role {ctx.role} cannot perform this action.", 403)
     if ctx.is_trial:
         raise ApiError("FORBIDDEN", "Trial tenants cannot list other trials' feedback.", 403)

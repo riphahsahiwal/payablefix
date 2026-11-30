@@ -71,6 +71,7 @@ EXPECTED_ORDER = [
     "20261129120002_evaluation_two_seats_supabase.sql",
     "20261129120003_evaluation_trial_seat_ambiguity_fix.sql",
     "20261129120004_evaluation_trial_seat_ambiguity_fix2.sql",
+    "20261130120000_evaluation_operator_role.sql",
 ]
 
 # Migrations db-migrate.sh applies that the hosted pilot must never
@@ -90,6 +91,7 @@ EXPECTED_NOT_HOSTED = [
     "20261129120002_evaluation_two_seats_supabase.sql",
     "20261129120003_evaluation_trial_seat_ambiguity_fix.sql",
     "20261129120004_evaluation_trial_seat_ambiguity_fix2.sql",
+    "20261130120000_evaluation_operator_role.sql",
 ]
 
 
@@ -110,7 +112,7 @@ def _python_tuple(path: Path) -> list[str]:
 
 
 def test_disk_matches_canonical_order():
-    """The 15 files on disk are exactly the canonical list, in order."""
+    """The 20 files on disk are exactly the canonical list, in order."""
     on_disk = sorted(p.name for p in MIGRATIONS_DIR.glob("*.sql"))
     assert sorted(EXPECTED_ORDER) == on_disk, (
         "supabase/migrations/ drifted from EXPECTED_ORDER: "
@@ -121,7 +123,7 @@ def test_disk_matches_canonical_order():
 
 
 def test_db_migrate_list_matches_disk():
-    """db-migrate.sh (source of truth) lists all 15, in apply order."""
+    """db-migrate.sh (source of truth) lists all 20, in apply order."""
     assert _shell_list(REPO_ROOT / "scripts" / "db-migrate.sh") == EXPECTED_ORDER
 
 
@@ -139,7 +141,7 @@ def test_conftest_lists_match_db_migrate():
 
 
 def test_migrate_ci_list_matches_db_migrate():
-    """migrate-ci.py lists all 15, in apply order.
+    """migrate-ci.py lists all 20, in apply order.
 
     Regression: it listed only 13 — missing the Gate 4 corrective
     migration 20261125120002 — so the CI smoke DB never applied it.

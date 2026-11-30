@@ -103,6 +103,9 @@ MIGRATIONS=(
 # - 20261129120004_evaluation_trial_seat_ambiguity_fix2.sql: Task 14
 #   fix for a SECOND 42702 in the same function (unqualified
 #   tenant_id/role in the role-seated check; same hosted status).
+# - 20261130120000_evaluation_operator_role.sql: Phase B T22-F1
+#   (dedicated evaluation-operator role; rides with the D-2
+#   hosted migration — ledger would go 14 -> 19, not 14 -> 18).
 NOT_HOSTED=(
   20261114130000_auth_stub.sql
   20261125120003_auth_user_credential_revoke_anon.sql
@@ -110,6 +113,7 @@ NOT_HOSTED=(
   20261129120002_evaluation_two_seats_supabase.sql
   20261129120003_evaluation_trial_seat_ambiguity_fix.sql
   20261129120004_evaluation_trial_seat_ambiguity_fix2.sql
+  20261130120000_evaluation_operator_role.sql
 )
 # Drift guard: MIGRATIONS must equal db-migrate.sh's list minus
 # NOT_HOSTED, in order. If db-migrate.sh gains a migration, the guard
