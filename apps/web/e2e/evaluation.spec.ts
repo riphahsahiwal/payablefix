@@ -104,6 +104,14 @@ test("evaluation: second seat approves, admin sees the feedback dashboard", asyn
   page,
   request,
 }) => {
+  // Timeout 300s (default 120s): this test performs 4 logins on top of the
+  // setup project's 3 and the first evaluation test's 2-3, and the API
+  // rate-limits logins to 5 per 60s — so a 429 routinely fires and the
+  // login() helper waits out one 65s window before retrying. The 120s
+  // default budget cannot fit that wait plus the test's steps (measured
+  // 126-156s with the page in the correct state at timeout); 300s
+  // accommodates one wait. No assertion changed.
+  test.setTimeout(300_000);
   const stamp = Date.now();
   const clerkEmail = `eval2-clerk-${stamp}@trial.test`;
   const approverEmail = `eval2-appr-${stamp}@trial.test`;
