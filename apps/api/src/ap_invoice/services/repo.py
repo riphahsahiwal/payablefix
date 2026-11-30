@@ -17,17 +17,49 @@ from ap_invoice.db import jsonb
 def get_memberships(conn: psycopg.Connection[Any], user_id: UUID) -> list[dict[str, Any]]:
     """All tenant memberships for a user (role + approval limit + the
     tenant's trial flags, so callers can enforce trial expiry and the
-    UI can display it — see api/deps.get_context)."""
+    UI can display it — see api/deps.get_context).
+
+    The trial flags come from migration 001
+    (``20261129120001_evaluation_trials.sql``), which is NOT applied
+    on every host yet: the hosted pilot sits at ledger 14 until the
+    founder applies D-2. Naming the missing columns raises
+    ``UndefinedColumn`` (42703) and would 500 every authenticated
+    call — that is the 2026-11-30 hosted sign-in failure ("Sign-in
+    succeeded but the session could not be read."). The full query
+    therefore runs inside a savepoint: a missing-columns failure
+    rolls back only the attempt (the caller's SET LOCAL RLS context,
+    set before the savepoint, survives — a plain rollback would
+    clear it and the retry would see zero rows), and the fallback
+    selects the base columns with the trial flags defaulted. Only
+    ``UndefinedColumn`` is caught; any other error still propagates.
+    The fallback is self-healing: the moment migration 001 lands,
+    the full query succeeds and the flags are real again.
+    """
     with conn.cursor() as cur:
-        cur.execute(
-            "SELECT m.tenant_id, m.role, m.approval_limit,"
-            " t.is_trial, t.trial_expires_at"
-            " FROM public.memberships m"
-            " JOIN public.tenants t ON t.id = m.tenant_id"
-            " WHERE m.user_id = %s ORDER BY m.created_at",
-            (user_id,),
-        )
-        return [dict(r) for r in cur.fetchall()]
+        cur.execute("SAVEPOINT memberships_trial_flags")
+        try:
+            cur.execute(
+                "SELECT m.tenant_id, m.role, m.approval_limit,"
+                " t.is_trial, t.trial_expires_at"
+                " FROM public.memberships m"
+                " JOIN public.tenants t ON t.id = m.tenant_id"
+                " WHERE m.user_id = %s ORDER BY m.created_at",
+                (user_id,),
+            )
+            rows = [dict(r) for r in cur.fetchall()]
+        except psycopg.errors.UndefinedColumn:
+            cur.execute("ROLLBACK TO SAVEPOINT memberships_trial_flags")
+            cur.execute(
+                "SELECT tenant_id, role, approval_limit FROM public.memberships"
+                " WHERE user_id = %s ORDER BY created_at",
+                (user_id,),
+            )
+            rows = [
+                {**dict(r), "is_trial": False, "trial_expires_at": None} for r in cur.fetchall()
+            ]
+        else:
+            cur.execute("RELEASE SAVEPOINT memberships_trial_flags")
+        return rows
 
 
 def get_membership_for_user(
