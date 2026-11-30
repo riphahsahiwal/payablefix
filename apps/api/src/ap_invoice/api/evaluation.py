@@ -281,9 +281,7 @@ def _redeem_error(exc: psycopg.Error) -> ApiError:
     if exc.sqlstate == "P0006":
         return ApiError("VALIDATION_ERROR", "The trial has expired.", 400)
     if exc.sqlstate == "P0007":
-        return ApiError(
-            "VALIDATION_ERROR", "That role is already seated in this trial.", 400
-        )
+        return ApiError("VALIDATION_ERROR", "That role is already seated in this trial.", 400)
     return ApiError("VALIDATION_ERROR", "Invalid or expired invite code.", 400)
 
 
@@ -351,9 +349,7 @@ def redeem_invite(request: Request, body: RedeemRequest) -> dict[str, Any]:
             raise ApiError("VALIDATION_ERROR", "Invalid or expired invite code.", 400)
         try:
             admin = SupabaseAdminClient.from_settings()
-            created = admin.create_user(
-                email, body.password, contact_name=body.contact_name
-            )
+            created = admin.create_user(email, body.password, contact_name=body.contact_name)
         except SupabaseAdminError as exc:
             raise ApiError(exc.code, str(exc), exc.http_status) from exc
         gotrue_user_id = str(created["id"])
@@ -620,9 +616,7 @@ def list_all_feedback(ctx: Annotated[RequestContext, Depends(get_context)]) -> d
     if ctx.role != "admin":
         raise ApiError("FORBIDDEN", f"Role {ctx.role} cannot perform this action.", 403)
     if ctx.is_trial:
-        raise ApiError(
-            "FORBIDDEN", "Trial tenants cannot list other trials' feedback.", 403
-        )
+        raise ApiError("FORBIDDEN", "Trial tenants cannot list other trials' feedback.", 403)
     with get_conn() as conn, conn.cursor() as cur:
         cur.execute("SELECT * FROM public.list_all_evaluation_feedback()")
         rows = [dict(r) for r in cur.fetchall()]
@@ -633,9 +627,7 @@ def list_all_feedback(ctx: Annotated[RequestContext, Depends(get_context)]) -> d
             row["trial_expires_at"].isoformat() if row["trial_expires_at"] else None
         )
         row["trial_retention_until"] = (
-            row["trial_retention_until"].isoformat()
-            if row["trial_retention_until"]
-            else None
+            row["trial_retention_until"].isoformat() if row["trial_retention_until"] else None
         )
         row["created_at"] = row["created_at"].isoformat()
     return {"items": rows, "notice": _EVALUATION_NOTICE}

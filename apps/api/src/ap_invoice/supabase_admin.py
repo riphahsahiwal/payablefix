@@ -66,7 +66,7 @@ class SupabaseAdminClient:
         self._timeout = timeout
 
     @classmethod
-    def from_settings(cls) -> "SupabaseAdminClient":
+    def from_settings(cls) -> SupabaseAdminClient:
         """Client for the configured project (fail closed)."""
         return cls(
             settings.supabase_url,
@@ -128,9 +128,7 @@ class SupabaseAdminClient:
                 "email": email,
                 "password": password,
                 "email_confirm": True,
-                "user_metadata": {"contact_name": contact_name}
-                if contact_name
-                else {},
+                "user_metadata": {"contact_name": contact_name} if contact_name else {},
             },
         )
         if not isinstance(body, dict) or not body.get("id"):

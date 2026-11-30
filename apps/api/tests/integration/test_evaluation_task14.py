@@ -27,8 +27,8 @@ from uuid import UUID, uuid4
 
 import jwt
 import psycopg
-from psycopg.rows import dict_row
 import pytest
+from psycopg.rows import dict_row
 
 from ap_invoice import supabase_auth
 from ap_invoice.api.deps import rate_limiter
@@ -260,9 +260,7 @@ def test_two_seats_clerk_first_approver_can_decide(client, tokens, super_conn):
     clerk_token = _trial_login(client, "t14-clerk@trial.test")
     invoices = client.get("/api/v1/invoices", headers=auth_headers(clerk_token)).json()
     assert len(invoices["items"]) == 3
-    exceptions = client.get(
-        "/api/v1/exceptions", headers=auth_headers(clerk_token)
-    ).json()
+    exceptions = client.get("/api/v1/exceptions", headers=auth_headers(clerk_token)).json()
     assert len(exceptions["items"]) == 4
 
     approver_token = _trial_login(client, "t14-approver@trial.test")
@@ -295,16 +293,14 @@ def test_two_seats_approver_first_sod_still_binds(client, tokens, super_conn):
     assert r1.status_code == 200, r1.text
     tenant_id = UUID(r1.json()["tenant_id"])
 
-    code2 = _issue(
-        client, admin, "Sod Co", role="ap_clerk", tenant_id=tenant_id
-    ).json()["code"]
+    code2 = _issue(client, admin, "Sod Co", role="ap_clerk", tenant_id=tenant_id).json()["code"]
     r2 = _redeem(client, code2, "t14-sod-clerk@trial.test")
     assert r2.status_code == 200, r2.text
 
     approver_token = _trial_login(client, "t14-sod-appr@trial.test")
-    exc_id = client.get(
-        "/api/v1/exceptions", headers=auth_headers(approver_token)
-    ).json()["items"][0]["id"]
+    exc_id = client.get("/api/v1/exceptions", headers=auth_headers(approver_token)).json()["items"][
+        0
+    ]["id"]
     resp = client.post(
         f"/api/v1/exceptions/{exc_id}/decision",
         json={"decision": "approve", "reason": "looks fine"},
@@ -336,9 +332,7 @@ def test_two_seats_approver_first_sod_still_binds(client, tokens, super_conn):
         conn.commit()
     finally:
         conn.close()
-    new_exc = client.get(
-        "/api/v1/exceptions", headers=auth_headers(approver_token)
-    ).json()["items"]
+    new_exc = client.get("/api/v1/exceptions", headers=auth_headers(approver_token)).json()["items"]
     target = [e for e in new_exc if e.get("invoice_number") == "TRIAL-INV-004"]
     assert len(target) >= 1
     resp = client.post(
@@ -354,22 +348,13 @@ def test_issue_second_seat_validations(client, tokens):
     non-trial tenant 400, role already seated 400; redeeming a
     second invite for the same role 400s too (function P0007)."""
     admin = tokens["admin@demo.test"]
+    assert _issue(client, admin, "Nope Co", role="ap_clerk", tenant_id=uuid4()).status_code == 404
     assert (
-        _issue(client, admin, "Nope Co", role="ap_clerk", tenant_id=uuid4()).status_code
-        == 404
-    )
-    assert (
-        _issue(
-            client, admin, "Nope Co", role="ap_clerk", tenant_id=DEMO_TENANT
-        ).status_code
-        == 400
+        _issue(client, admin, "Nope Co", role="ap_clerk", tenant_id=DEMO_TENANT).status_code == 400
     )
     code1 = _issue(client, admin, "Seat Co", role="ap_clerk").json()["code"]
     tenant_id = UUID(_redeem(client, code1, "t14-seat@trial.test").json()["tenant_id"])
-    assert (
-        _issue(client, admin, "Seat Co", role="ap_clerk", tenant_id=tenant_id).status_code
-        == 400
-    )
+    assert _issue(client, admin, "Seat Co", role="ap_clerk", tenant_id=tenant_id).status_code == 400
     # Redeem-time P0007: two approver invites issued while the seat
     # is empty both pass issue; the second redemption 400s.
     code_a = _issue(client, admin, "Race Co", role="ap_clerk").json()["code"]
@@ -406,9 +391,7 @@ def test_retention_date_computed_and_surfaced(client, tokens, super_conn):
     admin = tokens["admin@demo.test"]
     code = _issue(client, admin, "Retain Co", role="ap_clerk").json()["code"]
     tenant_id = UUID(_redeem(client, code, "t14-ret@trial.test").json()["tenant_id"])
-    trials = client.get("/api/v1/evaluation/trials", headers=auth_headers(admin)).json()[
-        "items"
-    ]
+    trials = client.get("/api/v1/evaluation/trials", headers=auth_headers(admin)).json()["items"]
     trial = next(t for t in trials if t["id"] == str(tenant_id))
     expires = datetime.fromisoformat(trial["trial_expires_at"])
     retention = datetime.fromisoformat(trial["trial_retention_until"])
@@ -417,13 +400,10 @@ def test_retention_date_computed_and_surfaced(client, tokens, super_conn):
 
     with super_conn.cursor() as cur:
         cur.execute(
-            "UPDATE public.tenants SET trial_expires_at = now() - interval '31 days'"
-            " WHERE id = %s",
+            "UPDATE public.tenants SET trial_expires_at = now() - interval '31 days' WHERE id = %s",
             (tenant_id,),
         )
-    trials = client.get("/api/v1/evaluation/trials", headers=auth_headers(admin)).json()[
-        "items"
-    ]
+    trials = client.get("/api/v1/evaluation/trials", headers=auth_headers(admin)).json()["items"]
     trial = next(t for t in trials if t["id"] == str(tenant_id))
     assert trial["retention_due"] is True
     retention = datetime.fromisoformat(trial["trial_retention_until"])
@@ -453,9 +433,7 @@ def test_retention_delete_removes_trial_completely(client, tokens, super_conn):
     )
     assert fb.status_code == 201, fb.text
 
-    resp = client.delete(
-        f"/api/v1/evaluation/trials/{tenant_id}", headers=auth_headers(admin)
-    )
+    resp = client.delete(f"/api/v1/evaluation/trials/{tenant_id}", headers=auth_headers(admin))
     assert resp.status_code == 200, resp.text
     counts = resp.json()["deleted_counts"]
     assert counts["evaluation_feedback"] == 1
@@ -465,13 +443,9 @@ def test_retention_delete_removes_trial_completely(client, tokens, super_conn):
     with super_conn.cursor() as cur:
         cur.execute("SELECT 1 FROM public.tenants WHERE id = %s", (tenant_id,))
         assert cur.fetchone() is None
-        cur.execute(
-            "SELECT 1 FROM public.evaluation_feedback WHERE tenant_id = %s", (tenant_id,)
-        )
+        cur.execute("SELECT 1 FROM public.evaluation_feedback WHERE tenant_id = %s", (tenant_id,))
         assert cur.fetchone() is None
-        cur.execute(
-            "SELECT 1 FROM public.memberships WHERE tenant_id = %s", (tenant_id,)
-        )
+        cur.execute("SELECT 1 FROM public.memberships WHERE tenant_id = %s", (tenant_id,))
         assert cur.fetchone() is None
         # First-seat invite row survives (tenant_id NULL). code_prefix
         # is code[:8] ("eval-" + 3 hex chars), never the bare "eval-".
@@ -493,7 +467,10 @@ def test_feedback_dashboard_admin_only(client, tokens, super_conn):
     with tenant + expiry + retention — admin of a non-trial tenant
     only. Trial users and non-admin pilot users are refused."""
     admin = tokens["admin@demo.test"]
-    for company, email in (("Dash A", "t14-dash-a@trial.test"), ("Dash B", "t14-dash-b@trial.test")):
+    for company, email in (
+        ("Dash A", "t14-dash-a@trial.test"),
+        ("Dash B", "t14-dash-b@trial.test"),
+    ):
         code = _issue(client, admin, company, role="ap_clerk").json()["code"]
         assert _redeem(client, code, email).status_code == 200
         token = _trial_login(client, email)
@@ -562,7 +539,11 @@ def test_supabase_redeem_second_seat_joins(client, supabase_mode, fake_gotrue, s
     assert r1.status_code == 200, r1.text
     tenant_id = UUID(r1.json()["tenant_id"])
     code2 = _issue(
-        client, admin_token, "SB Two Co", role="approver", limit="500000",
+        client,
+        admin_token,
+        "SB Two Co",
+        role="approver",
+        limit="500000",
         tenant_id=tenant_id,
     ).json()["code"]
     r2 = _redeem(client, code2, "t14-sb2-appr@trial.test")
@@ -573,9 +554,7 @@ def test_supabase_redeem_second_seat_joins(client, supabase_mode, fake_gotrue, s
 
     approver_id = _user_id(super_conn, "t14-sb2-appr@trial.test")
     token = _sb_token(base_url, approver_id, "t14-sb2-appr@trial.test", aal="aal2")
-    exc_id = client.get("/api/v1/exceptions", headers=auth_headers(token)).json()["items"][0][
-        "id"
-    ]
+    exc_id = client.get("/api/v1/exceptions", headers=auth_headers(token)).json()["items"][0]["id"]
     resp = client.post(
         f"/api/v1/exceptions/{exc_id}/decision",
         json={"decision": "approve", "reason": "verified"},
@@ -584,9 +563,7 @@ def test_supabase_redeem_second_seat_joins(client, supabase_mode, fake_gotrue, s
     assert resp.status_code == 200, resp.text
 
 
-def test_supabase_redeem_invalid_code_creates_no_gotrue_user(
-    client, supabase_mode, fake_gotrue
-):
+def test_supabase_redeem_invalid_code_creates_no_gotrue_user(client, supabase_mode, fake_gotrue):
     """The pre-check runs before any GoTrue call: an invalid code
     400s and no auth user is created."""
     resp = _redeem(client, "eval-" + "0" * 32, "t14-sb-bad@trial.test")
