@@ -264,6 +264,104 @@ def test_match_cumulative_qty_exceeding_received_flags():
     assert result.findings[0].variance_amount == Decimal(20)
 
 
+def test_match_repeated_lines_within_receipts_clear():
+    """A3: the same SKU on two lines, 60 + 40 = 100 received, clears."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "60", "1000"), _line(2, "RB-100", "40", "1000")]),
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [_contract("RB-100", "1000")],
+        [],
+        Tolerances(),
+    )
+    assert result.outcome == "clear"
+    assert result.findings == []
+
+
+def test_match_repeated_lines_over_receipts_flag_once():
+    """A3: 60 + 60 against 100 received flags QTY_EXCEEDS_GRN exactly
+    once, on the summed quantity — the pre-fix engine cleared this,
+    because each line alone was within receipts."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "60", "1000"), _line(2, "RB-100", "60", "1000")]),
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [_contract("RB-100", "1000")],
+        [],
+        Tolerances(),
+    )
+    assert _codes(result) == ["QTY_EXCEEDS_GRN"]
+    evidence = result.findings[0].evidence
+    assert evidence["invoice_qty"] == "120"
+    assert evidence["invoice_lines"] == [1, 2]
+    assert evidence["cumulative_qty"] == "120"
+    assert evidence["qty_received"] == "100"
+    assert result.findings[0].variance_amount == Decimal(20)
+
+
+def test_match_repeated_lines_exact_receipt_boundary_clears():
+    """A3: 50 + 50 exactly equals 100 received — the boundary clears."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "50", "1000"), _line(2, "RB-100", "50", "1000")]),
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [_contract("RB-100", "1000")],
+        [],
+        Tolerances(),
+    )
+    assert result.outcome == "clear"
+
+
+def test_match_repeated_lines_within_qty_tolerance_clears():
+    """A3: 51 + 51 = 102 against 100 received is within the 2% qty
+    tolerance, so the aggregate still clears."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "51", "1000"), _line(2, "RB-100", "51", "1000")]),
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [_contract("RB-100", "1000")],
+        [],
+        Tolerances(),
+    )
+    assert result.outcome == "clear"
+
+
+def test_match_repeated_lines_aggregate_with_prior_invoiced():
+    """A3: prior invoiced stacks on top of the repeated-line aggregate:
+    30 already invoiced + 40 + 40 now = 110 > 102 tolerated."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "40", "1000"), _line(2, "RB-100", "40", "1000")]),
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [_contract("RB-100", "1000")],
+        [],
+        Tolerances(),
+        prior_invoiced={str(po_line.id): Decimal(30)},
+    )
+    assert _codes(result) == ["QTY_EXCEEDS_GRN"]
+    assert result.findings[0].evidence["cumulative_qty"] == "110"
+
+
+def test_match_repeated_lines_price_checked_per_line():
+    """A3: a repeated line priced above contract still flags the price
+    reasons, and the within-receipts quantities do not add a qty one."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "10", "1000"), _line(2, "RB-100", "10", "1136")]),
+        _po([po_line]),
+        [_grn(po_line, "25")],
+        [_contract("RB-100", "1000")],
+        [],
+        Tolerances(),
+    )
+    assert sorted(_codes(result)) == ["PRICE_ABOVE_CONTRACT", "PRICE_ABOVE_PO"]
+
+
 def test_match_cumulative_qty_ignores_other_po_lines():
     """Prior invoicing against a different PO line does not affect
     this line's check."""

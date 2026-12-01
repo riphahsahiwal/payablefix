@@ -222,6 +222,11 @@ def match_invoice(
     The GRN check is cumulative: this invoice's quantity plus the
     prior invoiced quantity must not exceed what was received, so
     several invoices cannot together overbill the same PO line.
+    Within one invoice the quantity is likewise aggregated per PO
+    line first: the same SKU repeated on several lines (a split or
+    duplicated line) is checked on its summed quantity, not line by
+    line — otherwise 60 + 60 against 100 received cleared, because
+    each line alone was within receipts (A3, 2026-12-01).
     Prior invoices in any non-terminal state count (matched, approved,
     posted, and open exceptions — the conservative choice: an open
     exception may yet be approved, so its quantity is reserved until
@@ -310,6 +315,23 @@ def match_invoice(
                 po_lines_by_sku.setdefault(pl.sku, pl)
             po_lines_by_no.setdefault(pl.line_no, pl)
 
+    # A3: aggregate this invoice's own quantity per PO line, using the
+    # same PO-line resolution as _check_line (SKU first, then line_no).
+    # A repeated SKU's lines share one PO line, so their quantities
+    # must be summed before the GRN check; the finding is emitted once
+    # per PO line (on its first invoice line) with the contributing
+    # line numbers in the evidence.
+    invoice_qty_by_po_line: dict[str, Decimal] = {}
+    invoice_lines_by_po_line: dict[str, list[int]] = {}
+    for line in invoice.lines:
+        po_line = _resolve_po_line(line, po_lines_by_sku, po_lines_by_no)
+        if po_line is None or line.qty is None:
+            continue
+        key = str(po_line.id) if po_line.id is not None else f"no:{po_line.line_no}"
+        invoice_qty_by_po_line[key] = invoice_qty_by_po_line.get(key, Decimal(0)) + abs(line.qty)
+        invoice_lines_by_po_line.setdefault(key, []).append(line.line_no)
+    grn_checked: set[str] = set()
+
     for line in invoice.lines:
         _check_line(
             line,
@@ -322,6 +344,9 @@ def match_invoice(
             contract_prices,
             tolerances,
             findings,
+            invoice_qty_by_po_line,
+            invoice_lines_by_po_line,
+            grn_checked,
         )
 
     _check_totals(invoice, po, po_lines_by_sku, tolerances, findings)
@@ -377,6 +402,20 @@ def _check_multi_tax(invoice: InvoiceInput, findings: list[Finding]) -> None:
         )
 
 
+def _resolve_po_line(
+    line: InvoiceLineInput,
+    by_sku: dict[str, POLineInput],
+    by_no: dict[int, POLineInput],
+) -> POLineInput | None:
+    """Resolve an invoice line to its PO line (SKU first, then line_no)."""
+    po_line = None
+    if line.sku is not None:
+        po_line = by_sku.get(line.sku)
+    if po_line is None:
+        po_line = by_no.get(line.line_no)
+    return po_line
+
+
 def _check_line(
     line: InvoiceLineInput,
     invoice: InvoiceInput,
@@ -388,28 +427,43 @@ def _check_line(
     contract_prices: list[ContractPriceInput],
     tolerances: Tolerances,
     findings: list[Finding],
+    invoice_qty_by_po_line: dict[str, Decimal] | None = None,
+    invoice_lines_by_po_line: dict[str, list[int]] | None = None,
+    grn_checked: set[str] | None = None,
 ) -> None:
     """Price/quantity checks for one invoice line (absolute values)."""
-    po_line = None
-    if line.sku is not None:
-        po_line = by_sku.get(line.sku)
-    if po_line is None:
-        po_line = by_no.get(line.line_no)
+    po_line = _resolve_po_line(line, by_sku, by_no)
 
     if line.qty is not None and po_line is not None and po_line.id is not None:
         qty_received = received.get(str(po_line.id), Decimal(0))
-        # Cumulative check: this invoice plus everything already
-        # invoiced against the PO line must not exceed receipts.
-        prior_qty = prior_invoiced.get(str(po_line.id), Decimal(0))
-        cumulative_qty = prior_qty + abs(line.qty)
-        if not _within(cumulative_qty, qty_received, tolerances.qty_tolerance_pct):
+        # Cumulative check: prior invoiced + THIS invoice's total for
+        # the PO line (summed across repeated lines) must not exceed
+        # receipts. One finding per PO line, on its first invoice line.
+        key = str(po_line.id)
+        prior_qty = prior_invoiced.get(key, Decimal(0))
+        invoice_qty = (
+            invoice_qty_by_po_line.get(key, abs(line.qty))
+            if invoice_qty_by_po_line is not None
+            else abs(line.qty)
+        )
+        cumulative_qty = prior_qty + invoice_qty
+        if grn_checked is not None and key in grn_checked:
+            pass
+        elif not _within(cumulative_qty, qty_received, tolerances.qty_tolerance_pct):
+            if grn_checked is not None:
+                grn_checked.add(key)
             findings.append(
                 _finding(
                     REASON_QTY_EXCEEDS_GRN,
                     {
                         "invoice_line": line.line_no,
+                        "invoice_lines": (
+                            invoice_lines_by_po_line.get(key, [line.line_no])
+                            if invoice_lines_by_po_line is not None
+                            else [line.line_no]
+                        ),
                         "sku": line.sku,
-                        "invoice_qty": str(line.qty),
+                        "invoice_qty": str(invoice_qty),
                         "qty_received": str(qty_received),
                         "prior_invoiced_qty": str(prior_qty),
                         "cumulative_qty": str(cumulative_qty),

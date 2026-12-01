@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 from eval.generator import generate_dataset
+from eval.generator_a3 import generate_coverage_dataset, generate_gaps_dataset
 from eval.runner import (
     _build_match_inputs,
     false_auto_approval_rate,
@@ -214,3 +215,54 @@ def test_run_eval_no_duplicate_or_overbilling_cases_is_not_a_crash(
     assert report["gates"]["duplicate_recall>=0.98"].startswith("n/a")
     assert report["gates"]["overbilling_recall>=0.95"].startswith("n/a")
     assert report["gates"]["false_auto_approval==0"] is True
+
+
+def test_a3_coverage_generator_counts_and_labels(tmp_path: Path) -> None:
+    """A3: the coverage set is 22 cases (12 tax formats, 10 repeated
+    lines) with the designed expected reasons, and its labels.json is
+    deterministic across regenerations (same seed → same bytes)."""
+    dataset = tmp_path / "a3_coverage"
+    cases = generate_coverage_dataset(dataset)
+    assert len(cases) == 22
+    labels = json.loads((dataset / "labels.json").read_text(encoding="utf-8"))
+    assert labels["dataset_version"] == "a3-coverage-v1"
+    assert labels["categories"] == {"tax-formats": 12, "repeated-lines": 10}
+    by_id = {c["case_id"]: c for c in labels["cases"]}
+    for case_id in (
+        "rep-overbill-split-015",
+        "rep-overbill-exact-016",
+        "rep-overbill-triple-018",
+        "rep-overbill-just-over-022",
+    ):
+        assert by_id[case_id]["expected_reasons"] == ["QTY_EXCEEDS_GRN"], case_id
+    assert by_id["rep-price-above-019"]["expected_reasons"] == [
+        "PRICE_ABOVE_CONTRACT",
+        "PRICE_ABOVE_PO",
+    ]
+    assert sum(1 for c in labels["cases"] if c["expected_reasons"] == []) == 12
+    second = tmp_path / "a3_coverage_again"
+    generate_coverage_dataset(second)
+    assert (second / "labels.json").read_bytes() == (dataset / "labels.json").read_bytes()
+
+
+def test_a3_gaps_generator_records_known_limits(tmp_path: Path) -> None:
+    """A3: the known-gaps set is 6 cases — 4 unrecognised tax labels
+    (fail-safe review) + 2 tax-inclusive presentations (flagged tax
+    mismatch) — each labelled with the engine's actual behaviour,
+    never with a clear."""
+    dataset = tmp_path / "a3_known_gaps"
+    cases = generate_gaps_dataset(dataset)
+    assert len(cases) == 6
+    labels = json.loads((dataset / "labels.json").read_text(encoding="utf-8"))
+    assert labels["dataset_version"] == "a3-known-gaps-v1"
+    by_id = {c["case_id"]: c for c in labels["cases"]}
+    for case_id in (
+        "gap-gst-label-001",
+        "gap-gst-label-002",
+        "gap-sales-tax-label-003",
+        "gap-tax-at-label-004",
+    ):
+        assert by_id[case_id]["expected_reasons"] == ["LOW_CONFIDENCE_FIELD"], case_id
+    for case_id in ("gap-tax-inclusive-005", "gap-tax-inclusive-006"):
+        assert by_id[case_id]["expected_reasons"] == ["TAX_MISMATCH"], case_id
+    assert all(c["expected_reasons"] for c in labels["cases"])
