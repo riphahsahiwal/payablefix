@@ -15,8 +15,8 @@ This script closes the gap. It runs LAST in the drill (after the
 count / document / chain checks) against the drill database, which
 the caller's cleanup trap drops afterwards:
 
-  0. Grants gate: the app role must hold SELECT on every public app
-     table (except ``schema_migrations`` bookkeeping). A missing
+  0. Grants gate: the app role must read the application tables and
+     migration ledger while invitation hashes stay private. A missing
      grant fails loudly with the fix (re-apply
      ``scripts/db-apply-app-role-grants.sql`` after ``pg_restore``)
      instead of surfacing later as a bare ``permission denied``.
@@ -119,11 +119,13 @@ def main(argv: list[str]) -> int:
             cur.execute(
                 "SELECT table_name FROM information_schema.tables"
                 " WHERE table_schema = 'public' AND table_type = 'BASE TABLE'"
-                " AND table_name <> 'schema_migrations' ORDER BY 1"
+                " ORDER BY 1"
             )
             tables = [r["table_name"] for r in cur.fetchall()]
             missing = []
             for table in tables:
+                if table == "evaluation_invites":
+                    continue
                 cur.execute(
                     "SELECT has_table_privilege('ap_invoice_app', %s, 'SELECT')",
                     (f"public.{table}",),
@@ -131,7 +133,7 @@ def main(argv: list[str]) -> int:
                 if not cur.fetchone()["has_table_privilege"]:
                     missing.append(table)
             check(
-                "app role holds SELECT on all public app tables",
+                "app role can read all required application tables",
                 not missing,
                 f"(missing: {', '.join(missing[:5])}"
                 + ("..." if len(missing) > 5 else "")
@@ -146,6 +148,36 @@ def main(argv: list[str]) -> int:
                     "(pg_restore --no-privileges does not restore GRANTs)"
                 )
                 return 1
+            # pg_restore may remove a REVOKE as well as a GRANT. Check
+            # effective access, including privileges inherited from PUBLIC.
+            for table, denied in {
+                "schema_migrations": "INSERT,UPDATE,DELETE,TRUNCATE",
+                "revoked_tokens": "UPDATE,TRUNCATE",
+                "evaluation_feedback": "UPDATE,DELETE,TRUNCATE",
+                "evaluation_invites": "SELECT,INSERT,UPDATE,DELETE,TRUNCATE,TRIGGER,REFERENCES",
+            }.items():
+                if table in tables:
+                    cur.execute(
+                        "SELECT has_table_privilege('ap_invoice_app', %s, %s) AS forbidden",
+                        (f"public.{table}", denied),
+                    )
+                    check(f"{table} restricted grants", not cur.fetchone()["forbidden"])
+            if "evaluation_feedback" in tables:
+                check("invitation table restored", "evaluation_invites" in tables)
+                cur.execute(
+                    "SELECT has_function_privilege('ap_invoice_app',"
+                    " 'public.provision_trial_seat(uuid,uuid,text)', 'EXECUTE') AS internal,"
+                    " has_function_privilege('ap_invoice_app',"
+                    " 'public.provision_trial_membership(text,text,uuid,text)', 'EXECUTE') AS hosted,"
+                    " has_table_privilege('ap_invoice_app',"
+                    " 'public.evaluation_feedback', 'INSERT') AS feedback"
+                )
+                access = cur.fetchone()
+                check("internal seat helper stays private", not access["internal"])
+                check(
+                    "hosted provisioning and feedback available",
+                    access["hosted"] and access["feedback"],
+                )
             # Probe invoice in the other tenant (superuser bypasses RLS).
             cur.execute(
                 "INSERT INTO public.invoices (tenant_id, invoice_number,"

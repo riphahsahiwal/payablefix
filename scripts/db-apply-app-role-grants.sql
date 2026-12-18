@@ -13,14 +13,13 @@
 -- `ap_invoice_app` is cluster-level and already exists (created by
 -- scripts/db-create-app-role.sql, once per cluster). If the role is
 -- missing, these GRANTs fail loudly — which is correct: a restore
--- the app cannot read is not a restore. The grant set mirrors
--- db-create-app-role.sql exactly (including the scoped DELETE: only
--- invoice_lines, exceptions and match_results are deletable by the
--- app role; audit_events and the master tables are never deletable).
+-- the app cannot read is not a restore. Role bootstrap includes this file too.
 -- Run as the superuser:
 --   psql "$ADMIN_DATABASE_URL" -v ON_ERROR_STOP=1 \
 --     -f scripts/db-apply-app-role-grants.sql
 -- Run against the CURRENT database (the -d target of the psql call).
+
+\set ON_ERROR_STOP on
 
 -- GRANT CONNECT needs a database name, not an expression, so the
 -- current database is granted through dynamic SQL.
@@ -30,13 +29,10 @@ BEGIN
 END $$;
 GRANT USAGE ON SCHEMA public, auth TO ap_invoice_app;
 
--- The API reads and writes the tenant tables. DELETE is granted ONLY
--- on the three tables the app itself deletes from, all tenant-scoped
--- and only inside the correction / re-match flow.
-GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO ap_invoice_app;
-GRANT DELETE ON public.invoice_lines, public.exceptions, public.match_results
-  TO ap_invoice_app;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ap_invoice_app;
--- RLS policies call auth.uid(); the audit trigger calls its function.
 GRANT EXECUTE ON FUNCTION auth.uid() TO ap_invoice_app;
-GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO ap_invoice_app;
+GRANT USAGE, SELECT ON SEQUENCE public.audit_events_id_seq TO ap_invoice_app;
+
+-- The shared policy contains only idempotent permission changes. It
+-- covers both pre-trial restores and fresh databases where the app role
+-- did not exist when migrations ran. Never grant all public functions.
+\ir ../supabase/migrations/20261218130000_trial_permissions.sql

@@ -73,6 +73,7 @@ EXPECTED_ORDER = [
     "20261129120004_evaluation_trial_seat_ambiguity_fix2.sql",
     "20261130120000_evaluation_operator_role.sql",
     "20261218120000_serialize_trial_seats.sql",
+    "20261218130000_trial_permissions.sql",
 ]
 
 # Migrations db-migrate.sh applies that the hosted pilot must never
@@ -94,6 +95,7 @@ EXPECTED_NOT_HOSTED = [
     "20261129120004_evaluation_trial_seat_ambiguity_fix2.sql",
     "20261130120000_evaluation_operator_role.sql",
     "20261218120000_serialize_trial_seats.sql",
+    "20261218130000_trial_permissions.sql",
 ]
 
 
