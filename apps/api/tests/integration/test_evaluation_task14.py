@@ -21,6 +21,7 @@ decision (D-3) and a hosted check.
 
 import json
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from uuid import UUID, uuid4
@@ -32,17 +33,19 @@ from psycopg.rows import dict_row
 
 from ap_invoice import supabase_auth
 from ap_invoice.api.deps import rate_limiter
+from ap_invoice.api.evaluation import _hash_code
 from ap_invoice.config import settings
 
 from .conftest import (
     ADMIN,
+    APP_TEST_DSN,
     DEMO_TENANT,
     TEST_DSN,
     auth_headers,
 )
 
 TRIAL_PASSWORD = "TrialPass123!x"
-HS_SECRET = "test-supabase-jwt-secret"
+HS_SECRET = "test-supabase-jwt-secret-for-evaluation-fixtures"
 SERVICE_KEY = "test-service-role-key"
 
 
@@ -369,6 +372,56 @@ def test_issue_second_seat_validations(client, tokens):
     resp = _redeem(client, code_b2, "t14-race-b2@trial.test")
     assert resp.status_code == 400
     assert resp.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+@pytest.mark.parametrize("same_code", [True, False])
+def test_simultaneous_seat_redemption(client, tokens, super_conn, same_code):
+    """Two outstanding codes for one role must serialize just like two uses of one code."""
+    admin = tokens["admin@demo.test"]
+    first = _issue(client, admin, "Overlap").json()["code"]
+    trial = UUID(_redeem(client, first, "owner@trial.test").json()["tenant_id"])
+
+    def issue():
+        return _issue(
+            client, admin, "Overlap", role="approver", limit="10000", tenant_id=trial
+        ).json()["code"]
+
+    left = issue()
+    right = left if same_code else issue()
+    sql = "SELECT * FROM public.redeem_evaluation_invite(%s,%s,%s,%s)"
+    # Force overlap. The second transaction must wait until the first ends.
+    # Roll both back before exercising the public route with the same codes.
+    with psycopg.connect(APP_TEST_DSN) as a, psycopg.connect(APP_TEST_DSN) as b:
+        a.execute(sql, (_hash_code(left), "left@trial.test", "fixture", "Left"))
+        b.execute("SET LOCAL lock_timeout = '250ms'")
+        with pytest.raises(psycopg.errors.LockNotAvailable):
+            b.execute(sql, (_hash_code(right), "right@trial.test", "fixture", "Right"))
+        b.rollback()
+        a.rollback()
+
+    barrier = threading.Barrier(2)
+
+    def join(code, email):
+        barrier.wait(timeout=10)
+        return _redeem(client, code, email)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [
+            pool.submit(join, left, "left@trial.test"),
+            pool.submit(join, right, "right@trial.test"),
+        ]
+        responses = [f.result(timeout=20) for f in futures]
+    assert sorted(r.status_code for r in responses) == [200, 400]
+    assert (
+        sum(
+            _user_id(super_conn, email) is not None
+            for email in ("left@trial.test", "right@trial.test")
+        )
+        == 1
+    )
+    assert super_conn.execute(
+        "SELECT count(*) FROM public.memberships WHERE tenant_id=%s AND role='approver'", (trial,)
+    ).fetchone() == (1,)
 
 
 def test_trial_length_is_fourteen_days(client, tokens):

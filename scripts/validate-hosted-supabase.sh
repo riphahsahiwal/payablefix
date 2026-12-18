@@ -106,6 +106,8 @@ MIGRATIONS=(
 # - 20261130120000_evaluation_operator_role.sql: Phase B T22-F1
 #   (dedicated evaluation-operator role; rides with the D-2
 #   hosted migration — ledger would go 14 -> 19, not 14 -> 18).
+# - 20261218120000_serialize_trial_seats.sql protects simultaneous invitations.
+#   Review branch only. Pending separate approval for hosted migrations.
 NOT_HOSTED=(
   20261114130000_auth_stub.sql
   20261125120003_auth_user_credential_revoke_anon.sql
@@ -114,6 +116,7 @@ NOT_HOSTED=(
   20261129120003_evaluation_trial_seat_ambiguity_fix.sql
   20261129120004_evaluation_trial_seat_ambiguity_fix2.sql
   20261130120000_evaluation_operator_role.sql
+  20261218120000_serialize_trial_seats.sql
 )
 # Drift guard: MIGRATIONS must equal db-migrate.sh's list minus
 # NOT_HOSTED, in order. If db-migrate.sh gains a migration, the guard
