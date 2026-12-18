@@ -289,7 +289,12 @@ def _render_pdf(
     ``thousands`` (group amounts with commas), ``skip`` (field names to
     omit from the page: "po", "tax", "currency"), ``vendor_render`` /
     ``po_render`` (render a different string than the label — OCR-error
-    cases only; the label stays the truth).
+    cases only; the label stays the truth), ``tax_label`` (the header
+    tax-line label, default "Tax (18%):" — A3 tax-format cases render
+    e.g. "Tax (5%):", "Tax:", "GST (18%):"), ``extra_tax_lines``
+    (extra (label, amount) tax lines rendered after the main tax line,
+    before the total — A3 multi-tax cases, e.g. a second "Tax (5%):"
+    withholding line).
     """
     layout = layout or {}
     font_name, font_size = layout.get("font", ("Courier", 10))
@@ -346,9 +351,15 @@ def _render_pdf(
     y -= 14
     if "tax" not in skip:
         c.drawString(
-            x, y, f"Tax (18%): {_fmt_amount(Decimal(case['tax_total']), thousands)}"
+            x,
+            y,
+            f"{layout.get('tax_label', 'Tax (18%):')} "
+            f"{_fmt_amount(Decimal(case['tax_total']), thousands)}",
         )
         y -= 14
+        for extra_label, extra_amount in layout.get("extra_tax_lines", ()):
+            c.drawString(x, y, f"{extra_label} {_fmt_amount(Decimal(extra_amount), thousands)}")
+            y -= 14
     c.drawString(
         x, y, f"{total_label} {_fmt_amount(Decimal(case['total']), thousands)}"
     )
