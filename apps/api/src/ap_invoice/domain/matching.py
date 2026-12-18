@@ -23,6 +23,32 @@ from pydantic import BaseModel
 ENGINE_VERSION = "0.6.0"
 RULES_VERSION = "2026.12.18"
 
+
+def duplicate_number(
+    current: str,
+    prior: str,
+    current_date: date | None,
+    prior_date: date | None,
+    current_currency: str | None,
+    prior_currency: str | None,
+) -> bool:
+    """Compare invoice references after the caller has matched tenant, vendor and total."""
+    if not current.strip() or not prior.strip():
+        return False
+    if current == prior:
+        return True
+    if (
+        not current_date
+        or current_date != prior_date
+        or not current_currency
+        or current_currency != prior_currency
+    ):
+        return False
+    separators = str.maketrans("", "", "-_ ./\t\n\r")
+    key = current.casefold().translate(separators)
+    return bool(key) and key == prior.casefold().translate(separators)
+
+
 REASON_DUPLICATE = "DUPLICATE_INVOICE"
 REASON_VENDOR_UNKNOWN = "VENDOR_UNKNOWN"
 REASON_PO_NOT_FOUND = "PO_NOT_FOUND"

@@ -19,12 +19,27 @@ from ap_invoice.domain.matching import (
     POInput,
     POLineInput,
     Tolerances,
+    duplicate_number,
     match_invoice,
 )
 
 TAX = Decimal("0.18")
 VENDOR = uuid4()
 PO_ID = uuid4()
+
+
+def test_duplicate_identifiers_are_conservative_about_recurring_charges():
+    today = date(2026, 12, 1)
+    earlier = date(2026, 11, 1)
+    assert duplicate_number("A-97", "A-97", today, earlier, "PKR", "PKR")
+    assert duplicate_number(" A. 9_7 ", "a/97", today, today, "PKR", "PKR")
+    assert not duplicate_number("A-97", "a/97", today, earlier, "PKR", "PKR")
+    assert not duplicate_number("A-97", "a/97", today, today, "USD", "PKR")
+    assert not duplicate_number("A-97", "a/97", None, None, "PKR", "PKR")
+    assert not duplicate_number("A-97", "a/79", today, today, "PKR", "PKR")
+    assert not duplicate_number("..", "-", today, today, "PKR", "PKR")
+    assert not duplicate_number("", "", today, today, "PKR", "PKR")
+    assert not duplicate_number("  ", "  ", today, today, "PKR", "PKR")
 
 
 def _po_line(line_no: int, sku: str, qty: str, price: str) -> POLineInput:

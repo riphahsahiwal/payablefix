@@ -146,9 +146,9 @@ def _build_match_inputs(
             line_no=ln.line_no,
             sku=ln.sku or "",
             description=ln.description,
-            qty=ln.qty if ln.qty is not None else Decimal(0),
-            unit_price=ln.unit_price if ln.unit_price is not None else Decimal(0),
-            amount=ln.amount if ln.amount is not None else Decimal(0),
+            qty=ln.qty,
+            unit_price=ln.unit_price,
+            amount=ln.amount,
             tax_rate=ln.tax_rate,
         )
         for ln in extraction.lines
@@ -237,8 +237,11 @@ def _build_match_inputs(
         }
         for other in earlier_cases
         if other["vendor"]["id"] == vendor_id
-        and other["invoice_number"] == case["invoice_number"]
-        and Decimal(other["total"]) == Decimal(case["total"])
+        and Decimal(other["total"]) == extraction.total
+        and matching.duplicate_number(
+            invoice.invoice_number, other["invoice_number"], invoice.invoice_date,
+            date.fromisoformat(other["invoice_date"]), invoice.currency, other.get("currency"),
+        )
     ]
     return {
         "invoice": invoice,

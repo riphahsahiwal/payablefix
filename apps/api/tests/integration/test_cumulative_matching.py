@@ -178,3 +178,12 @@ def test_cumulative_qty_within_tolerance_clears(client, tokens, monkeypatch):
     detail = _detail(client, tokens, second)
     assert detail["status"] == "matched", detail["exceptions"]
     assert detail["exceptions"] == []
+
+
+def test_unlinked_credit_does_not_increase_received_quantity(client, tokens, monkeypatch):
+    make_master_data(price="1000", qty="100")
+    _upload(client, tokens, monkeypatch, "INV-RESERVED", "100")
+    credit = _upload(client, tokens, monkeypatch, "CREDIT-A", "-30")
+    assert _detail(client, tokens, credit)["status"] == "exception"
+    more = _upload(client, tokens, monkeypatch, "INV-OVER", "12")
+    assert "QTY_EXCEEDS_GRN" in _reason_codes(_detail(client, tokens, more))

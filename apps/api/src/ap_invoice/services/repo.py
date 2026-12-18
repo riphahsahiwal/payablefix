@@ -12,6 +12,7 @@ from uuid import UUID
 import psycopg
 
 from ap_invoice.db import jsonb
+from ap_invoice.domain.matching import duplicate_number
 
 
 def get_memberships(conn: psycopg.Connection[Any], user_id: UUID) -> list[dict[str, Any]]:
@@ -247,14 +248,13 @@ def find_duplicate_candidates(
     """Preserve exact matches across dates. Require the same date for formatting variations."""
     if vendor_id is None or total is None:
         return []
-    normalized = invoice_number.lower().translate(str.maketrans("", "", "-_ ./"))
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT id, invoice_number, invoice_date, total FROM public.invoices"
+            "SELECT id, invoice_number, invoice_date, total, currency FROM public.invoices"
             " WHERE tenant_id = %s AND vendor_id = %s"
             " AND total = %s AND id IS DISTINCT FROM %s"
-            " AND (invoice_number = %s OR (invoice_date = %s AND currency = %s"
-            " AND translate(lower(invoice_number), '-_ ./', '') = %s))",
+            " AND (invoice_number = %s OR (invoice_date = %s AND currency = %s))"
+            " ORDER BY id",
             (
                 tenant_id,
                 vendor_id,
@@ -263,10 +263,20 @@ def find_duplicate_candidates(
                 invoice_number,
                 invoice_date,
                 currency,
-                normalized or None,
             ),
         )
-        return [dict(r) for r in cur.fetchall()]
+        return [
+            dict(r)
+            for r in cur.fetchall()
+            if duplicate_number(
+                invoice_number,
+                r["invoice_number"],
+                invoice_date,
+                r["invoice_date"],
+                currency,
+                r["currency"],
+            )
+        ]
 
 
 def get_prior_invoiced_qty(
