@@ -220,13 +220,13 @@ export default function ExceptionDetailPage() {
            *  the explanation is the graph's rule-based template draft,
            *  not an AI narrative — calling it "Agent explanation" next
            *  to the "AI unavailable" banner contradicts itself. */}
-          <h3>{isTemplate ? "Rule-based explanation" : "AI-generated explanation"}</h3>
+          <h3>{isTemplate ? "Rule-based explanation" : "AI-assisted explanation"}</h3>
           <p>{exception.agent_explanation ?? "No explanation recorded."}</p>
           <p className="muted">
             <small>
               {isTemplate
                 ? "Source: rule-based template — no AI model ran. The explanation cites only values from the evidence below."
-                : `Source: ${exception.explanation_source ?? "unknown"} — the explanation cites only values from the evidence below.`}
+                : "Groq selected the heading. Matching rules supplied the figures and suggested action."}
             </small>
           </p>
           {exception.proposed_action ? (

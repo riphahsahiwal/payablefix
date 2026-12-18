@@ -5,9 +5,13 @@ import { DEMO_USER, installFetchMock, navMocks, renderPage } from "./helpers";
 import DashboardPage from "../app/(app)/page";
 import AdminFeedbackPage from "../app/(app)/admin/feedback/page";
 import RedeemPage from "../app/evaluation/redeem/page";
+import RegisterPage from "../app/register/page";
 import { TrialBanner } from "../components/TrialBanner";
 import type { Me } from "../lib/types";
 
+// Keep both sides of the expiry boundary valid whenever CI runs.
+const tomorrow = new Date(Date.now() + 86_400_000).toISOString();
+const yesterday = new Date(Date.now() - 86_400_000).toISOString();
 const TRIAL_USER: Me = {
   id: "user-trial",
   email: "eval@acme.example",
@@ -17,7 +21,7 @@ const TRIAL_USER: Me = {
       role: "ap_clerk",
       approval_limit: null,
       is_trial: true,
-      trial_expires_at: "2026-12-13T00:00:00.000Z",
+      trial_expires_at: tomorrow,
     },
   ],
 };
@@ -30,7 +34,7 @@ const EXPIRED_TRIAL_USER: Me = {
       role: "ap_clerk",
       approval_limit: null,
       is_trial: true,
-      trial_expires_at: "2026-11-01T00:00:00.000Z",
+      trial_expires_at: yesterday,
     },
   ],
 };
@@ -69,6 +73,12 @@ describe("Redeem page", () => {
     navMocks.params = {};
   });
 
+  it("requires a real invitation at the registration entry point", () => {
+    render(<RegisterPage />);
+    expect(screen.getByLabelText("Invite code")).toBeDefined();
+    expect(screen.getByRole("button", { name: "Redeem invite" })).toBeDefined();
+  });
+
   it("renders the evaluation notice and the invite form", () => {
     render(<RedeemPage />);
     expect(screen.getByRole("heading", { name: /Redeem your evaluation invite/ })).toBeDefined();
@@ -88,6 +98,26 @@ describe("Redeem page", () => {
     expect(screen.getByText("Enter a valid work email.")).toBeDefined();
   });
 
+  it("does not claim success when a proxy returns an empty or non-JSON response", async () => {
+    const fetchMock = installFetchMock();
+    fetchMock.routes.push({
+      match: (url) => url.includes("/api/evaluation/redeem"),
+      response: {},
+    });
+    render(<RedeemPage />);
+    for (const [label, value] of [
+      ["Invite code", "eval-0123456789abcdef0123456789abcdef"],
+      ["Work email", "eval@acme.example"],
+      ["Password", "TrialPass123!x"],
+      ["Confirm password", "TrialPass123!x"],
+    ]) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Redeem invite" }));
+    expect(await screen.findByText(/could not confirm your evaluation/i)).toBeDefined();
+    expect(screen.queryByText(/workspace is ready/)).toBeNull();
+  });
+
   it("redeems a valid invite and shows the sign-in state", async () => {
     const fetchMock = installFetchMock();
     fetchMock.routes.push({
@@ -96,7 +126,7 @@ describe("Redeem page", () => {
         tenant_id: "trial-tenant",
         email: "eval@acme.example",
         role: "ap_clerk",
-        trial_expires_at: "2026-12-13T00:00:00.000Z",
+        trial_expires_at: tomorrow,
       },
     });
     render(<RedeemPage />);
@@ -209,7 +239,7 @@ describe("Feedback dashboard (admin, Task 14)", () => {
         id: "fb-1",
         tenant_id: "trial-a",
         tenant_name: "Dash A",
-        trial_expires_at: "2026-12-13T00:00:00.000Z",
+        trial_expires_at: tomorrow,
         trial_retention_until: "2027-01-12T00:00:00.000Z",
         usability_rating: 4,
         usability_notes: "The exception list was clear.",
@@ -225,7 +255,7 @@ describe("Feedback dashboard (admin, Task 14)", () => {
         id: "fb-2",
         tenant_id: "trial-b",
         tenant_name: "Dash B",
-        trial_expires_at: "2026-12-13T00:00:00.000Z",
+        trial_expires_at: tomorrow,
         trial_retention_until: "2027-01-12T00:00:00.000Z",
         usability_rating: null,
         usability_notes: null,
