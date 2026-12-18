@@ -73,7 +73,7 @@ jobs:
         # the upload below; stage 3 (block) needs the founder decision
         # in docs/project/PHASE8_CI_COVERAGE_REPORT.md §9.5 first.
         # --cov-report=json writes coverage.json for the gate script.
-        run: uv run pytest -q --cov=src --cov-report=term-missing --cov-report=xml --cov-report=json
+        run: uv run pytest -q -rs --cov=src --cov-report=term-missing --cov-report=xml --cov-report=json
       - name: Upload API coverage
         uses: actions/upload-artifact@v4
         # Release fallback (2026-11-24): artifact upload is
@@ -233,8 +233,21 @@ jobs:
         # The service DB starts empty; global.setup.ts only seeds it.
         # migrate-ci.py is the CI counterpart of scripts/db-migrate.sh
         # (which targets the local apt Postgres and needs psql).
-        run: PYTHONPATH=src uv run python ../../scripts/migrate-ci.py
+        run: |
+          uv run python ../../scripts/migrate-ci.py --pre-trial
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "INSERT INTO tenants(name) VALUES ('Upgrade fixture')"
+          uv run python ../../scripts/migrate-ci.py
+          uv run python ../../scripts/migrate-ci.py
+          test "$(psql "$DATABASE_URL" -Atc "SELECT count(*) FROM tenants WHERE name='Upgrade fixture' AND NOT is_trial")" = 1
         working-directory: apps/api
+      - name: Restore a synthetic database and verify tenant isolation
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          mkdir -p apps/storage _bootstrap-logs/tmp
+          make seed
+          pw=$(openssl rand -hex 16)
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE ap_invoice_app LOGIN PASSWORD '$pw'"
+          DATABASE_URL="postgresql://ap_invoice_app:$pw@127.0.0.1:5432/ap_invoice_test" bash scripts/backup-drill.sh ap_invoice_test
       - name: Run E2E smoke specs (approve/reject)
         # The critical financial path only: approve an exception (with
         # the posting step), reject an exception. The full 39-test
@@ -252,6 +265,11 @@ jobs:
       - name: Run E2E smoke specs (login, no saved session)
         run: pnpm exec playwright test e2e/login.spec.ts --project=chromium-nosetup
         working-directory: apps/web
+      - name: All Chromium journeys (manual release checks)
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: apps/web
+        run: |
+          pnpm exec playwright test --project=chromium --reporter=list
       - name: Upload failure artifacts
         if: failure()
         uses: actions/upload-artifact@v4
@@ -260,4 +278,40 @@ jobs:
           path: |
             apps/web/playwright-report/
             apps/web/test-results/
+          retention-days: 7
+
+  scan-evaluation:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [tesseract, rapidocr]
+    env:
+      DATABASE_URL: postgresql://localhost/ap_invoice_test
+      LLM_PROVIDER: none
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Install evaluation dependencies
+        run: |
+          uv sync --project apps/api --frozen --extra dev --extra ocr
+          if [ "${{ matrix.engine }}" = tesseract ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y tesseract-ocr
+          fi
+      - name: Measure synthetic scans and failure probes
+        run: |
+          mkdir -p _tmp
+          apps/api/.venv/bin/python eval/generator_27pct.py
+          apps/api/.venv/bin/python eval/run_27pct.py --engines "${{ matrix.engine }}"
+          cat eval/reports/27pct/*.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-scans-${{ matrix.engine }}
+          path: eval/reports/27pct/
           retention-days: 7

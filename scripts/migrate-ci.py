@@ -49,10 +49,17 @@ MIGRATIONS = (
 
 def main() -> int:
     dsn = os.environ.get("DATABASE_URL")
-    if not dsn:
-        print("migrate-ci: DATABASE_URL is not set", file=sys.stderr)
+    from psycopg.conninfo import conninfo_to_dict
+    params = conninfo_to_dict(dsn or "")
+    if (params.get("host") not in ("localhost", "127.0.0.1") or
+            params.get("dbname") != "ap_invoice_test" or "hostaddr" in params):
+        print("migrate-ci requires the local ap_invoice_test database", file=sys.stderr)
         return 2
     root = Path(__file__).resolve().parents[1]
+    if set(MIGRATIONS) != {p.name for p in (root / "supabase/migrations").glob("*.sql")}:
+        raise RuntimeError("CI migration manifest is incomplete")
+    baseline = MIGRATIONS.index("20261129120001_evaluation_trials.sql")
+    files = MIGRATIONS[:baseline] if sys.argv[1:] == ["--pre-trial"] else MIGRATIONS
     with psycopg.connect(dsn, autocommit=True) as conn, conn.cursor() as cur:
         cur.execute('CREATE EXTENSION IF NOT EXISTS "pgcrypto"')
         cur.execute(
@@ -60,7 +67,7 @@ def main() -> int:
             " (filename TEXT PRIMARY KEY,"
             "  applied_at TIMESTAMPTZ NOT NULL DEFAULT now())"
         )
-        for name in MIGRATIONS:
+        for name in files:
             cur.execute(
                 "SELECT 1 FROM public.schema_migrations WHERE filename = %s",
                 (name,),
