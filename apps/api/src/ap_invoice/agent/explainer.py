@@ -17,9 +17,8 @@ Safety contract (PRD/RULES — non-negotiable):
 
 Graph: ``gather_evidence -> draft_explanation -> human_review``.
 State is checkpointed per exception (MemorySaver, thread
-``exception-<id>``). LLM drafting is NOT implemented in this build:
-``LLM_PROVIDER`` other than ``none`` still falls back to the template
-path and the source stays ``"template"`` — never pretend an LLM ran.
+``exception-<id>``). The invoice service may prefix a verified Groq
+heading for a synthetic tenant. The graph always supplies the facts.
 """
 
 from __future__ import annotations
@@ -259,11 +258,11 @@ def _finding_sentence(finding: dict[str, Any], top: dict[str, Any]) -> str:
                 f"{money('po_unit_price')} (+{pct}%){sku_text}."
             )
     elif code == "QTY_EXCEEDS_GRN":
-        inv_qty = _to_decimal(ev.get("invoice_qty"))
+        inv_qty = _to_decimal(ev.get("cumulative_qty", ev.get("invoice_qty")))
         received = _to_decimal(ev.get("qty_received"))
         if inv_qty is not None and received is not None:
             return (
-                f"Quantity {_format_number(inv_qty)} exceeds received quantity "
+                f"Invoiced quantity {_format_number(inv_qty)} exceeds received quantity "
                 f"{_format_number(received)}{sku_text}."
             )
     elif code == "TAX_MISMATCH":
@@ -285,8 +284,8 @@ def _finding_sentence(finding: dict[str, Any], top: dict[str, Any]) -> str:
     elif code == "DUPLICATE_INVOICE":
         if invoice_no and money("total"):
             return (
-                f"Invoice {invoice_no} matches an earlier invoice with the "
-                f"same number and total {money('total')}."
+                f"Invoice {invoice_no} has a possible duplicate with a matching "
+                f"invoice reference and total {money('total')}."
             )
     elif code == "VENDOR_UNKNOWN":
         vendor = ev.get("vendor_name") or top.get("vendor_name")
@@ -374,12 +373,7 @@ def gather_evidence(state: ExplanationState, runtime: Runtime) -> dict[str, Any]
 
 
 def draft_explanation(state: ExplanationState, runtime: Runtime) -> dict[str, Any]:
-    """Draft the template explanation.
-
-    LLM path is intentionally not implemented in this build: with
-    ``LLM_PROVIDER=none`` (and with any other value, until the LLM
-    client lands) the template is used and ``source`` stays ``"template"``.
-    """
+    """Draft the evidence-backed text used with or without a provider."""
     findings = state.get("findings") or []
     evidence = state.get("evidence") or {}
     explanation, action = _draft_template(findings, evidence)

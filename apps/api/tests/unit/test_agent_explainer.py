@@ -112,6 +112,21 @@ def test_proposed_action_per_reason_code(reason_code: str, expected_action_fragm
     assert result["source"] == "template"
 
 
+def test_quantity_explanation_includes_prior_consumption() -> None:
+    finding = {
+        "reason_code": "QTY_EXCEEDS_GRN",
+        "evidence": {
+            "invoice_qty": "80",
+            "prior_invoiced_qty": "30",
+            "cumulative_qty": "110",
+            "qty_received": "100",
+        },
+    }
+    result = explain_exception("split-qty", {"findings": [finding]}, "t")
+    assert "110" in result["explanation"]
+    assert "80 exceeds" not in result["explanation"]
+
+
 def test_validator_rejects_unseen_numbers() -> None:
     """A sentence citing a number absent from evidence fails validation."""
     evidence = {"findings": [{"reason_code": "X", "evidence": {"total": "100.00"}}]}

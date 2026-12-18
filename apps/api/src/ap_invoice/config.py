@@ -10,7 +10,7 @@ load identically whether the process starts in the repo root or in
 import os
 from pathlib import Path
 
-from pydantic import model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -79,6 +79,8 @@ class Settings(BaseSettings):
     # for what is never logged (credentials, money, vendor data).
     log_level: str = "INFO"
     llm_provider: str = "none"
+    groq_api_key: SecretStr = Field(default=SecretStr(""), repr=False, exclude=True)
+    llm_daily_call_cap: int = Field(default=100, ge=0)
     erp_adapter: str = "mock"
     # ERP adapter timeouts (seconds per attempt; ADAPTER_CONTRACT §5
     # proposed defaults: connect 5 s, read 30 s). The mock adapter
