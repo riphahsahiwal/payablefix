@@ -483,7 +483,10 @@ def parse_invoice_text(
     # --- Line items --------------------------------------------------------
     in_table = False
     line_no = 0
-    for line in lines:
+    next_word: dict[int, int] = {}
+    for page_no, line in (
+        (i, s.strip()) for i, page in enumerate(pages) for s in page.splitlines()
+    ):
         if not in_table:
             if _TABLE_HEADER.search(line) or _TABLE_HEADER_COLUMNS.search(line):
                 in_table = True
@@ -504,12 +507,23 @@ def parse_invoice_text(
         row_conf = EXACT if "|" in line else FALLBACK
         for field in ("sku", "qty", "unit_price", "amount"):
             confidence[f"{key_prefix}.{field}"] = row_conf
-        if words_by_page and row.sku:
-            for page_no, words in enumerate(words_by_page):
-                found = _find_bbox(words, row.sku, page_no)
-                if found is not None:
-                    row.bbox = found
-                    break
+        if words_by_page and page_no < len(words_by_page) and row.sku:
+            words = words_by_page[page_no]
+            # Never reuse an earlier occurrence of a split SKU or a previous page.
+            start = next_word.get(page_no, 0)
+            found = _find_bbox(words[start:], row.sku, page_no)
+            if found is not None:
+                row.bbox = found
+                bbox[f"{key_prefix}.sku"] = found
+                next_word[page_no] = next(
+                    (
+                        i + 1
+                        for i in range(start, len(words))
+                        if round(words[i]["x0"], 2) == found["x0"]
+                        and round(words[i]["y0"], 2) == found["y0"]
+                    ),
+                    start,
+                )
 
     extraction.field_confidence = confidence
     extraction.field_bbox = bbox

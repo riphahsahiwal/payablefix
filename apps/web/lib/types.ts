@@ -66,6 +66,12 @@ export interface Invoice {
   total?: string | null;
   lines?: InvoiceLine[];
   match?: MatchInfo | null;
+  extraction?: {
+    method: string;
+    raw_text?: string;
+    field_confidence?: Invoice["field_confidence"];
+    field_bbox?: Invoice["field_bbox"];
+  } | null;
   field_confidence?: Record<string, number>;
   field_bbox?: Record<
     string,

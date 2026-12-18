@@ -1654,3 +1654,26 @@ input[type="radio"] {
   background: var(--bc, var(--info));
   display: block;
 }
+.source-link {
+  background: transparent;
+  border: none;
+  color: inherit;
+  margin-inline-start: .5rem;
+  padding: .35rem;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: .18em;
+  cursor: pointer;
+}
+.preview-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-bottom: .75rem;
+}
+.preview-controls strong { margin-inline-end: auto; }
+.preview-controls button { padding: .4rem .65rem; cursor: pointer; }
+.preview-scroll { max-height: 68vh; overflow: auto; border: 1px solid #c1cbd4; }
+.preview-scroll img { display: block; height: auto; }
+.invoice-preview { margin-bottom: 1rem; }

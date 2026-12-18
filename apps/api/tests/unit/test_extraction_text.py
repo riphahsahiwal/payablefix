@@ -150,3 +150,16 @@ def test_single_tax_line_is_not_multi_tax() -> None:
     )
     ext2 = parse_invoice_text([repeated], None, method="text_layer")
     assert ext2.multi_tax is False
+
+
+def test_repeated_sku_has_distinct_evidence_across_pages():
+    from ap_invoice.extraction._parse import parse_invoice_text
+
+    pages = [
+        "SKU | Description | Qty | Unit price | Amount | Tax\nA1 | Steel | 2 | 10 | 20 | 18%",
+        "SKU | Description | Qty | Unit price | Amount | Tax\nA1 | Steel | 1 | 10 | 10 | 18%",
+    ]
+    words = [[{"text": "A1", "x0": 1, "x1": 8, "y0": 2, "y1": 12}]] * 2
+    result = parse_invoice_text(pages, words, method="text_layer")
+    assert [row.bbox["page"] for row in result.lines] == [0, 1]
+    assert result.field_bbox["lines.2.sku"]["page"] == 1

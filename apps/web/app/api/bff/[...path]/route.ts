@@ -75,6 +75,7 @@ async function proxy(request: NextRequest, params: RouteParams): Promise<NextRes
   }
   const body = await res.arrayBuffer();
   const out = new NextResponse(body, { status: res.status });
+  out.headers.set("Cache-Control", "private, no-store");
   for (const name of ["content-type", "content-disposition", "x-request-id"]) {
     const value = res.headers.get(name);
     if (value) out.headers.set(name, value);

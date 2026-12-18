@@ -345,7 +345,18 @@ export async function listInvoices(
 }
 
 export async function getInvoice(id: string): Promise<Invoice> {
-  return apiFetch<Invoice>(`/invoices/${encodeURIComponent(id)}`);
+  const invoice = await apiFetch<Invoice>(`/invoices/${encodeURIComponent(id)}`);
+  const extraction = invoice.extraction;
+  return {
+    ...invoice,
+    raw_text: extraction?.raw_text ?? invoice.raw_text,
+    field_confidence: extraction?.field_confidence ?? invoice.field_confidence,
+    field_bbox: extraction?.field_bbox ?? invoice.field_bbox,
+  };
+}
+
+export function invoicePreviewUrl(id: string, field: string): string {
+  return `${BFF_BASE}/invoices/${encodeURIComponent(id)}/preview?field=${encodeURIComponent(field)}`;
 }
 
 export async function uploadInvoice(file: File): Promise<Invoice> {

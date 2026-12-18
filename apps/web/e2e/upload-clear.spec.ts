@@ -15,6 +15,12 @@ test('upload a clean invoice -> matched, no findings', async ({ browser }) => {
       page.getByRole('heading', { name: /Invoice E2E-1001/ }),
     ).toBeVisible();
     expect(invoiceId).toMatch(/^[0-9a-f-]{36}$/);
+    await page.getByRole('button', { name: 'Show Total on page 1', exact: true }).click();
+    const preview = page.getByRole('img', { name: 'Total highlighted on page 1' });
+    await expect(preview).toBeVisible();
+    await expect.poll(() => preview.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBeGreaterThan(0);
+    await page.getByRole('button', { name: 'Zoom in' }).click();
+    await expect(page.getByText('125%', { exact: true })).toBeVisible();
   } finally {
     await ctx.close();
   }

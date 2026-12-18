@@ -49,6 +49,43 @@ const INVOICE = {
 };
 
 describe("Invoice detail page", () => {
+  it("opens nested extraction evidence, zooms and falls back if page rendering fails", async () => {
+    const http = installFetchMock();
+    http.routes.push({
+      match: (url) => url.includes("/invoices/inv-1"),
+      response: {
+        id: "inv-1",
+        status: "exception",
+        storage_path: "file.pdf",
+        extraction: {
+          raw_text: "Original page text",
+          field_bbox: INVOICE.field_bbox,
+          field_confidence: INVOICE.field_confidence,
+        },
+      },
+    });
+    http.routes.push({
+      match: (url) => url.includes("/exceptions"),
+      response: { items: [] },
+    });
+    renderPage(<InvoiceDetailPage />);
+    const source = await screen.findByRole("button", {
+      name: /show total on page 2/i,
+    });
+    expect(
+      screen.queryByRole("button", { name: /show currency on/i }),
+    ).toBeNull();
+    fireEvent.click(source);
+    const image = screen.getByRole("img", {
+      name: /total highlighted on page 2/i,
+    });
+    expect(image.getAttribute("src")).toContain("/inv-1/preview?field=total");
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(screen.getByText("125%")).toBeDefined();
+    fireEvent.error(image);
+    expect(screen.getByText(/preview unavailable/i)).toBeDefined();
+    expect(screen.getByText("Original page text")).toBeDefined();
+  });
   beforeEach(() => {
     vi.clearAllMocks();
     navMocks.pathname = "/invoices/inv-1";
@@ -127,8 +164,7 @@ describe("Invoice detail page", () => {
     // Hold the exceptions response briefly: the section must show a
     // loading state in that window, never the empty state.
     const impl = fetchMock.fetchMock.getMockImplementation() as
-      | ((url: string, init?: RequestInit) => Promise<Response>)
-      | undefined;
+      ((url: string, init?: RequestInit) => Promise<Response>) | undefined;
     fetchMock.fetchMock.mockImplementation(
       async (url: string, init?: RequestInit) => {
         if (String(url).includes("/exceptions")) {

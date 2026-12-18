@@ -288,8 +288,8 @@ def test_download_invoice_file(client, tokens, monkeypatch, tmp_path: Path):
     c = canvas.Canvas(str(pdf), pagesize=A4)
     c.setFont("Courier", 10)
     c.drawString(48, A4[1] - 48, "TAX INVOICE")
-    c.drawString(48, A4[1] - 62, "Invoice number INV-2026-100")
-    c.drawString(48, A4[1] - 76, "Total 12000.00")
+    c.drawString(48, A4[1] - 62, "Invoice No: INV-2026-100")
+    c.drawString(48, A4[1] - 76, "Total: 12000.00")
     c.showPage()
     c.save()
     with pdf.open("rb") as fh:
@@ -307,6 +307,19 @@ def test_download_invoice_file(client, tokens, monkeypatch, tmp_path: Path):
     assert got.status_code == 200
     assert got.headers["content-type"] == "application/pdf"
     assert got.content.startswith(b"%PDF")
+    url = f"/api/v1/invoices/{invoice_id}/preview"
+    headers = auth_headers(tokens["clerk@demo.test"])
+    preview = client.get(url, params={"field": "total"}, headers=headers)
+    assert preview.status_code == 200
+    assert preview.content.startswith(b"\x89PNG")
+    assert "no-store" in preview.headers["cache-control"]
+    assert client.get(url, params={"field": "invalid"}, headers=headers).status_code == 404
+    assert (
+        client.get(
+            url, params={"field": "total"}, headers=auth_headers(tokens["other@demo.test"])
+        ).status_code
+        == 404
+    )
     # Cross-tenant: the other tenant's clerk cannot download it.
     other = client.get(
         f"/api/v1/invoices/{invoice_id}/file",

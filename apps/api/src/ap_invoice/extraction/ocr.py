@@ -548,7 +548,9 @@ def _ocr_pass(pdf_path: Path, rotate_180: bool) -> InvoiceExtraction:
     pages, words_by_page = ocr_pages(pdf_path, rotate_180=rotate_180)
     if not any(page.strip() for page in pages):
         raise ExtractionError("OCR found no readable text in the document")
-    return _parse_ocr_pages(pages, words_by_page)
+    result = _parse_ocr_pages(pages, words_by_page)
+    result.rotated_180 = rotate_180
+    return result
 
 
 def extract_invoice_ocr(path: Path | str) -> InvoiceExtraction:

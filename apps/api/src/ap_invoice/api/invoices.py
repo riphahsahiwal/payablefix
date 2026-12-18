@@ -276,6 +276,45 @@ def download_invoice_file(
     )
 
 
+@router.get(
+    "/{invoice_id}/preview",
+    response_class=Response,
+    responses={200: {"content": {"image/png": {}}}},
+)
+def preview_invoice_field(
+    invoice_id: UUID,
+    field: Annotated[str, Query(max_length=64)],
+    ctx: Annotated[RequestContext, Depends(get_context)],
+) -> Response:
+    """Render only a stored evidence location, using the original download checks."""
+    from ap_invoice.extraction.preview import render_preview
+
+    with get_conn() as conn:
+        set_rls_context(conn, ctx.user.id)
+        detail = invoice_service.get_invoice_detail(conn, ctx.tenant_id, invoice_id)
+    extraction = (detail or {}).get("extraction") or {}
+    box = (extraction.get("field_bbox") or {}).get(field)
+    if not box:
+        raise ApiError("NOT_FOUND", "No source location for this field.", 404)
+    original = download_invoice_file(invoice_id, ctx)
+    try:
+        content = (
+            Path(original.path).read_bytes()
+            if isinstance(original, FileResponse)
+            else bytes(original.body)
+        )
+        png = render_preview(
+            content, box, extraction.get("method") == "ocr", extraction.get("rotated_180", False)
+        )
+    except (ValueError, KeyError, IndexError, TypeError, RuntimeError, OSError, OverflowError):
+        raise ApiError(
+            "PREVIEW_UNAVAILABLE", "Use the original document to review this field.", 422
+        ) from None
+    return Response(
+        content=png, media_type="image/png", headers={"Cache-Control": "private, no-store"}
+    )
+
+
 def _record_download(ctx: RequestContext, invoice_id: UUID) -> None:
     """Write one ``invoice_downloaded`` audit event (C-06).
 

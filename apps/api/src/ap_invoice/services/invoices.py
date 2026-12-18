@@ -898,7 +898,12 @@ def _record_extraction_and_match(
                 "amount": _dec(raw.get("amount")),
                 "tax_rate": _dec(raw.get("tax_rate")),
                 "bbox": raw.get("bbox"),
-                "field_confidence": {},
+                "field_confidence": {
+                    k: extraction["field_confidence"][f"lines.{raw.get('line_no')}.{k}"]
+                    for k in ("sku", "qty", "unit_price", "amount")
+                    if f"lines.{raw.get('line_no')}.{k}"
+                    in (extraction.get("field_confidence") or {})
+                },
             }
         )
     field_confidence = {k: float(v) for k, v in (extraction.get("field_confidence") or {}).items()}
@@ -1056,6 +1061,7 @@ def get_invoice_detail(
             "method": extraction_run["method"],
             "error": extraction_run["error"],
             "field_bbox": raw_output.get("field_bbox", {}),
+            "rotated_180": bool(raw_output.get("rotated_180")),
             "field_confidence": raw_output.get("field_confidence", {}),
             "raw_text": raw_output.get("raw_text", ""),
             # FR-33: verbatim vs repaired PO number, auditable.
