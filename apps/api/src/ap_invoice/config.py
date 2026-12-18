@@ -9,6 +9,7 @@ load identically whether the process starts in the repo root or in
 
 import os
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -60,6 +61,10 @@ _ROOT = _find_project_root(Path(__file__))
 # history and docs). Any non-dev environment must supply its own.
 _DEFAULT_JWT_SECRET = "dev-only-secret-change-me"
 
+FINANCIAL_HOLD_MESSAGE = (
+    "Approvals, rejections and ERP posting are on hold. Invoice review is available."
+)
+
 # The built-in DATABASE_URL default is the Postgres SUPERUSER DSN.
 # It exists only so a bare Settings() works in a REPL. A server must
 # never silently run on it: the superuser bypasses RLS, which is the
@@ -74,6 +79,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=_ROOT / ".env", extra="ignore")
 
     app_env: str = "dev"
+    financial_action_hold: bool = False
     # Application log level (INFO default; DEBUG for local diagnosis).
     # Logs are single-line JSON on stdout; see ap_invoice/logging.py
     # for what is never logged (credentials, money, vendor data).
@@ -139,6 +145,32 @@ class Settings(BaseSettings):
     # runs on :3000 locally; production sets this to the deployed web
     # origin(s), comma-separated, e.g. "https://app.example.com".
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+
+    @property
+    def financial_actions_held(self) -> bool:
+        """FR-05. An environment flag can only tighten the local demo policy."""
+        if (
+            self.financial_action_hold
+            or self.app_env.strip().lower() not in {"dev", "test"}
+            or self.auth_provider != "stub"
+            or self.storage_backend != "local"
+            or self.erp_adapter != "mock"
+        ):
+            return True
+        # A missing APP_ENV must not enable actions against a hosted database.
+        # libpq query parameters can override the hostname in the URL.
+        try:
+            db = urlsplit(self.database_url)
+            return (
+                db.scheme not in {"postgres", "postgresql"}
+                or db.hostname not in {"localhost", "127.0.0.1", "::1", "host.docker.internal"}
+                or bool(
+                    {"host", "hostaddr", "service"}
+                    & parse_qs(db.query, keep_blank_values=True).keys()
+                )
+            )
+        except ValueError:
+            return True
 
     @property
     def cors_origin_list(self) -> list[str]:

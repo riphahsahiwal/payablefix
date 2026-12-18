@@ -6,6 +6,8 @@ The following paths are relative to `/api/v1`. These contracts describe the revi
 
 | Route | Access and behavior |
 |---|---|
+| `GET /auth/me` | Returns the effective boolean `financial_action_hold` alongside the user and memberships. |
+| `POST /exceptions/{id}/decision` and `POST /invoices/{id}/post` | While held, an otherwise valid and authorized request receives HTTP 403 with `error.code = FINANCIAL_ACTION_HOLD`. Applies to approvals, rejections, mock posting and replays. Role, authentication and input checks still apply. |
 | `POST /evaluation/invites` | Non-trial administrator or evaluation operator. The invite code is issued once. Use separate codes for the two seats. |
 | `POST /evaluation/redeem` | One valid unused invitation per redemption. Returns the tenant, email, role and shared trial expiry. |
 | `GET /evaluation/trials` | Program staff only. Includes the server-computed retention date and `retention_due`. |
