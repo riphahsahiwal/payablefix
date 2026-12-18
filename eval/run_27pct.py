@@ -124,15 +124,16 @@ def main() -> int:
         {"OCR_ENGINE": "text_layer"},
         ["--dataset", str(dataset), "--mode", "probe_text_layer"]))
     probes.append(_run_worker(
-        {"OCR_ENGINE": "tesseract"},
-        ["--dataset", str(dataset), "--mode", "probe_corrupt"]))
-    probes.append(_run_worker(
         {"OCR_ENGINE": "paddleocr"},
         ["--dataset", str(dataset), "--mode", "probe_paddleocr"]))
     probes.append(_run_worker(
         {"OCR_ENGINE": "bogus-engine"},
         ["--dataset", str(dataset), "--mode", "probe_unknown_engine"]))
     for eng in engines:
+        probes.append(_run_worker(
+            {"OCR_ENGINE": eng},
+            ["--dataset", str(dataset), "--mode", "probe_corrupt",
+             "--engine", eng]))
         # Oversized-scan probe, once per engine (it used to hardcode
         # Tesseract, so the RapidOCR ceiling was never measured).
         probes.append(_run_worker(

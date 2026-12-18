@@ -13,7 +13,7 @@ Usage:
         --engine tesseract
     ... --mode probe_text_layer | probe_corrupt | probe_paddleocr \
         | probe_unknown_engine | probe_large (probe modes ignore --case;
-        probe_large respects --engine)
+        probe_large and probe_corrupt respect --engine)
 Prints one JSON object to stdout.
 """
 
@@ -170,12 +170,15 @@ def _probe(mode: str, dataset: Path, engine: str = "tesseract") -> dict:
         start = time.monotonic()
         try:
             extract_invoice_pdf(tmp)
-            return {"mode": mode, "result": "UNEXPECTED_SUCCESS",
+            return {"mode": mode, "engine": engine, "result": "UNEXPECTED_SUCCESS",
                     "secs": round(time.monotonic() - start, 2)}
-        except Exception as exc:  # noqa: BLE001
-            return {"mode": mode, "result": "fail-safe",
+        except ExtractionError as exc:
+            return {"mode": mode, "engine": engine, "result": "fail-safe",
                     "message": f"{type(exc).__name__}: {exc}",
                     "secs": round(time.monotonic() - start, 2)}
+        except Exception as exc:  # noqa: BLE001
+            return {"mode": mode, "engine": engine, "result": "WRONG_ERROR",
+                    "message": type(exc).__name__}
         finally:
             tmp.unlink(missing_ok=True)
     if mode == "probe_paddleocr":

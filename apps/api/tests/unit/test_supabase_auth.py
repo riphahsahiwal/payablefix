@@ -251,6 +251,7 @@ def test_decode_token_routes_by_provider(monkeypatch):
     payload = decode_token(_hs_token())
     assert payload["email"] == "clerk@demo.test"
     monkeypatch.setattr(settings, "auth_provider", "stub")
+    monkeypatch.setattr(settings, "jwt_secret", "synthetic-stub-signing-fixture-" * 2)
     with pytest.raises(HTTPException):
         # The Supabase-signed token is not a valid stub token.
         decode_token(_hs_token())
