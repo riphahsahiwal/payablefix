@@ -227,6 +227,19 @@ def test_synthetic_invoice_decisions(tmp_path: Path, suite: str) -> None:
     else:
         generate_gaps_dataset(tmp_path)
     report = run_eval(tmp_path, extraction_only=False, limit=None)
+    assert report["timing_ms"]["measured"] == report["total_cases"]
+    assert report["timing_ms"]["warm_p95"] < 30000
+    print(
+        "Synthetic evaluation",
+        suite,
+        report["timing_ms"],
+        report["line_item_accuracy"],
+        report["duplicate_recall"],
+        report["overbilling_recall"],
+        report["false_auto_approval_rate"],
+    )
+    if suite == "standard":
+        assert all(value is True for value in report["gates"].values()), report["gates"]
     assert report["extraction_failures"] == 0
     assert report["false_auto_approval_rate"] == 0, report["failures"]
     if suite == "review":

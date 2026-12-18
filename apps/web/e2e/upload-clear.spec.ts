@@ -21,6 +21,26 @@ test('upload a clean invoice -> matched, no findings', async ({ browser }) => {
     await expect.poll(() => preview.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBeGreaterThan(0);
     await page.getByRole('button', { name: 'Zoom in' }).click();
     await expect(page.getByText('125%', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Close preview' }).click();
+    const loads: number[] = [];
+    for (let visit = 0; visit < 2; visit++) {
+      const start = Date.now();
+      await page.goto('/invoices');
+      await expect(page.getByRole('link', { name: 'E2E-1001' }).first()).toBeVisible();
+      loads.push(Date.now() - start);
+    }
+    // Use a browser-local clock so transport to Playwright is excluded.
+    const interaction = await page.evaluate(async () => {
+      const button = Array.from(document.querySelectorAll('button')).find(
+        (b) => b.textContent?.includes('More filters'),
+      )!;
+      const start = performance.now();
+      button.click();
+      await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+      return Math.round(performance.now() - start);
+    });
+    await expect(page.locator('#more-filters')).toBeVisible();
+    console.log(`Browser timings (ms) initial list=${loads[0]} repeat list=${loads[1]} filter=${interaction}`);
   } finally {
     await ctx.close();
   }

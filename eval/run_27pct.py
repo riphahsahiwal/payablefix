@@ -189,7 +189,7 @@ def main() -> int:
         suffix += "-probes"
     payload = {
         "dataset": labels["dataset_version"], "seed": labels["seed"],
-        "cases": len(cases), "engines": engines,
+        "case_count": len(cases), "engines": engines,
         "total_false_auto_approvals": total_false_approvals,
         "per_category": {
             f"{cat}|{eng}": {
@@ -246,7 +246,34 @@ def main() -> int:
                                                    encoding="utf-8")
     print(f"wrote {out_dir}/27pct-ocr-{stamp}{suffix}.md + .json")
     print(f"HARD GATE false auto-approvals: {total_false_approvals}")
-    return 1 if total_false_approvals > 0 else 0
+    broken = [r["case_id"] for r in results
+              if r.get("outcome") == "match-error" or (r.get("error") and
+                  not str(r["error"]).startswith("ExtractionError:"))]
+    for engine in engines:
+        rows = [r for r in results if r["engine"] == engine]
+        scored = [r for r in rows if r.get("outcome") in ("clear","exception")]
+        fields = sum(r["fields_matched"] for r in scored)
+        lines_read = sum(r["lines_matched"] for r in scored)
+        expected_lines = sum(len(c["lines"]) for c in cases)
+        by_id = {r["case_id"]:r for r in scored}
+        over = [c["case_id"] for c in cases if "PRICE_ABOVE_CONTRACT" in c["expected_reasons"]]
+        detected = sum("PRICE_ABOVE_CONTRACT" in by_id.get(k,{}).get("predicted",[]) for k in over)
+        clean = [c for c in cases if not c["expected_reasons"]]
+        extra = sum(by_id.get(c["case_id"],{}).get("outcome") != "clear" for c in clean)
+        peak = max((r.get("peak_rss_mb") or 0 for r in rows), default=0)
+        print(f"Scan summary {engine} scored={len(scored)}/{len(rows)} "
+              f"fields={fields}/{len(cases)*len(scored[0]['field_detail']) if scored else 0} "
+              f"lines={lines_read}/{expected_lines} contract={detected}/{len(over)} "
+              f"clean reviews={extra}/{len(clean)} peak={peak}MB "
+              f"p95={_p95([r['secs'] for r in scored]):.2f}s")
+        if not scored and not args.probes_only:
+            broken.append(f"{engine} returned no scored scans")
+    broken.extend(p.get("mode","worker failure") for p in probes
+                  if p.get("result") not in ({"ok","fail-safe"} if p.get("mode")=="probe_large"
+                                            else {"fail-safe"}))
+    if broken:
+        print("Incomplete evaluation:", broken)
+    return 1 if total_false_approvals or broken else 0
 
 
 if __name__ == "__main__":
