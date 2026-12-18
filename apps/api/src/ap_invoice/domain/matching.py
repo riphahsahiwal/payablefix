@@ -295,26 +295,42 @@ def match_invoice(
             )
         )
 
-    po_lines_by_sku: dict[str, POLineInput] = {}
+    po_lines_by_sku: dict[str, list[POLineInput]] = {}
     po_lines_by_no: dict[int, POLineInput] = {}
     if po is not None:
         for pl in po.lines:
             if pl.sku is not None:
-                po_lines_by_sku.setdefault(pl.sku, pl)
+                po_lines_by_sku.setdefault(pl.sku, []).append(pl)
             po_lines_by_no.setdefault(pl.line_no, pl)
 
     # Resolve the PO line once. Quantity is cumulative, whereas prices
     # must still be checked on every line, even when a SKU repeats.
-    resolved = [
-        (line, po_lines_by_sku.get(line.sku or "") or po_lines_by_no.get(line.line_no))
-        for line in invoice.lines
-    ]
+    resolved: list[tuple[InvoiceLineInput, POLineInput | None]] = []
+    for line in invoice.lines:
+        candidates = po_lines_by_sku.get(line.sku or "", [])
+        ordered = po_lines_by_no.get(line.line_no)
+        if len(candidates) == 1:
+            ordered = candidates[0]
+        elif line.sku and ordered and ordered.sku != line.sku:
+            ordered = None
+        if po is not None and ordered is None:
+            findings.append(
+                _finding(
+                    REASON_LOW_CONFIDENCE,
+                    {
+                        "field": "sku",
+                        "invoice_line": line.line_no,
+                        "detail": "Cannot identify a unique purchase order line",
+                    },
+                )
+            )
+        resolved.append((line, ordered))
     if po is not None:
         _check_quantities(resolved, po, grns, prior, tolerances, findings)
     for line, po_line in resolved:
         _check_prices(line, invoice, po, po_line, contract_prices, tolerances, findings)
 
-    _check_totals(invoice, po, po_lines_by_sku, tolerances, findings)
+    _check_totals(invoice, resolved, tolerances, findings)
     _check_confidence(invoice, tolerances, findings)
     _check_multi_tax(invoice, findings)
 
@@ -493,8 +509,7 @@ def _check_prices(
 
 def _check_totals(
     invoice: InvoiceInput,
-    po: POInput | None,
-    by_sku: dict[str, POLineInput],
+    resolved: list[tuple[InvoiceLineInput, POLineInput | None]],
     tolerances: Tolerances,
     findings: list[Finding],
 ) -> None:
@@ -504,7 +519,7 @@ def _check_totals(
     tax_recomputed = Decimal(0)
     tax_known = False
 
-    for line in invoice.lines:
+    for line, ordered in resolved:
         if line.qty is not None and line.unit_price is not None:
             expected = (line.qty * line.unit_price).quantize(FOUR_DP)
             line_amounts.append(expected)
@@ -521,8 +536,8 @@ def _check_totals(
                     )
                 )
             rate = line.tax_rate
-            if rate is None and line.sku is not None and line.sku in by_sku:
-                rate = by_sku[line.sku].tax_rate
+            if rate is None and ordered is not None:
+                rate = ordered.tax_rate
             if rate is not None:
                 tax_known = True
                 tax_recomputed += (expected * rate).quantize(FOUR_DP)

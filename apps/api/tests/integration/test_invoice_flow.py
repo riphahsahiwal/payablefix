@@ -199,6 +199,45 @@ def _upload_exception_invoice(client, tokens, monkeypatch, **kwargs):
     return invoice_id, exc
 
 
+@pytest.mark.parametrize("synthetic", [True, False])
+def test_groq_scope_comes_from_tenant_and_preserves_decision(
+    client, tokens, monkeypatch, synthetic
+):
+    import httpx
+    from pydantic import SecretStr
+
+    from ap_invoice.config import settings
+    from ap_invoice.integrations import groq
+
+    with psycopg.connect(TEST_DSN) as conn:
+        conn.execute("UPDATE tenants SET is_synthetic=%s WHERE id=%s", (synthetic, DEMO_TENANT))
+    calls = []
+
+    def provider(request):
+        import json
+
+        payload = json.loads(request.content)
+        code = payload["messages"][1]["content"]
+        assert code in ("PRICE_ABOVE_CONTRACT", "PRICE_ABOVE_PO")
+        assert "1150" not in str(payload) and "Alpha Steel" not in str(payload)
+        calls.append(code)
+        content = json.dumps({"summary": groq.HEADINGS[code][0]})
+        return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
+
+    monkeypatch.setattr(groq, "groq", groq.GroqExplainer(httpx.MockTransport(provider)))
+    monkeypatch.setattr(settings, "llm_provider", "groq")
+    monkeypatch.setattr(settings, "groq_api_key", SecretStr("offline-key"))
+    _, exc = _upload_exception_invoice(client, tokens, monkeypatch)
+    detail = client.get(
+        f"/api/v1/exceptions/{exc['id']}", headers=auth_headers(tokens["clerk@demo.test"])
+    ).json()
+    assert bool(calls) is synthetic
+    assert detail["explanation_source"] == ("llm" if synthetic else "template")
+    assert detail["status"] == "open"
+    assert "PKR 1,150.00" in detail["agent_explanation"]
+    assert "credit note" in detail["proposed_action"].lower()
+
+
 def test_exception_detail_has_evidence_and_explanation(client, tokens, monkeypatch):
     """Exceptions carry evidence, a template explanation and an action."""
     _invoice_id, exc = _upload_exception_invoice(client, tokens, monkeypatch)

@@ -241,17 +241,30 @@ def find_duplicate_candidates(
     invoice_number: str,
     total: Decimal | None,
     exclude_id: UUID | None = None,
+    invoice_date: date | None = None,
+    currency: str | None = None,
 ) -> list[dict[str, Any]]:
-    """Other invoices with same (vendor, number, total) — fuzzy duplicates."""
+    """Preserve exact matches across dates. Require the same date for formatting variations."""
     if vendor_id is None or total is None:
         return []
+    normalized = invoice_number.lower().translate(str.maketrans("", "", "-_ ./"))
     with conn.cursor() as cur:
         cur.execute(
             "SELECT id, invoice_number, invoice_date, total FROM public.invoices"
             " WHERE tenant_id = %s AND vendor_id = %s"
-            " AND invoice_number = %s AND total = %s"
-            " AND (%s IS NULL OR id <> %s)",
-            (tenant_id, vendor_id, invoice_number, total, exclude_id, exclude_id),
+            " AND total = %s AND id IS DISTINCT FROM %s"
+            " AND (invoice_number = %s OR (invoice_date = %s AND currency = %s"
+            " AND translate(lower(invoice_number), '-_ ./', '') = %s))",
+            (
+                tenant_id,
+                vendor_id,
+                total,
+                exclude_id,
+                invoice_number,
+                invoice_date,
+                currency,
+                normalized or None,
+            ),
         )
         return [dict(r) for r in cur.fetchall()]
 
@@ -266,8 +279,8 @@ def get_prior_invoiced_qty(
     """Quantities already invoiced against each PO line, by PO line id.
 
     Sums the (signed) line quantities of every other invoice of this
-    tenant whose latest extraction names this PO — credit-note lines
-    count negative, so a credit returns quantity. Rejected, failed
+    tenant whose latest extraction names this PO. Only a linked and
+    approved credit can release a reservation. Rejected, failed
     and voided invoices do not consume quantity (FR-08: voiding
     releases the reservation); every other status does (an open
     exception may yet be approved, so its quantity stays reserved
@@ -277,7 +290,10 @@ def get_prior_invoiced_qty(
 
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT pl.id AS po_line_id, COALESCE(SUM(il.qty), 0) AS invoiced_qty"
+            "SELECT pl.id AS po_line_id, GREATEST(SUM(CASE"
+            " WHEN i.document_type = 'credit_note' THEN"
+            " CASE WHEN i.original_invoice_id IS NOT NULL AND i.status IN ('approved','posted')"
+            " THEN -abs(il.qty) ELSE 0 END ELSE abs(il.qty) END), 0) AS invoiced_qty"
             " FROM public.invoices i"
             " JOIN LATERAL ("
             "  SELECT raw_output FROM public.extraction_runs er"
@@ -286,8 +302,11 @@ def get_prior_invoiced_qty(
             " ) er ON true"
             " JOIN public.invoice_lines il"
             "  ON il.tenant_id = i.tenant_id AND il.invoice_id = i.id"
-            " JOIN public.po_lines pl"
-            "  ON pl.tenant_id = i.tenant_id AND pl.po_id = %s AND pl.sku = il.sku"
+            # Mirror the engine's unique SKU / matching line-number resolution.
+            " JOIN LATERAL (SELECT p.id, p.line_no, count(*) OVER () AS candidates"
+            "  FROM public.po_lines p WHERE p.tenant_id = i.tenant_id AND p.po_id = %s"
+            "  AND (p.sku = il.sku OR (nullif(il.sku, '') IS NULL AND p.line_no=il.line_no))"
+            " ) pl ON pl.candidates = 1 OR pl.line_no = il.line_no"
             " WHERE i.tenant_id = %s AND i.id <> %s"
             "  AND i.status NOT IN ('rejected', 'failed', 'voided')"
             "  AND er.raw_output ->> 'po_number' = %s"

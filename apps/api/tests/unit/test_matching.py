@@ -125,6 +125,39 @@ def test_match_exact_clear():
     assert result.findings == []
 
 
+def test_repeated_order_sku_uses_the_corresponding_order_line():
+    first = _po_line(1, "A", "100", "1000")
+    second = _po_line(2, "A", "10", "800")
+    receipts = [_grn(first, "100"), _grn(second, "10")]
+    for number, qty, price, expected in [
+        (2, "10", "800", []),
+        (2, "15", "900", ["QTY_EXCEEDS_GRN", "PRICE_ABOVE_PO"]),
+        (3, "10", "800", ["LOW_CONFIDENCE_FIELD"]),
+    ]:
+        result = match_invoice(
+            _invoice([_line(number, "A", qty, price)]),
+            _po([first, second]),
+            receipts,
+            [],
+            [],
+            Tolerances(),
+        )
+        assert _codes(result) == expected
+
+
+def test_conflicting_order_item_cannot_pass_by_position():
+    ordered = _po_line(1, "A", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "UNORDERED", "10", "800")]),
+        _po([ordered]),
+        [_grn(ordered, "100")],
+        [],
+        [],
+        Tolerances(),
+    )
+    assert "LOW_CONFIDENCE_FIELD" in _codes(result)
+
+
 def test_match_no_lines_never_clears():
     """Zero parsed line items never auto-clear, even with consistent
     header totals. Without lines no qty/price check runs, so a

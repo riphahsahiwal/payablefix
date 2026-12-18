@@ -487,6 +487,10 @@ def _run_match_and_store(
     tolerances: Tolerances,
 ) -> tuple[MatchResult, str]:
     """Run the engine, store the result + exceptions, return outcome status."""
+    # Use the same transaction lock as audit writes, before reading prior
+    # reservations. Concurrent matching in one tenant must see the winner's
+    # committed quantities and duplicate candidates under READ COMMITTED.
+    conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (str(tenant_id),))
     invoice_input, po, grns, contracts, prior_invoiced = _load_match_inputs(
         conn, tenant_id, invoice, lines
     )
@@ -497,6 +501,8 @@ def _run_match_and_store(
         invoice_input.invoice_number,
         invoice_input.total,
         exclude_id=invoice["id"],
+        invoice_date=invoice_input.invoice_date,
+        currency=invoice_input.currency,
     )
     result = match_invoice(
         invoice_input, po, grns, contracts, duplicates, tolerances, prior_invoiced
@@ -580,6 +586,14 @@ def _run_match_and_store(
         match_row = cur.fetchone()
         assert match_row is not None
         match_id = match_row["id"]
+    # The caller cannot opt a real tenant into inference with a field on
+    # an invoice or an invite. Read the tenant flag under the active RLS context.
+    allow_summary = False
+    if result.findings and settings.llm_provider == "groq" and settings.groq_api_key:
+        with conn.cursor() as cur:
+            cur.execute("SELECT is_synthetic FROM public.tenants WHERE id = %s", (tenant_id,))
+            tenant = cur.fetchone()
+            allow_summary = tenant is not None and tenant["is_synthetic"] is True
     for finding in result.findings:
         # The explainer graph is keyed by exception id, so the row is
         # inserted first (explanation NULL), explained, then updated.
@@ -604,6 +618,19 @@ def _run_match_and_store(
             exc_row = cur.fetchone()
             assert exc_row is not None
         explanation, action, source = _explain(str(exc_row["id"]), finding, tenant_id, top)
+        if allow_summary:
+            from ap_invoice.integrations.groq import groq
+
+            summary = groq.summary(
+                str(tenant_id),
+                finding.reason_code,
+                synthetic=allow_summary,
+                key=settings.groq_api_key.get_secret_value(),
+                cap=settings.llm_daily_call_cap,
+            )
+            if summary:
+                explanation = f"{summary} {explanation}"
+                source = "llm"
         with conn.cursor() as cur:
             cur.execute(
                 "UPDATE public.exceptions"
