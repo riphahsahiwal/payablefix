@@ -243,6 +243,15 @@ jobs:
       - name: Restore a synthetic database and verify tenant isolation
         if: github.event_name == 'workflow_dispatch'
         run: |
+          # Match the client to the service. A newer pg_dump can emit
+          # settings such as transaction_timeout unsupported by PG16.
+          if [ ! -x /usr/lib/postgresql/16/bin/pg_dump ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y postgresql-client-16
+          fi
+          export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          pg_dump --version
+          pg_restore --version
           mkdir -p apps/storage _bootstrap-logs/tmp
           make seed
           pw=$(openssl rand -hex 16)
