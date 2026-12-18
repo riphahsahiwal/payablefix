@@ -614,13 +614,15 @@ def _check_confidence(
             ("unit_price", line.unit_price),
             ("amount", line.amount),
         ):
-            if value is None:
+            key = f"lines.{line.line_no}.{field}"
+            score = invoice.field_confidence.get(key, 1.0) if value is not None else 0.0
+            if value is None or score < tolerances.confidence_threshold:
                 findings.append(
                     _finding(
                         REASON_LOW_CONFIDENCE,
                         {
-                            "field": f"lines.{line.line_no}.{field}",
-                            "confidence": 0.0,
+                            "field": key,
+                            "confidence": score,
                         },
                     )
                 )

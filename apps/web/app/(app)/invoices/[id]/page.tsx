@@ -975,6 +975,7 @@ function CorrectFieldsForm({
       style={{ marginTop: 16 }}
     >
       <h3>Correct extracted fields</h3>
+      <p>Check all values and lines against the original. Saving confirms the fields you submit and runs matching again.</p>
       <p className="muted">
         Corrections re-run the deterministic match and are recorded in the audit
         trail with their old and new values. The AI never changes amounts — you

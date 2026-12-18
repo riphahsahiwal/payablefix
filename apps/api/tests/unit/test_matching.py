@@ -943,3 +943,13 @@ def test_match_repaired_po_flag_is_surfaced():
         Tolerances(),
     )
     assert result2.po_number_repaired is False
+
+
+def test_low_line_reading_confidence_cannot_auto_clear():
+    item = _po_line(1, "A", "10", "100")
+    for field in ("qty", "unit_price", "amount"):
+        key = f"lines.1.{field}"
+        invoice = _invoice([_line(1, "A", "5", "100")], confidence={key: 0.69})
+        result = match_invoice(invoice, _po([item]), [_grn(item, "10")], [], [], Tolerances())
+        assert _codes(result) == ["LOW_CONFIDENCE_FIELD"]
+        assert result.findings[0].evidence["field"] == key

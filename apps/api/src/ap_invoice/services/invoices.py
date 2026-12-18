@@ -591,7 +591,11 @@ def _run_match_and_store(
     allow_summary = False
     if result.findings and settings.llm_provider == "groq" and settings.groq_api_key:
         with conn.cursor() as cur:
-            cur.execute("SELECT is_synthetic FROM public.tenants WHERE id = %s", (tenant_id,))
+            cur.execute(
+                "SELECT is_synthetic FROM public.tenants WHERE id = %s"
+                " AND is_trial AND trial_expires_at > now()",
+                (tenant_id,),
+            )
             tenant = cur.fetchone()
             allow_summary = tenant is not None and tenant["is_synthetic"] is True
     for finding in result.findings:
@@ -1332,7 +1336,11 @@ def patch_invoice_fields(
         "invoice_fields_updated",
         "invoice",
         invoice_id,
-        {"fields": sorted(fields.keys()), "changes": changes},
+        {
+            "fields": sorted(fields.keys()),
+            "changes": changes,
+            "reviewed": sorted(key for key, value in fields.items() if value is not None),
+        },
     )
     repo.delete_open_exceptions_and_matches(conn, tenant_id, invoice_id)
     stored = repo.get_invoice_with_lines(conn, tenant_id, invoice_id)
@@ -1340,7 +1348,6 @@ def patch_invoice_fields(
     # po_number is not stored on the invoice row; re-derive from the
     # latest extraction run, if any.
     stored["po_number"] = _latest_po_number(conn, tenant_id, invoice_id)
-    stored["field_confidence"] = {}
     # FR-06/FR-33: re-derive the extraction flags too, or a rematch
     # would silently drop the multi-tax / repaired-PO signals.
     stored.update(_latest_extraction_flags(conn, tenant_id, invoice_id))
@@ -1390,7 +1397,21 @@ def _latest_extraction_flags(
         )
         run = cur.fetchone()
     raw = (run["raw_output"] or {}) if run else {}
+    # A rematch is not a human correction. Keep original scores in the
+    # extraction and discount only the specific values a clerk reviewed.
+    scores = dict(raw.get("field_confidence") or {})
+    if scores:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT payload->'reviewed' AS reviewed FROM public.audit_events"
+                " WHERE tenant_id=%s AND entity_id=%s AND entity_type='invoice'"
+                " AND event_type='invoice_fields_updated'",
+                (tenant_id, invoice_id),
+            )
+            reviewed = {key for row in cur.fetchall() for key in row["reviewed"] or []}
+        scores = {k: v for k, v in scores.items() if k.split(".", 1)[0] not in reviewed}
     return {
+        "field_confidence": scores,
         "multi_tax": bool(raw.get("multi_tax", False)),
         "po_number_repaired": bool(raw.get("po_number_repaired", False)),
         "po_number_raw": raw.get("po_number_raw"),
@@ -1438,7 +1459,6 @@ def rematch_invoice(
         )
         run = cur.fetchone()
     invoice["po_number"] = (run["raw_output"] or {}).get("po_number") if run else None
-    invoice["field_confidence"] = {}
     # FR-06/FR-33: same flags as the patch path — a rematch must not
     # lose the multi-tax / repaired-PO signals.
     invoice.update(_latest_extraction_flags(conn, tenant_id, invoice_id))

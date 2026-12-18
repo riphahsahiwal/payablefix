@@ -199,9 +199,9 @@ def _upload_exception_invoice(client, tokens, monkeypatch, **kwargs):
     return invoice_id, exc
 
 
-@pytest.mark.parametrize("synthetic", [True, False])
+@pytest.mark.parametrize(("synthetic", "trial"), [(True, True), (True, False), (False, True)])
 def test_groq_scope_comes_from_tenant_and_preserves_decision(
-    client, tokens, monkeypatch, synthetic
+    client, tokens, monkeypatch, synthetic, trial
 ):
     import httpx
     from pydantic import SecretStr
@@ -210,7 +210,11 @@ def test_groq_scope_comes_from_tenant_and_preserves_decision(
     from ap_invoice.integrations import groq
 
     with psycopg.connect(TEST_DSN) as conn:
-        conn.execute("UPDATE tenants SET is_synthetic=%s WHERE id=%s", (synthetic, DEMO_TENANT))
+        conn.execute(
+            "UPDATE tenants SET is_synthetic=%s, is_trial=%s,"
+            " trial_expires_at=now()+ interval '1 day' WHERE id=%s",
+            (synthetic, trial, DEMO_TENANT),
+        )
     calls = []
 
     def provider(request):
@@ -231,8 +235,8 @@ def test_groq_scope_comes_from_tenant_and_preserves_decision(
     detail = client.get(
         f"/api/v1/exceptions/{exc['id']}", headers=auth_headers(tokens["clerk@demo.test"])
     ).json()
-    assert bool(calls) is synthetic
-    assert detail["explanation_source"] == ("llm" if synthetic else "template")
+    assert bool(calls) is (synthetic and trial)
+    assert detail["explanation_source"] == ("llm" if synthetic and trial else "template")
     assert detail["status"] == "open"
     assert "PKR 1,150.00" in detail["agent_explanation"]
     assert "credit note" in detail["proposed_action"].lower()
