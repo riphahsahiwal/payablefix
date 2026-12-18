@@ -587,8 +587,8 @@ def test_supabase_redeem_end_to_end(client, supabase_mode, fake_gotrue, super_co
 
 
 def test_supabase_redeem_second_seat_joins(client, supabase_mode, fake_gotrue, super_conn):
-    """Second seat in Supabase mode: same tenant, same expiry, no
-    re-seed, and the approver (AAL2 token) can decide."""
+    """Both seats share one trial. FR-05 permits review and feedback
+    while holding decisions even for a verified AAL2 approver."""
     base_url = fake_gotrue["base_url"]
     admin_token = _sb_token(base_url, ADMIN, "admin@demo.test", aal="aal2")
     code1 = _issue(client, admin_token, "SB Two Co", role="ap_clerk").json()["code"]
@@ -611,13 +611,29 @@ def test_supabase_redeem_second_seat_joins(client, supabase_mode, fake_gotrue, s
 
     approver_id = _user_id(super_conn, "t14-sb2-appr@trial.test")
     token = _sb_token(base_url, approver_id, "t14-sb2-appr@trial.test", aal="aal2")
-    exc_id = client.get("/api/v1/exceptions", headers=auth_headers(token)).json()["items"][0]["id"]
-    resp = client.post(
-        f"/api/v1/exceptions/{exc_id}/decision",
-        json={"decision": "approve", "reason": "verified"},
-        headers={**auth_headers(token), "Idempotency-Key": "t14-sb2-1"},
+    headers = auth_headers(token)
+    me = client.get("/api/v1/auth/me", headers=headers).json()
+    assert me["memberships"][0]["role"] == "approver"
+    assert me["financial_action_hold"] is True
+    assert len(client.get("/api/v1/invoices", headers=headers).json()["items"]) == 3
+    exceptions = client.get("/api/v1/exceptions", headers=headers).json()["items"]
+    assert len(exceptions) == 4
+    detail = f"/api/v1/exceptions/{exceptions[0]['id']}"
+    for decision in ("approve", "reject"):
+        resp = client.post(
+            f"{detail}/decision",
+            json={"decision": decision, "reason": "verified"},
+            headers={**headers, "Idempotency-Key": f"t14-sb2-{decision}"},
+        )
+        assert resp.status_code == 403, resp.text
+        assert resp.json()["error"]["code"] == "FINANCIAL_ACTION_HOLD"
+    assert client.get(detail, headers=headers).json()["status"] == "open"
+    feedback = client.post(
+        "/api/v1/evaluation/feedback",
+        json={"usability_notes": "Reviewed the synthetic invoice evidence."},
+        headers=headers,
     )
-    assert resp.status_code == 200, resp.text
+    assert feedback.status_code == 201, feedback.text
 
 
 def test_supabase_redeem_invalid_code_creates_no_gotrue_user(client, supabase_mode, fake_gotrue):
