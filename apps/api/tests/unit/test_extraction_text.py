@@ -10,6 +10,19 @@ import pytest
 from ap_invoice.extraction.errors import ExtractionError
 from ap_invoice.extraction.text import extract_invoice_txt
 
+
+@pytest.mark.parametrize("header", ["GST (18%):", "Sales Tax (18%):", "Tax @ 18%:"])
+def test_tax_alias_is_read_but_requires_confirmation(header: str) -> None:
+    from ap_invoice.extraction._parse import parse_invoice_text
+
+    invoice = parse_invoice_text([f"{header} 180.00"], None, method="text_layer")
+    assert invoice.tax_total == Decimal(180)
+    assert 0 < invoice.field_confidence["tax_total"] < 0.70
+    mixed = parse_invoice_text([f"Tax (5%): 50.00\n{header} 180.00"], None, method="ocr")
+    assert mixed.multi_tax
+    assert mixed.tax_total == Decimal(50)
+
+
 SAMPLE_TXT = """TAX INVOICE
 Vendor: Alpha Steel Ltd
 Invoice Number: AS-2291

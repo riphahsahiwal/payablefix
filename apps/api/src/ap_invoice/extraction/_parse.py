@@ -87,6 +87,13 @@ _SUBTOTAL = re.compile(r"^Subtotal\s*:\s*" + _AMOUNT, re.IGNORECASE)
 # confidence rule in the amount sections below.
 _SUBTOTAL_FUZZY = re.compile(r"^Subtota[l1]\s*:\s*" + _AMOUNT, re.IGNORECASE)
 _TAX = re.compile(r"^Tax(?:\s*\(\s*(\d+(?:\.\d+)?)\s*%\s*\))?\s*:\s*" + _AMOUNT, re.IGNORECASE)
+# Prefill common tax labels for review. Keep the score conservative
+# because a GST line may be only one component of the total tax.
+_TAX_ALIAS = re.compile(
+    r"^(?:(?:GST|Sales\s+Tax)\s*\(\s*(\d+(?:\.\d+)?)\s*%\s*\)"
+    r"|Tax\s*@\s*(\d+(?:\.\d+)?)\s*%)\s*:\s*" + _AMOUNT + r"\s*$",
+    re.IGNORECASE,
+)
 _TOTAL = re.compile(r"^(?:Grand\s+)?Total\s*:\s*" + _AMOUNT, re.IGNORECASE)
 _TOTAL_FUZZY = re.compile(r"^(?:Grand\s+)?Tota[l1]\s*:\s*" + _AMOUNT, re.IGNORECASE)
 _TABLE_HEADER = re.compile(r"SKU(?![A-Za-z])", re.IGNORECASE)
@@ -97,7 +104,7 @@ _TABLE_HEADER = re.compile(r"SKU(?![A-Za-z])", re.IGNORECASE)
 # enough to recognise the table.
 _TABLE_HEADER_COLUMNS = re.compile(r"Description.*\bQty\b.*Unit\s*Price", re.IGNORECASE)
 _TABLE_END = re.compile(
-    r"^(Subtotal|Tax|Total|Grand\s+Total|Amount\s+Due|Balance)\b", re.IGNORECASE
+    r"^(Subtotal|Tax|GST|Sales\s+Tax|Total|Grand\s+Total|Amount\s+Due|Balance)\b", re.IGNORECASE
 )
 _LINE_WS = re.compile(
     r"^(-?\S+)\s+(.+?)\s+(-?[\d,]+(?:\.\d+)?)\s+(-?[\d,]+\.\d{2})\s+(-?[\d,]+\.\d{2})"
@@ -430,19 +437,28 @@ def parse_invoice_text(
     for line in lines:
         match = _TAX.match(line)
         if match:
-            value = _money(match.group(2))
-            if value is None:
+            rate_text, amount_text = match.groups()
+            score = EXACT
+        else:
+            alias = _TAX_ALIAS.match(line)
+            if not alias:
                 continue
-            signature = (match.group(1), match.group(2))
-            if _tax_seen is None:
-                _tax_seen = signature
-                set_field("tax_total", value, EXACT, bbox_text=match.group(2))
-                if match.group(1):
-                    rate = _num(match.group(1))
-                    if rate is not None:
-                        invoice_tax_rate = (rate / Decimal(100)).quantize(Decimal("0.0001"))
-            elif signature != _tax_seen:
-                extraction.multi_tax = True
+            rate_text = alias.group(1) or alias.group(2)
+            amount_text = alias.group(3)
+            score = GUESSED
+        value = _money(amount_text)
+        if value is None:
+            continue
+        signature = (rate_text, amount_text)
+        if _tax_seen is None:
+            _tax_seen = signature
+            set_field("tax_total", value, score, bbox_text=amount_text)
+            if rate_text:
+                rate = _num(rate_text)
+                if rate is not None:
+                    invoice_tax_rate = (rate / Decimal(100)).quantize(Decimal("0.0001"))
+        elif signature != _tax_seen:
+            extraction.multi_tax = True
     if _tax_seen is None:
         confidence["tax_total"] = MISSING
     for line in lines:

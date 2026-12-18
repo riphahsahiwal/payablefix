@@ -230,6 +230,8 @@ def test_synthetic_invoice_decisions(tmp_path: Path, suite: str) -> None:
     assert report["extraction_failures"] == 0
     assert report["false_auto_approval_rate"] == 0, report["failures"]
     if suite == "review":
+        assert report["field_metrics"]["tax"]["f1"] == 1.0
+        assert report["gates"]["reason_checks_pass"] is True
         assert sum(row["exception"] for row in report["variant_stats"].values()) == 6
     else:
         assert report["all_failures"] == []
