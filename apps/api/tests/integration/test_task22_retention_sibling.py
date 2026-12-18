@@ -68,8 +68,18 @@ def test_retention_delete_leaves_sibling_trial_intact(client, tokens, super_conn
     )
     assert fb.status_code == 201, fb.text
 
+    super_conn.execute(
+        "UPDATE tenants SET trial_expires_at = now() - interval '31 days' WHERE id = %s",
+        (tenant_a,),
+    )
     resp = client.delete(f"/api/v1/evaluation/trials/{tenant_a}", headers=auth_headers(admin))
     assert resp.status_code == 200, resp.text
+    assert (
+        client.delete(
+            f"/api/v1/evaluation/trials/{tenant_a}", headers=auth_headers(admin)
+        ).status_code
+        == 404
+    )
 
     with super_conn.cursor() as cur:
         # A is gone.

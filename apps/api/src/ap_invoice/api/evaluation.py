@@ -522,6 +522,19 @@ def delete_trial(
         set_rls_context(conn, ctx.user.id)
         try:
             with conn.cursor() as cur:
+                # Recheck the authoritative retention date on every request.
+                # An old browser tab cannot authorize deletion of an active trial.
+                cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (str(tenant_id),))
+                cur.execute(
+                    "SELECT trial_retention_until <= now() AS due"
+                    " FROM public.list_trial_tenants() WHERE id = %s",
+                    (tenant_id,),
+                )
+                target = cur.fetchone()
+                if target is not None and target["due"] is not True:
+                    raise ApiError(
+                        "RETENTION_PENDING", "The trial retention period has not ended.", 409
+                    )
                 cur.execute("SELECT public.delete_trial_tenant(%s)", (tenant_id,))
                 row = cur.fetchone()
                 if row is None:

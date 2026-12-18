@@ -44,19 +44,23 @@ describe("TrialBanner", () => {
     render(<TrialBanner membership={TRIAL_USER.memberships[0]} />);
     expect(screen.getByText(/Evaluation only/)).toBeDefined();
     expect(screen.getByText(/Real financial records/)).toBeDefined();
-    expect(screen.getByText(/live ERP connections are NOT supported/)).toBeDefined();
+    expect(
+      screen.getByText(/live ERP connections are NOT supported/),
+    ).toBeDefined();
     expect(screen.getByText(/expires on/)).toBeDefined();
   });
 
   it("states the 30-day post-expiry retention (Task 14)", () => {
     render(<TrialBanner membership={TRIAL_USER.memberships[0]} />);
     expect(
-      screen.getByText(/Data is kept for 30 days after expiry, then deleted/),
+      screen.getByText(/30 days after expiry, then becomes eligible/),
     ).toBeDefined();
   });
 
   it("renders nothing for a non-trial membership", () => {
-    const { container } = render(<TrialBanner membership={DEMO_USER.memberships[0]} />);
+    const { container } = render(
+      <TrialBanner membership={DEMO_USER.memberships[0]} />,
+    );
     expect(container.innerHTML).toBe("");
   });
 
@@ -81,9 +85,13 @@ describe("Redeem page", () => {
 
   it("renders the evaluation notice and the invite form", () => {
     render(<RedeemPage />);
-    expect(screen.getByRole("heading", { name: /Redeem your evaluation invite/ })).toBeDefined();
+    expect(
+      screen.getByRole("heading", { name: /Redeem your evaluation invite/ }),
+    ).toBeDefined();
     expect(screen.getByText(/Real financial records/)).toBeDefined();
-    expect(screen.getByText(/two seats — an AP Clerk and an Approver/)).toBeDefined();
+    expect(
+      screen.getByText(/two seats — an AP Clerk and an Approver/),
+    ).toBeDefined();
     expect(screen.getByText(/14 days from redemption/)).toBeDefined();
     expect(screen.getByText(/kept for 30 days after expiry/)).toBeDefined();
     expect(screen.getByLabelText("Invite code")).toBeDefined();
@@ -114,7 +122,9 @@ describe("Redeem page", () => {
       fireEvent.change(screen.getByLabelText(label), { target: { value } });
     }
     fireEvent.click(screen.getByRole("button", { name: "Redeem invite" }));
-    expect(await screen.findByText(/could not confirm your evaluation/i)).toBeDefined();
+    expect(
+      await screen.findByText(/could not confirm your evaluation/i),
+    ).toBeDefined();
     expect(screen.queryByText(/workspace is ready/)).toBeNull();
   });
 
@@ -147,7 +157,9 @@ describe("Redeem page", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Redeem invite" }));
     await waitFor(() => {
-      expect(screen.getByText(/Your evaluation workspace is ready/)).toBeDefined();
+      expect(
+        screen.getByText(/Your evaluation workspace is ready/),
+      ).toBeDefined();
     });
     expect(screen.getByRole("link", { name: "Sign in" })).toBeDefined();
   });
@@ -157,7 +169,12 @@ describe("Redeem page", () => {
     fetchMock.routes.push({
       match: (url) => url.includes("/api/evaluation/redeem"),
       status: 400,
-      response: { error: { code: "VALIDATION_ERROR", message: "Invalid or expired invite code." } },
+      response: {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Invalid or expired invite code.",
+        },
+      },
     });
     render(<RedeemPage />);
     fireEvent.change(screen.getByLabelText("Invite code"), {
@@ -173,7 +190,9 @@ describe("Redeem page", () => {
       target: { value: "TrialPass123!x" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Redeem invite" }));
-    expect(await screen.findByText("Invalid or expired invite code.")).toBeDefined();
+    expect(
+      await screen.findByText("Invalid or expired invite code."),
+    ).toBeDefined();
   });
 });
 
@@ -191,8 +210,12 @@ describe("Dashboard expired trial", () => {
       expect(screen.getByText(/This evaluation has expired/)).toBeDefined();
     });
     expect(screen.queryByText("Total invoices")).toBeNull();
-    expect(fetchMock.calls.filter((c) => c.url.includes("/metrics"))).toHaveLength(0);
-    expect(fetchMock.calls.filter((c) => c.url.includes("/exceptions"))).toHaveLength(0);
+    expect(
+      fetchMock.calls.filter((c) => c.url.includes("/metrics")),
+    ).toHaveLength(0);
+    expect(
+      fetchMock.calls.filter((c) => c.url.includes("/exceptions")),
+    ).toHaveLength(0);
   });
 
   it("shows the trial banner state for a live trial (queries still run)", async () => {
@@ -216,7 +239,9 @@ describe("Dashboard expired trial", () => {
     await waitFor(() => {
       expect(screen.getByText("Total invoices")).toBeDefined();
     });
-    expect(fetchMock.calls.filter((c) => c.url.includes("/metrics"))).toHaveLength(1);
+    expect(
+      fetchMock.calls.filter((c) => c.url.includes("/metrics")),
+    ).toHaveLength(1);
   });
 });
 
@@ -284,10 +309,8 @@ describe("Feedback dashboard (admin, Task 14)", () => {
     expect(screen.getByText(/ERP: Tally/)).toBeDefined();
     expect(screen.getByText(/usability: 4\/5/)).toBeDefined();
     // Both rows carry a retention date.
-    expect(screen.getAllByText(/data deleted after/)).toHaveLength(2);
-    expect(
-      screen.getByText(/deleted with each trial's data 30 days after/),
-    ).toBeDefined();
+    expect(screen.getAllByText(/eligible for cleanup/)).toHaveLength(2);
+    expect(screen.getByText(/Cleanup is due 30 days after/)).toBeDefined();
   });
 
   it("shows the empty state when no feedback exists", async () => {
@@ -298,13 +321,97 @@ describe("Feedback dashboard (admin, Task 14)", () => {
     });
   });
 
+  it("previews only due trials and requires confirmation before cleanup", async () => {
+    const http = installFetchMock();
+    const due = {
+      id: "a",
+      name: "Due company",
+      trial_retention_until: yesterday,
+      retention_due: true,
+    };
+    const trials = {
+      items: [
+        due,
+        { ...due, id: "b", name: "Active company", retention_due: false },
+      ],
+    };
+    http.routes.push(
+      { match: (u) => u.endsWith("/evaluation/trials"), response: trials },
+      {
+        match: (u) => u.endsWith("/evaluation/trials/a"),
+        response: { tenant_id: "a", deleted_counts: { memberships: 2 } },
+      },
+    );
+    renderPage(<AdminFeedbackPage />, { user: ADMIN_USER });
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Review cleanup for Due company",
+      }),
+    );
+    expect(screen.queryByText(/Active company/)).toBeNull();
+    const confirm = screen.getByRole("button", {
+      name: "Delete trial records",
+    }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    expect(http.calls.some((c) => c.init?.method === "DELETE")).toBe(false);
+    fireEvent.change(screen.getByLabelText(/Type the trial ID/), {
+      target: { value: "a" },
+    });
+    trials.items = [];
+    fireEvent.click(confirm);
+    expect(await screen.findByText(/Removed trial records/)).toBeDefined();
+    expect(
+      http.calls.filter((c) => c.init?.method === "DELETE").map((c) => c.url),
+    ).toEqual(["/api/bff/evaluation/trials/a"]);
+  });
+
+  it("keeps the cleanup request visible on rejection", async () => {
+    const http = installFetchMock();
+    http.routes.push(
+      {
+        match: (u) => u.endsWith("/evaluation/trials"),
+        response: {
+          items: [
+            {
+              id: "c",
+              name: "Review",
+              trial_retention_until: yesterday,
+              retention_due: true,
+            },
+          ],
+        },
+      },
+      {
+        match: (u) => u.endsWith("/evaluation/trials/c"),
+        status: 409,
+        response: { error: { message: "Retention pending" } },
+      },
+    );
+    renderPage(<AdminFeedbackPage />, { user: ADMIN_USER });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Review cleanup for Review" }),
+    );
+    fireEvent.change(screen.getByLabelText(/Type the trial ID/), {
+      target: { value: "c" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Delete trial records" }),
+    );
+    expect(await screen.findByText(/Retention pending/)).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel cleanup" }));
+    expect(screen.queryByLabelText(/Type the trial ID/)).toBeNull();
+  });
+
   it("shows the load failure when the API refuses (non-admin)", async () => {
     const fetchMock = installFetchMock();
     fetchMock.routes.push({
       match: (url) => url.includes("/evaluation/feedback/all"),
       status: 403,
       response: {
-        error: { code: "FORBIDDEN", message: "Role ap_clerk cannot perform this action." },
+        error: {
+          code: "FORBIDDEN",
+          message: "Role ap_clerk cannot perform this action.",
+        },
       },
     });
     renderPage(<AdminFeedbackPage />, { user: ADMIN_USER });

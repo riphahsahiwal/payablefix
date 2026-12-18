@@ -433,6 +433,10 @@ def test_retention_delete_removes_trial_completely(client, tokens, super_conn):
     )
     assert fb.status_code == 201, fb.text
 
+    super_conn.execute(
+        "UPDATE tenants SET trial_expires_at = now() - interval '31 days' WHERE id = %s",
+        (tenant_id,),
+    )
     resp = client.delete(f"/api/v1/evaluation/trials/{tenant_id}", headers=auth_headers(admin))
     assert resp.status_code == 200, resp.text
     counts = resp.json()["deleted_counts"]

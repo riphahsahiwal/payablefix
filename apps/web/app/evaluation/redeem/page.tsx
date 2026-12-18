@@ -115,7 +115,7 @@ export default function RedeemPage() {
           Each company gets two seats — an AP Clerk and an Approver —
           each with their own invite. The evaluation runs 14 days from
           redemption. Your data is kept for 30 days after expiry, then
-          deleted.
+          becomes eligible for administrator cleanup.
         </p>
         {redeemed ? (
           <div role="status">

@@ -233,5 +233,5 @@ test("evaluation: second seat approves, admin sees the feedback dashboard", asyn
   const trialRow = page.locator("li", { hasText: company });
   await expect(trialRow).toBeVisible();
   await expect(trialRow.getByText(/ERP: Tally/)).toBeVisible();
-  await expect(trialRow.getByText(/data deleted after/)).toBeVisible();
+  await expect(trialRow.getByText(/eligible for cleanup/)).toBeVisible();
 });

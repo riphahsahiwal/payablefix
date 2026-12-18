@@ -544,7 +544,17 @@ def test_delete_trial_removes_data_and_is_audited(client, tokens):
         f"/api/v1/evaluation/trials/{DEMO_TENANT}", headers=auth_headers(tokens["admin@demo.test"])
     )
     assert resp.status_code in (400, 403), resp.text
-    # The admin deletes the trial.
+    url = f"/api/v1/evaluation/trials/{tenant_id}"
+    admin = auth_headers(tokens["admin@demo.test"])
+    assert client.delete(url, headers=admin).status_code == 409
+    _expire_trial(tenant_id)
+    assert client.delete(url, headers=admin).status_code == 409
+    with super_conn() as conn:
+        conn.execute(
+            "UPDATE public.tenants SET trial_expires_at = now() - interval '31 days' WHERE id = %s",
+            (tenant_id,),
+        )
+    # The admin deletes the due trial.
     resp = client.delete(
         f"/api/v1/evaluation/trials/{tenant_id}", headers=auth_headers(tokens["admin@demo.test"])
     )

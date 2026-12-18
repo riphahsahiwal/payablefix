@@ -106,8 +106,8 @@ export default function FeedbackPage() {
         this evaluation.
       </p>
       <p className="muted" style={{ fontSize: 13 }}>
-        Your feedback is visible to the program admin. It is deleted
-        with your trial data 30 days after the evaluation expires.
+        The program administrator can see your feedback. It becomes eligible
+        for cleanup with your trial data 30 days after the evaluation expires.
       </p>
       <form onSubmit={handleSubmit} noValidate>
         <div className="field">
