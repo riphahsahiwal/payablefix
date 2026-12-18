@@ -6,6 +6,7 @@ master-data set. No mocks of the database (TESTING.md §5).
 """
 
 from pathlib import Path
+from secrets import token_hex
 from uuid import UUID, uuid4
 
 import psycopg
@@ -305,7 +306,9 @@ def _db_schema():
 
 
 @pytest.fixture(autouse=True)
-def _reset_db():
+def _reset_db(monkeypatch):
+    # Exercise the stub with a fresh HS256 signing key in every isolated test.
+    monkeypatch.setattr(settings, "jwt_secret", token_hex(32))
     # The previous test's app may have left app-role connections in the
     # pool; drop them so this reset runs as the superuser DSN.
     close_pool()

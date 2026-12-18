@@ -19,7 +19,7 @@ from ap_invoice.config import settings
 
 SUPABASE_URL = "https://test-ref.supabase.co"
 ISSUER = f"{SUPABASE_URL}/auth/v1"
-HS_SECRET = "test-supabase-jwt-secret-that-is-long-enough"
+HS_SECRET = "synthetic-hmac-fixture-" * 3
 
 
 def _hs_token(**overrides):
@@ -75,12 +75,13 @@ def test_hs256_requires_configured_secret(monkeypatch):
         supabase_auth.verify_supabase_token(_hs_token())
 
 
-def test_stub_token_does_not_verify_as_supabase():
+def test_stub_token_does_not_verify_as_supabase(monkeypatch):
     """A token signed with the dev stub secret is not a Supabase token."""
     from uuid import UUID
 
     from ap_invoice.auth import create_token
 
+    monkeypatch.setattr(settings, "jwt_secret", "synthetic-stub-signing-fixture-" * 2)
     stub_token = create_token(
         UUID("33333333-3333-4333-8333-333333333333"),
         "clerk@demo.test",
@@ -108,7 +109,7 @@ def test_wrong_issuer_rejected():
 
 
 def test_wrong_algorithm_rejected():
-    """A token signed with none/RS256 must not pass the HS256 path."""
+    """A token signed with HS512 must not pass the HS256 path."""
     token = jwt.encode(
         {
             "sub": "x",

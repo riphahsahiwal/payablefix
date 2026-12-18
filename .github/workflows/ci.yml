@@ -332,7 +332,7 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE ap_invoice_app LOGIN PASSWORD '$pw'"
           DATABASE_URL="postgresql://ap_invoice_app:$pw@127.0.0.1:5432/ap_invoice_test" bash scripts/backup-drill.sh ap_invoice_test
           test "$(psql "$DATABASE_URL" -Atc "SELECT count(*) FROM pg_database WHERE datname='ap_invoice_drill'")" = 0
-          apps/api/.venv/bin/python -m pytest -q scripts/tests/test_verify_restored_documents.py
+          apps/api/.venv/bin/python -m pytest -q scripts/tests/test_verify_restored_documents.py scripts/tests/test_monitor_windows.py
 
   scan-evaluation:
     if: github.event_name == 'workflow_dispatch'
@@ -357,6 +357,10 @@ jobs:
             sudo apt-get update -qq
             sudo apt-get install -y tesseract-ocr
           fi
+      - name: Exercise the rendered-scan test with Tesseract installed
+        if: matrix.engine == 'tesseract'
+        working-directory: apps/api
+        run: .venv/bin/python -m pytest -qs tests/unit/test_extraction_ocr.py::test_real_tesseract_on_rendered_scan
       - name: Measure synthetic scans and failure probes
         run: |
           mkdir -p _tmp
