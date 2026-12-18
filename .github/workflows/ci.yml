@@ -230,6 +230,7 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
         working-directory: apps/web
       - name: Migrate service database
+        id: migrations
         # The service DB starts empty; global.setup.ts only seeds it.
         # migrate-ci.py is the CI counterpart of scripts/db-migrate.sh
         # (which targets the local apt Postgres and needs psql).
@@ -245,11 +246,16 @@ jobs:
         run: |
           # Match the client to the service. A newer pg_dump can emit
           # settings such as transaction_timeout unsupported by PG16.
-          if [ ! -x /usr/lib/postgresql/16/bin/pg_dump ]; then
-            sudo apt-get update -qq
-            sudo apt-get install -y postgresql-client-16
-          fi
-          export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          mkdir -p "$RUNNER_TEMP/pg16"
+          cat > "$RUNNER_TEMP/pg16/pg_dump" <<'EOF'
+          #!/usr/bin/env bash
+          exec docker run --rm --network host --user "$(id -u):$(id -g)" \
+            -v "$GITHUB_WORKSPACE/_bootstrap-logs:$GITHUB_WORKSPACE/_bootstrap-logs" \
+            --entrypoint "$(basename "$0")" postgres:16 "$@"
+          EOF
+          chmod +x "$RUNNER_TEMP/pg16/pg_dump"
+          ln -s pg_dump "$RUNNER_TEMP/pg16/pg_restore"
+          export PATH="$RUNNER_TEMP/pg16:$PATH"
           pg_dump --version
           pg_restore --version
           mkdir -p apps/storage _bootstrap-logs/tmp
@@ -258,6 +264,7 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE ap_invoice_app LOGIN PASSWORD '$pw'"
           DATABASE_URL="postgresql://ap_invoice_app:$pw@127.0.0.1:5432/ap_invoice_test" bash scripts/backup-drill.sh ap_invoice_test
       - name: Run E2E smoke specs (approve/reject)
+        if: github.event_name != 'workflow_dispatch'
         # The critical financial path only: approve an exception (with
         # the posting step), reject an exception. The full 39-test
         # suite stays a manual release gate (see
@@ -272,13 +279,14 @@ jobs:
         run: pnpm exec playwright test e2e/exception-approve.spec.ts e2e/reject.spec.ts
         working-directory: apps/web
       - name: Run E2E smoke specs (login, no saved session)
+        if: github.event_name != 'workflow_dispatch'
         run: pnpm exec playwright test e2e/login.spec.ts --project=chromium-nosetup
         working-directory: apps/web
       - name: All Chromium journeys (manual release checks)
-        if: github.event_name == 'workflow_dispatch'
+        if: "!cancelled() && steps.migrations.outcome == 'success' && github.event_name == 'workflow_dispatch'"
         working-directory: apps/web
         run: |
-          pnpm exec playwright test --project=chromium --reporter=list
+          pnpm exec playwright test --reporter=list
       - name: Upload failure artifacts
         if: failure()
         uses: actions/upload-artifact@v4
