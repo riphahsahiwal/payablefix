@@ -5,6 +5,8 @@ _Append-only. Newest first within each section. Date every entry._
 ## Decisions
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-18 | Require matching totals by purchase-order line, serialize reservations and preserve unconfirmed extraction warnings on rematch. | Splitting quantities, concurrent uploads and rematching must never bypass review. |
+| 2026-12-18 | Allow Groq to choose a heading only for an active synthetic trial, disabled by default. Keep hosted scans manual. | The owner selected a zero-spend, invitation-only pilot with deterministic financial decisions. |
 | 2026-11-14 | First flagship = AP Invoice Exception Agent | Best mix of income potential, agentic-AI portfolio signal, and feasibility on current hardware |
 | 2026-11-14 | SAD-MPATI not finalised; keep this project independent but reuse audit/eval patterns later | FYP decision pending |
 | 2026-11-14 | Supabase free + Vercel for hosting | User preference; all-free stack |

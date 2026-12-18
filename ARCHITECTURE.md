@@ -5,7 +5,7 @@
 ## 1. Design principles & constraints
 
 1. **AI reads; deterministic code decides** (money, tax, permissions, verdicts). See ADR-001.
-2. **Works with the LLM disabled.** There is no live LLM in the product: explanations are templates (`LLM_PROVIDER=none`). The "LLM ladder" in older docs is a design intent, not a working component — see §7.
+2. **Works with the LLM disabled.** Rules supply all facts, proposed actions and monetary values. Optional heading selection is isolated in an integration adapter.
 3. **Evidence for every output** (file, page, field, coordinates, rule, version).
 4. **Human approval** before any posting.
 5. **Append-only audit** for all state changes.
@@ -28,7 +28,7 @@ flowchart LR
   API --> AUD[(Audit hash chain)]
 ```
 
-There is no separate worker and no OCR/LLM service. Extraction runs synchronously inside the upload request. There is no live LLM provider anywhere in the request path.
+Extraction and matching run synchronously in the upload request. The default configuration requires no external inference service.
 
 ## 3. Tech stack & rationale
 
@@ -38,7 +38,7 @@ There is no separate worker and no OCR/LLM service. Extraction runs synchronousl
 | API | FastAPI + Pydantic | Strict schemas, OpenAPI generated, Python ML ecosystem |
 | DB/Auth/Storage | Supabase Free (Postgres 17) | One free service for three needs; RLS; plain Postgres so portable |
 | OCR | pdfplumber/PyMuPDF text layer → RapidOCR (local default) or Tesseract | Cheap path first, OCR only when needed; hosted runs text-layer only (ADR-005) |
-| LLM | None — template explanations only | No provider is wired in; `LLM_PROVIDER=none` is the default and the only working mode |
+| LLM | Rules by default | Groq can select a preapproved heading for an active synthetic trial |
 | Agent | LangGraph explainer graph | Drafts template explanations; the "human checkpoint" node exists but the service auto-confirms it immediately — the real human gate is the decision endpoint (§6) |
 | Tools protocol | MCP | Standard tool interface; six read-only tools |
 | Money | Python `Decimal` / Postgres `numeric(18,4)` | No float rounding errors |
@@ -94,14 +94,14 @@ Dependency direction: UI → API → services → domain/data/integrations. Doma
 7. Approver decision (RBAC, limits, segregation of duties — see §11 and [API.md](API.md)) → audit. The approval guards are fail-closed (F1, merged 2026-11-19 as PR #4): a NULL approver limit, a NULL/non-finite/zero/negative total, or a non-PKR currency blocks approval for every role including admin (admin may still reject or defer a foreign-currency invoice). See [API.md](API.md) §5 for the exact checks and error codes.
 8. ERP adapter posts a **mock draft** with idempotency key = hash(tenant, invoice_id, version) → record `erp_postings`. No real ERP exists.
 
-## 7. LLM fallback ladder — NOT IMPLEMENTED
+## 7. Optional explanation headings
 
-Older versions of this file described a three-rung ladder (free hosted LLM → Ollama → rules-only). **That ladder does not exist in the code.** The facts, verified in code:
+The invoice service reads trial status, expiry and synthetic status from PostgreSQL under the current tenant context. A client cannot opt in by supplying a field on an upload.
 
-- `LLM_PROVIDER` defaults to `none` and is the only working mode.
-- The explainer (`agent/explainer.py`) is template-only: with any `LLM_PROVIDER` value other than `none` it still falls back to the template path and the recorded source stays `"template"` — it never pretends an LLM ran.
-- The environment keys for a hosted provider (`LLM_API_KEY`, `LLM_MODEL`, `OLLAMA_*`, `LANGFUSE_*`) are **not read by the code** (see `.env.example`). Do not add them expecting the app to call a provider.
-- ADR-003 records the ladder as a design decision; its status is "accepted as design, not implemented".
+- `LLM_PROVIDER=none` leaves the rule-based explanation unchanged. `groq` additionally needs a private server key and a positive call cap.
+- `integrations/groq.py` sends a known reason code, fixed instructions and an allowed list. A strict schema and local membership check reject any invented text. Failures retain the existing explanation and proposed action.
+- The service stores `llm` only for an accepted heading. The deterministic matcher, MCP permissions, human approval and ERP adapter never consume model output.
+- The broader provider ladder in ADR-003 remains outside this release. No live inference is enabled by CI.
 
 **Prompt-injection stance (still applies to templates):** invoice text is untrusted data. Explanations are built only from values present in the evidence bundle, and the citation validator rejects numbers that do not appear in the evidence.
 
@@ -114,12 +114,12 @@ Older versions of this file described a three-rung ladder (free hosted LLM → O
 
 - JSON over HTTPS; typed error envelope (see [API.md](API.md) §6); a `req_<12 hex>` request ID on every request and log line.
 - **No automatic retry on non-idempotent POST without an idempotency key.** `POST /exceptions/{id}/decision` and `POST /invoices/{id}/post` require an `Idempotency-Key` header (missing → 400). For decisions, replay protection comes from the stored approval (same decider + same decision + same reason returns `replayed: true`); the key itself is required but not stored for decisions. For ERP posting, the key is the idempotency mechanism (unique on tenant + key).
-- There are no circuit breakers in the code: the LLM and ERP adapters they would guard are not live (no LLM provider; mock ERP is in-process). Do not claim otherwise.
+- The optional heading adapter limits requests with a timeout, a worker-local per-tenant budget and a short circuit breaker. A failure returns immediately to the rules. The mock ERP stays in process.
 - UI shows a safe-state message ("Nothing was posted") when a posting fails.
 
 ## 10. Caching & offline
 
-Web app is online-only. Cache: TanStack Query for lists; static assets via the Netlify CDN. There is no LLM response cache in use (no LLM calls happen), although the `llm_calls` table exists in the schema.
+TanStack Query caches lists. Validated headings are cached in memory per worker, tenant and reason until UTC rollover. Worker restarts reset these counters. The configured cap is not an account-wide spending limit.
 
 ## 11. Auth (Phase 4a — SSR HttpOnly session cookies + MFA)
 
@@ -365,7 +365,7 @@ Purpose: Postgres, Auth, Storage. The API talks to Postgres directly via psycopg
 
 ### 14.2 LLM providers
 
-**None integrated.** There is no `LLMClient` in use, no provider key is read, and no invoice text or image is sent to any LLM. The `integrations/llm/` directory described in older docs does not exist. If a provider is ever wired in, it needs its own design, approval, and synthetic-data-only guard — see ADR-003.
+The optional Groq adapter selects a heading for an active synthetic trial. No invoice text, identifiers, file contents or amounts are included in the request. See §7 for fallback behavior.
 
 ### 14.3 OCR (RapidOCR / Tesseract / text layer)
 
@@ -394,7 +394,7 @@ Pyramid: many domain unit tests → service/integration tests with a test DB →
 | Free-tier quotas/pausing | Rules-only mode; seed script; monitoring probe keeps the Supabase activity clock reset; keep demo video |
 | OCR heavy for serverless | Separate worker container deferred; text-layer-first on hosted (ADR-005) |
 | Template explanations cite wrong numbers | Citation validator rejects numbers not in the evidence bundle |
-| Data leakage to a future LLM | Synthetic-only policy; no provider wired in; env guard blocks non-synthetic tenants if one ever is |
+| Data sent to Groq | Server-verified active synthetic trial, allowed codes only, validated headings, default disabled |
 | Duplicate posting | Idempotency keys + unique constraint on `(tenant_id, idempotency_key)` |
 | Single point of failure (one worker) | Queue with retries — not implemented; documented manual path |
 | No hosted backup | Founder-deferred; labelled NOT VERIFIED; do not claim recovery readiness |

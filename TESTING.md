@@ -1,5 +1,7 @@
 # TESTING: AP Invoice Exception Agent
 
+The [December release checklist](docs/testing/REVIEW_PHASES_1_5.md) covers manually dispatched CI, synthetic scan probes, full Chromium testing, independent restore checks and the monitoring rehearsal.
+
 ## 1. Strategy & pyramid
 1. **Unit (most):** domain logic (matching, tolerances, money, audit chain), schema validators.
 2. **Service/integration:** API + real local Postgres (RLS, transactions, queue, idempotency).

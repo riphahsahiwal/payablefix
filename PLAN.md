@@ -1,7 +1,6 @@
 # PLAN: AP Invoice Exception Agent
 
-**Current phase:** Phase 0 · Discovery & shared core
-**Phase goal:** validated problem + working skeleton (ingest → audit → eval harness) before any agent work.
+**Current work** · 2026-12-18 · Phases 1–5 under review on `fix/invoice-matching-release`. See the [review checklist](docs/testing/REVIEW_PHASES_1_5.md) for test requirements and deployment boundaries. The historical milestone schedule follows.
 **Timeline:** 2026-11-16 → 2027-02-07 (12 weeks, solo). Dates are targets, adjust honestly.
 
 ## Milestones
