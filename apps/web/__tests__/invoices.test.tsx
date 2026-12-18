@@ -31,6 +31,110 @@ const INVOICES = {
 };
 
 describe("Invoices list page", () => {
+  it("does not navigate after an unconfirmed upload", async () => {
+    installFetchMock();
+    renderPage(<InvoicesPage />);
+    fireEvent.change(screen.getByLabelText(/Invoice file/), {
+      target: { files: [new File(["x"], "invoice.pdf")] },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Upload invoice" }));
+    expect(
+      await screen.findByText(/Upload could not be confirmed/),
+    ).toBeDefined();
+    expect(navMocks.push).not.toHaveBeenCalled();
+  });
+  it("validates dropped files, allows removal, then uploads the selected PDF", async () => {
+    const http = installFetchMock();
+    http.routes.push({
+      match: (url, init) =>
+        url.endsWith("/invoices") && init?.method === "POST",
+      response: { id: "created" },
+    });
+    renderPage(<InvoicesPage />);
+    const drop = screen.getByText(/Drop a file here/);
+    const submit = screen.getByRole("button", { name: "Upload invoice" });
+    fireEvent.click(submit);
+    expect(screen.getByText(/Choose a file/)).toBeDefined();
+    const pick = (file: File) =>
+      fireEvent.drop(drop, { dataTransfer: { files: [file] } });
+    fireEvent.dragOver(drop);
+    fireEvent.dragLeave(drop);
+    pick(new File(["bad"], "invoice.exe"));
+    expect(screen.getByText(/Unsupported file type/)).toBeDefined();
+    const big = new File(["x"], "large.pdf");
+    Object.defineProperty(big, "size", { value: 10485761 });
+    pick(big);
+    expect(screen.getByText(/File is too large/)).toBeDefined();
+    pick(new File(["x"], "remove.png"));
+    fireEvent.click(screen.getByRole("button", { name: "Remove remove.png" }));
+    expect(screen.queryByText(/remove.png/)).toBeNull();
+    pick(new File(["%PDF"], "approved.pdf"));
+    fireEvent.click(submit);
+    await waitFor(() =>
+      expect(navMocks.push).toHaveBeenCalledWith("/invoices/created"),
+    );
+    const call = http.calls.find((c) => c.init?.method === "POST")!;
+    expect((call.init?.body as FormData).get("file")).toMatchObject({
+      name: "approved.pdf",
+    });
+    expect(new Headers(call.init?.headers).has("Content-Type")).toBe(false);
+  });
+
+  it.each(["DUPLICATE_FILE", "INVALID_FILE"])(
+    "keeps the user on the upload page after %s",
+    async (code) => {
+      const http = installFetchMock();
+      http.routes.push({
+        match: (_, init) => init?.method === "POST",
+        status: 409,
+        response: {
+          error: {
+            code,
+            message: "Invalid document",
+            request_id: "rid",
+            details: { duplicate_of: "existing" },
+          },
+        },
+      });
+      renderPage(<InvoicesPage />);
+      fireEvent.change(screen.getByLabelText(/Invoice file/), {
+        target: { files: [new File(["x"], "invoice.pdf")] },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Upload invoice" }));
+      if (code === "DUPLICATE_FILE") {
+        expect(
+          (
+            await screen.findByRole("link", { name: /View the original/ })
+          ).getAttribute("href"),
+        ).toBe("/invoices/existing");
+      } else
+        expect(await screen.findByText(/Invalid document .*rid/)).toBeDefined();
+      expect(navMocks.push).not.toHaveBeenCalled();
+    },
+  );
+
+  it("returns to the first page using the stored cursor and reports a failed export", async () => {
+    const http = installFetchMock();
+    http.routes.push(
+      { match: (u) => u.includes("csv"), status: 503, response: {} },
+      {
+        match: (u) => u.includes("cursor="),
+        response: { items: [INVOICES.items[1]], next_cursor: null },
+      },
+      {
+        match: (u) => u.includes("/invoices"),
+        response: { items: [INVOICES.items[0]], next_cursor: "after1" },
+      },
+    );
+    renderPage(<InvoicesPage />);
+    await screen.findByText("AS-2291");
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await screen.findByText("BC-100");
+    fireEvent.click(screen.getByRole("button", { name: "Previous" }));
+    await screen.findByText("AS-2291");
+    fireEvent.click(screen.getByRole("button", { name: "Download CSV" }));
+    expect(await screen.findByText(/CSV export failed/)).toBeDefined();
+  });
   beforeEach(() => {
     vi.clearAllMocks();
     navMocks.pathname = "/invoices";
@@ -109,7 +213,10 @@ describe("Invoices list page", () => {
     });
     fetchMock.routes.push({
       match: (url) => url.includes("/vendors"),
-      response: { items: [{ id: "v1", name: "Alpha Steel Ltd" }], next_cursor: null },
+      response: {
+        items: [{ id: "v1", name: "Alpha Steel Ltd" }],
+        next_cursor: null,
+      },
     });
 
     renderPage(<InvoicesPage />);
@@ -132,7 +239,9 @@ describe("Invoices list page", () => {
       expect(screen.getByText(/No invoices match/i)).toBeDefined();
     });
 
-    const file = new File(["%PDF-1.4"], "clean-1.pdf", { type: "application/pdf" });
+    const file = new File(["%PDF-1.4"], "clean-1.pdf", {
+      type: "application/pdf",
+    });
     const input = screen.getByLabelText(/Invoice file/i) as HTMLInputElement;
     fireEvent.change(input, { target: { files: [file] } });
 
@@ -141,7 +250,11 @@ describe("Invoices list page", () => {
       expect(screen.getByText(/8 B/)).toBeDefined();
     });
     expect(
-      (screen.getByRole("button", { name: /Upload invoice/i }) as HTMLButtonElement).disabled,
+      (
+        screen.getByRole("button", {
+          name: /Upload invoice/i,
+        }) as HTMLButtonElement
+      ).disabled,
     ).toBe(false);
   });
 
@@ -157,7 +270,9 @@ describe("Invoices list page", () => {
       expect(screen.getByText(/No invoices match/i)).toBeDefined();
     });
 
-    const exe = new File(["MZ"], "evil.exe", { type: "application/octet-stream" });
+    const exe = new File(["MZ"], "evil.exe", {
+      type: "application/octet-stream",
+    });
     const input = screen.getByLabelText(/Invoice file/i) as HTMLInputElement;
     fireEvent.change(input, { target: { files: [exe] } });
     fireEvent.click(screen.getByRole("button", { name: /Upload invoice/i }));
@@ -183,7 +298,9 @@ describe("Invoices list page", () => {
       screen.getByText(/Text-layer PDFs and TXT files are read automatically/),
     ).toBeDefined();
     expect(
-      screen.getByText(/scanned PDFs, PNG, and JPG images have no text to read/),
+      screen.getByText(
+        /scanned PDFs, PNG, and JPG images have no text to read/,
+      ),
     ).toBeDefined();
     expect(screen.getByText(/saved for manual entry/)).toBeDefined();
   });
@@ -263,6 +380,8 @@ describe("Invoices list page", () => {
     fireEvent.change(screen.getByLabelText(/From date/i), {
       target: { value: "2026-11-01" },
     });
-    expect(screen.getByRole("button", { name: /More filters \(1\)/i })).toBeDefined();
+    expect(
+      screen.getByRole("button", { name: /More filters \(1\)/i }),
+    ).toBeDefined();
   });
 });

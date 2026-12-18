@@ -79,7 +79,7 @@ export const APPROVER_USER: Me = {
 };
 
 export interface FetchRoute {
-  match: (url: string) => boolean;
+  match: (url: string, init?: RequestInit) => boolean;
   response: unknown;
   status?: number;
 }
@@ -98,7 +98,7 @@ export function installFetchMock(): FetchMock {
   const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
     const urlStr = String(url);
     calls.push({ url: urlStr, init });
-    const route = routes.find((r) => r.match(urlStr));
+    const route = routes.find((r) => r.match(urlStr,init));
     const status = route?.status ?? 200;
     const body = route ? route.response : { items: [], next_cursor: null };
     return {

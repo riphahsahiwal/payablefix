@@ -101,6 +101,8 @@ function isErrorEnvelope(
     typeof body === "object" &&
     body !== null &&
     "error" in body &&
+    body.error !== null &&
+    !Array.isArray(body.error) &&
     typeof (body as { error: unknown }).error === "object"
   );
 }
@@ -362,7 +364,11 @@ export function invoicePreviewUrl(id: string, field: string): string {
 export async function uploadInvoice(file: File): Promise<Invoice> {
   const form = new FormData();
   form.append("file", file);
-  return apiFetch<Invoice>("/invoices", { method: "POST", body: form });
+  const created = await apiFetch<Invoice>("/invoices", { method: "POST", body: form });
+  if (typeof created?.id !== "string" || !created.id.trim()) {
+    throw new ApiError(502, "UPLOAD_UNCONFIRMED", "Upload could not be confirmed. Check the invoice list before retrying.", null);
+  }
+  return created;
 }
 
 export async function patchInvoiceFields(
