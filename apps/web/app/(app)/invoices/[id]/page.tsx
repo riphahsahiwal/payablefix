@@ -21,6 +21,7 @@ import {
   rematchInvoice,
   voidInvoice,
 } from "../../../../lib/api";
+import { useAuth } from "../../../../lib/auth";
 import { formatDate } from "../../../../lib/dates";
 import type { Invoice } from "../../../../lib/types";
 import { reasonLabel } from "../../../../lib/reasons";
@@ -148,6 +149,7 @@ function FieldRow({
 
 export default function InvoiceDetailPage() {
   const params = useParams();
+  const held = useAuth().user?.financial_action_hold;
   const id = String(params.id);
   const queryClient = useQueryClient();
   const { showToast } = useToast();
@@ -366,7 +368,10 @@ export default function InvoiceDetailPage() {
             >
               Re-run match
             </button>
-            {invoice.status === "approved" ? (
+            {invoice.status === "approved" && held ? (
+              <span className="banner" role="status">ERP posting is on hold, including retries.</span>
+            ) : null}
+            {invoice.status === "approved" && !held ? (
               <button
                 type="button"
                 className="button"
@@ -376,7 +381,7 @@ export default function InvoiceDetailPage() {
                 Post draft to ERP
               </button>
             ) : null}
-            {invoice.status === "approved" &&
+            {invoice.status === "approved" && !held &&
             invoice.latest_posting?.status === "failed" &&
             invoice.latest_posting.transient === true &&
             invoice.latest_posting.idempotency_key ? (

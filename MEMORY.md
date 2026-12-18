@@ -5,6 +5,8 @@ _Append-only. Newest first within each section. Date every entry._
 ## Decisions
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-18 | Keep FR-05 active in the decision and posting services. Allow only local synthetic dev/test configurations to exercise these actions. | Clients, retries and administrator sessions must all respect the same server policy. |
+| 2026-12-18 | Share explicit table and function permissions across fresh setup, upgrades and restores. Verify effective access after revoking direct grants. | Platform defaults, inherited roles and restores without privileges can expose private routines or invitation records. |
 | 2026-12-18 | Require matching totals by purchase-order line, serialize reservations and preserve unconfirmed extraction warnings on rematch. | Splitting quantities, concurrent uploads and rematching must never bypass review. |
 | 2026-12-18 | Allow Groq to choose a heading only for an active synthetic trial, disabled by default. Keep hosted scans manual. | The owner selected a zero-spend, invitation-only pilot with deterministic financial decisions. |
 | 2026-11-14 | First flagship = AP Invoice Exception Agent | Best mix of income potential, agentic-AI portfolio signal, and feasibility on current hardware |

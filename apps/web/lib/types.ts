@@ -222,6 +222,7 @@ export interface Membership {
  *  `role` field. See lib/membership.ts for how the displayed role is
  *  derived from this. */
 export interface Me {
+  financial_action_hold?: boolean;
   id: string;
   email: string;
   memberships: Membership[];

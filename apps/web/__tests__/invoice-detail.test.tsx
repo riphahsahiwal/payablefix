@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { installFetchMock, navMocks, renderPage } from "./helpers";
+import { APPROVER_USER, installFetchMock, navMocks, renderPage } from "./helpers";
 import InvoiceDetailPage from "../app/(app)/invoices/[id]/page";
 
 const INVOICE = {
@@ -240,6 +240,20 @@ describe("Phase 5 financial policy (FR-07 / FR-08 / FR-30 / FR-33)", () => {
       response: { items: [], next_cursor: null },
     });
   }
+
+  it("hides new and retry posting actions during a financial hold", async () => {
+    mockInvoice(installFetchMock(), {
+      ...INVOICE,
+      status: "approved",
+      latest_posting: { status: "failed", transient: true, idempotency_key: "retry-1" },
+    });
+    renderPage(<InvoiceDetailPage />, {
+      user: { ...APPROVER_USER, financial_action_hold: true },
+    });
+    expect(await screen.findByText(/ERP posting is on hold/i)).toBeDefined();
+    expect(screen.queryByRole("button", { name: /post draft|retry posting/i })).toBeNull();
+    expect(screen.getByRole("button", { name: /re-run match/i })).toBeDefined();
+  });
 
   it("retries a transient failed posting with the stored key (FR-30)", async () => {
     const fetchMock = installFetchMock();

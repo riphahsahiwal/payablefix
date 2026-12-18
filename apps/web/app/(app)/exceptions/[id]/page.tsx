@@ -250,6 +250,10 @@ export default function ExceptionDetailPage() {
             This exception is already <strong>{exception.status}</strong>. Decisions are final;
             a new decision is not possible here.
           </p>
+        ) : user?.financial_action_hold ? (
+          <div className="banner" role="status">
+            Decisions are on hold. You can still review the invoice and its evidence.
+          </div>
         ) : !canDecide(role) ? (
           <>
             <div className="banner" role="status">

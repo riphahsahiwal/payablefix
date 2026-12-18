@@ -1,6 +1,6 @@
 # PLAN: AP Invoice Exception Agent
 
-**Current work** · 2026-12-18 · Phases 1–5 under review on `fix/invoice-matching-release`. See the [review checklist](docs/testing/REVIEW_PHASES_1_5.md) for test requirements and deployment boundaries. The historical milestone schedule follows.
+**Current work** · 2026-12-18 · Phase 6 release preparation on `fix/invoice-matching-release` covers database permissions, restore checks and the server financial hold. Release stays paused. Review the [test requirements and deployment boundaries](docs/testing/REVIEW_PHASES_1_5.md) before any rollout. The historical milestone schedule follows.
 **Timeline:** 2026-11-16 → 2027-02-07 (12 weeks, solo). Dates are targets, adjust honestly.
 
 ## Milestones

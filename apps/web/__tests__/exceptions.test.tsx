@@ -41,6 +41,17 @@ describe("Exceptions queue page", () => {
     navMocks.params = {};
   });
 
+  it("keeps queue navigation while financial decisions are on hold", async () => {
+    const fetchMock = installFetchMock();
+    fetchMock.routes.push({ match: (url) => url.includes("/exceptions"), response: EXCEPTIONS });
+    renderPage(<ExceptionsPage />, { user: { ...APPROVER_USER, financial_action_hold: true } });
+    expect(await screen.findByText(/decisions are on hold/i)).toBeDefined();
+    for (const key of ["a", "j", "r"]) fireEvent.keyDown(window, { key });
+    expect(screen.getByRole("link", { name: "Full detail" }).getAttribute("href")).toBe("/exceptions/exc-2");
+    expect(screen.queryByRole("button", { name: /approve|reject/i })).toBeNull();
+    expect(fetchMock.calls.some((c) => c.url.includes("/decision"))).toBe(false);
+  });
+
   it("renders the queue with reasons and variances", async () => {
     const fetchMock = installFetchMock();
     fetchMock.routes.push({
