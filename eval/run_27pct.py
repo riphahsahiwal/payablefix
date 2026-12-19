@@ -30,6 +30,11 @@ import subprocess
 from datetime import date
 from pathlib import Path
 
+if __package__:
+    from .scan_metrics import scan_fields
+else:
+    from scan_metrics import scan_fields
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DATASET = REPO_ROOT / "eval" / "datasets" / "27pct_ocr"
 DEFAULT_OUT = REPO_ROOT / "eval" / "reports" / "27pct"
@@ -192,6 +197,10 @@ def main() -> int:
         "dataset": labels["dataset_version"], "seed": labels["seed"],
         "case_count": len(cases), "engines": engines,
         "total_false_auto_approvals": total_false_approvals,
+        "prd_fields": {
+            eng: scan_fields(cases, [row for row in results if row["engine"] == eng])
+            for eng in engines
+        },
         "per_category": {
             f"{cat}|{eng}": {
                 **{k: v for k, v in a.items() if k not in ("secs", "rss")},
@@ -233,6 +242,12 @@ def main() -> int:
             f"{a['false_approvals']}/{a['faulty_n']} | "
             f"{a['false_exceptions']}/{a['clean_n']} | {a['errors']} | "
             f"{mean_s} | {p95_s} | {rss} |")
+    if cases:
+        lines.extend(["", "## Field F1 by engine", ""])
+        for eng, metrics in payload["prd_fields"].items():
+            detail = ", ".join(f"{k}={v['f1']}" for k, v in metrics.items())
+            print(f"Scan field F1 {eng} {detail}")
+            lines.append(f"* {eng} {detail}")
     lines += ["",
               f"**Hard gate — false auto-approvals: {total_false_approvals} "
               "(must be 0).**",

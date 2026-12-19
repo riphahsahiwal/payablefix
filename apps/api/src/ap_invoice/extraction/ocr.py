@@ -43,6 +43,7 @@ from ap_invoice.config import settings
 from ap_invoice.extraction._parse import parse_invoice_text
 from ap_invoice.extraction.errors import ExtractionError
 from ap_invoice.extraction.scan_quality import prepare_scan, restore_boxes
+from ap_invoice.extraction.scan_rows import recover_separators
 from ap_invoice.extraction.schemas import InvoiceExtraction
 
 # PaddleOCR detection quads are [[x, y], ...] in image pixels; rendered
@@ -354,7 +355,7 @@ def _join_split_rows(pages: list[str]) -> list[str]:
             lines = merged
             if not changed:
                 break
-        out.append("\n".join(lines))
+        out.append("\n".join(recover_separators(row) for row in lines))
     return out
 
 

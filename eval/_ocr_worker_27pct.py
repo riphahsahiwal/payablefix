@@ -34,6 +34,7 @@ for _p in (str(API_SRC), str(REPO_ROOT / "eval"), str(REPO_ROOT)):
         sys.path.insert(0, _p)
 
 import runner as eval_runner  # noqa: E402
+from scan_metrics import FIELDS  # noqa: E402
 from ap_invoice.extraction import ocr as ocr_mod  # noqa: E402
 from ap_invoice.extraction._parse import parse_invoice_text  # noqa: E402
 from ap_invoice.extraction.errors import ExtractionError  # noqa: E402
@@ -110,6 +111,7 @@ def run_case(dataset: Path, case_id: str, engine: str) -> dict:
         "expected": sorted(case["expected_reasons"]),
         "fields_matched": sum(fields.values()), "fields_total": len(fields),
         "field_detail": fields,
+        "present": [key for key, attr in FIELDS.items() if getattr(extraction, attr) is not None],
         "lines_matched": lines_matched, "lines_total": lines_total,
         "outcome": outcome, "predicted": predicted,
         "secs": round(secs, 2), "peak_rss_mb": _peak_rss_mb(),
