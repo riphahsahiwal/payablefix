@@ -550,3 +550,72 @@ def test_warning_displays_only_redacted_reason_code_and_timing():
         and "2.3s" in notice
         and "Login" not in notice
     )
+
+
+@pytest.mark.parametrize("style", ["seconds", "date", "error", "invalid", "absent"])
+def test_health_rate_limit_defers_future_windows_without_replaying(tmp_path, style):
+    from email.utils import format_datetime
+    from urllib.error import HTTPError
+
+    enable(tmp_path)
+    later = NOW + timedelta(hours=6)
+    until = later + timedelta(minutes=10)
+    value = {
+        "seconds": "22200",
+        "error": "22200",
+        "date": format_datetime(until, usegmt=True),
+        "invalid": "PRIVATE-SENTINEL",
+        "absent": None,
+    }[style]
+    calls = []
+
+    def limited(req, timeout):
+        calls.append(req.full_url)
+        if req.full_url == fallback.LOGIN:
+            return get(req, timeout)
+        headers = {"X-Render-Origin-Server": "PRIVATE-SENTINEL"}
+        if value:
+            headers["Retry-After"] = value
+        body = Response(b"PRIVATE-SENTINEL")
+        if style == "error":
+            raise HTTPError(req.full_url, 429, "private", headers, body)
+        body.status = 429
+        body.headers = headers
+        return body
+
+    first = fallback.observe(tmp_path, START, NOW, limited)
+    assert first["health"] == "rate_limited"
+    assert fallback.recorded(tmp_path, START, NOW) == first
+    assert calls == [fallback.LOGIN, fallback.HEALTH]
+    limit = json.loads((tmp_path / "health-wait.json").read_text())
+    assert limit["origin_header"] is True
+    assert "PRIVATE-SENTINEL" not in "".join(
+        path.read_text() for path in tmp_path.rglob("*.json")
+    )
+    next_start = START + timedelta(hours=6)
+    if style in ("invalid", "absent"):
+        assert limit["until_utc"] is None
+    else:
+        deadline = datetime.fromisoformat(limit["until_utc"])
+        assert until <= deadline < until + timedelta(seconds=2)
+        assert (
+            fallback.observe(
+                tmp_path, next_start, later, lambda *a, **k: pytest.fail("in cooldown")
+            )
+            is None
+        )
+        assert fallback.recorded(tmp_path, next_start, later) is None
+    assert (
+        fallback.observe(tmp_path, next_start, until + timedelta(minutes=2), get)[
+            "result"
+        ]
+        == "success"
+    )
+
+
+def test_corrupt_wait_state_prevents_new_requests(tmp_path):
+    enable(tmp_path)
+    (tmp_path / "health-wait.json").write_text('{"until_utc":"private"}')
+    with pytest.raises(ValueError):
+        fallback.observe(tmp_path, START, NOW, get)
+    assert not (tmp_path / "observations").exists()

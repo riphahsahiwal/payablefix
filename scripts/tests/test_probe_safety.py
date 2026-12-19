@@ -42,6 +42,13 @@ def shell(tmp_path, body, scenario, step=1):
       esac
     }
     sleep(){ echo "$1" >> waits; }
+    date() {
+      if [[ "${FAKE_BOUNDARY:-}" = 1 ]]; then
+        if [[ -s counts ]]; then echo 1900000000; else echo 1899999700; fi
+      else
+        command date "$@"
+      fi
+    }
     python3(){ python "$@"; }
     """
     script = STEPS[step]["run"].replace("/tmp/", "./")
@@ -49,7 +56,11 @@ def shell(tmp_path, body, scenario, step=1):
     result = subprocess.run(
         [bash, "-c", prefix + script],
         cwd=tmp_path,
-        env={**os.environ, "MODE": scenario},
+        env={
+            **os.environ,
+            "MODE": scenario,
+            "GITHUB_EVENT_NAME": os.getenv("GITHUB_EVENT_NAME", "workflow_dispatch"),
+        },
         timeout=15,
         capture_output=True,
         text=True,
@@ -115,3 +126,34 @@ def test_unhealthy_responses_do_not_print_the_body(tmp_path, mode, patch):
 )
 def test_auth_error_requires_expected_shape(tmp_path, payload, ok):
     assert (shell(tmp_path, payload, "denied", 2) == 0) is ok
+
+
+@pytest.mark.parametrize("reason", ["denied", "redirected"])
+def test_no_cold_start_retry_for_a_permanent_response(tmp_path, reason):
+    assert shell(tmp_path, HEALTH, reason) != 0
+    assert (tmp_path / "counts").read_text().splitlines() == ["attempt"]
+    assert not (tmp_path / "waits").exists()
+
+
+@pytest.mark.parametrize("step", [1, 2])
+def test_later_steps_check_window_before_access(tmp_path, monkeypatch, step):
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "schedule")
+    monkeypatch.setenv("PROBE_DEADLINE", "1000000000")
+    assert shell(tmp_path, HEALTH, "ok", step) != 0
+    assert not (tmp_path / "counts").exists()
+
+
+@pytest.mark.parametrize("step,mode", [(0, "ok"), (1, "cold")])
+def test_boundary_crossed_between_requests(tmp_path, monkeypatch, step, mode):
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "schedule")
+    monkeypatch.setenv("PROBE_DEADLINE", "1900000000")
+    monkeypatch.setenv("FAKE_BOUNDARY", "1")
+    assert shell(tmp_path, HEALTH, mode, step) != 0
+    assert (tmp_path / "counts").read_text().splitlines() == ["attempt"]
+
+
+def test_scheduled_success_inside_window(tmp_path, monkeypatch):
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "schedule")
+    monkeypatch.setenv("PROBE_DEADLINE", "2000000000")
+    monkeypatch.setenv("FAKE_BOUNDARY", "1")
+    assert shell(tmp_path, HEALTH, "ok") == 0

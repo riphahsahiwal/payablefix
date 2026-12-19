@@ -9,6 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import monitor_watch as watch
+from monitor_fallback import health_wait
 
 PKT = timezone(timedelta(hours=5))
 LIMIT = 336
@@ -179,6 +180,32 @@ def score(row):
     return f"{row['count']} / 28" if row["count"] is not None else "Unknown"
 
 
+def _later_confirmation(root, data):
+    """Display a separate, validated one-off check. Never use it for scoring."""
+    path = root / "health-confirmation.json"
+    try:
+        if path.stat().st_size > 512:
+            return None
+        receipt = json.loads(path.read_text(encoding="utf8"))
+        if (
+            not isinstance(receipt, dict)
+            or set(receipt) != {"checked_utc", "status", "validation"}
+            or receipt["status"] != 200
+            or receipt["validation"] != "ok"
+        ):
+            return None
+        sample = data["fallback"]
+        end = datetime.fromisoformat(sample["checked_utc"]) + timedelta(
+            milliseconds=sample.get("login_ms", 0) + sample.get("health_ms", 0)
+        )
+        checked = datetime.fromisoformat(receipt["checked_utc"])
+        if end < checked <= datetime.fromisoformat(data["checked_utc"]):
+            return local(checked.isoformat())
+    except (OSError, ValueError, TypeError, KeyError, OverflowError, RecursionError):
+        pass
+    return None
+
+
 def render(root, rows, data):
     current = rows[0]
     kind = current["kind"]
@@ -200,7 +227,20 @@ def render(root, rows, data):
         kind == "fallback_failed"
         and (data.get("fallback") or {}).get("health") == "rate_limited"
     ):
-        why = "HTTP 429 limited the API check. API health is unknown. Wait for a newer scheduled probe. Windows will not repeat this request."
+        confirmation = _later_confirmation(root, data)
+        if confirmation:
+            why = (
+                f"HTTP 429 limited the Windows check. One-time API check passed at {confirmation} PKT. "
+                "The API and database responded then. Scheduled recovery is still unconfirmed."
+            )
+        else:
+            why = "HTTP 429 limited the API check. API health is unknown. Wait for a newer scheduled probe. Windows will not repeat this request."
+    try:
+        until = health_wait(root, datetime.fromisoformat(current["at"]))
+        if until:
+            why += f" Retry-After pauses local site checks until {local(until.isoformat())} PKT."
+    except (OSError, ValueError, TypeError, RecursionError, OverflowError):
+        why += " The local rate-limit record needs review. Site checks are on hold."
     records = []
     for index, row in enumerate(rows):
         elapsed = ""

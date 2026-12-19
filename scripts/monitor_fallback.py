@@ -5,7 +5,8 @@ import re
 import socket
 import ssl
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from email.utils import parsedate_to_datetime
 from http.client import HTTPException
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -65,6 +66,57 @@ def _transport(exc):
     return "connection"
 
 
+def _save_wait(root, observed, headers):
+    """Keep a normalized deadline, never response headers, identifiers or bodies."""
+    value = headers.get("Retry-After", "").strip()
+    until = None
+    try:
+        if re.fullmatch(r"[0-9]+", value):
+            until = observed + timedelta(seconds=int(value))
+        elif value:
+            date = parsedate_to_datetime(value)
+            if date.tzinfo is not None:
+                until = date.astimezone(UTC)
+    except (ValueError, OverflowError, TypeError):
+        pass
+    record = {
+        "observed_utc": observed.isoformat(),
+        "until_utc": until.isoformat() if until and until > observed else None,
+        "origin_header": bool(headers.get("X-Render-Origin-Server")),
+    }
+    temp = root / "health-wait.tmp"
+    temp.write_text(json.dumps(record), encoding="utf8")
+    temp.replace(root / "health-wait.json")
+
+
+def health_wait(root, now):
+    """Never turn a damaged wait record into permission to send another GET."""
+    path = root / "health-wait.json"
+    try:
+        if path.stat().st_size > 1024:
+            raise ValueError("Invalid health wait")
+        record = json.loads(path.read_text(encoding="utf8"))
+    except FileNotFoundError:
+        return None
+    if (
+        not isinstance(record, dict)
+        or set(record) != {"observed_utc", "until_utc", "origin_header"}
+        or type(record["origin_header"]) is not bool
+    ):
+        raise ValueError("Invalid health wait")
+    observed = datetime.fromisoformat(record["observed_utc"])
+    # Status timestamps mark poll start. The response arrives during the
+    # four-minute Windows task, potentially after that same poll's timestamp.
+    if observed.tzinfo is None or observed > now + timedelta(minutes=4):
+        raise ValueError("Invalid observation time")
+    if record["until_utc"] is None:
+        return None
+    until = datetime.fromisoformat(record["until_utc"])
+    if until.tzinfo is None or until <= observed:
+        raise ValueError("Invalid health wait deadline")
+    return until if now < until else None
+
+
 def _read(request, url, limit, timeout):
     req = Request(
         url, headers={"User-Agent": "PayableFix-monitor", "Cache-Control": "no-cache"}
@@ -74,32 +126,35 @@ def _read(request, url, limit, timeout):
         with request(req, timeout=timeout) as response:
             status = response.status
             if status != 200:
-                return _http(status), status
+                return _http(status), status, getattr(response, "headers", None)
             payload = response.read(limit + 1)
             length = getattr(response, "headers", {}).get("Content-Length")
             if len(payload) > limit or (
                 length is not None and len(payload) != int(length)
             ):
-                return "size", status
+                return "size", status, None
             if url == LOGIN:
                 return (
-                    "ok" if b"Every mismatch, explained" in payload else "login_copy"
-                ), status
-            return _health(payload), status
+                    ("ok" if b"Every mismatch, explained" in payload else "login_copy"),
+                    status,
+                    None,
+                )
+            return _health(payload), status, None
     except HTTPError as exc:
         # urllib raises even for ordinary 4xx/5xx responses. Never read an error body.
         exc.close()
-        return _http(exc.code), exc.code
+        return _http(exc.code), exc.code, exc.headers
     except (OSError, HTTPException) as exc:
-        return _transport(exc), status
+        return _transport(exc), status, None
     except (ValueError, OverflowError):
-        return "protocol", status
+        return "protocol", status, None
 
 
 def _timed(request, url, limit, timeout):
     started = time.monotonic_ns()
-    reason, status = _read(request, url, limit, timeout)
-    return reason, status, (time.monotonic_ns() - started) // 1_000_000
+    reason, status, headers = _read(request, url, limit, timeout)
+    elapsed = (time.monotonic_ns() - started) // 1_000_000
+    return reason, status, elapsed, headers
 
 
 def _enabled(root):
@@ -226,6 +281,8 @@ def observe(root: Path, start: datetime, now: datetime, request=None):
     if start.hour % 6 or start.minute != 17 or start.second or start.microsecond:
         raise ValueError("Invalid UTC slot")
     path = _slot(root, start)
+    if health_wait(root, now):
+        return recorded(root, start, now)
     path.parent.mkdir(mode=0o700, exist_ok=True)
     pending = {"start": start.isoformat(), "result": "unverified"}
     try:
@@ -234,13 +291,16 @@ def observe(root: Path, start: datetime, now: datetime, request=None):
     except FileExistsError:
         return recorded(root, start, now) or pending
     request = request or build_opener(ProxyHandler({}), _NoRedirect()).open
-    login, login_http, login_ms = _timed(request, LOGIN, 2_000_000, 25)
+    login, login_http, login_ms, _ = _timed(request, LOGIN, 2_000_000, 25)
     if login_ms >= (start + INTERVAL - now).total_seconds() * 1000 or (
         live and datetime.now(UTC) >= start + INTERVAL
     ):
         health, health_http, health_ms = "window_closed", None, 0
     else:
-        health, health_http, health_ms = _timed(request, HEALTH, 65536, 90)
+        health, health_http, health_ms, headers = _timed(request, HEALTH, 65536, 90)
+        if health_http == 429:
+            observed = datetime.now(UTC) if live else now
+            _save_wait(root, observed.astimezone(UTC), headers or {})
     record = {
         **pending,
         "checked_utc": now.astimezone(UTC).isoformat(),

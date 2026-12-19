@@ -236,7 +236,7 @@ def test_workflow_yaml_parses_and_has_expected_schedule():
     triggers = data.get("on", data.get(True))
     assert triggers["schedule"] == [
         {"cron": "17 */6 * * *"},
-        {"cron": "17 3,9,15,21 * * *"},
+        {"cron": "43 1,7,13,19 * * *"},
     ]
     assert data["jobs"]["probe"]["runs-on"] == "ubuntu-latest"
 

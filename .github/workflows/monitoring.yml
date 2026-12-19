@@ -18,7 +18,8 @@ on:
     - cron: "17 */6 * * *"
     # A second opportunity if the first trigger was dropped. Both use
     # the same UTC window and read the same immutable run ordering.
-    - cron: "17 3,9,15,21 * * *"
+    # Leave 94 minutes for GitHub to start before the local fallback.
+    - cron: "43 1,7,13,19 * * *"
   workflow_dispatch:
 
 # Read only the public scorer. Do not retain checkout credentials.
@@ -57,21 +58,25 @@ jobs:
     name: Probe site and API
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      PROBE_DEADLINE: ${{ needs.window.outputs.deadline }}
     steps:
       - name: Check Netlify site and login page
-        env:
-          PROBE_DEADLINE: ${{ needs.window.outputs.deadline }}
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_EVENT_NAME" = schedule ]]; then
-            [[ "$PROBE_DEADLINE" =~ ^[0-9]{10}$ ]] && [[ "$(date +%s)" -lt "$PROBE_DEADLINE" ]] || {
-              echo "::error::The scheduled window closed before the probe started."
-              exit 1
-            }
-          fi
+          check_window() {
+            if [[ "$GITHUB_EVENT_NAME" = schedule ]]; then
+              [[ "$PROBE_DEADLINE" =~ ^[0-9]{10}$ ]] && [[ "$(date +%s)" -lt "$PROBE_DEADLINE" ]] || {
+                echo "::error::The scheduled window is closed or unverified."
+                exit 1
+              }
+            fi
+          }
+          check_window
           home=$(curl -fsS -m 60 -w "%{http_code}" -o /tmp/site.html https://payablefix.netlify.app/)
           # The root may route anonymous visitors to the sign-in page.
           case "$home" in 200|301|302|303|307|308) ;; *) exit 1 ;; esac
+          check_window
           login=$(curl -fsS -m 60 -w "%{http_code}" -o /tmp/login.html https://payablefix.netlify.app/login)
           test "$login" = 200
           # 2026-11-29: the old assertion grepped for the pre-design-system
@@ -89,13 +94,21 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in 1 2 3; do
+            if [[ "$GITHUB_EVENT_NAME" = schedule ]]; then
+              [[ "$PROBE_DEADLINE" =~ ^[0-9]{10}$ ]] && [[ "$(date +%s)" -lt "$PROBE_DEADLINE" ]] || {
+                echo "::error::No time left for another API check."
+                exit 1
+              }
+            fi
             if code=$(curl -fsS -m 60 -w "%{http_code}" -o /tmp/health.json https://payablefix.onrender.com/health) && test "$code" = 200; then
               break
             fi
-            if test "$code" = 429; then
-              echo "::error::API health check rate limited (HTTP 429). No further attempts."
-              exit 1
-            fi
+            # Only transport failures and transient statuses may be cold starts.
+            case "$code" in
+              429) echo "::error::API health rate limited (HTTP 429). No further attempts."; exit 1 ;;
+              ""|000|200|408|500|502|503|504) ;;
+              *) echo "::error::Unexpected health response. No further attempts."; exit 1 ;;
+            esac
             if test "$attempt" = 3; then
               echo "::error::API health unavailable after three attempts"
               exit 1
@@ -154,6 +167,12 @@ jobs:
       - name: Probe auth path (bogus login must be refused, 403)
         run: |
           set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" = schedule ]]; then
+            [[ "$PROBE_DEADLINE" =~ ^[0-9]{10}$ ]] && [[ "$(date +%s)" -lt "$PROBE_DEADLINE" ]] || {
+              echo "::error::The scheduled window ended before the auth check."
+              exit 1
+            }
+          fi
           curl -s -m 60 -o /tmp/login.json -w "%{http_code}" -X POST https://payablefix.onrender.com/api/v1/auth/login -H "Content-Type: application/json" -d '{"email":"monitoring-probe@invalid.test","password":"not-a-real-password"}' > /tmp/login.code
           code=$(cat /tmp/login.code)
           test "$code" = "403" || { echo "expected 403, got $code"; exit 1; }

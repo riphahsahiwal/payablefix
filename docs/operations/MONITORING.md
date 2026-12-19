@@ -4,7 +4,8 @@
 
 **The live schedule stays unchanged while this branch is under review.**
 The proposal gives GitHub two opportunities per six-hour window. It adds
-a scheduling event three hours after each original trigger. The windows
+another event at 01:43, 07:43, 13:43 and 19:43 UTC. This gives GitHub
+94 minutes before the Windows fallback becomes eligible. The windows
 still open at 00:17, 06:17, 12:17 and 18:17 UTC. The owner must approve
 activation on the default branch. Check free runner and hosting capacity
 again before that decision. Only CI and Docker run during branch review.
@@ -12,14 +13,16 @@ again before that decision. Only CI and Docker run during branch review.
 1. Each scheduled start reads the public history. The earliest scheduled
    creation time in the current window wins. GitHub run ID breaks ties.
    Unknown identity, an incomplete API response, a rerun or a stale window
-   cannot authorize site traffic. The runner checks the deadline again
-   just before the first request. Manual dispatch still needs separate
+   cannot authorize site traffic. The runner checks the deadline before
+   each request, including retries and the auth check. Manual dispatch still needs separate
    approval and contributes no scheduled coverage.
 2. Only the selected job may check the site. If the first event never
    arrives, a later event can run the complete probe. A failed, queued
    or late start cannot be replaced with a passing duplicate. HTTP 429
    ends the API check immediately. Keep the service state unknown until
-   a newer probe verifies it. Cold-start retries remain bounded.
+   a newer probe verifies it. The health probe retries only transport
+   failures, HTTP 408, 500, 502, 503 or 504. A redirect or a denied
+   request ends that check immediately. The maximum is three attempts.
 3. Use complete, unmodified GitHub history including `display_title`,
    `id`, `run_attempt`, event and timestamps. The scorer excludes later
    guarded runs named `PayableFix scheduled check v2` in the same slot.
@@ -58,6 +61,34 @@ Silent delivery records no human acknowledgement and sends no message.
 The owner must review results. A sleeping PC cannot observe a live outage.
 The most recent local site sample can predate a successful scheduled job.
 Compare timestamps before acting.
+
+### Investigate a rate limit
+
+1. Compare the sample timestamp with the poll time. Several polls can
+   display the same HTTP 429. Preserve the receipt. Check provider
+   events and request metrics for the matching interval if available.
+   An HTTP status alone cannot identify the limiting service.
+2. After a local API 429, Windows saves the observation time, a Boolean
+   indicating whether the Render origin header was present and any
+   usable wait deadline in `health-wait.json`. It saves no header values,
+   request identifiers or response content. Header presence does not
+   establish the cause. Keep this file through updates and restarts.
+3. A future [Retry-After](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3)
+   date or delay in seconds defers the local pair of site checks. GitHub
+   history polling continues. The first eligible poll after expiry still
+   needs a missing scheduled run and an unused reservation. A missing
+   or invalid header leaves the single-pair limit in place. A damaged
+   wait record blocks new local requests until reviewed. No state is
+   shared between Windows and GitHub. Delayed triggers can still overlap.
+4. Only after separate approval for a manual diagnostic, validate the
+   service, database, schema floor and disabled integrations. For a
+   passing check, the operator can save a private `health-confirmation.json`
+   containing exactly `checked_utc` (ISO time with offset), `status`
+   (200) and `validation` (`ok`). The silent page shows this as an
+   operator record only when it follows the rate limit and predates
+   or matches the poll. It cannot change poll results, clear an
+   incident, permit retries or improve scheduled coverage. A separate
+   scheduled first-attempt success is the independent recovery signal.
 
 The GitHub reader requests gzip, limits both wire and expanded data to
 two million bytes and still validates the server timestamp and complete

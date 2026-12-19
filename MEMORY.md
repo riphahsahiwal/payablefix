@@ -4,6 +4,8 @@ _Append-only. Newest first within each section. Date every entry._
 
 ## Decisions
 
+**19 December 2026 · Monitoring.** The proposed second GitHub trigger previously coincided with the earliest Windows fallback. Space them apart and check the deadline after each wait. A subsequent one-time API success can explain the current incident to the operator while the historical failure and scheduled score remain intact. Preserve reservations and server wait deadlines through Windows updates.
+
 - 2026-12-19 — Chromium saw a main landmark before the invoices heading mounted. Wait for the named invoice heading before the accessibility snapshot. Keep the heading order, landmark count and control name assertions.
 
 - 2026-12-19 — A second scheduler event can finish successfully without visiting the site. Match the scorer to the earliest eligible scheduled start. Keep open and closed results separate. A rate-limited API call is inconclusive and cannot establish recovery.

@@ -172,3 +172,86 @@ def test_earliest_possible_recovery_requires_28_closed_windows(tmp_path):
     assert state["successful"] == 27
     assert "1 more successful window" in page and "19 Dec 2026 · 5:17 PM" in page
     assert "No gaps recorded" not in page
+
+
+def test_backup_trigger_leaves_time_before_local_fallback():
+    workflow = yaml.safe_load(
+        (ROOT / ".github/workflows/monitoring.yml").read_text(encoding="utf8")
+    )
+    assert workflow[True]["schedule"] == [
+        {"cron": "17 */6 * * *"},
+        {"cron": "43 1,7,13,19 * * *"},
+    ]
+    assert "PROBE_DEADLINE" in workflow["jobs"]["probe"]["env"]
+
+
+def test_diagnostic_is_separate_from_scheduled_recovery(tmp_path):
+    limited(tmp_path)
+    f = tmp_path / "health-confirmation.json"
+
+    def record(when, **extra):
+        f.write_text(
+            json.dumps(
+                {"checked_utc": when.isoformat(), "status": 200, "validation": "ok"}
+                | extra
+            )
+        )
+        state, page = check(tmp_path, NOW, [])
+        assert state["kind"] == "fallback_failed" and state["successful"] == 0
+        assert "HTTP 429" in page and "PRIVATE-SENTINEL" not in page
+        return page
+
+    valid = NOW - timedelta(minutes=2)
+    assert "One-time API check passed" in record(valid)
+    for at in (START, START + timedelta(hours=3), NOW + timedelta(hours=1)):
+        assert "One-time API check passed" not in record(at)
+    assert "One-time API check passed" not in record(valid, status=429)
+    assert "One-time API check passed" not in record(
+        valid, validation="PRIVATE-SENTINEL"
+    )
+    state, page = check(tmp_path, NOW, [candidate(61, 235)])
+    assert "One-time API check passed" not in page
+    assert state["current"] == "success"
+
+
+def test_cooldown_visible_without_manufacturing_coverage(tmp_path):
+    limited(tmp_path)
+    (tmp_path / "health-wait.json").write_text(
+        json.dumps(
+            {
+                "observed_utc": (NOW - timedelta(minutes=59)).isoformat(),
+                "until_utc": (NOW + timedelta(hours=7)).isoformat(),
+                "origin_header": False,
+            }
+        )
+    )
+    state, page = check(tmp_path, NOW, [])
+    assert state["kind"] == "fallback_failed" and state["successful"] == 0
+    assert "Retry-After" in page and "10:17 PM" in page
+    assert (
+        "Retry-After"
+        not in check(tmp_path, NOW + timedelta(hours=8), [candidate(65, 660)])[1]
+    )
+
+
+def test_wait_written_during_the_poll_can_be_rendered(tmp_path):
+    limited(tmp_path)
+    (tmp_path / "health-wait.json").write_text(
+        json.dumps(
+            {
+                "observed_utc": (NOW + timedelta(seconds=8)).isoformat(),
+                "until_utc": (NOW + timedelta(hours=7)).isoformat(),
+                "origin_header": True,
+            }
+        )
+    )
+    _, page = check(tmp_path, NOW, [])
+    assert "Retry-After" in page and "needs review" not in page
+
+
+def test_invalid_diagnostic_file_does_not_change_the_incident(tmp_path):
+    limited(tmp_path)
+    (tmp_path / "health-confirmation.json").write_text("malformed")
+    state, page = check(tmp_path, NOW, [])
+    assert state["kind"] == "fallback_failed"
+    assert "API health is unknown" in page

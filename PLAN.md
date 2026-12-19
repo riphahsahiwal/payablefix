@@ -1,5 +1,7 @@
 # PLAN: AP Invoice Exception Agent
 
+**19 December 2026 · API monitoring.** Review the [rate-limit response](docs/operations/MONITORING.md#investigate-a-rate-limit) and earlier backup trigger. Check the deadline before each scheduled request. Verify future closed windows independently. Activation and release remain on hold.
+
 **19 December 2026 · Pilot accessibility.** Wait for rendered headings before inspecting the screen-reader tree. Check the complete Chromium run and repeated pilot journeys before release review.
 
 **19 December 2026 · Pilot rehearsal and monitoring.** The [offline packet](docs/validation/SYNTHETIC_PILOT.md) has five sample invoices, a private answer key and a blank worksheet. No interviews or pilot results are recorded. The [monitor proposal](docs/operations/MONITORING.md) uses a second scheduling opportunity and one eligible scheduled probe per window. Keep live activation, invitations and financial actions on hold.
