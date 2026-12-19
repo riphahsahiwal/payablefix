@@ -111,17 +111,14 @@ def prepare(conn, names):
     """)
 
 
-def policy(*, expect_failure=False, apply=True):
-    args = [
-        *PSQL,
-        "-q",
-        "-1",
-        "-f",
-        "supabase/migrations/20261218130000_trial_permissions.sql",
-    ]
+def policy(*, failure=None, apply=True):
+    args = [*PSQL, "-q"]
+    if apply:
+        args.extend(["-v", f"commit_permissions_for={DB}"])
+    args.extend(["-f", "scripts/db-release-permissions.sql"])
     result = subprocess.run(args, check=False, cwd=ROOT, capture_output=True, text=True)
-    if expect_failure:
-        assert result.returncode != 0, "The policy accepted inherited MAINTAIN access"
+    if failure:
+        assert result.returncode != 0 and failure in result.stderr, result.stderr[-900:]
     elif result.returncode:
         raise AssertionError(result.stderr[-900:])
 
@@ -205,11 +202,24 @@ def main():
         assert conn.info.server_version // 10000 == 17
         with conn.transaction():
             prepare(conn, names)
-        policy(expect_failure=True)
+        policy(failure="Unexpected MAINTAIN")
         assert conn.execute(
             "SELECT has_table_privilege('anon','public.invoices','INSERT')"
         ).fetchone()[0]
         conn.execute("REVOKE unintended_right FROM anon")
+        conn.execute("GRANT unintended_right TO ap_invoice_app")
+        policy(failure="Unexpected MAINTAIN")
+        conn.execute("REVOKE unintended_right FROM ap_invoice_app")
+        conn.execute(
+            "INSERT INTO public.schema_migrations(filename) VALUES ('unrelated.sql')"
+        )
+        policy(failure="Migration ledger mismatch")
+        conn.execute(
+            "DELETE FROM public.schema_migrations WHERE filename='unrelated.sql'"
+        )
+        conn.execute("ALTER TABLE public.invoices NO FORCE ROW LEVEL SECURITY")
+        policy(failure="forced RLS mismatch")
+        conn.execute("ALTER TABLE public.invoices FORCE ROW LEVEL SECURITY")
         policy(apply=False)
         assert conn.execute(
             "SELECT has_table_privilege('anon','public.invoices','INSERT')"
@@ -217,6 +227,11 @@ def main():
         for _ in range(2):
             policy()
             check_access(conn, names)
+        if count == 21:
+            conn.execute("""
+                UPDATE public.tenants SET is_trial=true, trial_expires_at=now()+interval '1 day'
+                WHERE name='Synthetic B'
+            """)
         with conn.transaction(force_rollback=True):
             conn.execute("SET LOCAL ROLE ap_invoice_app")
             conn.execute(

@@ -69,6 +69,25 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: apps/api/.venv/bin/python scripts/ci/release_schema.py ${{ matrix.files }}
+      - name: Build the recovery container for this commit
+        run: |
+          docker build -f apps/api/Dockerfile -t payablefix-recovery:$GITHUB_SHA .
+          docker image inspect --format '{{.Id}}' payablefix-recovery:$GITHUB_SHA
+      - name: Prove the recovery API fails closed with either schema
+        env:
+          PGPASSWORD: postgres
+          SUPABASE_JWT_SECRET: synthetic-disposable-release-only-no-real-credentials
+        run: |
+          set -euo pipefail
+          docker run -d --name recovery --add-host=host.docker.internal:host-gateway \
+            -p 127.0.0.1:8088:8000 -e APP_ENV=pilot -e AUTH_PROVIDER=supabase \
+            -e SUPABASE_URL=https://synthetic.invalid -e SUPABASE_JWT_SECRET \
+            -e FINANCIAL_ACTION_HOLD=false -e LLM_PROVIDER=none -e ERP_ADAPTER=mock \
+            -e DATABASE_URL=postgresql://ap_invoice_app:synthetic-release-ci-only@host.docker.internal:5432/payablefix_release_ci \
+            payablefix-recovery:$GITHUB_SHA
+          trap 'docker rm -f recovery >/dev/null' EXIT
+          curl --silent --fail --retry 20 --retry-connrefused --retry-delay 2 http://127.0.0.1:8088/health >/dev/null
+          apps/api/.venv/bin/python scripts/ci/recovery_http.py ${{ matrix.files }}
 
   docker-smoke:
     name: Docker build and start
