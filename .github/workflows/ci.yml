@@ -242,8 +242,7 @@ jobs:
       - name: Prepare disposable trial database
         run: apps/api/.venv/bin/python scripts/migrate-ci.py
       - name: Exercise sample review and feedback
-        working-directory: apps/web
-        run: pnpm exec playwright test evaluation.spec.ts --grep "evaluation: invite" --reporter=list
+        run: make trial-browser
 
   e2e-smoke:
     name: E2E smoke (login, approve, reject)
