@@ -32,7 +32,7 @@ def build_sample(
         def put(x: int, y: int, value: str, key: str = "", size: int = 11) -> None:
             page.insert_text((x, y), value, fontsize=size, color=(0.06, 0.18, 0.28))
             if key:
-                width = int(pymupdf.get_text_length(value, fontsize=size)) + 3  # type: ignore[no-untyped-call]
+                width = int(pymupdf.get_text_length(value, fontsize=size)) + 3
                 boxes[key] = {"page": 0, "x0": x, "y0": y - size - 2, "x1": x + width, "y1": y + 4}
 
         put(44, 50, "PAYABLEFIX    /    SYNTHETIC EXAMPLE    /    DO NOT PAY", size=10)

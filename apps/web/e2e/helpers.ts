@@ -42,6 +42,10 @@ export async function pageAs(
  */
 export async function login(page: Page, user: { email: string; password: string }) {
   await page.goto('/login');
+  await submitLogin(page, user);
+}
+
+export async function submitLogin(page: Page, user: { email: string; password: string }) {
   await page.getByLabel('Email').fill(user.email);
   // Exact: the show/hide password toggle is also labelled "*password".
   await page.getByLabel('Password', { exact: true }).fill(user.password);

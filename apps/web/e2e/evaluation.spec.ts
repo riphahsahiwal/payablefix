@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-import { login, logout, openFirstExceptionFromList } from "./helpers";
+import { login, logout, openFirstExceptionFromList, submitLogin } from "./helpers";
 
 const API = "http://localhost:8000/api/v1";
 
@@ -61,7 +61,8 @@ test("evaluation: invite -> redeem -> trial workspace -> feedback", async ({
 
   // 3. Sign in as the trial user; the trial banner + seeded data show.
   await page.getByRole("link", { name: "Sign in" }).click();
-  await login(page, { email: trialEmail, password: trialPassword });
+  await expect(page).toHaveURL(/\/login$/);
+  await submitLogin(page, { email: trialEmail, password: trialPassword });
   await expect(page.getByText(/Evaluation only/)).toBeVisible();
   await expect(
     page.getByText(/live ERP connections are NOT supported/),
