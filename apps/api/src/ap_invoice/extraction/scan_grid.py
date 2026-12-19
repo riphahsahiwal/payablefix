@@ -148,11 +148,37 @@ def valid_cells(tokens: list[str]) -> bool:
     )
 
 
+_HEADER = "sku|description|qty|unitprice|amount|tax%"
+
+
+def _continued_header(previous: str, page_number: int) -> str:
+    """Only carry an open table to the page explicitly named in its footer."""
+    lines = [line.strip() for line in previous.splitlines() if line.strip()]
+    if page_number < 2 or len(lines) < 3:
+        return ""
+    compact = ["".join(line.lower().split()) for line in lines]
+    if compact[-1] != f"continuedonpage{page_number}":
+        return ""
+    headers = [i for i, v in enumerate(compact) if v == _HEADER]
+    if len(headers) != 1:
+        return ""
+    index = headers[0]
+    data = lines[index + 1 : -1]
+    if not data or any(":" in line or line.count("|") != 5 for line in data):
+        return ""
+    if len(parse_invoice_text([previous], method="ocr").lines) != len(data):
+        return ""
+    return lines[index]
+
+
 def recover_grid(
     source: Path,
     blocks: list[Block],
     recognize: Reader,
     join_rows: Callable[[list[str]], list[str]] | None = None,
+    *,
+    previous_page: str = "",
+    page_number: int = 1,
 ) -> list[Block]:
     """Replace only a complete confirmed grid, preserving existing valid rows in order."""
     with Image.open(source) as image:
@@ -162,13 +188,23 @@ def recover_grid(
     rows = _boxes(gray)
     if len(rows) < 2:
         return blocks
+    header = _continued_header(previous_page, page_number)
+    if header and any("".join(t.lower().split()) == _HEADER for t, _ in blocks):
+        header = ""
+    expected = len(rows) if header else len(rows) - 1
+    if expected > 24:
+        return blocks
 
     def pages(parts: list[Block]) -> list[str]:
         text = ["\n".join(t for t, _ in parts)]
+        # Use the printed header solely for before/after validation. Never
+        # insert text or boxes from a different page in the OCR output.
+        if header:
+            text.insert(0, header)
         return join_rows(text) if join_rows else text
 
     old = parse_invoice_text(pages(blocks), method="ocr").lines
-    if len(old) >= len(rows) - 1:
+    if len(old) >= expected:
         return blocks
     top, bottom = rows[0][0][1], rows[-1][0][3]
     before, after = [], []
@@ -183,6 +219,8 @@ def recover_grid(
             after.append(block)
         elif ":" in text and "|" not in text:
             return blocks
+    if header and before:
+        return blocks
     boxes = [box for row in rows for box in row]
     if sum((r - l) * (b - t) for l, t, r, b in boxes) > 3_000_000:
         return blocks
@@ -197,7 +235,7 @@ def recover_grid(
             return blocks
         if any(not 0.50 <= score <= 1.0 for _, score in cells):
             return blocks
-        if i == 0:
+        if i == 0 and not header:
             names = ["".join(v.lower().split()) for v in tokens]
             if names[0] != "sku" or names[2:] != ["qty", "unitprice", "amount", "tax%"]:
                 return blocks
@@ -218,7 +256,7 @@ def recover_grid(
         rebuilt.append((" | ".join(tokens), words))
     candidate = before + rebuilt + after
     parsed = parse_invoice_text(pages(candidate), method="ocr").lines
-    if len(parsed) != len(rows) - 1:
+    if len(parsed) != expected:
         return blocks
     # Respect row multiplicity, including legitimate repeats of the same SKU.
     remaining = iter(parsed)

@@ -434,6 +434,8 @@ jobs:
         include:
           - engine: rapidocr
             seed: 48271
+            - engine: rapidocr
+              seed: 20261219
     env:
       DATABASE_URL: postgresql://localhost/ap_invoice_test
       LLM_PROVIDER: none

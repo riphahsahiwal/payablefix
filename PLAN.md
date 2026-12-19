@@ -1,5 +1,7 @@
 # PLAN: AP Invoice Exception Agent
 
+**19 December 2026 · Multipage scans.** An extra synthetic set exposed dropped rows on pages without repeated headings. Require explicit continuation evidence and review. Include the full set in RapidOCR regression checks.
+
 **19 December 2026 · Additional OCR check.** Include a third synthetic RapidOCR set after an invoice identifier failed on a skewed scan. Recheck isolated letter case against the original and require human review. This set is now a regression test.
 
 **19 December 2026 · Scan accuracy and monitoring.** Require both OCR engines to meet field, line, safety and overbilling targets on both synthetic sets. Use the [scan review rules](docs/ocr-safety.md) and [silent desktop monitor](docs/operations/MONITORING.md). A scheduled check passed after the API warning. Historical gaps remain open. Keep hosted scans on manual review and all release actions on hold.

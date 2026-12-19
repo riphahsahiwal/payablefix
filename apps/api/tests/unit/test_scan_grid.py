@@ -106,3 +106,67 @@ def test_reassembled_rows_are_also_protected(tmp_path):
     old = original()
     old[2:3] = [block("Z-9", 65), block("Wire | 4 | 1.00 | 4.00 | 15%", 65)]
     assert recover_grid(page(tmp_path), old, reader(HEADER + ROW + ROW), _join_split_rows) == old
+
+
+def continued_page():
+    return [
+        block(" | ".join(ROW), 20),
+        block(" | ".join(ROW), 110),
+        block("Total: 276.00", 155),
+    ]
+
+
+FIRST = "\n".join([" | ".join(HEADER), " | ".join(ROW), "Continued on page 2"])
+
+
+def test_continuation_without_repeated_header_keeps_original_page_and_line_evidence(tmp_path):
+    blocks = continued_page()
+    recovered = recover_grid(
+        page(tmp_path), blocks, reader(ROW * 3), previous_page=FIRST, page_number=2
+    )
+    assert len(recovered) == 4
+    assert recovered[-1] == blocks[-1]
+    assert all("SKU" not in text for text, _ in recovered)
+    pages = [FIRST, "\n".join(text for text, _ in recovered)]
+    result = _parse_ocr_pages(pages, [[], [word for _, ws in recovered for word in ws]])
+    assert len(result.lines) == 4
+    assert result.lines[2].bbox["page"] == 1
+    assert result.field_confidence["lines.3.amount"] <= 0.5
+
+
+@pytest.mark.parametrize(
+    "prior",
+    [
+        FIRST.replace("page 2", "page 3"),
+        FIRST.replace("Continued on page 2", ""),
+        FIRST.replace("Qty", "Discount"),
+        FIRST.replace("Continued", "Subtotal: 60.00\nContinued"),
+        FIRST.replace(" | ".join(ROW), ""),
+        FIRST + "\nNew invoice",
+        "",
+    ],
+)
+def test_no_headerless_repair_without_a_confirmed_open_table(tmp_path, prior):
+    old = continued_page()
+    assert (
+        recover_grid(page(tmp_path), old, reader(ROW * 3), previous_page=prior, page_number=2)
+        == old
+    )
+
+
+def test_continuation_never_loses_a_prior_row_or_joins_a_different_invoice(tmp_path):
+    blocks = continued_page()
+    path = page(tmp_path)
+    other = ["Z99", "Cable", "3", "2.00", "6.00", "15%"]
+    context = {"previous_page": FIRST, "page_number": 2}
+    assert recover_grid(path, blocks, reader(other * 3), **context) == blocks
+    blocks.insert(0, block("Invoice Number: NEW-123", -18))
+    assert recover_grid(path, blocks, reader(ROW * 3), **context) == blocks
+
+
+def test_repeated_header_still_uses_the_current_page(tmp_path):
+    blocks = original()[1:]
+    output = recover_grid(
+        page(tmp_path), blocks, reader(HEADER + ROW + ROW), previous_page=FIRST, page_number=2
+    )
+    assert output[1][1][0].get("cell_read") is True

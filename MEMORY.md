@@ -4,6 +4,8 @@ _Append-only. Newest first within each section. Date every entry._
 
 ## Decisions
 
+- 2026-12-19 — A table can span pages even though the second page has no header. Use the actual previous heading for validation only when the printed continuation points to this page. Preserve existing rows and page coordinates. Keep the newly discovered set in CI and retain the original line threshold.
+
 - 2026-12-19. Read incomplete OCR tables from visible cell boundaries only when the header, arithmetic and previously parsed rows agree. Send second readings to human review. Record a silent status entry separately from a human acknowledgement. Distinguish a sleeping Windows host, a GitHub history read error and a missed six-hour run.
 
 - 2026-12-19 · Handle HTTP errors before transport failures because Python's HTTPError is also an OSError. Record only a bounded classification, HTTP status and elapsed time. Keep earlier receipts and alerts across interruptions. A fallback failure cannot identify a hosting outage on its own.

@@ -9,7 +9,9 @@ full run requires all cases, at least 95% F1 for each core field, at least
 false clearances. It also runs the 200-invoice text benchmark. Neither
 scan set establishes performance on new supplier layouts. A third
 RapidOCR set (seed 48271) checks a skewed invoice identifier that the
-original evaluation missed. Keep the hosted pilot on manual entry for scans.
+original evaluation missed. A fourth set (seed 20261219) checks missing
+rows on second pages. Both are now regression sets. Keep the hosted
+pilot on manual entry for scans.
 
 For a mixed-case invoice number beside a label, RapidOCR can read the
 isolated identifier at two crop margins. Both must agree, exceed the
@@ -24,6 +26,13 @@ consistent quantities, prices and amounts. An intact earlier row must
 remain present in order, including repeated products. The pass covers
 up to 24 data rows and three million cropped pixels on a page. It uses
 the loaded recognizer and maps the cell boxes back to the original page.
+
+When a page omits the headings, the previous page must end with a
+continuation notice naming this page. It must have one complete header
+and readable rows with no intervening totals. The new grid must start
+before other content. The previous header is only used to check the
+rows. Every recovered value and its location come from the new page.
+Repeated headers use the current page. All recovered rows need review.
 
 Tesseract separates labeled fields across a wide gutter. For an uncertain
 product code on a complete row, two cropped readings must agree on a

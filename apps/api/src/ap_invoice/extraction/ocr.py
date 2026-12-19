@@ -167,7 +167,14 @@ def _rapidocr_pages(
                     if token:
                         blocks[-1][1].append(token)
             if blocks and hasattr(ocr, "text_rec"):
-                blocks = recover_grid(img, blocks, recognize_cells, _join_split_rows)
+                blocks = recover_grid(
+                    img,
+                    blocks,
+                    recognize_cells,
+                    _join_split_rows,
+                    previous_page=pages[-1] if pages else "",
+                    page_number=len(pages) + 1,
+                )
             words = [word for _, items in blocks for word in items]
             pages.append("\n".join(text for text, _ in blocks))
             restore_boxes(words, angle, size)
