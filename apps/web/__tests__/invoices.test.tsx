@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { installFetchMock, navMocks, renderPage } from "./helpers";
+import { DEMO_USER, installFetchMock, navMocks, renderPage } from "./helpers";
 import InvoicesPage from "../app/(app)/invoices/page";
 
 const INVOICES = {
@@ -31,6 +31,22 @@ const INVOICES = {
 };
 
 describe("Invoices list page", () => {
+  it("only offers approved sample links to a trial member", async () => {
+    const mock = installFetchMock();
+    mock.routes.push(
+      { match: (url) => url.endsWith("/evaluation/samples"),
+        response: { items: [{ id: "sample-1", label: "Split quantity" }] } },
+      { match: (url) => url.includes("/invoices"), response: INVOICES },
+    );
+    renderPage(<InvoicesPage />, { user: { ...DEMO_USER,
+      memberships: DEMO_USER.memberships.map((m) => ({ ...m, is_trial: true })) } });
+    expect(screen.queryByLabelText(/Invoice file/)).toBeNull();
+    const link = await screen.findByRole("link", { name: "Split quantity" });
+    expect(link.getAttribute("href")).toBe("/invoices/sample-1");
+    expect(screen.getByText(/personal or financial information/i)).toBeDefined();
+    expect(mock.calls.some((c) => c.init?.method === "POST")).toBe(false);
+  });
+
   it("does not navigate after an unconfirmed upload", async () => {
     installFetchMock();
     renderPage(<InvoicesPage />);

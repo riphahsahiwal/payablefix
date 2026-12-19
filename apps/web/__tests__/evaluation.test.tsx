@@ -358,8 +358,11 @@ describe("Feedback dashboard (admin, Task 14)", () => {
       target: { value: "a" },
     });
     trials.items = [];
+    expect(confirm.disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText(/recorded the cleanup inventory/i));
     fireEvent.click(confirm);
     expect(await screen.findByText(/Removed trial records/)).toBeDefined();
+    expect(screen.getByText(/backup expiry/i)).toBeDefined();
     expect(
       http.calls.filter((c) => c.init?.method === "DELETE").map((c) => c.url),
     ).toEqual(["/api/bff/evaluation/trials/a"]);
@@ -394,6 +397,7 @@ describe("Feedback dashboard (admin, Task 14)", () => {
     fireEvent.change(screen.getByLabelText(/Type the trial ID/), {
       target: { value: "c" },
     });
+    fireEvent.click(screen.getByLabelText(/recorded the cleanup inventory/i));
     fireEvent.click(
       screen.getByRole("button", { name: "Delete trial records" }),
     );

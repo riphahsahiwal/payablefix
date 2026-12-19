@@ -546,6 +546,9 @@ def test_delete_trial_removes_data_and_is_audited(client, tokens):
     assert resp.status_code in (400, 403), resp.text
     url = f"/api/v1/evaluation/trials/{tenant_id}"
     admin = auth_headers(tokens["admin@demo.test"])
+    receipt = url + "/receipt"
+    assert client.get(receipt, headers=admin).status_code == 404
+    assert client.get(receipt, headers=trial_h).status_code == 403
     assert client.delete(url, headers=admin).status_code == 409
     _expire_trial(tenant_id)
     assert client.delete(url, headers=admin).status_code == 409
@@ -560,6 +563,11 @@ def test_delete_trial_removes_data_and_is_audited(client, tokens):
     )
     assert resp.status_code == 200, resp.text
     assert resp.json()["tenant_id"] == tenant_id
+    recovered = client.get(receipt, headers=admin)
+    assert recovered.status_code == 200
+    assert recovered.json()["deleted_counts"] == resp.json()["deleted_counts"]
+    assert recovered.json()["tenant_id"] == tenant_id
+    assert client.get(receipt, headers=auth_headers(tokens["clerk@demo.test"])).status_code == 403
     # The trial user can no longer sign in (no membership remains).
     rate_limiter._hits.clear()
     assert (
@@ -583,10 +591,46 @@ def test_delete_trial_removes_data_and_is_audited(client, tokens):
         assert cur.fetchone()["n"] == 1
 
 
-def test_trial_seed_file_download_404_not_500(client, tokens):
-    """Seeded trial invoices have no uploaded file: the download
-    endpoint must 404, never 500."""
+def test_trial_samples_are_private_immutable_and_only_input(client, tokens):
+    import hashlib
+
     _, token = _make_trial(client, tokens["admin@demo.test"], "dl@trial.test")
     headers = auth_headers(token)
-    inv_id = client.get("/api/v1/invoices", headers=headers).json()["items"][0]["id"]
-    assert client.get(f"/api/v1/invoices/{inv_id}/file", headers=headers).status_code == 404
+    for name in ("TRIAL-INV-001.pdf", "sample.txt", "renamed.jpg"):
+        denied = client.post(
+            "/api/v1/invoices", files={"file": (name, b"unapproved")}, headers=headers
+        )
+        assert denied.status_code == 403, denied.text
+        assert denied.json()["error"]["code"] == "TRIAL_SAMPLES_ONLY"
+    url = "/api/v1/evaluation/samples"
+    other = auth_headers(tokens["clerk@demo.test"])
+    assert client.get(url, headers=other).status_code == 403
+    samples = client.get(url, headers=headers).json()["items"]
+    assert [s["label"] for s in samples] == [
+        "Correct invoice",
+        "Contract overcharge",
+        "Duplicate invoice",
+        "Split quantity",
+        "Unknown vendor",
+    ]
+    hashes = set()
+    for s in samples:
+        path = f"/api/v1/invoices/{s['id']}"
+        invoice = client.get(path, headers=headers).json()
+        assert "sample_pdf" not in invoice["extraction"]
+        pdf = client.get(path + "/file", headers=headers)
+        assert pdf.content.startswith(b"%PDF")
+        digest = hashlib.sha256(pdf.content).hexdigest()
+        assert digest == invoice["file_sha256"]
+        hashes.add(digest)
+        assert client.get(path + "/preview?field=total", headers=headers).content.startswith(
+            b"\x89PNG"
+        )
+        for suffix in ["/file", "/preview?field=total"]:
+            assert client.get(path + suffix, headers=other).status_code == 404
+    assert len(hashes) == 5
+    assert len(client.get("/api/v1/invoices", headers=headers).json()["items"]) == 5
+    missing = client.get(
+        "/api/v1/invoices/00000000-0000-0000-0000-000000000000/file", headers=headers
+    )
+    assert missing.status_code == 404
