@@ -42,7 +42,7 @@ from typing import Any
 from ap_invoice.config import settings
 from ap_invoice.extraction._parse import parse_invoice_text
 from ap_invoice.extraction.errors import ExtractionError
-from ap_invoice.extraction.scan_grid import Block, recover_grid
+from ap_invoice.extraction.scan_grid import Block, number_evidence, recover_grid
 from ap_invoice.extraction.scan_quality import prepare_scan, restore_boxes
 from ap_invoice.extraction.scan_rows import recover_separators
 from ap_invoice.extraction.scan_sku import confirm_skus, read_code
@@ -148,6 +148,7 @@ def _rapidocr_pages(
         page_images = _render_page_images(path, Path(tmp), rotate_180)
         pages: list[str] = []
         words_by_page: list[list[dict[str, Any]]] = []
+        checked_number = False
         for img in page_images:
             img, angle, size = prepare_scan(img, Path(tmp) / "aligned.png")
             result, _elapse = ocr(str(img))
@@ -156,6 +157,15 @@ def _rapidocr_pages(
                 line_text = _normalize_ocr_text(str(line_text))
                 quad = [[float(x), float(y)] for x, y in box]
                 blocks.append((line_text, _split_line_to_words(line_text, quad, float(score))))
+                if (
+                    not checked_number
+                    and hasattr(ocr, "text_rec")
+                    and re.match(r"Invoice\s*(?:Number|No\.?)\s*:", line_text, re.IGNORECASE)
+                ):
+                    checked_number = True
+                    token = number_evidence(img, line_text, quad, float(score), recognize_cells)
+                    if token:
+                        blocks[-1][1].append(token)
             if blocks and hasattr(ocr, "text_rec"):
                 blocks = recover_grid(img, blocks, recognize_cells, _join_split_rows)
             words = [word for _, items in blocks for word in items]
@@ -627,6 +637,17 @@ def apply_ocr_confidence(
         for key, value in extraction.field_confidence.items():
             if key.startswith("lines."):
                 extraction.field_confidence[key] = min(value, 0.5)
+    for page_no, page in enumerate(words_by_page):
+        for word in page:
+            if "source_number" in word and word["source_number"] == extraction.invoice_number:
+                extraction.invoice_number = word["text"]
+                extraction.field_bbox["invoice_number"] = {
+                    "page": page_no,
+                    **{key: word[key] for key in ("x0", "x1", "y0", "y1")},
+                }
+                extraction.field_confidence["invoice_number"] = min(
+                    extraction.field_confidence.get("invoice_number", 0.0), 0.5
+                )
     for word in all_words:
         if word.get("split_total") and "total" in extraction.field_confidence:
             extraction.field_confidence["total"] = min(

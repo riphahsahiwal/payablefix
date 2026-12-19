@@ -7,8 +7,16 @@ The review workflow measures both RapidOCR and Tesseract on two sets of
 full run requires all cases, at least 95% F1 for each core field, at least
 90% correct lines, at least 95% recall on contract overbilling and zero
 false clearances. It also runs the 200-invoice text benchmark. Neither
-scan set establishes performance on new supplier layouts. Keep the
-hosted pilot on manual entry for scans.
+scan set establishes performance on new supplier layouts. A third
+RapidOCR set (seed 48271) checks a skewed invoice identifier that the
+original evaluation missed. Keep the hosted pilot on manual entry for scans.
+
+For a mixed-case invoice number beside a label, RapidOCR can read the
+isolated identifier at two crop margins. Both must agree, exceed the
+first score and reach at least 99% recognition confidence. Accept only
+a one-letter case change. Keep the original text and corrected location,
+cap confidence at 0.50 and require review. Never assume a supplier's
+invoice numbers are uppercase or change any digit.
 
 RapidOCR can read an incomplete printed grid a second time. It requires
 five visible separators, a recognized header, six populated cells and

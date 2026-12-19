@@ -1,5 +1,7 @@
 # PLAN: AP Invoice Exception Agent
 
+**19 December 2026 · Additional OCR check.** Include a third synthetic RapidOCR set after an invoice identifier failed on a skewed scan. Recheck isolated letter case against the original and require human review. This set is now a regression test.
+
 **19 December 2026 · Scan accuracy and monitoring.** Require both OCR engines to meet field, line, safety and overbilling targets on both synthetic sets. Use the [scan review rules](docs/ocr-safety.md) and [silent desktop monitor](docs/operations/MONITORING.md). A scheduled check passed after the API warning. Historical gaps remain open. Keep hosted scans on manual review and all release actions on hold.
 
 **19 December 2026 · API health investigation.** The [watcher](docs/operations/MONITORING.md) distinguishes transport errors, HTTP responses and invalid health data. Report local measurements separately from scheduled coverage and alert on stuck probes. Earlier ambiguous results remain unresolved without independent evidence.

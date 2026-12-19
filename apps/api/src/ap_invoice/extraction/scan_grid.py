@@ -1,5 +1,6 @@
 """Bounded second reading of an incomplete OCR table with visible pipe separators."""
 
+import re
 from collections.abc import Callable
 from decimal import Decimal
 from itertools import groupby, pairwise
@@ -25,6 +26,72 @@ def _spans(profile: bytes) -> list[tuple[int, int]]:
             spans.append((start, end))
         start = end
     return spans
+
+
+def number_evidence(
+    source: Path, text: str, quad: list[list[float]], score: float, recognize: Reader
+) -> dict[str, Any] | None:
+    """Read a mixed-case identifier separately from an adjoining label.
+
+    Never force uppercase or alter digits. Keep the initial text available to
+    reviewers and require a clearly separated crop with two stronger readings.
+    """
+    match = re.fullmatch(
+        r"Invoice\s*(?:Number|No\.?)\s*:\s*([A-Za-z0-9/-]{3,32})", text, re.IGNORECASE | re.ASCII
+    )
+    if not match or not 0.5 <= score < 1:
+        return None
+    value = match[1]
+    if value.isupper() or value.islower() or not any(c.isdigit() for c in value):
+        return None
+    xs, ys = [int(p[0]) for p in quad], [int(p[1]) for p in quad]
+    left, top, right, bottom = min(xs), min(ys), max(xs), max(ys)
+    if not (12 <= bottom - top <= 100 and 40 <= right - left <= 2000):
+        return None
+    with Image.open(source) as page:
+        if (
+            page.width * page.height > 24_000_000
+            or top < 2
+            or left < 0
+            or right + 3 > page.width
+            or bottom + 2 > page.height
+        ):
+            return None
+        band = page.crop((left, top, right, bottom)).convert("L")
+        profile = band.point(lambda v: 255 if v < 135 else 0).resize(
+            (band.width, 1), Image.Resampling.BOX
+        )
+        spans = _spans(profile.tobytes())
+        if len(spans) <= len(value):
+            return None
+        start = spans[-len(value)][0]
+        if start - spans[-len(value) - 1][1] < max(6, (bottom - top) / 4):
+            return None
+        x = left + start
+        crops = [
+            page.crop((x - dx, top - dy, right + dx, bottom + dy)).convert("L")
+            for dx, dy in ((3, 1), (2, 2))
+        ]
+    votes = recognize(crops)
+    if len(votes) != 2 or not all(0.99 <= s <= 1 and s > score for _, s in votes):
+        return None
+    candidate = votes[0][0]
+    if not (
+        candidate == votes[1][0]
+        and candidate.isascii()
+        and candidate.lower() == value.lower()
+        and sum(a != b for a, b in zip(value, candidate, strict=True)) == 1
+    ):
+        return None
+    return {
+        "text": candidate,
+        "source_number": value,
+        "score": 0.5,
+        "x0": x,
+        "x1": left + spans[-1][1],
+        "y0": top,
+        "y1": bottom,
+    }
 
 
 def _boxes(gray: Image.Image) -> list[list[Box]]:
