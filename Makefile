@@ -20,8 +20,8 @@ PNPM := pnpm
 monitor-check: ## Check the latest 28 closed windows in a complete scheduled-run export
 	@python3 scripts/monitor_windows.py "$(EXPORT)"
 
-trial-browser: ## Run one synthetic sample journey with TRIAL_BROWSER on disposable CI
-	cd apps/web && pnpm exec playwright test evaluation.spec.ts --grep "evaluation: invite" --reporter=list
+trial-browser: ## Verify two fresh synthetic trials without retries in one CI browser
+	cd apps/web && pnpm exec playwright test evaluation.spec.ts --grep "evaluation: invite" --reporter=list --repeat-each=2 --retries=0
 
 help: ## Show available targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sort | awk -F':.*##' '{printf "  %-12s %s\n", $$1, $$2}'

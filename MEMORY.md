@@ -6,6 +6,7 @@ _Append-only. Newest first within each section. Date every entry._
 | Date | Decision | Reason |
 |---|---|---|
 | 2026-12-19 | Restrict trials to server-created examples and keep the original snapshots with the extraction rows. | A warning alone cannot prevent real document imports. The trial transaction and retention policy now cover the source PDFs. |
+| 2026-12-19 | Use application links in the invitation test and run two fresh trials per additional browser without retries. | Firefox and WebKit interrupted a direct page load during client-side navigation. Let the app finish the sign-in redirect before opening Invoices. |
 | 2026-12-19 | Reconcile ambiguous deletions from the surviving program audit. Test OCR preprocessing against original coordinates and keep hosted scans on manual review. | Avoid repeated deletion and misleading evidence highlights. |
 | 2026-12-18 | Keep FR-05 active in the decision and posting services. Allow only local synthetic dev/test configurations to exercise these actions. | Clients, retries and administrator sessions must all respect the same server policy. |
 | 2026-12-18 | Share explicit table and function permissions across fresh setup, upgrades and restores. Verify effective access after revoking direct grants. | Platform defaults, inherited roles and restores without privileges can expose private routines or invitation records. |
