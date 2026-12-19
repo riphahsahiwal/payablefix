@@ -195,6 +195,12 @@ def render(root, rows, data):
     sampletext = "No local sample recorded"
     if sample:
         sampletext = f"{local(sample['sample_at'])} PKT &nbsp; · &nbsp; Login {escape(sample['login'])} &nbsp; · &nbsp; API {escape(sample['health'])}"
+    why = KINDS[kind][1]
+    if (
+        kind == "fallback_failed"
+        and (data.get("fallback") or {}).get("health") == "rate_limited"
+    ):
+        why = "HTTP 429 limited the API check. API health is unknown. Wait for a newer scheduled probe. Windows will not repeat this request."
     records = []
     for index, row in enumerate(rows):
         elapsed = ""
@@ -244,12 +250,21 @@ def render(root, rows, data):
     )
     if slot <= boundary:
         slot += timedelta(hours=6)
+    outlook = "Closed windows passed"
+    if missing and current["count"] is not None and data.get("last_closed_utc"):
+        newest = max(datetime.fromisoformat(stamp(i["start"])) for i in data["issues"])
+        earliest = newest + timedelta(hours=6 * 29)
+        remaining = 1 + (earliest - slot) // timedelta(hours=6)
+        if 1 <= remaining <= 28:
+            plural = "" if remaining == 1 else "s"
+            outlook = f"28/28 requires {remaining} more successful window{plural}. Earliest possible finish {local(earliest.isoformat())} PKT."
     fields = {
         "AT": current["at"],
         "WHEN": local(current["at"]),
         "TONE": tone,
         "TITLE": label(kind),
-        "WHY": KINDS[kind][1],
+        "WHY": why,
+        "OUTLOOK": outlook,
         "COVERAGE": score(current),
         "OPEN": label(current["current"]),
         "CLOSED": label(current["latest"]),

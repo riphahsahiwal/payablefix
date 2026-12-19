@@ -1,5 +1,46 @@
 # PayableFix — Monitoring
 
+## Review proposal · 19 December 2026
+
+**The live schedule stays unchanged while this branch is under review.**
+The proposal gives GitHub two opportunities per six-hour window. It adds
+a scheduling event three hours after each original trigger. The windows
+still open at 00:17, 06:17, 12:17 and 18:17 UTC. The owner must approve
+activation on the default branch. Check free runner and hosting capacity
+again before that decision. Only CI and Docker run during branch review.
+
+1. Each scheduled start reads the public history. The earliest scheduled
+   creation time in the current window wins. GitHub run ID breaks ties.
+   Unknown identity, an incomplete API response, a rerun or a stale window
+   cannot authorize site traffic. The runner checks the deadline again
+   just before the first request. Manual dispatch still needs separate
+   approval and contributes no scheduled coverage.
+2. Only the selected job may check the site. If the first event never
+   arrives, a later event can run the complete probe. A failed, queued
+   or late start cannot be replaced with a passing duplicate. HTTP 429
+   ends the API check immediately. Keep the service state unknown until
+   a newer probe verifies it. Cold-start retries remain bounded.
+3. Use complete, unmodified GitHub history including `display_title`,
+   `id`, `run_attempt`, event and timestamps. The scorer excludes later
+   guarded runs named `PayableFix scheduled check v2` in the same slot.
+   Preserve the title and ordering contract when editing either side.
+   A green workflow whose probe was skipped does not prove availability.
+   If records were deleted or the history cannot be reconciled with
+   actual job steps, treat coverage as unverified and investigate.
+4. Windows retains its one optional pair of public reads per missing
+   window. It separates the open result from the 28 closed results,
+   keeps an unresolved rate limit visible across a window boundary
+   and shows the earliest possible recovery of the rolling score.
+   The date assumes every remaining window passes. A local result cannot
+   backfill a missed scheduled check.
+
+After a separately approved activation, inspect the first two opportunities
+and verify that only one probe runs, including a case where the first
+trigger is absent. Validate the window deadline and compare the Windows
+history with actual job steps. Require 28 consecutive successful closed
+windows. Both GitHub opportunities depend on its scheduler and public
+history. The PC still needs power and connectivity. These limits remain.
+
 ## Silent Windows history · 19 December 2026
 
 Use the existing limited-user task with the reviewed five files in one

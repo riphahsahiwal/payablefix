@@ -70,3 +70,8 @@ originals/
 /scripts/observations/
 /scripts/fallback.json
 /scripts/test-alert.json*
+# Local synthetic pilot packet and private timing sheets.
+**/session.csv
+**/participant/Case-?.pdf
+**/participant/Start.html
+**/Facilitator.md

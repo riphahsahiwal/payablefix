@@ -37,6 +37,7 @@ def shell(tmp_path, body, scenario, step=1):
         redirected) printf 302 ;;
         cold) if [[ $(wc -l < counts) -lt 3 ]]; then return 28; else printf 200; fi ;;
         denied) printf 403 ;;
+        limited) printf 429; return 22 ;;
         *) printf 200 ;;
       esac
     }
@@ -61,6 +62,22 @@ def shell(tmp_path, body, scenario, step=1):
 def test_cold_start_waits_twice_before_an_actual_success(tmp_path):
     assert shell(tmp_path, HEALTH, "cold") == 0
     assert (tmp_path / "waits").read_text().splitlines() == ["90", "90"]
+
+
+def test_rate_limit_is_not_a_cold_start(tmp_path):
+    assert shell(tmp_path, HEALTH, "limited") != 0
+    assert (tmp_path / "counts").read_text().splitlines() == ["attempt"]
+    assert not (tmp_path / "waits").exists()
+
+
+@pytest.mark.parametrize("deadline", ["", "one", "1000000000"])
+def test_expired_or_missing_deadline_blocks_all_traffic(
+    tmp_path, monkeypatch, deadline
+):
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "schedule")
+    monkeypatch.setenv("PROBE_DEADLINE", deadline)
+    assert shell(tmp_path, HEALTH, "ok", 0) != 0
+    assert not (tmp_path / "counts").exists()
 
 
 def test_three_transport_failures_never_accept_a_partial_file(tmp_path):

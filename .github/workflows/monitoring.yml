@@ -9,16 +9,19 @@
 # no financial action. Never add a pilot user's real email or password
 # here. Never log response bodies. See docs/operations/MONITORING.md §3.
 name: Monitoring (6-hourly probe)
+run-name: PayableFix scheduled check v2
 
 on:
   schedule:
     # Off the hour: 00:17, 06:17, 12:17, 18:17 UTC (05:17, 11:17,
     # 17:17, 23:17 PKT).
     - cron: "17 */6 * * *"
+    # A second opportunity if the first trigger was dropped. Both use
+    # the same UTC window and read the same immutable run ordering.
+    - cron: "17 3,9,15,21 * * *"
   workflow_dispatch:
 
-# Minimal permissions: the workflow reads nothing from the repo
-# (no checkout step) and writes nothing anywhere.
+# Read only the public scorer. Do not retain checkout credentials.
 permissions:
   contents: read
 
@@ -29,14 +32,43 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  window:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    outputs:
+      probe: ${{ steps.select.outputs.probe }}
+      deadline: ${{ steps.select.outputs.deadline }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/monitor_windows.py
+          sparse-checkout-cone-mode: false
+      - id: select
+        run: |
+          set -euo pipefail
+          python3 scripts/monitor_windows.py --select-run "$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
   probe:
+    needs: window
+    if: >-
+      !cancelled() && (github.event_name == 'workflow_dispatch' ||
+      (github.run_attempt == 1 && needs.window.result == 'success' && needs.window.outputs.probe == 'yes'))
     name: Probe site and API
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Check Netlify site and login page
+        env:
+          PROBE_DEADLINE: ${{ needs.window.outputs.deadline }}
         run: |
           set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" = schedule ]]; then
+            [[ "$PROBE_DEADLINE" =~ ^[0-9]{10}$ ]] && [[ "$(date +%s)" -lt "$PROBE_DEADLINE" ]] || {
+              echo "::error::The scheduled window closed before the probe started."
+              exit 1
+            }
+          fi
           home=$(curl -fsS -m 60 -w "%{http_code}" -o /tmp/site.html https://payablefix.netlify.app/)
           # The root may route anonymous visitors to the sign-in page.
           case "$home" in 200|301|302|303|307|308) ;; *) exit 1 ;; esac
@@ -59,6 +91,10 @@ jobs:
           for attempt in 1 2 3; do
             if code=$(curl -fsS -m 60 -w "%{http_code}" -o /tmp/health.json https://payablefix.onrender.com/health) && test "$code" = 200; then
               break
+            fi
+            if test "$code" = 429; then
+              echo "::error::API health check rate limited (HTTP 429). No further attempts."
+              exit 1
             fi
             if test "$attempt" = 3; then
               echo "::error::API health unavailable after three attempts"

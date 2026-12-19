@@ -4,6 +4,9 @@ _Append-only. Newest first within each section. Date every entry._
 
 ## Decisions
 
+- 2026-12-19 — A second scheduler event can finish successfully without visiting the site. Match the scorer to the earliest eligible scheduled start. Keep open and closed results separate. A rate-limited API call is inconclusive and cannot establish recovery.
+- 2026-12-19 — The neutral pilot packet uses the trial PDF renderer. Compare every output against a real trial download in disposable CI. Reusing named sample cases biases timing, so use the scores for rehearsal and leave customer evidence blank.
+
 - 2026-12-19 — A table can span pages even though the second page has no header. Use the actual previous heading for validation only when the printed continuation points to this page. Preserve existing rows and page coordinates. Keep the newly discovered set in CI and retain the original line threshold.
 
 - 2026-12-19. Read incomplete OCR tables from visible cell boundaries only when the header, arithmetic and previously parsed rows agree. Send second readings to human review. Record a silent status entry separately from a human acknowledgement. Distinguish a sleeping Windows host, a GitHub history read error and a missed six-hour run.

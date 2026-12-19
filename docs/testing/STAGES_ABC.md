@@ -4,6 +4,8 @@ Use synthetic data only. Keep financial actions on hold and the model provider o
 
 ## A · Practice invoices and cleanup
 
+Before invitations, build a [private rehearsal packet](../validation/SYNTHETIC_PILOT.md) with `make pilot-kit OUT="/private/new-folder"`. Use an existing private parent outside Git. Only the participant folder contains the neutral exercise. Keep the guide and blank timing worksheet separate. CI compares each original with the trial download and checks the scoring rules. Offline practice cannot count as pilot adoption.
+
 1. Use a newly redeemed invitation in a disposable test environment. Sign in as a clerk. Open Invoices and check the five links. Try a keyboard at a narrow width. Confirm there is no trial upload control. Direct file submissions, including renamed files, must return 403 without creating an invoice.
 2. Open the clean invoice, the price discrepancy, the unknown supplier, the duplicate with a different PDF and the second receipt claim. Compare the PDF, total highlight and findings. Two claims of 60 against 100 received exceed the receipt by 20. Keep final decisions on hold. Check that another workspace cannot retrieve the originals.
 3. The generated PDF belongs to its trial extraction record. Old trials have no backfill. Record each trial ID, expiry, original locations, identity references, shared memberships, program invitation, backup expiry, authorization and operator in a restricted inventory before cleanup. Never copy invoice content or credentials into the inventory.

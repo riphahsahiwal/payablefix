@@ -1,5 +1,7 @@
 # PLAN: AP Invoice Exception Agent
 
+**19 December 2026 · Pilot rehearsal and monitoring.** The [offline packet](docs/validation/SYNTHETIC_PILOT.md) has five sample invoices, a private answer key and a blank worksheet. No interviews or pilot results are recorded. The [monitor proposal](docs/operations/MONITORING.md) uses a second scheduling opportunity and one eligible scheduled probe per window. Keep live activation, invitations and financial actions on hold.
+
 **19 December 2026 · Multipage scans.** An extra synthetic set exposed dropped rows on pages without repeated headings. Require explicit continuation evidence and review. Include the full set in RapidOCR regression checks.
 
 **19 December 2026 · Additional OCR check.** Include a third synthetic RapidOCR set after an invoice identifier failed on a skewed scan. Recheck isolated letter case against the original and require human review. This set is now a regression test.

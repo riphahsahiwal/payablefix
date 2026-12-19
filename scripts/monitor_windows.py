@@ -20,6 +20,7 @@ from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 INTERVAL = timedelta(hours=6)
+GUARDED = "PayableFix scheduled check v2"
 RUNS_URL = "https://api.github.com/repos/riphahsahiwal/payablefix/actions/workflows/monitoring.yml/runs"
 MAX_RESPONSE = 2_000_000
 
@@ -117,6 +118,58 @@ def fetch_schedule(
     return data
 
 
+def window_start(now: datetime) -> datetime:
+    if now.tzinfo is None:
+        raise ValueError("Timestamp requires timezone")
+    utc = now.astimezone(UTC)
+    start = utc.replace(
+        hour=utc.hour - utc.hour % 6, minute=17, second=0, microsecond=0
+    )
+    return start if start <= utc else start - INTERVAL
+
+
+def scheduled_probes(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Only the earliest guarded start may visit the site. Preserve legacy evidence."""
+    seen = set()
+    first = set()
+    probes = []
+    ordered = sorted(
+        (r for r in runs if r.get("event") == "schedule"),
+        key=lambda r: (_utc(r["created_at"]), r.get("id", 0)),
+    )
+    for row in ordered:
+        if "id" in row:
+            identity = row["id"]
+            if type(identity) is not int or identity <= 0 or identity in seen:
+                raise ValueError("Duplicate or invalid run identifier")
+            seen.add(identity)
+        slot = window_start(_utc(row["created_at"]))
+        if row.get("display_title") == GUARDED:
+            if "id" not in row:
+                raise ValueError("Guarded runs require an identifier")
+            if slot in first:
+                continue
+        first.add(slot)
+        probes.append(row)
+    return probes
+
+
+def should_probe(data: dict[str, Any], run_id: int, now: datetime) -> bool:
+    """Fail closed if this scheduled run is missing, stale or a rerun."""
+    latest_week(data, now)
+    runs = data["workflow_runs"]
+    (own,) = (r for r in runs if r.get("id") == run_id)
+    created = _utc(own["created_at"])
+    if (
+        own.get("display_title") != GUARDED
+        or own.get("event") != "schedule"
+        or own.get("run_attempt") != 1
+        or not window_start(now) <= created <= now
+    ):
+        raise ValueError("Cannot establish eligibility")
+    return own in scheduled_probes(runs)
+
+
 def windows(
     runs: list[dict[str, Any]], start: datetime, count: int
 ) -> list[dict[str, str]]:
@@ -127,15 +180,7 @@ def windows(
     if start.hour % 6 or start.minute != 17 or start.second or start.microsecond:
         raise ValueError("Start on a six-hour probe boundary at minute 17 UTC")
     bins: list[set[str]] = [set() for _ in range(count)]
-    seen = set()
-    for run in runs:
-        if run.get("event") != "schedule":
-            continue
-        if "id" in run:
-            identity = run["id"]
-            if type(identity) is not int or identity <= 0 or identity in seen:
-                raise ValueError("Duplicate or invalid run identifier")
-            seen.add(identity)
+    for run in scheduled_probes(runs):
         attempt = run.get("run_attempt", 1)
         if type(attempt) is not int or attempt < 1:
             raise ValueError("Invalid attempt")
@@ -181,10 +226,7 @@ def latest_week(data: dict[str, Any], now: datetime) -> list[dict[str, str]]:
         or data.get("total_count") != len(rows)
     ):
         raise ValueError("Incomplete schedule history or invalid time")
-    utc = now.astimezone(UTC)
-    end = utc.replace(hour=utc.hour - utc.hour % 6, minute=17, second=0, microsecond=0)
-    if end > utc:
-        end -= INTERVAL
+    end = window_start(now)
     return windows(rows, end - 28 * INTERVAL, 28)
 
 
@@ -198,7 +240,33 @@ def main() -> int:
     )
     parser.add_argument("--start", type=datetime.fromisoformat)
     parser.add_argument("--count", type=int, default=28)
+    parser.add_argument(
+        "--select-run", type=int, help="Check the current GitHub schedule opportunity"
+    )
     args = parser.parse_args()
+    if args.select_run is not None:
+        if args.github or args.export or args.start:
+            parser.error("Run selection always uses current public metadata")
+        try:
+            data = fetch_schedule(datetime.now(UTC))
+            checked = datetime.now(UTC)
+            allowed = should_probe(data, args.select_run, checked)
+            print("probe=yes" if allowed else "probe=no")
+            print(f"deadline={int((window_start(checked) + INTERVAL).timestamp())}")
+            return 0
+        except (
+            OSError,
+            HTTPException,
+            ValueError,
+            TypeError,
+            KeyError,
+            AttributeError,
+            OverflowError,
+        ):
+            print(
+                "Cannot verify the scheduled probe. No site requests.", file=sys.stderr
+            )
+            return 2
     if args.github == bool(args.export) or (args.github and args.start is not None):
         parser.error("Select a complete export or --github for the current week")
     if args.start is not None and (

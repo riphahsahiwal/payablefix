@@ -1,0 +1,174 @@
+"""No workflow dispatch or network traffic. Exercise the exact scheduling rules."""
+
+import json
+import sys
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+import monitor_silent as silent
+import monitor_windows as windows
+
+START = datetime(2026, 12, 19, 6, 17, tzinfo=UTC)
+NOW = START + timedelta(hours=4)
+TITLE = "PayableFix scheduled check v2"
+
+
+def candidate(identity, minutes=0, outcome="success", **changes):
+    t = START + timedelta(minutes=minutes)
+    return {
+        "id": identity,
+        "event": "schedule",
+        "run_attempt": 1,
+        "created_at": t.isoformat(),
+        "updated_at": (t + timedelta(minutes=1)).isoformat(),
+        "display_title": TITLE,
+        "conclusion": outcome,
+    } | changes
+
+
+def history(*runs):
+    return {"total_count": len(runs), "workflow_runs": list(runs)}
+
+
+def test_late_first_start_and_duplicate_run_are_not_two_probes():
+    first, later = candidate(10, 180), candidate(11, 200)
+    assert windows.should_probe(history(first), 10, NOW)
+    assert windows.should_probe(history(later, first), 10, NOW)
+    assert not windows.should_probe(history(later, first), 11, NOW)
+    assert not windows.should_probe(
+        history(later, candidate(5, 180, "failure")), 11, NOW
+    )
+    assert windows.should_probe(history(later, candidate(5, -1)), 11, NOW)
+    assert windows.should_probe(
+        history(later, candidate(5, 0, event="workflow_dispatch")), 11, NOW
+    )
+    assert not windows.should_probe(history(later, candidate(5, 200)), 11, NOW)
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        history(),
+        history(candidate(2, -2)),
+        history(candidate(2, 242)),
+        history(candidate(2, run_attempt=2)),
+        history(candidate(2, display_title="wrong")),
+        history(candidate(2), candidate(2)),
+        {"total_count": 2, "workflow_runs": [candidate(2)]},
+    ],
+)
+def test_uncertain_schedule_cannot_authorize_traffic(data):
+    with pytest.raises(ValueError):
+        windows.should_probe(data, 2, NOW)
+
+
+def test_workflow_only_runs_probe_if_elected():
+    workflow = yaml.safe_load(
+        (ROOT / ".github/workflows/monitoring.yml").read_text(encoding="utf8")
+    )
+    assert workflow["run-name"] == TITLE
+    assert workflow["jobs"]["probe"]["needs"] == "window"
+    assert "needs.window.outputs.probe == 'yes'" in workflow["jobs"]["probe"]["if"]
+    assert "workflow_dispatch" in workflow["jobs"]["probe"]["if"]
+    assert workflow["permissions"] == {"contents": "read"}
+    assert "github.run_attempt == 1" in workflow["jobs"]["probe"]["if"]
+    assert "PROBE_DEADLINE" in workflow["jobs"]["probe"]["steps"][0]["run"]
+    assert "monitor_windows.py --select-run" in str(workflow["jobs"]["window"])
+
+
+def test_selection_emits_only_a_decision_and_fixed_utc_deadline(monkeypatch, capsys):
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return NOW
+
+    monkeypatch.setattr(windows, "datetime", Clock)
+    monkeypatch.setattr(
+        windows, "fetch_schedule", lambda now: history(candidate(3), candidate(4, 180))
+    )
+    for n, expected in ((3, "yes"), (4, "no")):
+        monkeypatch.setattr(sys, "argv", ["monitor_windows.py", "--select-run", str(n)])
+        assert windows.main() == 0
+        deadline = int((START + timedelta(hours=6)).timestamp())
+        assert capsys.readouterr().out.splitlines() == [
+            f"probe={expected}",
+            f"deadline={deadline}",
+        ]
+    monkeypatch.setattr(sys, "argv", ["monitor_windows.py", "--select-run", "5"])
+    assert windows.main() == 2 and not capsys.readouterr().out
+
+
+def limited(root):
+    p = root / "observations"
+    p.mkdir()
+    (p / "20261219T0617Z.json").write_text(
+        json.dumps(
+            {
+                "start": START.isoformat(),
+                "checked_utc": (START + timedelta(hours=3)).isoformat(),
+                "result": "failed",
+                "login": "ok",
+                "login_http": 200,
+                "login_ms": 300,
+                "health": "rate_limited",
+                "health_http": 429,
+                "health_ms": 501,
+            }
+        ),
+        encoding="utf8",
+    )
+
+
+def check(root, now, runs):
+    silent.poll(
+        root,
+        now,
+        fetch=lambda _: history(*runs),
+        observe=lambda *_: pytest.fail("no site request"),
+    )
+    return silent.watch.load_state(root), (root / "status.html").read_text(
+        encoding="utf8"
+    )
+
+
+def test_noop_after_failed_sample_never_establishes_recovery_even_after_rollover(
+    tmp_path,
+):
+    limited(tmp_path)
+    original = [candidate(1), candidate(2, 215)]
+    state, page = check(tmp_path, NOW, original)
+    assert state["kind"] == "fallback_failed"
+    assert "HTTP 429" in page and "API health is unknown" in page
+    state, page = check(tmp_path, NOW + timedelta(hours=3), original)
+    assert state["kind"] == "fallback_failed"
+    assert state["latest"] == "success" and state["successful"] == 1
+    state, page = check(
+        tmp_path, NOW + timedelta(hours=3, minutes=30), original + [candidate(3, 390)]
+    )
+    assert state["kind"] == "recovered"
+    assert "API health is unknown" not in page and "HTTP 429" in page
+
+
+def test_active_failure_is_separate_from_28_closed_windows(tmp_path):
+    closed = [candidate(i, -360 * i) for i in range(1, 29)]
+    state, page = check(tmp_path, NOW, closed + [candidate(60, 1, "failure")])
+    assert state["current"] == "failed" and state["latest"] == "success"
+    assert state["successful"] == 28 and state["issues"] == []
+    assert state["kind"] == "failed" and "Scheduled check failed" in page
+
+
+def test_earliest_possible_recovery_requires_28_closed_windows(tmp_path):
+    # First check was missed, then 27 successes. The open slot is still pending.
+    state, page = check(
+        tmp_path,
+        START + timedelta(minutes=20),
+        [candidate(i, -360 * i) for i in range(1, 28)],
+    )
+    assert state["successful"] == 27
+    assert "1 more successful window" in page and "19 Dec 2026 · 5:17 PM" in page
+    assert "No gaps recorded" not in page

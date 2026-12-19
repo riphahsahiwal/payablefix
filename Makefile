@@ -16,6 +16,16 @@ PNPM := pnpm
 .PHONY: help setup check-env dev lint format test-api test-web e2e eval \
 	db-migrate db-reset seed ci clean
 
+.PHONY: pilot-kit pilot-score test-pilot
+pilot-kit: ## Build five synthetic exercises in a new private OUT folder
+	$(API)/.venv/bin/python scripts/pilot_kit.py prepare "$(OUT)"
+
+pilot-score: ## Validate one anonymous five-case timing sheet
+	$(API)/.venv/bin/python scripts/pilot_kit.py score "$(SESSION)"
+
+test-pilot: ## Test offline case packets and anonymous scoring
+	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_pilot_kit.py
+
 .PHONY: monitor-check monitor-public backup-readiness test-readiness trial-browser recovery-build test-backup-set test-backup-encryption
 test-backup-encryption: ## Test synthetic recovery with age 1.4.0 in PAYABLEFIX_AGE_DIR
 	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_backup_encryption.py
@@ -27,7 +37,7 @@ monitor-public: ## Check public probe history without authentication
 	@python3 scripts/monitor_windows.py --github
 
 test-readiness: ## Verify monitoring and recovery readiness without touching hosted services
-	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_monitor_watch.py scripts/tests/test_monitor_transfer.py scripts/tests/test_monitor_silent.py scripts/tests/test_monitor_fallback.py scripts/tests/test_probe_safety.py scripts/tests/test_backup_readiness.py
+	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_monitor_watch.py scripts/tests/test_monitor_transfer.py scripts/tests/test_monitor_silent.py scripts/tests/test_monitor_fallback.py scripts/tests/test_monitor_schedule.py scripts/tests/test_probe_safety.py scripts/tests/test_backup_readiness.py
 
 test-backup-set: ## Check synthetic backup integrity and release command safeguards offline
 	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_backup_set.py scripts/tests/test_release_schema.py scripts/tests/test_backup_identities.py

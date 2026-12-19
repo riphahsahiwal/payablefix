@@ -11,7 +11,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from monitor_fallback import observe as observe_site
 from monitor_fallback import recorded, supplemental
-from monitor_windows import INTERVAL, fetch_schedule, latest_week, windows
+from monitor_windows import (
+    INTERVAL,
+    fetch_schedule,
+    latest_week,
+    scheduled_probes,
+    windows,
+)
 
 
 def save(root, name, value):
@@ -118,23 +124,24 @@ def _active_sample(sample, runs, current, start):
         or current["status"] in ("failed", "retried")
     ):
         return False
-    if current["status"] != "success":
-        return True
     # An older green run discovered late is not evidence of recovery.
     if "checked_utc" not in sample:
         return True
-    checked = datetime.fromisoformat(sample["checked_utc"])
+    checked = datetime.fromisoformat(sample["checked_utc"]) + timedelta(
+        milliseconds=sample.get("login_ms", 0) + sample.get("health_ms", 0)
+    )
     return not any(
         row["event"] == "schedule"
         and row["conclusion"] == "success"
-        and max(start, checked)
-        <= datetime.fromisoformat(row["created_at"])
-        < start + INTERVAL
+        and row.get("run_attempt", 1) == 1
+        and checked <= datetime.fromisoformat(row["created_at"]) < start + INTERVAL
         for row in runs
     )
 
 
-def check(root, now, fetch=fetch_schedule, notify=popup, observe=observe_site, *, silent=False):
+def check(
+    root, now, fetch=fetch_schedule, notify=popup, observe=observe_site, *, silent=False
+):
     prior = load_state(root)
     checked = now.isoformat()
     state = {
@@ -148,6 +155,7 @@ def check(root, now, fetch=fetch_schedule, notify=popup, observe=observe_site, *
     try:
         report_data = fetch(now)
         report = latest_week(report_data, now)
+        probes = scheduled_probes(report_data["workflow_runs"])
         start = datetime.fromisoformat(report[-1]["start"]) + INTERVAL
         current = windows(report_data["workflow_runs"], start, 1)[0]
         state["current"] = (
@@ -161,8 +169,25 @@ def check(root, now, fetch=fetch_schedule, notify=popup, observe=observe_site, *
             and previous_sample.get("start") == current["start"]
         ):
             sample = {"start": current["start"], "result": "unverified"}
-        if current["status"] == "missed" and sample is None:
+        if (
+            current["status"] == "missed"
+            and sample is None
+            and now - start >= INTERVAL / 2
+        ):
             sample = observe(root, start, now)
+        # A clock boundary does not resolve an HTTP error. Read the original
+        # reservation again, never replay either request. Keep it across an
+        # intervening outage of the GitHub metadata service.
+        if sample is None and isinstance(previous_sample, dict):
+            old_start = datetime.fromisoformat(previous_sample["start"])
+            if old_start < start and previous_sample.get("result") == "failed":
+                earlier = recorded(root, old_start, now)
+                if (
+                    earlier
+                    and earlier.get("result") == "failed"
+                    and _active_sample(earlier, probes, current, start)
+                ):
+                    sample = earlier
         if sample:
             state["fallback"] = sample
         state["supplemental"] = supplemental(root, report, now)
@@ -170,14 +195,13 @@ def check(root, now, fetch=fetch_schedule, notify=popup, observe=observe_site, *
         latest = report[-1]
         if current["status"] in ("failed", "retried"):
             latest = current
-            issues.append(current)
         state.update(
             successful=sum(s["status"] == "success" for s in report),
-            latest=latest["status"],
+            latest=report[-1]["status"],
             last_closed_utc=report[-1]["start"],
             issues=issues,
         )
-        code = int(bool(issues))
+        code = int(bool(issues) or latest is current)
         kind = latest["status"]
         incident = latest["start"] + " " + kind if kind != "success" else ""
         # A machine may sleep through a gap and wake after the next success.
@@ -203,8 +227,8 @@ def check(root, now, fetch=fetch_schedule, notify=popup, observe=observe_site, *
             f"{state['successful']} of 28 closed windows passed. Review GitHub Actions for PayableFix. A missing check does not prove an outage."
         )
         # A queued probe or an old green slot cannot clear a failed site check.
-        fallback_id = current["start"] + " fallback_failed"
-        if _active_sample(sample, report_data["workflow_runs"], current, start) or (
+        fallback_id = (sample or {}).get("start", current["start"]) + " fallback_failed"
+        if _active_sample(sample, probes, current, start) or (
             not sample
             and prior.get("incident") == fallback_id
             and current["status"] != "success"
@@ -218,7 +242,7 @@ def check(root, now, fetch=fetch_schedule, notify=popup, observe=observe_site, *
             and start
             <= datetime.fromisoformat(row["created_at"])
             <= now - timedelta(hours=1)
-            for row in report_data["workflow_runs"]
+            for row in probes
         ):
             code = 1
             kind, incident = "stalled", current["start"] + " stalled"

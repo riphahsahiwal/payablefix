@@ -417,6 +417,7 @@ jobs:
           apps/api/.venv/bin/python -m pytest -q scripts/tests/test_verify_restored_documents.py scripts/tests/test_monitor_windows.py scripts/tests/test_scan_metrics.py
           make test-backup-set
           make test-readiness
+          make test-pilot
       - name: Verify age 1.4.0 for the synthetic recovery drill
         run: bash scripts/ci/age-tools.sh
       - name: Check encryption with disposable keys

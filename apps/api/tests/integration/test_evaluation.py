@@ -594,6 +594,11 @@ def test_delete_trial_removes_data_and_is_audited(client, tokens):
 
 def test_trial_samples_are_private_immutable_and_only_input(client, tokens):
     import hashlib
+    import runpy
+    from pathlib import Path
+
+    kit = Path(__file__).resolve().parents[4] / "scripts" / "pilot_kit.py"
+    offline = runpy.run_path(str(kit))["originals"]()
 
     _, token = _make_trial(client, tokens["admin@demo.test"], "dl@trial.test")
     headers = auth_headers(token)
@@ -622,6 +627,7 @@ def test_trial_samples_are_private_immutable_and_only_input(client, tokens):
         assert "sample_pdf" not in invoice["extraction"]
         pdf = client.get(path + "/file", headers=headers)
         assert pdf.content.startswith(b"%PDF")
+        assert pdf.content == offline[s["label"]]
         digest = hashlib.sha256(pdf.content).hexdigest()
         assert digest == invoice["file_sha256"]
         hashes.add(digest)
