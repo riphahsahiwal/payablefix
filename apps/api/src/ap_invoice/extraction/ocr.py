@@ -42,6 +42,7 @@ from typing import Any
 from ap_invoice.config import settings
 from ap_invoice.extraction._parse import parse_invoice_text
 from ap_invoice.extraction.errors import ExtractionError
+from ap_invoice.extraction.scan_quality import prepare_scan, restore_boxes
 from ap_invoice.extraction.schemas import InvoiceExtraction
 
 # PaddleOCR detection quads are [[x, y], ...] in image pixels; rendered
@@ -137,6 +138,7 @@ def _rapidocr_pages(
         pages: list[str] = []
         words_by_page: list[list[dict[str, Any]]] = []
         for img in page_images:
+            img, angle, size = prepare_scan(img, Path(tmp) / "aligned.png")
             result, _elapse = ocr(str(img))
             texts: list[str] = []
             words: list[dict[str, Any]] = []
@@ -146,6 +148,7 @@ def _rapidocr_pages(
                 quad = [[float(x), float(y)] for x, y in box]
                 words.extend(_split_line_to_words(line_text, quad, float(score)))
             pages.append("\n".join(texts))
+            restore_boxes(words, angle, size)
             words_by_page.append(words)
         return pages, words_by_page
 
@@ -202,6 +205,7 @@ def _tesseract_pages(
     words_by_page: list[list[dict[str, Any]]] = []
     with tempfile.TemporaryDirectory(prefix="ap-tess-") as tmp:
         for image in _render_page_images(path, Path(tmp), rotate_180):
+            image, angle, size = prepare_scan(image, Path(tmp) / "aligned.png")
             try:
                 proc = subprocess.run(
                     [
@@ -242,8 +246,9 @@ def _tesseract_pages(
                         "score": max(0.0, min(1.0, conf)),
                     }
                 )
-            words_by_page.append(words)
             texts.append(_tesseract_words_to_text(words))
+            restore_boxes(words, angle, size)
+            words_by_page.append(words)
     return texts, words_by_page
 
 
