@@ -20,6 +20,26 @@ plaintext staging and recovery on a separately verified encrypted volume.
 A second partition on the same physical disk cannot survive disk loss.
 Plan an independent protected copy and hold the key apart from both copies.
 
+### Check the external drive first
+
+1. Identify the owner-approved physical device. Confirm encryption and
+   active protection using the drive vendor's status view. For BitLocker,
+   check [volume status](https://learn.microsoft.com/en-us/powershell/module/bitlocker/get-bitlockervolume)
+   for full encryption, protection on and an unlocked volume. A drive letter
+   alone does not identify the device. Stop if its identity is uncertain.
+2. With explicit approval, create a small random sample in a new private
+   folder outside Git and sync. Keep the expected digest separately.
+   Close open files before safely disconnecting. Never force a dismount,
+   change protection or test recovery by locking a system drive.
+3. In a trusted session, reconnect and independently unlock the same drive
+   with the stored recovery method. An automatic unlock cannot verify it.
+   Compare the sample to the independent digest. Record only the time and
+   outcome. See [Microsoft's recovery guidance](https://support.microsoft.com/en-us/windows/security/encryption/find-your-bitlocker-recovery-key)
+   if you use BitLocker. Never send the key or a screenshot.
+4. Drive recovery and file decryption are separate checks. For an age
+   archive, perform the owner verification below as well. Keep the live
+   capture on hold if any required check remains unverified.
+
 ## Owner verification
 
 1. Use the owner's offline recovery process. This tool supports one native

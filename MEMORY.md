@@ -4,6 +4,8 @@ _Append-only. Newest first within each section. Date every entry._
 
 ## Decisions
 
+- 2026-12-19 · A missing GitHub run leaves availability unknown. Reserve the optional local check before sending either GET and report its result separately. Preserve missed alerts across polls. Invalidate stale test receipts before displaying a new alert. Confirm drive unlock and archive decryption independently.
+
 - 2026-12-19 · A separate decryption process must succeed and the recovered set must match an independent inventory before any restored bytes are used. Discard output on a failed exit, including partial plaintext. Keep real identities outside the repository and CI. A disposable challenge cannot confirm owner recovery.
 
 - 2026-12-19 · A successful scheduled probe cannot establish coverage for a missing window. Check public history from a separate scheduler and preserve gaps after recovery. A failed HTTP transfer can leave a readable body. Require successful transfer and expected status before parsing, and keep payloads out of logs. Verify archive table data and sequence entries before starting a restore.

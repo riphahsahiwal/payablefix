@@ -20,7 +20,8 @@ payload. It verifies the API service, schema marker, database and integration
 settings. The schema marker alone cannot validate the full database ledger.
 
 The optional independent Windows check runs a pinned copy of
-`scripts/monitor_watch.py` beside `scripts/monitor_windows.py` in a private
+`scripts/monitor_watch.py` beside `scripts/monitor_windows.py` and
+`scripts/monitor_fallback.py` in a private
 local folder. Use a signed-in, limited user and Python 3.12 or newer with
 Tk. Launch with `pythonw.exe -I -S -B monitor_watch.py` every 30 minutes.
 Only register a task with owner approval. A computer that is asleep,
@@ -28,17 +29,46 @@ offline or signed out cannot provide continuous coverage.
 
 * Review `status.json` for the UTC check time, latest window, weekly coverage,
   incident and delivery. A new incident displays a local alert. Acknowledging
-  it silences that incident. An unacknowledged ongoing incident can repeat
-  after six hours. A later successful window can signal recovery while old
-  gaps remain in the seven-day record. Detect missed windows after wake.
+  it silences that incident. Unread gaps and failed public checks can repeat
+  after an hour. Unavailable history can repeat after six hours. A gap
+  discovered after wake stays active until acknowledged or aged out of the
+  report, unless a newer incident takes priority.
 * Use `--test-alert` to check presentation separately. Only an explicit
   acknowledgement counts as receipt. The test cannot clear a real alert.
-  It writes `test-alert.json` separately. No email or external message is sent.
+  Run this manually in the signed-in desktop session. The centered window
+  allows ten minutes. The test replaces the previous receipt with a pending
+  state before opening. Check the new start time and `received: true` in
+  `test-alert.json`. A dismissal, timeout or display error exits with code 2.
+  No email or external message is sent.
 * If the check falls silent, inspect Windows Task Scheduler, network access
   and the last status time. Investigate failures independently. Run the
   offline tests with `make test-readiness` before replacing the pinned files.
   Stop the local task in Task Scheduler to suspend polling. No change to
   the primary GitHub schedule is required.
+
+### Optional public checks for a delayed run
+
+The default installation reads GitHub history only. After the owner approves
+both public requests and verifies that overages cannot incur charges, place
+`{"public_gets": true}` in `fallback.json` beside the installed scripts.
+Set it to false to stop future site checks while keeping GitHub monitoring.
+Never include a credential. Keep this folder outside the repository.
+
+When a complete GitHub response shows **no scheduled run** three hours into
+the current six-hour UTC window, the next poll reserves one check. It sends
+one GET to the public login page and one to API health. It does not follow
+redirects, retry a cold start, submit credentials or save response bodies.
+The checks validate the visible login copy, API service, database, schema
+floor and disabled integrations. A queued, failed or completed GitHub run
+prevents the fallback. Unverified GitHub history generates its own alert.
+
+Inspect `observations/YYYYMMDDTHHMMZ.json` for each reserved UTC slot.
+Keep the record in place, including after a crash. An incomplete record is
+unverified. The next poll will not repeat those requests. A failed check
+raises an alert and may reflect a cold start. Review the scheduled probe
+independently. Public checks omit the authentication refusal test. They
+never increase GitHub's 28-window score. This PC must be awake, online and
+signed in to help during a delay. Earlier gaps cannot be backfilled.
 
 ## Earlier operating notes
 

@@ -284,3 +284,58 @@ def test_transient_transport_failure_retries_once(monkeypatch):
     with pytest.raises(URLError):
         monitor.fetch_schedule(NOW, fail)
     assert len(attempts) == 2
+
+
+@pytest.mark.parametrize("action", ["acknowledged", "dismissed", "timed_out", "error"])
+def test_new_test_invalidates_stale_receipt_before_popup(tmp_path, action):
+    watch.test_alert(tmp_path, lambda *_: "acknowledged")
+    path = tmp_path / "test-alert.json"
+    pending = []
+
+    def notice(kind, message):
+        pending.append((kind, message, json.loads(path.read_text())))
+        if action == "error":
+            raise RuntimeError("private")
+        return action
+
+    assert watch.test_alert(tmp_path, notice) == action
+    kind, message, state = pending[0]
+    assert kind == "test" and "10 minutes" in message
+    assert state["delivery"] == "pending"
+    result = json.loads(path.read_text())
+    assert result["started_utc"] == state["started_utc"]
+    assert result["delivery"] == action and "private" not in path.read_text()
+    assert result["received"] is (action == "acknowledged")
+
+
+def test_failed_or_unacknowledged_catchup_is_retried(tmp_path):
+    data = history()
+    assert watch.check(tmp_path, NOW, lambda _: data) == 0
+    data["workflow_runs"].append(record(29))
+    data["total_count"] += 1
+    notices = []
+
+    def notice(kind, _):
+        notices.append(kind)
+        return "timed_out" if len(notices) == 1 else "acknowledged"
+
+    for minutes in (0, 30, 60, 90):
+        watch.check(
+            tmp_path, NOW + timedelta(hours=12, minutes=minutes), lambda _: data, notice
+        )
+    assert notices == ["catchup", "catchup"]
+
+
+def test_unread_gap_retries_before_next_window(tmp_path):
+    data = history()
+    data["workflow_runs"].pop()
+    data["total_count"] -= 1
+    seen = []
+    for minutes in (0, 30, 60, 90):
+        watch.check(
+            tmp_path,
+            NOW + timedelta(minutes=minutes),
+            lambda _: data,
+            lambda k, _: seen.append(k) or "timed_out",
+        )
+    assert seen == ["missed", "missed"]

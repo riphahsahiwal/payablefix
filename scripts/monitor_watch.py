@@ -1,4 +1,4 @@
-"""Independent, per-user Windows watcher. No site requests or outbound messages."""
+"""Per-user Windows watcher. Alerts stay on this desktop."""
 
 import argparse
 import json
@@ -9,6 +9,7 @@ from pathlib import Path
 
 # Installed next to a pinned copy of the scorer, launched with Python -I -S.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from monitor_fallback import observe as observe_site
 from monitor_windows import INTERVAL, fetch_schedule, latest_week, windows
 
 
@@ -57,25 +58,41 @@ def popup(kind, text):
         anchor="e"
     )
     window.protocol("WM_DELETE_WINDOW", lambda: finish("dismissed"))
-    window.after(60000, lambda: finish("timed_out"))
+    window.update_idletasks()
+    x = max(0, (window.winfo_screenwidth() - window.winfo_reqwidth()) // 2)
+    y = max(0, (window.winfo_screenheight() - window.winfo_reqheight()) // 2)
+    window.geometry(f"+{x}+{y}")
+    window.lift()
+    window.after(600000 if kind == "test" else 60000, lambda: finish("timed_out"))
     window.mainloop()
     return result
 
 
 def test_alert(root, notify=popup):
-    outcome = notify(
-        "test",
-        "PayableFix monitoring test. No incident has been reported by this test. This window will close after one minute.",
-    )
+    receipt = {"started_utc": datetime.now(UTC).isoformat(), "delivery": "pending"}
+    save(root, "test-alert.json", receipt)
+    try:
+        outcome = notify(
+            "test",
+            "Click Acknowledge to confirm you saw this PayableFix test. "
+            "This is a test only. This window will close after 10 minutes.",
+        )
+    except Exception:  # noqa: BLE001 - an unavailable desktop cannot confirm delivery.
+        outcome = "error"
     save(
         root,
         "test-alert.json",
-        {"at": datetime.now(UTC).isoformat(), "delivery": outcome},
+        {
+            **receipt,
+            "at": datetime.now(UTC).isoformat(),
+            "delivery": outcome,
+            "received": outcome == "acknowledged",
+        },
     )
     return outcome
 
 
-def check(root, now, fetch=fetch_schedule, notify=popup):
+def check(root, now, fetch=fetch_schedule, notify=popup, observe=observe_site):
     prior = load_state(root)
     checked = now.isoformat()
     state = {
@@ -91,6 +108,13 @@ def check(root, now, fetch=fetch_schedule, notify=popup):
         report = latest_week(report_data, now)
         start = datetime.fromisoformat(report[-1]["start"]) + INTERVAL
         current = windows(report_data["workflow_runs"], start, 1)[0]
+        state["current"] = (
+            "pending" if current["status"] == "missed" else current["status"]
+        )
+        if current["status"] == "missed":
+            sample = observe(root, start, now)
+            if sample:
+                state["fallback"] = sample
         issues = [slot for slot in report if slot["status"] != "success"]
         latest = report[-1]
         if current["status"] in ("failed", "retried"):
@@ -112,6 +136,14 @@ def check(root, now, fetch=fetch_schedule, notify=popup):
             if missed:
                 kind = "catchup"
                 incident = missed[-1]["start"] + " catchup"
+            elif (
+                prior.get("kind") == "catchup"
+                and prior.get("delivery") != "acknowledged"
+                and any(
+                    s["start"] + " catchup" == prior.get("incident") for s in issues
+                )
+            ):
+                kind, incident = "catchup", prior["incident"]
         text = (
             f"The latest monitoring window has status {kind}. "
             if kind != "catchup"
@@ -119,6 +151,18 @@ def check(root, now, fetch=fetch_schedule, notify=popup):
         ) + (
             f"{state['successful']} of 28 closed windows passed. Review GitHub Actions for PayableFix. A missing check does not prove an outage."
         )
+        # A queued probe or an old green slot cannot clear a failed site check.
+        fallback_id = current["start"] + " fallback_failed"
+        if current["status"] in ("missed", "incomplete") and (
+            state.get("fallback", {}).get("result", "success") != "success"
+            or prior.get("incident") == fallback_id
+        ):
+            code = 1
+            kind, incident = "fallback_failed", fallback_id
+            text = (
+                "The independent login page or API health check failed or could not "
+                "be verified. Review the site and the delayed GitHub probe."
+            )
     except (
         OSError,
         HTTPException,
@@ -134,13 +178,16 @@ def check(root, now, fetch=fetch_schedule, notify=popup):
         text = "Unable to verify scheduled checks. Check network access and the public PayableFix Actions history."
     if not incident and prior.get("incident") and prior.get("kind") != "catchup":
         kind = "recovered"
-        text = f"The latest scheduled window passed. {state['successful']} of 28 closed windows passed. Earlier gaps remain in the weekly record."
+        text = f"Monitoring resumed. {state['successful']} of 28 closed windows passed. Review the weekly record for earlier gaps."
     same = bool(incident) and prior.get("incident") == incident
     state.update(incident=incident, kind=kind)
     if same:
         state.update(delivery=prior.get("delivery"), alert_utc=prior.get("alert_utc"))
     try:
-        recent = now - datetime.fromisoformat(prior["alert_utc"]) < timedelta(hours=6)
+        interval = timedelta(hours=6 if kind == "unverified" else 1)
+        recent = (
+            timedelta(0) <= now - datetime.fromisoformat(prior["alert_utc"]) < interval
+        )
     except (KeyError, TypeError, ValueError):
         recent = False
     suppress = same and (
@@ -164,8 +211,7 @@ def main():
     args = parser.parse_args()
     root = Path(__file__).resolve().parent
     if args.test_alert:
-        test_alert(root)
-        return 0
+        return 0 if test_alert(root) == "acknowledged" else 2
     return check(root, datetime.now(UTC))
 
 
