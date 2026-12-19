@@ -86,9 +86,12 @@ jobs:
             exit 1
           fi
           grep -q "Recovery requires restricted access" "$RUNNER_TEMP/refused.log"
-      - name: Prove the recovery API fails closed with either schema
+      - name: Verify recovery API, PG17 backup, isolated restore and repaired permissions
         env:
           PGPASSWORD: postgres
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+          PYTHONPATH: apps/api/src:scripts
+          DATABASE_URL: postgresql://ap_invoice_app@127.0.0.1:5432/payablefix_release_ci
           SUPABASE_JWT_SECRET: synthetic-disposable-release-only-no-real-credentials
         run: |
           set -euo pipefail

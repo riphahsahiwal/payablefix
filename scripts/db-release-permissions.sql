@@ -1,6 +1,6 @@
 -- Permission repair only. No migration bookkeeping. Use psql -X on a
--- separately approved database. Without a matching explicit database name
--- the whole rehearsal, including all privilege checks, is rolled back.
+-- separately approved database. Committing requires a database name and
+-- the reviewed ledger size. Verify the provider project separately.
 \set ON_ERROR_STOP on
 BEGIN;
 SET LOCAL lock_timeout = '5s';
@@ -99,6 +99,21 @@ BEGIN
   THEN RAISE EXCEPTION 'Unexpected schema creation or switchable role'; END IF;
 END
 $check$;
+
+-- Check the reviewed schema under the same ledger lock as the filename
+-- comparison. An unexpected upgrade must stop even on a supported schema.
+\if :{?commit_permissions_for}
+  \if :{?commit_schema_files}
+    SELECT count(*)::text = :'commit_schema_files' AS schema_confirmed
+      FROM public.schema_migrations \gset
+    \if :schema_confirmed
+    \else
+      DO $$ BEGIN RAISE EXCEPTION 'Schema confirmation mismatch'; END $$;
+    \endif
+  \else
+    DO $$ BEGIN RAISE EXCEPTION 'Schema confirmation required'; END $$;
+  \endif
+\endif
 
 -- The existing migration is an idempotent ACL policy. Reuse the statements
 -- without recording an upgrade or executing any trial DDL.

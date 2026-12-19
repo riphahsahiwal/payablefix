@@ -11,6 +11,7 @@ import psycopg
 
 ROOT = Path(__file__).resolve().parents[2]
 DB = "payablefix_release_ci"
+RESTORED = "payablefix_restore_ci"
 PSQL = [
     "psql",
     "-X",
@@ -20,8 +21,6 @@ PSQL = [
     "5432",
     "-U",
     "postgres",
-    "-d",
-    DB,
     "-v",
     "ON_ERROR_STOP=1",
 ]
@@ -98,6 +97,17 @@ def prepare(conn, names):
         CREATE ROLE service_role NOLOGIN BYPASSRLS;
         CREATE ROLE ap_invoice_app LOGIN PASSWORD 'synthetic-release-ci-only';
         CREATE ROLE unintended_right NOLOGIN;
+    """)
+    platform_fixture(conn)
+    conn.execute("""
+        CREATE TABLE public.schema_migrations(filename text PRIMARY KEY, applied_at timestamptz DEFAULT now());
+    """)
+    apply_files(conn, names)
+    seed(conn)
+
+
+def platform_fixture(conn):
+    conn.execute("""
         CREATE SCHEMA auth;
         CREATE TABLE auth.users (id uuid PRIMARY KEY, email text UNIQUE, encrypted_password text);
         CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE SQL STABLE AS $$
@@ -106,9 +116,10 @@ def prepare(conn, names):
         ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
         ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
         ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon, authenticated, service_role;
-        CREATE TABLE public.schema_migrations(filename text PRIMARY KEY, applied_at timestamptz DEFAULT now());
     """)
-    apply_files(conn, names)
+
+
+def seed(conn):
     conn.execute("""
         GRANT USAGE ON SCHEMA public TO ap_invoice_app;
         GRANT SELECT, INSERT, UPDATE ON public.schema_migrations TO ap_invoice_app;
@@ -129,10 +140,18 @@ def prepare(conn, names):
     """)
 
 
-def policy(*, failure=None, apply=True, target=DB):
-    args = [*PSQL, "-q"]
+def policy(*, files, failure=None, apply=True, target=None, database=DB):
+    if (
+        os.getenv("GITHUB_ACTIONS") != "true"
+        or sys.flags.optimize
+        or database not in (DB, RESTORED)
+    ):
+        sys.exit("Requires isolated release fixture")
+    args = [*PSQL, "-d", database, "-q"]
     if apply:
-        args.extend(["-v", f"commit_permissions_for={target}"])
+        args.extend(["-v", f"commit_permissions_for={target or database}"])
+        if files is not None:
+            args.extend(["-v", f"commit_schema_files={files}"])
     args.extend(["-f", "scripts/db-release-permissions.sql"])
     result = subprocess.run(args, check=False, cwd=ROOT, capture_output=True, text=True)
     if failure:
@@ -218,46 +237,50 @@ def main():
         assert conn.info.server_version // 10000 == 17
         with conn.transaction():
             prepare(conn, names)
-        policy(failure="Unexpected MAINTAIN")
+        policy(files=count, failure="Unexpected MAINTAIN")
         assert conn.execute(
             "SELECT has_table_privilege('anon','public.invoices','INSERT')"
         ).fetchone()[0]
         conn.execute("REVOKE unintended_right FROM anon")
         conn.execute("GRANT unintended_right TO ap_invoice_app")
-        policy(failure="Unexpected MAINTAIN")
+        policy(files=count, failure="Unexpected MAINTAIN")
         conn.execute("REVOKE unintended_right FROM ap_invoice_app")
         # Same row count and latest version. A max-filename or count check would miss it.
         conn.execute(
             "UPDATE public.schema_migrations SET filename='0000.sql' WHERE filename=%s",
             (names[2],),
         )
-        policy(failure="Migration ledger mismatch")
+        policy(files=count, failure="Migration ledger mismatch")
         conn.execute(
             "UPDATE public.schema_migrations SET filename=%s WHERE filename='0000.sql'",
             (names[2],),
         )
         conn.execute("ALTER TABLE public.invoices NO FORCE ROW LEVEL SECURITY")
-        policy(failure="forced RLS mismatch")
+        policy(files=count, failure="forced RLS mismatch")
         conn.execute("ALTER TABLE public.invoices FORCE ROW LEVEL SECURITY")
         conn.execute("GRANT UPDATE (name) ON public.vendors TO unintended_right")
         conn.execute("REVOKE MAINTAIN ON public.invoices FROM unintended_right")
         conn.execute("GRANT unintended_right TO authenticated")
-        policy(failure="Unexpected inherited access")
+        policy(files=count, failure="Unexpected inherited access")
         conn.execute("REVOKE unintended_right FROM authenticated")
         conn.execute(
             "GRANT UPDATE ON SEQUENCE public.audit_events_id_seq TO unintended_right"
         )
         conn.execute("GRANT unintended_right TO ap_invoice_app")
-        policy(failure="Unexpected audit sequence privilege")
+        policy(files=count, failure="Unexpected audit sequence privilege")
         conn.execute("REVOKE unintended_right FROM ap_invoice_app")
-        policy(failure="Database confirmation mismatch", target="different_db")
+        policy(
+            files=count, failure="Database confirmation mismatch", target="different_db"
+        )
+        policy(files=None, failure="Schema confirmation required")
+        policy(files=21 if count == 14 else 14, failure="Schema confirmation mismatch")
         conn.execute("GRANT SELECT (name) ON public.vendors TO anon")
-        policy(apply=False)
+        policy(files=count, apply=False)
         assert conn.execute(
             "SELECT has_table_privilege('anon','public.invoices','INSERT')"
         ).fetchone()[0]
         for _ in range(2):
-            policy()
+            policy(files=count)
             check_access(conn, names)
         assert not conn.execute(
             "SELECT has_any_column_privilege('anon', 'public.vendors', 'SELECT')"

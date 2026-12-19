@@ -8,6 +8,7 @@ from uuid import uuid4
 import httpx
 import jwt
 import psycopg
+from release_backup import rehearse
 from release_schema import apply_files, check_access, release_files
 
 
@@ -128,7 +129,7 @@ def upgrade(client, conn, revoked):
         "SELECT id,hash,prev_hash,event_type FROM public.audit_events ORDER BY id"
     )
     before = conn.execute(evidence).fetchall()
-    assert len(before) == 2 and all(e[3] == "user_logged_out" for e in before)
+    assert [e[3] for e in before] == ["user_logged_out"] * 2 + ["invoice_uploaded"] * 2
     for abort in (True, False):
         with conn.transaction(force_rollback=abort):
             apply_files(conn, names[14:])
@@ -168,5 +169,6 @@ if __name__ == "__main__":
     ):
         files = int(sys.argv[1])
         revoked = check(http, db, files)
+        rehearse(db, release_files()[:files])
         if files == 14:
             upgrade(http, db, revoked)

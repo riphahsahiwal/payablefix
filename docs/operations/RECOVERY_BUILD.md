@@ -16,7 +16,17 @@ The standalone psql file `scripts/db-release-permissions.sql` covers a PostgreSQ
 
 The script includes the existing permissions policy in one transaction. It performs no migration tracking, role creation or password changes. It restricts the audit identity sequence and verifies table, column, sequence and function privileges, including MAINTAIN. It leaves other objects, Auth, Storage and default privileges alone. Recheck permissions whenever objects are added or restored.
 
-The default path **temporarily changes grants inside a transaction and rolls back**. It can take locks. It is unsuitable for a read-only review. CI alone supplies a matching database confirmation to exercise commit on its disposable service. An error or wrong confirmation must abort. Never use the local database bootstrap or the historical hosted validator as a permissions repair tool. Neither the script nor this document authorizes a hosted run.
+The default path **temporarily changes grants inside a transaction and rolls back**. It can take locks. It is unsuitable for a read-only review. CI supplies both the database name and the approved file count to exercise commit on its disposable service. A missing or wrong schema confirmation must abort. The count selects the full filename list checked under lock. Two projects can share a database name and schema. Independently verify the provider project, endpoint and operator before connecting. Never use the local database bootstrap or the historical hosted validator as a permissions repair tool. Neither the script nor this document authorizes a hosted run.
+
+## Prepare a protected copy
+
+Keep hosted operations paused until the owner approves the operator, destination, access method, cost and capture window. Follow the [backup runbook](BACKUP_RESTORE_RUNBOOK.md) for the inventory. The local scheduling scripts do not export hosted Auth or private bucket contents.
+
+1. Use an owner-controlled encrypted volume outside Git and cloud sync. Keep the key separately. Coordinate one consistent capture across the database, identities and private files. Independently reconcile row counts, the full ledger, memberships, audit heads and every bucket key against the source. Stop if anything changed during capture or the source inventory is uncertain.
+2. Put the PostgreSQL custom archive in `database.dump`, the protected identity recovery export in `identities.export` and the bucket files in `originals/<tenant UUID>/<invoice UUID>/<SHA-256>.<extension>`. Use the original keys. Keep all other evidence outside this directory. The tool expects at least one original and rejects unknown layouts. Investigate exceptions without renaming or dropping files to force a pass.
+3. Close all writers. On a trusted machine with Python 3.12, run `python scripts/verify_backup_set.py "<protected-source>" --fingerprint`. Keep the resulting digest in an independent protected record. For an independently stored copy, run `python scripts/verify_backup_set.py "<protected-copy>" --expected "<recorded-digest>"`. Always use the first trusted value. Preserve the source if either check fails.
+4. This tool validates file names, original hashes, the archive signature, nonempty files and copy integrity. It treats the identity export as opaque. It cannot verify encryption, recoverability, completeness or the validity of the identities. Confirm each separately. Never place a backup, identity export, key or original in CI, logs or chat.
+5. Require a separate, approved, isolated restore. Check identities and membership links, every row and original, revocations, audit continuity, tenant boundaries, ledger, policies and grants before any hosted repair. Record the measured recovery time and loss window. Retain the last verified copy during any failure.
 
 ## Verification on disposable CI
 
@@ -24,7 +34,8 @@ The default path **temporarily changes grants inside a transaction and rolls bac
 2. Docker creates isolated PostgreSQL 17 fixtures for 14 and 21 files with synthetic identities, no local password stub and direct platform grants. It tests failed checks, rollback, repeat application and tenant isolation. A privileged connection must fail startup.
 3. Check the real HTTP responses under synthetic administrator and approver sessions. Verify MFA and revocation, denied financial requests and retries, blocked uploads, unchanged financial state and exactly one logout audit event per session.
 4. On the 14-file service, keep the same recovery container running across a rolled-back trial upgrade and a committed disposable upgrade. Recheck the existing session, revoked token and audit records. Recheck the 21-file contract independently.
-5. Record the reviewed commit and image IDs. The runners dispose of the images. They never push to a registry. A changed commit requires both workflows again. A rebuilt image needs its own verification before use.
+5. Each PostgreSQL 17 job captures a custom public-schema archive, two synthetic identity mappings and two synthetic originals. It verifies the copy and restores to a new database on the disposable service. It checks platform default grants, rehearses rollback and repairs access. It compares every application row, migration entry, policy, audit sequence, original and identity, checks both audit chains and verifies tenant isolation. It discards the copy and rechecks the source. These fixtures do not exercise hosted Auth, Storage or key recovery.
+6. Run `make test-backup-set` for offline corruption and target checks. Record the reviewed commit and image IDs. The runners dispose of the images. They never push to a registry. A changed commit requires both workflows again. A rebuilt image needs its own verification before use.
 
 ## Owner decision before any rollout
 

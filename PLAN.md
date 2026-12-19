@@ -1,5 +1,7 @@
 # PLAN: AP Invoice Exception Agent
 
+**19 December 2026 · Backup preparation.** The review branch adds an [offline copy check and PostgreSQL 17 restore rehearsal](docs/operations/RECOVERY_BUILD.md#prepare-a-protected-copy) for the 14-file and 21-file schemas. A permission commit now requires the approved ledger size as well as the database name. Hosted export, restore and permission changes remain on hold.
+
 **19 December 2026 · Release preparation.** The review branch adds a [permissions-only repair and recovery API](docs/operations/RECOVERY_BUILD.md). PostgreSQL 17 checks cover both hosted-style schema versions on disposable runners. Hosted permissions, artifact retention, recovery rehearsal and approval remain separate. Release stays paused.
 
 **19 December 2026** · Stages A and B are under review. Stage C is preparation only. See [operator checks](docs/testing/STAGES_ABC.md) for the sample kit, cleanup, monitoring and release boundaries.

@@ -56,3 +56,6 @@ apps/web/playwright-report/
 
 # Scheduled backup artifacts (contain data; never commit)
 backups/
+database.dump
+identities.export
+originals/

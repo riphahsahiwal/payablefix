@@ -413,6 +413,7 @@ jobs:
           DATABASE_URL="postgresql://ap_invoice_app:$pw@127.0.0.1:5432/ap_invoice_test" bash scripts/backup-drill.sh ap_invoice_test
           test "$(psql "$DATABASE_URL" -Atc "SELECT count(*) FROM pg_database WHERE datname='ap_invoice_drill'")" = 0
           apps/api/.venv/bin/python -m pytest -q scripts/tests/test_verify_restored_documents.py scripts/tests/test_monitor_windows.py scripts/tests/test_scan_metrics.py
+          make test-backup-set
 
   scan-evaluation:
     if: github.event_name == 'workflow_dispatch'
