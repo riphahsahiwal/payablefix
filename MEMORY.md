@@ -4,6 +4,8 @@ _Append-only. Newest first within each section. Date every entry._
 
 ## Decisions
 
+- 2026-12-19 · Compare each restored identity with its own email, provider and membership. Independent lists can match even after accounts are swapped. Keep identity values out of shared recovery records. Stop on a damaged inventory before creating a scratch target and remove only what the current drill created.
+
 - 2026-12-19 · A PostgreSQL 17 archive scoped to public can include a command to create that schema. An empty target already contains it. Limit the restore to objects inside public and verify the target defaults remain effective before applying the permissions policy.
 
 - 2026-12-19 · Database archives, identities and original files require separate checks. A matching fingerprint only proves copy integrity. On a fresh target, check effective grants again after restore because platform defaults can grant access even when the archive excludes privileges. Pin the reviewed ledger size before changing grants.

@@ -18,7 +18,7 @@ PNPM := pnpm
 
 .PHONY: monitor-check trial-browser recovery-build test-backup-set
 test-backup-set: ## Check synthetic backup integrity and release command safeguards offline
-	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_backup_set.py scripts/tests/test_release_schema.py
+	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_backup_set.py scripts/tests/test_release_schema.py scripts/tests/test_backup_identities.py
 
 recovery-build: ## Build the session-only recovery target without publishing it
 	docker build --target recovery -f apps/api/Dockerfile --label org.opencontainers.image.revision="$(shell git rev-parse HEAD)" -t payablefix-recovery:$(shell git rev-parse HEAD) .
