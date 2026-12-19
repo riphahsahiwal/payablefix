@@ -134,7 +134,7 @@ def _active_sample(sample, runs, current, start):
     )
 
 
-def check(root, now, fetch=fetch_schedule, notify=popup, observe=observe_site):
+def check(root, now, fetch=fetch_schedule, notify=popup, observe=observe_site, *, silent=False):
     prior = load_state(root)
     checked = now.isoformat()
     state = {
@@ -189,7 +189,7 @@ def check(root, now, fetch=fetch_schedule, notify=popup, observe=observe_site):
                 incident = missed[-1]["start"] + " catchup"
             elif (
                 prior.get("kind") == "catchup"
-                and prior.get("delivery") != "acknowledged"
+                and prior.get("delivery") not in ("acknowledged", "silent")
                 and any(
                     s["start"] + " catchup" == prior.get("incident") for s in issues
                 )
@@ -269,7 +269,12 @@ def check(root, now, fetch=fetch_schedule, notify=popup, observe=observe_site):
         state["delivery"] == "acknowledged"
         or (state["delivery"] in ("dismissed", "timed_out") and recent)
     )
-    if (incident or kind == "recovered") and not suppress:
+    if silent and (incident or kind == "recovered"):
+        # A history entry never asserts the owner has read the message. Keep
+        # the original incident time across repeated unattended observations.
+        state["delivery"] = "silent"
+        state["alert_utc"] = state.get("alert_utc") or checked
+    elif (incident or kind == "recovered") and not suppress:
         state["alert_utc"] = checked
         try:
             state["delivery"] = notify(kind, text)

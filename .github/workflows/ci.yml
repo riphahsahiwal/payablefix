@@ -87,6 +87,8 @@ jobs:
         run: |
           pnpm --dir apps/web install --frozen-lockfile
           make lint && make test-api
+          apps/api/.venv/bin/python eval/generator.py
+          make eval
         env:
           PYTEST_ADDOPTS: "-rs --cov=src --cov-report=term-missing --cov-report=xml --cov-report=json"
       - name: Pytest
@@ -452,8 +454,13 @@ jobs:
         run: |
           mkdir -p _tmp
           apps/api/.venv/bin/python eval/generator_27pct.py --seed "${{ matrix.seed }}"
-          apps/api/.venv/bin/python eval/run_27pct.py --engines "${{ matrix.engine }}" --tag "seed-${{ matrix.seed }}"
-          cat eval/reports/27pct/*.md >> "$GITHUB_STEP_SUMMARY"
+          apps/api/.venv/bin/python eval/run_27pct.py --engines "${{ matrix.engine }}" --tag "seed-${{ matrix.seed }}" --require-accuracy
+      - name: Report measured accuracy even if a target failed
+        if: always()
+        run: |
+          for report in eval/reports/27pct/*.md; do
+            if [ -f "$report" ]; then cat "$report" >> "$GITHUB_STEP_SUMMARY"; fi
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

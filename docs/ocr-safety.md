@@ -1,5 +1,34 @@
 # OCR safety (Phase 2 P5, 2026-11-15)
 
+## Scan regression checks · 19 December 2026
+
+The review workflow measures both RapidOCR and Tesseract on two sets of
+34 synthetic scans. Each engine must meet the targets on each set. The
+full run requires all cases, at least 95% F1 for each core field, at least
+90% correct lines, at least 95% recall on contract overbilling and zero
+false clearances. It also runs the 200-invoice text benchmark. Neither
+scan set establishes performance on new supplier layouts. Keep the
+hosted pilot on manual entry for scans.
+
+RapidOCR can read an incomplete printed grid a second time. It requires
+five visible separators, a recognized header, six populated cells and
+consistent quantities, prices and amounts. An intact earlier row must
+remain present in order, including repeated products. The pass covers
+up to 24 data rows and three million cropped pixels on a page. It uses
+the loaded recognizer and maps the cell boxes back to the original page.
+
+Tesseract separates labeled fields across a wide gutter. For an uncertain
+product code on a complete row, two cropped readings must agree on a
+single changed character and improve confidence. The document budget
+is 16 reads at two seconds each. No product dictionary fills in missing
+characters. A split printed total requires a narrow gap on a common
+baseline and a three-digit final group with two decimal places.
+
+The parser caps the confidence of recovered table values and split
+totals at 0.50. Review the originals, especially similar letters and
+digits. Poor scans can still require manual entry. Run the complete
+synthetic matrix before any future decision to change hosted OCR.
+
 Scanned invoices are the one place the system can lose money
 silently: if OCR misreads a price, the matcher may see a clean
 invoice that is actually overbilled. This note states the pilot

@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import gzip
+import io
 import json
 import sys
 import time
+import zlib
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
@@ -52,6 +55,7 @@ def fetch_schedule(
         f"{RUNS_URL}?{params}",
         headers={
             "Accept": "application/vnd.github+json",
+            "Accept-Encoding": "gzip",
             "User-Agent": "PayableFix-monitor",
             "Cache-Control": "no-cache",
         },
@@ -64,6 +68,7 @@ def fetch_schedule(
                 if stamp.tzinfo is None or abs(stamp - now) > timedelta(minutes=10):
                     raise ValueError("Unverified response time")
                 body = response.read(MAX_RESPONSE + 1)
+                encoding = response.headers.get("Content-Encoding", "identity").lower()
             break
         except (OSError, HTTPException) as exc:
             if attempt or (isinstance(exc, HTTPError) and exc.code < 500):
@@ -71,6 +76,16 @@ def fetch_schedule(
             time.sleep(2)
     if len(body) > MAX_RESPONSE:
         raise ValueError("Response too large")
+    if encoding == "gzip":
+        try:
+            with gzip.GzipFile(fileobj=io.BytesIO(body)) as stream:
+                body = stream.read(MAX_RESPONSE + 1)
+        except (OSError, EOFError, zlib.error) as exc:
+            raise ValueError("Invalid compressed schedule history") from exc
+        if len(body) > MAX_RESPONSE:
+            raise ValueError("Expanded response too large")
+    elif encoding != "identity":
+        raise ValueError("Unexpected response encoding")
     data = json.loads(body)
     for row in data["workflow_runs"]:
         created = _utc(row["created_at"])

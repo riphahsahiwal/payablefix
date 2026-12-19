@@ -31,9 +31,9 @@ from datetime import date
 from pathlib import Path
 
 if __package__:
-    from .scan_metrics import scan_fields
+    from .scan_metrics import accuracy_gaps, scan_fields
 else:
-    from scan_metrics import scan_fields
+    from scan_metrics import accuracy_gaps, scan_fields
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DATASET = REPO_ROOT / "eval" / "datasets" / "27pct_ocr"
@@ -89,11 +89,15 @@ def main() -> int:
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--cases", default="")
     ap.add_argument("--tag", default="")
+    ap.add_argument("--require-accuracy", action="store_true",
+                    help="Require full coverage, field F1, line, safety and overbilling targets")
     ap.add_argument("--out", default=str(DEFAULT_OUT))
     ap.add_argument("--probes-only", action="store_true",
                     help="run only the failure probes (no cases); the "
                     "report carries cases: [] and is tagged -probes")
     args = ap.parse_args()
+    if args.require_accuracy and (args.probes_only or args.cases or args.limit):
+        ap.error("Accuracy checks require the complete scan set")
     dataset = Path(args.dataset)
     engines = [e.strip() for e in args.engines.split(",") if e.strip()]
     labels = json.loads((dataset / "labels.json").read_text())
@@ -197,6 +201,10 @@ def main() -> int:
         "dataset": labels["dataset_version"], "seed": labels["seed"],
         "case_count": len(cases), "engines": engines,
         "total_false_auto_approvals": total_false_approvals,
+        "accuracy_gaps": {
+            eng: accuracy_gaps(cases, [row for row in results if row["engine"] == eng])
+            for eng in engines
+        },
         "prd_fields": {
             eng: scan_fields(cases, [row for row in results if row["engine"] == eng])
             for eng in engines
@@ -248,6 +256,8 @@ def main() -> int:
             detail = ", ".join(f"{k}={v['f1']}" for k, v in metrics.items())
             print(f"Scan field F1 {eng} {detail}")
             lines.append(f"* {eng} {detail}")
+            gaps = payload["accuracy_gaps"][eng]
+            lines.append(f"* {eng} targets " + ("unmet — " + ", ".join(gaps) if gaps else "passed"))
     lines += ["",
               f"**Hard gate — false auto-approvals: {total_false_approvals} "
               "(must be 0).**",
@@ -267,6 +277,11 @@ def main() -> int:
                   not str(r["error"]).startswith("ExtractionError:"))]
     for engine in engines:
         rows = [r for r in results if r["engine"] == engine]
+        if not args.probes_only:
+            gaps = payload["accuracy_gaps"][engine]
+            print(f"Scan targets {engine} " + ("unmet " + ", ".join(gaps) if gaps else "PASS"))
+            if args.require_accuracy and gaps:
+                broken.append(f"{engine} missed targets {', '.join(gaps)}")
         scored = [r for r in rows if r.get("outcome") in ("clear","exception")]
         fields = sum(r["fields_matched"] for r in scored)
         lines_read = sum(r["lines_matched"] for r in scored)

@@ -4,6 +4,8 @@ _Append-only. Newest first within each section. Date every entry._
 
 ## Decisions
 
+- 2026-12-19. Read incomplete OCR tables from visible cell boundaries only when the header, arithmetic and previously parsed rows agree. Send second readings to human review. Record a silent status entry separately from a human acknowledgement. Distinguish a sleeping Windows host, a GitHub history read error and a missed six-hour run.
+
 - 2026-12-19 · Handle HTTP errors before transport failures because Python's HTTPError is also an OSError. Record only a bounded classification, HTTP status and elapsed time. Keep earlier receipts and alerts across interruptions. A fallback failure cannot identify a hosting outage on its own.
 
 - 2026-12-19 · A missing GitHub run leaves availability unknown. Reserve the optional local check before sending either GET and report its result separately. Preserve missed alerts across polls. Invalidate stale test receipts before displaying a new alert. Confirm drive unlock and archive decryption independently.

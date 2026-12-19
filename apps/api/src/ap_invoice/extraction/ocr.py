@@ -42,8 +42,10 @@ from typing import Any
 from ap_invoice.config import settings
 from ap_invoice.extraction._parse import parse_invoice_text
 from ap_invoice.extraction.errors import ExtractionError
+from ap_invoice.extraction.scan_grid import Block, recover_grid
 from ap_invoice.extraction.scan_quality import prepare_scan, restore_boxes
 from ap_invoice.extraction.scan_rows import recover_separators
+from ap_invoice.extraction.scan_sku import confirm_skus, read_code
 from ap_invoice.extraction.schemas import InvoiceExtraction
 
 # PaddleOCR detection quads are [[x, y], ...] in image pixels; rendered
@@ -132,6 +134,14 @@ def _rapidocr_pages(
         _RAPID_OCR = RapidOCR()
     ocr = _RAPID_OCR
 
+    def recognize_cells(cells: list[Any]) -> list[tuple[str, float]]:
+        # RapidOCR already provides a batched recognizer. Reuse its loaded
+        # model on grayscale cells without another detection pass.
+        import numpy as np
+
+        results, _ = ocr.text_rec([np.asarray(cell.convert("RGB")) for cell in cells])
+        return [(_normalize_ocr_text(str(row[0])), float(row[1])) for row in results]
+
     import tempfile
 
     with tempfile.TemporaryDirectory(prefix="ap-ocr-") as tmp:
@@ -141,14 +151,15 @@ def _rapidocr_pages(
         for img in page_images:
             img, angle, size = prepare_scan(img, Path(tmp) / "aligned.png")
             result, _elapse = ocr(str(img))
-            texts: list[str] = []
-            words: list[dict[str, Any]] = []
+            blocks: list[Block] = []
             for box, line_text, score in result or []:
                 line_text = _normalize_ocr_text(str(line_text))
-                texts.append(line_text)
                 quad = [[float(x), float(y)] for x, y in box]
-                words.extend(_split_line_to_words(line_text, quad, float(score)))
-            pages.append("\n".join(texts))
+                blocks.append((line_text, _split_line_to_words(line_text, quad, float(score))))
+            if blocks and hasattr(ocr, "text_rec"):
+                blocks = recover_grid(img, blocks, recognize_cells, _join_split_rows)
+            words = [word for _, items in blocks for word in items]
+            pages.append("\n".join(text for text, _ in blocks))
             restore_boxes(words, angle, size)
             words_by_page.append(words)
         return pages, words_by_page
@@ -173,9 +184,74 @@ def _tesseract_words_to_text(words: list[dict[str, Any]]) -> str:
                 last.append(word)
                 continue
         lines.append([word])
-    return "\n".join(
-        " ".join(w["text"] for w in sorted(line, key=lambda w: w["x0"])) for line in lines
-    )
+    result = []
+    ordered_words = []
+    for line in lines:
+        row = sorted(line, key=lambda w: w["x0"])
+        row = _printed_total(row)
+        ordered_words.extend(row)
+        result.append(_column_text(row))
+    # Keep bbox lookup in the same reading order as the reconstructed text.
+    words[:] = ordered_words
+    return "\n".join(result)
+
+
+def _printed_total(row: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Join an isolated thousands group on one baseline. Always require review."""
+    if len(row) not in (3, 4):
+        return row
+    label = " ".join(str(w["text"]) for w in row[:-2])
+    left, right = row[-2:]
+    if not (
+        re.fullmatch(r"(?:Grand\s+)?Total\s*:", label, re.IGNORECASE)
+        and re.fullmatch(r"-?[0-9]{1,9}", left["text"])
+        and re.fullmatch(r"[0-9]{3}\.[0-9]{2}", right["text"])
+    ):
+        return row
+    height = min(left["y1"] - left["y0"], right["y1"] - right["y0"])
+    if (
+        height <= 0
+        or not 0 <= right["x0"] - left["x1"] <= height / 2
+        or abs(left["y1"] - right["y1"]) > height / 4
+    ):
+        return row
+    return [
+        *row[:-2],
+        {
+            "text": left["text"] + right["text"],
+            "x0": left["x0"],
+            "x1": right["x1"],
+            "y0": min(left["y0"], right["y0"]),
+            "y1": max(left["y1"], right["y1"]),
+            "score": min(0.5, left.get("score", 0), right.get("score", 0)),
+            "split_total": True,
+        },
+    ]
+
+
+_PARTY = re.compile(r"^(?:Vendor|Supplier|Seller|From)\s*:\s*\S", re.IGNORECASE)
+_NEXT_FIELD = re.compile(
+    r"^(?:(?:Invoice\s+)?Date\s*:\s*(?:\d{4}-\d{2}-\d{2}|\d{2}/\d{2}/\d{4})"
+    r"|(?:Invoice|PO)\s+(?:No\.?|Number)\s*:\s*\S+|Currency\s*:\s*[A-Z]{3})$",
+    re.IGNORECASE,
+)
+
+
+def _column_text(line: list[dict[str, Any]]) -> str:
+    """Separate horizontally aligned fields only at a clear printed gutter."""
+    tokens = [str(word["text"]) for word in line]
+    text = " ".join(tokens)
+    if "|" in text or not _PARTY.match(text):
+        return text
+    for i in range(1, len(line)):
+        left, right = line[i - 1], line[i]
+        height = max(1, left["y1"] - left["y0"], right["y1"] - right["y0"])
+        if right["x0"] - left["x1"] < 2 * height:
+            continue
+        party, field = " ".join(tokens[:i]), " ".join(tokens[i:])
+        if _PARTY.match(party) and _NEXT_FIELD.fullmatch(field):
+            return party + "\n" + field
+    return text
 
 
 def _tesseract_pages(
@@ -204,6 +280,9 @@ def _tesseract_pages(
         )
     texts: list[str] = []
     words_by_page: list[list[dict[str, Any]]] = []
+    # Shared document budget, including both scales. Never multiply by pages.
+    reads_left = 16
+
     with tempfile.TemporaryDirectory(prefix="ap-tess-") as tmp:
         for image in _render_page_images(path, Path(tmp), rotate_180):
             image, angle, size = prepare_scan(image, Path(tmp) / "aligned.png")
@@ -240,6 +319,11 @@ def _tesseract_pages(
                 words.append(
                     {
                         "text": _normalize_ocr_text(text),
+                        "source_row": (
+                            row.get("block_num"),
+                            row.get("par_num"),
+                            row.get("line_num"),
+                        ),
                         "x0": float(row["left"]),
                         "y0": float(row["top"]),
                         "x1": float(row["left"]) + float(row["width"]),
@@ -247,6 +331,7 @@ def _tesseract_pages(
                         "score": max(0.0, min(1.0, conf)),
                     }
                 )
+            reads_left = confirm_skus(image, words, read_code, reads_left)
             texts.append(_tesseract_words_to_text(words))
             restore_boxes(words, angle, size)
             words_by_page.append(words)
@@ -536,6 +621,17 @@ def apply_ocr_confidence(
     for line in extraction.lines or []:
         for field in ("sku", "description", "qty", "unit_price", "amount"):
             cap(f"lines.{line.line_no}.{field}", getattr(line, field, None))
+    if any(word.get("cell_read") for word in all_words):
+        # A second reading is evidence for an operator. Even very confident
+        # glyphs cannot automatically clear a previously incomplete table.
+        for key, value in extraction.field_confidence.items():
+            if key.startswith("lines."):
+                extraction.field_confidence[key] = min(value, 0.5)
+    for word in all_words:
+        if word.get("split_total") and "total" in extraction.field_confidence:
+            extraction.field_confidence["total"] = min(
+                extraction.field_confidence["total"], float(word["score"])
+            )
     return extraction
 
 

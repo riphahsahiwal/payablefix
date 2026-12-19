@@ -30,3 +30,25 @@ def test_correct_absence_is_not_a_positive():
         "tp": 0, "fp": 1, "fn": 0, "f1": 0.0,
     }
     assert scan_fields(cases, [])["tax"]["f1"] is None
+
+
+def test_scan_accuracy_checks_each_field_and_complete_denominators():
+    from scan_metrics import FIELDS, accuracy_gaps
+
+    cases = [{"case_id": str(i), "tax_total": "1", "total": "5", "lines": [{}],
+              "expected_reasons": ["PRICE_ABOVE_CONTRACT"]} for i in range(20)]
+    rows = [{"case_id": c["case_id"], "lines_matched": 1, "outcome": "exception",
+             "predicted": c["expected_reasons"], "present": list(FIELDS),
+             "field_detail": dict.fromkeys(FIELDS, True)} for c in cases]
+    assert accuracy_gaps(cases, rows) == []
+    for row in rows[:2]:
+        row.update(lines_matched=0, predicted=[])
+        row["field_detail"]["vendor"] = False
+    assert set(accuracy_gaps(cases, rows)) == {"vendor", "overbilling"}
+    rows[2]["lines_matched"] = 0
+    assert "lines" in accuracy_gaps(cases, rows)
+    assert "coverage" in accuracy_gaps(cases, rows[:-1])
+    assert "coverage" in accuracy_gaps(cases, rows+[rows[-1]])
+    assert "coverage" in accuracy_gaps([], [])
+    rows[0]["outcome"] = "clear"
+    assert "unsafe" in accuracy_gaps(cases, rows)

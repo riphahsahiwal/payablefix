@@ -1,5 +1,32 @@
 # PayableFix — Monitoring
 
+## Silent Windows history · 19 December 2026
+
+Use the existing limited-user task with the reviewed five files in one
+private directory outside Git. Keep `monitor_silent.py` and
+`silent-template.html` beside `monitor_watch.py`, `monitor_windows.py`
+and `monitor_fallback.py`. The silent entry point is
+`pythonw.exe -I -S -B monitor_silent.py`. A separate task is unnecessary.
+Keep the existing fallback reservations, configuration and status.
+Render the last saved reading with `--render-only` without probing the site.
+
+Open `status.html` locally. The visible page can refresh from disk after
+a poll is due. It flags stale data at 45 minutes and shows intervals of
+at least 45 minutes in the history. The last 336 polls stay on this PC.
+Silent delivery records no human acknowledgement and sends no message.
+The owner must review results. A sleeping PC cannot observe a live outage.
+The most recent local site sample can predate a successful scheduled job.
+Compare timestamps before acting.
+
+The GitHub reader requests gzip, limits both wire and expanded data to
+two million bytes and still validates the server timestamp and complete
+scheduled response. A corrupt transfer or unsupported encoding leaves
+coverage unverified. Keep the next poll and any fallback separate from
+official coverage. No skipped window is backfilled.
+
+The pop-up instructions below apply only to installations using
+`monitor_watch.py` as their entry point. Never start both modes together.
+
 ## Independent check for missed runs · 19 December 2026
 
 Use `make monitor-public` to read the past nine days of public GitHub

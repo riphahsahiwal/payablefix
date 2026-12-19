@@ -27,7 +27,7 @@ monitor-public: ## Check public probe history without authentication
 	@python3 scripts/monitor_windows.py --github
 
 test-readiness: ## Verify monitoring and recovery readiness without touching hosted services
-	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_monitor_watch.py scripts/tests/test_monitor_fallback.py scripts/tests/test_probe_safety.py scripts/tests/test_backup_readiness.py
+	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_monitor_watch.py scripts/tests/test_monitor_transfer.py scripts/tests/test_monitor_silent.py scripts/tests/test_monitor_fallback.py scripts/tests/test_probe_safety.py scripts/tests/test_backup_readiness.py
 
 test-backup-set: ## Check synthetic backup integrity and release command safeguards offline
 	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_backup_set.py scripts/tests/test_release_schema.py scripts/tests/test_backup_identities.py

@@ -62,3 +62,11 @@ identities.export
 *.agekey
 age-identity*.txt
 originals/
+# Desktop-only status and reservations. Install outside the checkout.
+/scripts/status.json*
+/scripts/status.html*
+/scripts/history.json*
+/scripts/history-damaged-*.json
+/scripts/observations/
+/scripts/fallback.json
+/scripts/test-alert.json*

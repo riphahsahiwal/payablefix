@@ -1,0 +1,290 @@
+"""Local-only silent display for the installed PayableFix monitor."""
+
+import json
+import sys
+from datetime import UTC, datetime, timedelta, timezone
+from html import escape
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+import monitor_watch as watch
+
+PKT = timezone(timedelta(hours=5))
+LIMIT = 336
+KINDS = {
+    "success": (
+        "Passed",
+        "The last closed window passed. Review weekly coverage for earlier gaps.",
+    ),
+    "recovered": (
+        "Monitoring resumed",
+        "A scheduled check passed and the previous incident cleared. Earlier gaps stay in the weekly count.",
+    ),
+    "unverified": (
+        "Unverified",
+        "Windows could not verify GitHub history. The service state is unknown. Check the next poll.",
+    ),
+    "fallback_failed": (
+        "Local check failed",
+        "Windows could not verify one or both endpoints. Check the individual results below and wait for the next scheduled run.",
+    ),
+    "missed": (
+        "Missed check",
+        "No scheduled run appeared in the last closed window. A missed check leaves service availability unknown.",
+    ),
+    "failed": (
+        "Scheduled check failed",
+        "Inspect the latest failed step in the public monitoring workflow.",
+    ),
+    "retried": (
+        "Rerun recorded",
+        "Review the first attempt before relying on the rerun.",
+    ),
+    "late": (
+        "Late check",
+        "The run finished after its window closed. Its result cannot fill the gap.",
+    ),
+    "incomplete": (
+        "Check incomplete",
+        "A scheduled check had not finished when its window closed.",
+    ),
+    "stalled": (
+        "Check stalled",
+        "A scheduled job has been incomplete for at least one hour.",
+    ),
+    "catchup": (
+        "Earlier gap found",
+        "Windows found a missed check between polls. Review closed windows.",
+    ),
+    "pending": ("Pending", "This window is still open."),
+}
+REASONS = {
+    "ok": "Passed",
+    "unverified": "Unverified",
+    "unavailable": "Unavailable",
+    "http_error": "HTTP error",
+    "invalid": "Invalid response",
+    "window_closed": "Window closed",
+    "timeout": "Timeout",
+    "dns": "DNS error",
+    "tls": "TLS error",
+    "server_error": "Server error",
+    "rate_limited": "Rate limited",
+    "redirect": "Redirect",
+    "connection": "Connection error",
+    "protocol": "Protocol error",
+    "login_copy": "Unexpected login page",
+    "size": "Response too large",
+    "invalid_json": "Invalid JSON",
+    "service": "Unknown service",
+    "database": "Database check failed",
+    "degraded": "Degraded",
+    "integration": "Configuration mismatch",
+    "schema": "Schema marker mismatch",
+}
+
+
+def stamp(value):
+    dt = datetime.fromisoformat(value)
+    if dt.tzinfo is None:
+        raise ValueError("Timestamp requires an offset")
+    return dt.astimezone(UTC).isoformat()
+
+
+def local(value):
+    if not value:
+        return "—"
+    return (
+        datetime.fromisoformat(value)
+        .astimezone(PKT)
+        .strftime("%d %b %Y · %I:%M %p")
+        .replace("· 0", "· ")
+    )
+
+
+def label(value):
+    return KINDS.get(value, KINDS["unverified"])[0]
+
+
+def summary(data):
+    def result(key):
+        key = data.get(key)
+        return key if key in KINDS else "unverified"
+
+    sample = data.get("fallback") or {}
+    count = data.get("successful")
+    row = {
+        "at": stamp(data["checked_utc"]),
+        "kind": result("kind"),
+        "current": result("current"),
+        "latest": result("latest"),
+        "count": count if type(count) is int and 0 <= count <= 28 else None,
+        "sample_at": stamp(sample["checked_utc"])
+        if sample.get("checked_utc")
+        else None,
+    }
+    for key in ("login", "health"):
+        row[key] = REASONS.get(sample.get(key), "Unverified") if sample else "—"
+        http = sample.get(key + "_http")
+        ms = sample.get(key + "_ms")
+        if type(http) is int and 100 <= http <= 599:
+            row[key] += f" · HTTP {http}"
+        if type(ms) is int and 0 <= ms < 1000000:
+            row[key] += f" · {ms / 1000:.1f}s"
+    return row
+
+
+def previous(root, example):
+    path = root / "history.json"
+    if not path.exists():
+        return []
+    try:
+        if path.stat().st_size > 500000:
+            raise ValueError
+        rows = json.loads(path.read_text(encoding="utf8"))
+        if not isinstance(rows, list):
+            raise TypeError
+        for row in rows:
+            if not isinstance(row, dict) or set(row) != set(example):
+                raise ValueError
+            stamp(row["at"])
+            if row["sample_at"]:
+                stamp(row["sample_at"])
+            if any(row[k] not in KINDS for k in ("kind", "current", "latest")):
+                raise ValueError
+            if any(
+                not isinstance(row[k], str) or len(row[k]) > 90
+                for k in ("health", "login")
+            ):
+                raise ValueError
+            if row["count"] is not None and (
+                type(row["count"]) is not int or not 0 <= row["count"] <= 28
+            ):
+                raise ValueError
+        return rows
+    except (ValueError, KeyError, TypeError, RecursionError, OverflowError):
+        path.rename(
+            root
+            / (
+                "history-damaged-"
+                + datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
+                + ".json"
+            )
+        )
+        return []
+
+
+def score(row):
+    return f"{row['count']} / 28" if row["count"] is not None else "Unknown"
+
+
+def render(root, rows, data):
+    current = rows[0]
+    kind = current["kind"]
+    tone = (
+        "ok"
+        if kind in ("success", "recovered")
+        else "bad"
+        if kind in ("failed", "fallback_failed")
+        else "check"
+    )
+    if current["count"] != 28 and tone == "ok":
+        tone = "check"
+    sample = next((r for r in rows if r["sample_at"]), None)
+    sampletext = "No local sample recorded"
+    if sample:
+        sampletext = f"{local(sample['sample_at'])} PKT &nbsp; · &nbsp; Login {escape(sample['login'])} &nbsp; · &nbsp; API {escape(sample['health'])}"
+    records = []
+    for index, row in enumerate(rows):
+        elapsed = ""
+        if index + 1 < len(rows):
+            interval = datetime.fromisoformat(row["at"]) - datetime.fromisoformat(
+                rows[index + 1]["at"]
+            )
+            if interval >= timedelta(minutes=45):
+                elapsed = (
+                    f" · {interval // timedelta(minutes=1)} min between local polls"
+                )
+        records.append(
+            "<tr>"
+            + "".join(
+                "<td>" + escape(v) + "</td>"
+                for v in (
+                    local(row["at"]),
+                    label(row["kind"]) + elapsed,
+                    label(row["current"]),
+                    label(row["latest"]),
+                    score(row),
+                    row["health"] if row["sample_at"] else "—",
+                )
+            )
+            + "</tr>"
+        )
+    missing = []
+    for issue in reversed(data.get("issues", [])):
+        missing.append(
+            "<li>"
+            + local(stamp(issue["start"]))
+            + " · "
+            + label(issue["status"])
+            + "</li>"
+        )
+    gaptext = (
+        "Closed window details unavailable."
+        if current["count"] is None
+        else "No gaps recorded."
+        if not missing
+        else "<ul>" + "".join(missing) + "</ul>"
+    )
+    page = (ROOT / "silent-template.html").read_text(encoding="utf8")
+    boundary = datetime.fromisoformat(current["at"])
+    slot = boundary.replace(
+        hour=boundary.hour // 6 * 6, minute=17, second=0, microsecond=0
+    )
+    if slot <= boundary:
+        slot += timedelta(hours=6)
+    fields = {
+        "AT": current["at"],
+        "WHEN": local(current["at"]),
+        "TONE": tone,
+        "TITLE": label(kind),
+        "WHY": KINDS[kind][1],
+        "COVERAGE": score(current),
+        "OPEN": label(current["current"]),
+        "CLOSED": label(current["latest"]),
+        "NEXT": local(slot.isoformat()),
+        "SAMPLE": sampletext,
+        "GAPS": gaptext,
+        "RECORDS": "".join(records),
+        "COUNT": str(len(records)),
+    }
+    for k, v in fields.items():
+        page = page.replace("{{" + k + "}}", v)
+    tmp = root / "status.html.tmp"
+    tmp.write_text(page, encoding="utf8")
+    tmp.replace(root / "status.html")
+
+
+def publish(root):
+    data = watch.load_state(root)
+    row = summary(data)
+    old = previous(root, row)
+    rows = [row] + [r for r in old if r["at"] != row["at"]][: LIMIT - 1]
+    watch.save(root, "history.json", rows)
+    render(root, rows, data)
+
+
+def poll(root, now, **offline):
+    code = watch.check(root, now, silent=True, **offline)
+    publish(root)
+    return code
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--render-only"]:
+        publish(ROOT)
+    elif not sys.argv[1:]:
+        sys.exit(poll(ROOT, datetime.now(UTC)))
+    else:
+        sys.exit(2)
