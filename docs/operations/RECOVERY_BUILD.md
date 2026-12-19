@@ -20,6 +20,11 @@ The default path **temporarily changes grants inside a transaction and rolls bac
 
 ## Prepare a protected copy
 
+Use the [encrypted recovery rehearsal](ENCRYPTED_RECOVERY.md) to verify
+the owner can recover a synthetic sample independently. An encrypted
+file alone leaves source exports and temporary restore space unprotected.
+Check the destination and working storage separately.
+
 Start with a private copy of `scripts/backup-readiness.example.json`. Use
 only booleans, UTC timestamps and byte counts. Mark unknown checks false
 and unknown sizes null. Never enter credentials, storage paths or identity

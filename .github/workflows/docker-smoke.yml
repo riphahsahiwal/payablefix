@@ -68,6 +68,8 @@ jobs:
           python-version: "3.12"
       - name: Load locked dependencies for the fixture
         run: cd apps/api && uv sync --frozen --no-dev
+      - name: Verify age 1.4.0 for the synthetic recovery drill
+        run: bash scripts/ci/age-tools.sh
       - name: Exercise isolated permissions and rollback
         env:
           PGPASSWORD: postgres

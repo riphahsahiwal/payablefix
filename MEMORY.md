@@ -4,6 +4,8 @@ _Append-only. Newest first within each section. Date every entry._
 
 ## Decisions
 
+- 2026-12-19 · A separate decryption process must succeed and the recovered set must match an independent inventory before any restored bytes are used. Discard output on a failed exit, including partial plaintext. Keep real identities outside the repository and CI. A disposable challenge cannot confirm owner recovery.
+
 - 2026-12-19 · A successful scheduled probe cannot establish coverage for a missing window. Check public history from a separate scheduler and preserve gaps after recovery. A failed HTTP transfer can leave a readable body. Require successful transfer and expected status before parsing, and keep payloads out of logs. Verify archive table data and sequence entries before starting a restore.
 
 - 2026-12-19 · Compare each restored identity with its own email, provider and membership. Independent lists can match even after accounts are swapped. Keep identity values out of shared recovery records. Stop on a damaged inventory before creating a scratch target and remove only what the current drill created.

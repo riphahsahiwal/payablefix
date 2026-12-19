@@ -16,7 +16,10 @@ PNPM := pnpm
 .PHONY: help setup check-env dev lint format test-api test-web e2e eval \
 	db-migrate db-reset seed ci clean
 
-.PHONY: monitor-check monitor-public backup-readiness test-readiness trial-browser recovery-build test-backup-set
+.PHONY: monitor-check monitor-public backup-readiness test-readiness trial-browser recovery-build test-backup-set test-backup-encryption
+test-backup-encryption: ## Test synthetic recovery with age 1.4.0 in PAYABLEFIX_AGE_DIR
+	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_backup_encryption.py
+
 backup-readiness: ## Check a non-secret evidence file without capturing or pruning backups
 	@python3 scripts/backup_readiness.py "$(EVIDENCE)"
 

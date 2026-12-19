@@ -58,4 +58,7 @@ apps/web/playwright-report/
 backups/
 database.dump
 identities.export
+*.tar.age
+*.agekey
+age-identity*.txt
 originals/

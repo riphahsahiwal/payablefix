@@ -1,5 +1,7 @@
 # PLAN: AP Invoice Exception Agent
 
+**19 December 2026 · Encryption rehearsal.** Both disposable PostgreSQL 17 fixtures now exercise encryption and independent decryption before restore. See the [owner recovery check](docs/operations/ENCRYPTED_RECOVERY.md). A disposable key cannot verify actual custody, encrypted storage, off-device protection or a hosted backup. Live changes stay on hold.
+
 **19 December 2026 · Readiness.** Review the [independent monitoring check](docs/operations/MONITORING.md) and [offline recovery evidence](docs/operations/RECOVERY_BUILD.md). The review branch adds probe regression tests and checks both PostgreSQL 17 archives before restoring. Hosting, private backup capture, permissions and release remain on hold.
 
 **19 December 2026 · Recovery inventory.** The [runbook](docs/operations/BACKUP_RESTORE_RUNBOOK.md) separates the historical JSON rehearsal from a future protected capture. Review checks cover identity pairing, inventory failure and cleanup ownership. Published history and hosted recovery still need owner review.

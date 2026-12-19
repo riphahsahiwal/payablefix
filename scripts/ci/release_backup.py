@@ -4,7 +4,6 @@ import hashlib
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -14,6 +13,7 @@ from uuid import uuid4
 import psycopg
 from ap_invoice.services.audit_log import verify_chain, write_audit
 from ap_invoice.storage import key_from_storage_path, supabase_storage_path
+from backup_encryption import Age, CheckFailed
 from backup_readiness import verify_archive_list
 from psycopg.rows import dict_row
 from psycopg.sql import SQL, Identifier
@@ -149,8 +149,27 @@ def rehearse(source, names):
                 timeout=60,
             )
         expected = fingerprint(origin)
-        shutil.copytree(origin, replica)
+        # Only disposable synthetic bytes and ephemeral keys enter this drill.
+        tools = Age(Path(os.environ["PAYABLEFIX_AGE_DIR"]))
+        key = tools.disposable()
+        encrypted = Path(tmp) / "synthetic.tar.age"
+        digest = tools.seal(origin, tools.recipient(key), encrypted, expected)
+        recovery = Age(tools.directory)
+        denied = Path(tmp) / "wrong-key"
+        try:
+            recovery.recover_fixture(
+                encrypted, recovery.disposable(), denied, origin, expected, digest
+            )
+        except CheckFailed:
+            assert not denied.exists()
+        else:
+            raise AssertionError("Unexpected recovery with unrelated key")
+        recovery.recover_fixture(encrypted, key, replica, origin, expected, digest)
+        del key
         verify(replica, expected)
+        print(
+            "PASS: disposable age encryption, wrong-key rejection and exact recovery before restore"
+        )
         # Inspect the captured archive before creating the disposable restore target.
         with (replica / "database.dump").open("rb") as archive:
             listing = subprocess.run(
