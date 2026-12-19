@@ -367,8 +367,8 @@ real sign-in, §7; locally: the repo auth stub reads
 
 | Probe | Expected |
 |---|---|
-| Approver (`6df25251-…`, tenant A) lists invoices | 24/24, audit_events 81/81 (Nov 25 counts) |
-| Clerk (`fec72fec-…`, same tenant A) lists invoices | 24/24 |
+| Approver (tenant A) lists invoices | 24/24, audit_events 81/81 (Nov 25 counts) |
+| Clerk (same tenant A) lists invoices | 24/24 |
 | Unknown user (no membership) lists invoices | 0 |
 | No JWT claim set | 0 |
 | Approver inserts an invoice in tenant B (other tenant) | Rejected `42501` (RLS violation) |
