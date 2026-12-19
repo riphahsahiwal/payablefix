@@ -1,5 +1,7 @@
 # TESTING: AP Invoice Exception Agent
 
+The [Stages A–C checklist](docs/testing/STAGES_ABC.md) covers the trial-only input policy, recovery of deletion receipts, scan alignment, browser matrix and missing scheduled probes.
+
 The [December release checklist](docs/testing/REVIEW_PHASES_1_5.md) covers manually dispatched CI, synthetic scan probes, full Chromium testing, independent restore checks and the monitoring rehearsal.
 
 Phase 6 adds policy checks in `test_financial_hold.py`, direct requests and replay checks in `test_invoice_flow.py`, and permission checks in `test_trial_permissions.py`. The permission tests simulate direct platform grants, inherited rights and the hosted identity schema inside rolled-back transactions. Run database tests only on disposable CI databases. The restore job checks effective permissions after restoring without privileges.

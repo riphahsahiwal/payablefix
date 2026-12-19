@@ -189,6 +189,62 @@ jobs:
         # record an accepted exception in docs) rather than ignoring it.
         run: uv run --with pip-audit pip-audit
 
+  trial-browsers:
+    if: github.event_name == 'workflow_dispatch'
+    name: Trial and accessibility (${{ matrix.browser }})
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit, msedge]
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ap_invoice_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ap_invoice_test
+      # Tell global.setup.ts the service DB is already up (skip db-start.sh).
+      CI_E2E: "1"
+      TRIAL_BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+      - name: Install API dependencies
+        run: uv sync --frozen --extra dev --extra ocr
+        working-directory: apps/api
+      - name: Install web dependencies
+        run: pnpm install --frozen-lockfile
+        working-directory: apps/web
+      - name: Install requested browser
+        working-directory: apps/web
+        run: pnpm exec playwright install --with-deps "$TRIAL_BROWSER"
+      - name: Prepare disposable trial database
+        run: apps/api/.venv/bin/python scripts/migrate-ci.py
+      - name: Exercise sample review and feedback
+        working-directory: apps/web
+        run: pnpm exec playwright test evaluation.spec.ts --grep "evaluation: invite" --reporter=list
+
   e2e-smoke:
     name: E2E smoke (login, approve, reject)
     runs-on: ubuntu-latest

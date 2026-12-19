@@ -1,5 +1,7 @@
 # PLAN: AP Invoice Exception Agent
 
+**19 December 2026** · Stages A and B are under review. Stage C is preparation only. See [operator checks](docs/testing/STAGES_ABC.md) for the sample kit, cleanup, monitoring and release boundaries.
+
 **Current work** · 2026-12-18 · Phase 6 release preparation on `fix/invoice-matching-release` covers database permissions, restore checks and the server financial hold. Release stays paused. Review the [test requirements and deployment boundaries](docs/testing/REVIEW_PHASES_1_5.md) before any rollout. The historical milestone schedule follows.
 **Timeline:** 2026-11-16 → 2027-02-07 (12 weeks, solo). Dates are targets, adjust honestly.
 

@@ -45,3 +45,31 @@ def test_full_week_and_half_open_boundaries():
     assert len(report) == 28 and all(r["status"] == "success" for r in report)
     with pytest.raises(ValueError):
         windows(runs, START + timedelta(minutes=1), 1)
+
+
+def test_latest_week_excludes_open_window_and_rejects_incomplete_exports():
+    from monitor_windows import latest_week
+
+    end = START + timedelta(days=7)
+    runs = [run(6 * i) for i in range(1, 29)]
+    report = latest_week(
+        {"total_count": 28, "workflow_runs": runs}, end + timedelta(hours=1)
+    )
+    assert len(report) == 28
+    assert report[0] == {"start": START.isoformat(), "status": "missed"}
+    assert report[-1]["status"] == "success"
+    with pytest.raises(ValueError, match="Incomplete"):
+        latest_week({"total_count": 29, "workflow_runs": runs}, end)
+    with pytest.raises(ValueError):
+        latest_week({"workflow_runs": []}, end)
+
+
+def test_week_alert_does_not_hide_a_failure_behind_a_retry():
+    from monitor_windows import latest_week
+
+    runs = [run(6 * i) for i in range(28)] + [run(12, "failure")]
+    report = latest_week(
+        {"total_count": len(runs), "workflow_runs": runs}, START + timedelta(days=7)
+    )
+    assert report[2]["status"] == "failed"
+    assert report[3]["status"] == "success"

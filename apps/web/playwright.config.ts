@@ -2,6 +2,10 @@ import { defineConfig, devices } from '@playwright/test';
 import path from 'node:path';
 
 const repoRoot = path.resolve(__dirname, '..', '..');
+const trialBrowser = process.env.TRIAL_BROWSER;
+if (trialBrowser && !['msedge', 'firefox', 'webkit'].includes(trialBrowser)) {
+  throw new Error('Unsupported trial browser');
+}
 
 export default defineConfig({
   testDir: './e2e',
@@ -28,7 +32,13 @@ export default defineConfig({
     reuseExistingServer: true,
     timeout: 180_000,
   },
-  projects: [
+  projects: trialBrowser ? [{
+    name: trialBrowser,
+    testMatch: /evaluation\.spec\.ts/,
+    use: trialBrowser === 'msedge'
+      ? { browserName: 'chromium', channel: 'msedge' }
+      : { browserName: trialBrowser === 'firefox' ? 'firefox' : 'webkit' },
+  }] : [
     { name: 'setup', testMatch: /auth\.setup\.ts/ },
     {
       name: 'chromium',

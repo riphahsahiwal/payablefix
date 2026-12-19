@@ -5,6 +5,8 @@ _Append-only. Newest first within each section. Date every entry._
 ## Decisions
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-19 | Restrict trials to server-created examples and keep the original snapshots with the extraction rows. | A warning alone cannot prevent real document imports. The trial transaction and retention policy now cover the source PDFs. |
+| 2026-12-19 | Reconcile ambiguous deletions from the surviving program audit. Test OCR preprocessing against original coordinates and keep hosted scans on manual review. | Avoid repeated deletion and misleading evidence highlights. |
 | 2026-12-18 | Keep FR-05 active in the decision and posting services. Allow only local synthetic dev/test configurations to exercise these actions. | Clients, retries and administrator sessions must all respect the same server policy. |
 | 2026-12-18 | Share explicit table and function permissions across fresh setup, upgrades and restores. Verify effective access after revoking direct grants. | Platform defaults, inherited roles and restores without privileges can expose private routines or invitation records. |
 | 2026-12-18 | Require matching totals by purchase-order line, serialize reservations and preserve unconfirmed extraction warnings on rematch. | Splitting quantities, concurrent uploads and rematching must never bypass review. |

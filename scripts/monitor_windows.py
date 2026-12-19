@@ -43,22 +43,39 @@ def windows(
     return report
 
 
+def latest_week(data: dict[str, Any], now: datetime) -> list[dict[str, str]]:
+    """Check only fully closed UTC slots. Require a complete, dated export."""
+    rows = data["workflow_runs"]
+    if now.tzinfo is None or data.get("total_count") != len(rows):
+        raise ValueError("Incomplete schedule history or invalid time")
+    utc = now.astimezone(UTC)
+    end = utc.replace(hour=utc.hour - utc.hour % 6, minute=17, second=0, microsecond=0)
+    if end > utc:
+        end -= INTERVAL
+    return windows(rows, end - 28 * INTERVAL, 28)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "export", type=Path, help="Monitoring workflow runs JSON, all pages"
     )
-    parser.add_argument("--start", required=True, type=datetime.fromisoformat)
+    parser.add_argument("--start", type=datetime.fromisoformat)
     parser.add_argument("--count", type=int, default=28)
     args = parser.parse_args()
-    if args.start.tzinfo is None or args.start + args.count * INTERVAL > datetime.now(
-        UTC
+    if args.start is not None and (
+        args.start.tzinfo is None
+        or args.start + args.count * INTERVAL > datetime.now(UTC)
     ):
         parser.error("Use a timezone and completed windows only")
     data = json.loads(args.export.read_text(encoding="utf-8-sig"))
     if data.get("total_count", 0) > len(data["workflow_runs"]):
         parser.error("Incomplete workflow history. Combine all pages before checking.")
-    results = windows(data["workflow_runs"], args.start, args.count)
+    results = (
+        windows(data["workflow_runs"], args.start, args.count)
+        if args.start
+        else latest_week(data, datetime.now(UTC))
+    )
     alerts = [r for r in results if r["status"] != "success"]
     print(
         json.dumps(
