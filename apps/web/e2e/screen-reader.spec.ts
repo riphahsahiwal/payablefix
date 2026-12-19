@@ -63,6 +63,9 @@ function auditTree(
 }
 
 async function expectReadableTree(page: Page, label: string) {
+  // The app shell can mount its main landmark before the route is ready.
+  // Wait for a visible h1, then audit the complete tree exactly once.
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
   const nodes = (await page.ariaSnapshotJSON()) as AxNode[];
   expect(nodes.length, `${label}: no accessibility tree`).toBeGreaterThan(0);
   const problems: string[] = [];
@@ -141,6 +144,7 @@ test('invoices page accessibility tree is screen-reader readable', async ({ brow
   const { ctx, page } = await pageAs(browser, 'clerk');
   try {
     await page.goto('/invoices');
+    await expect(page.getByRole('heading', { name: 'Invoices', exact: true, level: 1 })).toBeVisible();
     await expectReadableTree(page, 'invoices');
   } finally {
     await ctx.close();

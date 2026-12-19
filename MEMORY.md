@@ -4,6 +4,8 @@ _Append-only. Newest first within each section. Date every entry._
 
 ## Decisions
 
+- 2026-12-19 — Chromium saw a main landmark before the invoices heading mounted. Wait for the named invoice heading before the accessibility snapshot. Keep the heading order, landmark count and control name assertions.
+
 - 2026-12-19 — A second scheduler event can finish successfully without visiting the site. Match the scorer to the earliest eligible scheduled start. Keep open and closed results separate. A rate-limited API call is inconclusive and cannot establish recovery.
 - 2026-12-19 — The neutral pilot packet uses the trial PDF renderer. Compare every output against a real trial download in disposable CI. Reusing named sample cases biases timing, so use the scores for rehearsal and leave customer evidence blank.
 
