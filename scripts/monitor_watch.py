@@ -10,6 +10,7 @@ from pathlib import Path
 # Installed next to a pinned copy of the scorer, launched with Python -I -S.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from monitor_fallback import observe as observe_site
+from monitor_fallback import recorded, supplemental
 from monitor_windows import INTERVAL, fetch_schedule, latest_week, windows
 
 
@@ -92,6 +93,47 @@ def test_alert(root, notify=popup):
     return outcome
 
 
+def _warning(sample):
+    failures = []
+    for key, label in (("login", "Login page"), ("health", "API health")):
+        reason = sample.get(key)
+        if not reason or reason == "ok":
+            continue
+        status = sample.get(key + "_http")
+        details = f" (HTTP {status})" if status else ""
+        duration = sample.get(key + "_ms")
+        if duration is not None:
+            details += f" after {duration / 1000:.1f}s"
+        failures.append(f"{label} check reported {reason.replace('_', ' ')}{details}.")
+    return (
+        " ".join(failures or ["The independent site check could not be verified."])
+        + " Check the delayed GitHub probe."
+    )
+
+
+def _active_sample(sample, runs, current, start):
+    if (
+        not sample
+        or sample["result"] == "success"
+        or current["status"] in ("failed", "retried")
+    ):
+        return False
+    if current["status"] != "success":
+        return True
+    # An older green run discovered late is not evidence of recovery.
+    if "checked_utc" not in sample:
+        return True
+    checked = datetime.fromisoformat(sample["checked_utc"])
+    return not any(
+        row["event"] == "schedule"
+        and row["conclusion"] == "success"
+        and max(start, checked)
+        <= datetime.fromisoformat(row["created_at"])
+        < start + INTERVAL
+        for row in runs
+    )
+
+
 def check(root, now, fetch=fetch_schedule, notify=popup, observe=observe_site):
     prior = load_state(root)
     checked = now.isoformat()
@@ -111,10 +153,19 @@ def check(root, now, fetch=fetch_schedule, notify=popup, observe=observe_site):
         state["current"] = (
             "pending" if current["status"] == "missed" else current["status"]
         )
-        if current["status"] == "missed":
+        sample = recorded(root, start, now)
+        previous_sample = prior.get("fallback")
+        if (
+            sample is None
+            and isinstance(previous_sample, dict)
+            and previous_sample.get("start") == current["start"]
+        ):
+            sample = {"start": current["start"], "result": "unverified"}
+        if current["status"] == "missed" and sample is None:
             sample = observe(root, start, now)
-            if sample:
-                state["fallback"] = sample
+        if sample:
+            state["fallback"] = sample
+        state["supplemental"] = supplemental(root, report, now)
         issues = [slot for slot in report if slot["status"] != "success"]
         latest = report[-1]
         if current["status"] in ("failed", "retried"):
@@ -153,16 +204,25 @@ def check(root, now, fetch=fetch_schedule, notify=popup, observe=observe_site):
         )
         # A queued probe or an old green slot cannot clear a failed site check.
         fallback_id = current["start"] + " fallback_failed"
-        if current["status"] in ("missed", "incomplete") and (
-            state.get("fallback", {}).get("result", "success") != "success"
-            or prior.get("incident") == fallback_id
+        if _active_sample(sample, report_data["workflow_runs"], current, start) or (
+            not sample
+            and prior.get("incident") == fallback_id
+            and current["status"] != "success"
         ):
             code = 1
             kind, incident = "fallback_failed", fallback_id
-            text = (
-                "The independent login page or API health check failed or could not "
-                "be verified. Review the site and the delayed GitHub probe."
-            )
+            text = _warning(sample or {})
+        elif current["status"] == "incomplete" and any(
+            row["event"] == "schedule"
+            and row.get("conclusion") is None
+            and start
+            <= datetime.fromisoformat(row["created_at"])
+            <= now - timedelta(hours=1)
+            for row in report_data["workflow_runs"]
+        ):
+            code = 1
+            kind, incident = "stalled", current["start"] + " stalled"
+            text = "A scheduled GitHub check has been incomplete for at least an hour. Review the job before relying on it."
     except (
         OSError,
         HTTPException,
@@ -175,10 +235,25 @@ def check(root, now, fetch=fetch_schedule, notify=popup, observe=observe_site):
         code = 2
         kind = incident = "unverified"
         state["last_closed_utc"] = prior.get("last_closed_utc")
+        if prior.get("fallback"):
+            state["fallback"] = prior["fallback"]
+        if prior.get("kind") == "unverified":
+            state["previous_alert"] = prior.get("previous_alert")
+        elif prior.get("incident"):
+            state["previous_alert"] = {
+                k: prior.get(k) for k in ("incident", "delivery", "alert_utc")
+            }
         text = "Unable to verify scheduled checks. Check network access and the public PayableFix Actions history."
     if not incident and prior.get("incident") and prior.get("kind") != "catchup":
         kind = "recovered"
         text = f"Monitoring resumed. {state['successful']} of 28 closed windows passed. Review the weekly record for earlier gaps."
+    previous_alert = prior.get("previous_alert")
+    if (
+        kind != "unverified"
+        and isinstance(previous_alert, dict)
+        and previous_alert.get("incident") == incident
+    ):
+        prior = previous_alert
     same = bool(incident) and prior.get("incident") == incident
     state.update(incident=incident, kind=kind)
     if same:

@@ -30,7 +30,9 @@ offline or signed out cannot provide continuous coverage.
 * Review `status.json` for the UTC check time, latest window, weekly coverage,
   incident and delivery. A new incident displays a local alert. Acknowledging
   it silences that incident. Unread gaps and failed public checks can repeat
-  after an hour. Unavailable history can repeat after six hours. A gap
+  after an hour. A queued or running probe that has not finished in an hour
+  triggers a separate warning without sending either public request.
+  Unavailable history can repeat after six hours. A gap
   discovered after wake stays active until acknowledged or aged out of the
   report, unless a newer incident takes priority.
 * Use `--test-alert` to check presentation separately. Only an explicit
@@ -61,6 +63,33 @@ redirects, retry a cold start, submit credentials or save response bodies.
 The checks validate the visible login copy, API service, database, schema
 floor and disabled integrations. A queued, failed or completed GitHub run
 prevents the fallback. Unverified GitHub history generates its own alert.
+
+Each new observation records the result, HTTP status when available and
+elapsed milliseconds separately for each endpoint. The login socket timeout
+is 25 seconds. API health allows 90 seconds for a [free service to wake
+up](https://render.com/docs/free). These are socket limits. The Windows
+task has a four-minute execution limit. The watcher rechecks the window
+before sending a request. It does not print headers, payloads or exception
+messages. Existing receipts remain valid and are never replayed. An older
+`unavailable` result cannot identify the original error.
+
+| Result | Follow-up |
+|---|---|
+| `timeout`, `connection`, `tls`, `dns` or `protocol` | Compare the time with provider events and local connectivity. Keep certificate verification on. |
+| `rate_limited` or `server_error` | Check the HTTP status and hosting events. Wait for the next check. |
+| `database`, `degraded`, `service`, `schema` or `integration` | Check service configuration and dependencies with approved read-only access. A 200 response alone cannot pass. |
+| `redirect`, `http_error`, `size`, `invalid_json` or `login_copy` | Check the destination, response contract and login page. Do not follow redirects or assume partial data is valid. |
+| `window_closed` or `unverified` | Preserve the reservation. The API was skipped at the deadline or the receipt could not be verified. |
+
+Use `supplemental` in `status.json` to review the last 28 closed windows.
+`attempted` counts complete local receipts including `failed` checks.
+`additional_success` counts successful local pairs only when the scheduled
+probe was absent. `unobserved` counts missing scheduled probes without
+a complete local measurement. `unverified` counts unreadable or incomplete
+reservations. A later scheduled success in the same slot cannot count twice.
+The current window is outside these totals. An intervening GitHub read
+failure preserves the previous alert receipt. An older success discovered
+late cannot clear a newer failed local check in that window.
 
 Inspect `observations/YYYYMMDDTHHMMZ.json` for each reserved UTC slot.
 Keep the record in place, including after a crash. An incomplete record is

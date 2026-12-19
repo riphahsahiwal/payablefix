@@ -2,9 +2,13 @@
 
 import json
 import re
+import socket
+import ssl
+import time
 from datetime import UTC, datetime
 from http.client import HTTPException
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.request import ProxyHandler, Request, build_opener
 
 from monitor_windows import INTERVAL, _NoRedirect
@@ -14,45 +18,88 @@ HEALTH = "https://payablefix.onrender.com/health"
 MIN_SCHEMA = "20261125120002_set_approval_limit_revoke_anon.sql"
 
 
-def _valid_health(payload):
-    obj = json.loads(payload)
-    if not isinstance(obj, dict):
-        return False
+def _health(payload):
+    try:
+        obj = json.loads(payload)
+    except (ValueError, RecursionError, OverflowError):
+        return "invalid_json"
+    if not isinstance(obj, dict) or obj.get("service") != "ap-invoice-api":
+        return "service"
+    if obj.get("db") != "up":
+        return "database"
+    if obj.get("status") != "ok":
+        return "degraded"
+    if obj.get("llm_provider") != "none" or obj.get("erp_adapter") != "mock":
+        return "integration"
     version = obj.get("schema_version")
-    return (
-        obj.get("status") == "ok"
-        and obj.get("db") == "up"
-        and obj.get("service") == "ap-invoice-api"
-        and obj.get("llm_provider") == "none"
-        and obj.get("erp_adapter") == "mock"
-        and isinstance(version, str)
-        and re.fullmatch(r"[0-9]{14}_[a-z0-9_]+\.sql", version) is not None
-        and version >= MIN_SCHEMA
-    )
+    if (
+        not isinstance(version, str)
+        or not re.fullmatch(r"[0-9]{14}_[a-z0-9_]+\.sql", version)
+        or version < MIN_SCHEMA
+    ):
+        return "schema"
+    return "ok"
 
 
-def _get(request, url, limit, timeout):
+def _http(status):
+    if status == 429:
+        return "rate_limited"
+    if 300 <= status < 400:
+        return "redirect"
+    if 500 <= status < 600:
+        return "server_error"
+    return "http_error"
+
+
+def _transport(exc):
+    if isinstance(exc, URLError):
+        exc = exc.reason
+    if isinstance(exc, TimeoutError):
+        return "timeout"
+    if isinstance(exc, ssl.SSLError):
+        return "tls"
+    if isinstance(exc, socket.gaierror):
+        return "dns"
+    if isinstance(exc, HTTPException):
+        return "protocol"
+    return "connection"
+
+
+def _read(request, url, limit, timeout):
     req = Request(
         url, headers={"User-Agent": "PayableFix-monitor", "Cache-Control": "no-cache"}
     )
+    status = None
     try:
         with request(req, timeout=timeout) as response:
-            if response.status != 200:
-                return "http_error"
+            status = response.status
+            if status != 200:
+                return _http(status), status
             payload = response.read(limit + 1)
             length = getattr(response, "headers", {}).get("Content-Length")
             if len(payload) > limit or (
                 length is not None and len(payload) != int(length)
             ):
-                return "invalid"
-        valid = (
-            b"Every mismatch, explained" in payload
-            if url == LOGIN
-            else _valid_health(payload)
-        )
-        return "ok" if valid else "invalid"
-    except (OSError, HTTPException, ValueError, RecursionError, OverflowError):
-        return "unavailable"
+                return "size", status
+            if url == LOGIN:
+                return (
+                    "ok" if b"Every mismatch, explained" in payload else "login_copy"
+                ), status
+            return _health(payload), status
+    except HTTPError as exc:
+        # urllib raises even for ordinary 4xx/5xx responses. Never read an error body.
+        exc.close()
+        return _http(exc.code), exc.code
+    except (OSError, HTTPException) as exc:
+        return _transport(exc), status
+    except (ValueError, OverflowError):
+        return "protocol", status
+
+
+def _timed(request, url, limit, timeout):
+    started = time.monotonic_ns()
+    reason, status = _read(request, url, limit, timeout)
+    return reason, status, (time.monotonic_ns() - started) // 1_000_000
 
 
 def _enabled(root):
@@ -63,53 +110,146 @@ def _enabled(root):
         return False
 
 
+def _slot(root, start):
+    return root / "observations" / start.astimezone(UTC).strftime("%Y%m%dT%H%MZ.json")
+
+
+def _valid_measurement(record, endpoint):
+    elapsed = record[endpoint + "_ms"]
+    status = record[endpoint + "_http"]
+    label = record[endpoint]
+    if (
+        type(elapsed) is not int
+        or elapsed < 0
+        or (
+            status is not None and (type(status) is not int or not 100 <= status <= 599)
+        )
+    ):
+        return False
+    if status is not None and status != 200:
+        return label == _http(status)
+    if label == "window_closed":
+        return status is None and endpoint == "health" and elapsed == 0
+    if label in ("timeout", "tls", "dns", "protocol", "connection"):
+        return True
+    expected = (
+        ("login_copy",)
+        if endpoint == "login"
+        else (
+            "invalid_json",
+            "service",
+            "database",
+            "degraded",
+            "integration",
+            "schema",
+        )
+    )
+    return status == 200 and label in ("ok", "size", *expected)
+
+
+def recorded(root, start, now):
+    """Read both the original coarse receipt and current measurements without probing."""
+    pending = {"start": start.isoformat(), "result": "unverified"}
+    try:
+        path = _slot(root, start)
+        if path.stat().st_size > 4096:
+            return pending
+        record = json.loads(path.read_text(encoding="utf8"))
+        base = {"start", "checked_utc", "login", "health", "result"}
+        if not isinstance(record, dict) or not base.issubset(record):
+            return pending
+        if (
+            record["start"] != start.isoformat()
+            or not start + INTERVAL / 2
+            <= datetime.fromisoformat(record["checked_utc"])
+            < start + INTERVAL
+            or datetime.fromisoformat(record["checked_utc"]) > now
+        ):
+            return pending
+        if set(record) == base:
+            if not all(
+                record[key] in ("ok", "http_error", "invalid", "unavailable")
+                for key in ("login", "health")
+            ):
+                return pending
+        elif set(record) != base | {
+            "login_ms",
+            "login_http",
+            "health_ms",
+            "health_http",
+        } or not all(_valid_measurement(record, key) for key in ("login", "health")):
+            return pending
+        healthy = record["login"] == record["health"] == "ok"
+        return (
+            record
+            if record["result"] == ("success" if healthy else "failed")
+            else pending
+        )
+    except FileNotFoundError:
+        return None
+    except (ValueError, OSError, TypeError, RecursionError, OverflowError):
+        return pending
+
+
+def supplemental(root, report, now):
+    """Count local samples once per closed slot, separate from scheduled coverage."""
+    counts = {
+        "attempted": 0,
+        "failed": 0,
+        "unverified": 0,
+        "additional_success": 0,
+        "unobserved": 0,
+    }
+    for slot in report:
+        sample = recorded(root, datetime.fromisoformat(slot["start"]), now)
+        if sample is None or sample["result"] == "unverified":
+            counts["unverified"] += int(sample is not None)
+            counts["unobserved"] += int(slot["status"] == "missed")
+            continue
+        counts["attempted"] += 1
+        if sample["result"] == "success":
+            counts["additional_success"] += int(slot["status"] == "missed")
+        else:
+            counts[sample["result"]] += 1
+    return counts
+
+
 def observe(root: Path, start: datetime, now: datetime, request=None):
-    """Reserve before any I/O to the hosts. Even a crash cannot grant a retry."""
+    """Reserve before sending either GET. A crash or a corrupt record cannot grant a retry."""
+    # The GitHub read can take long enough to cross the six-hour boundary.
+    live = request is None
+    if live:
+        now = datetime.now(UTC)
     if not _enabled(root) or not INTERVAL / 2 <= now - start < INTERVAL:
         return None
     start = start.astimezone(UTC)
     if start.hour % 6 or start.minute != 17 or start.second or start.microsecond:
         raise ValueError("Invalid UTC slot")
-    folder = root / "observations"
-    folder.mkdir(mode=0o700, exist_ok=True)
-    path = folder / start.strftime("%Y%m%dT%H%MZ.json")
+    path = _slot(root, start)
+    path.parent.mkdir(mode=0o700, exist_ok=True)
     pending = {"start": start.isoformat(), "result": "unverified"}
     try:
         with path.open("x", encoding="utf8") as slot:
             json.dump(pending, slot)
     except FileExistsError:
-        try:
-            record = json.loads(path.read_text(encoding="utf8"))
-            if (
-                isinstance(record, dict)
-                and set(record) == {"start", "checked_utc", "login", "health", "result"}
-                and record["start"] == start.isoformat()
-                and start + INTERVAL / 2
-                <= datetime.fromisoformat(record["checked_utc"])
-                <= now
-                and all(
-                    record[k] in ("ok", "http_error", "invalid", "unavailable")
-                    for k in ("login", "health")
-                )
-                and record["result"]
-                == (
-                    "success"
-                    if record["login"] == record["health"] == "ok"
-                    else "failed"
-                )
-            ):
-                return record
-        except (ValueError, OSError, TypeError, RecursionError):
-            pass
-        return pending
+        return recorded(root, start, now) or pending
     request = request or build_opener(ProxyHandler({}), _NoRedirect()).open
-    login = _get(request, LOGIN, 2_000_000, 25)
-    health = _get(request, HEALTH, 65536, 60)
+    login, login_http, login_ms = _timed(request, LOGIN, 2_000_000, 25)
+    if login_ms >= (start + INTERVAL - now).total_seconds() * 1000 or (
+        live and datetime.now(UTC) >= start + INTERVAL
+    ):
+        health, health_http, health_ms = "window_closed", None, 0
+    else:
+        health, health_http, health_ms = _timed(request, HEALTH, 65536, 90)
     record = {
         **pending,
         "checked_utc": now.astimezone(UTC).isoformat(),
         "login": login,
+        "login_http": login_http,
+        "login_ms": login_ms,
         "health": health,
+        "health_http": health_http,
+        "health_ms": health_ms,
         "result": "success" if login == health == "ok" else "failed",
     }
     temp = path.with_suffix(".tmp")

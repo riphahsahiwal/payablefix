@@ -1,5 +1,7 @@
 # PLAN: AP Invoice Exception Agent
 
+**19 December 2026 · API health investigation.** The [watcher](docs/operations/MONITORING.md) distinguishes transport errors, HTTP responses and invalid health data. Report local measurements separately from scheduled coverage and alert on stuck probes. Earlier ambiguous results remain unresolved without independent evidence.
+
 **19 December 2026 · Monitoring.** The [Windows watcher](docs/operations/MONITORING.md) can check two public endpoints once when a scheduled probe is absent halfway through its window. The weekly score remains independent. Verify desktop receipt and [external device recovery](docs/operations/ENCRYPTED_RECOVERY.md) separately before any release decision.
 
 **19 December 2026 · Encryption rehearsal.** Both disposable PostgreSQL 17 fixtures now exercise encryption and independent decryption before restore. See the [owner recovery check](docs/operations/ENCRYPTED_RECOVERY.md). A disposable key cannot verify actual custody, encrypted storage, off-device protection or a hosted backup. Live changes stay on hold.

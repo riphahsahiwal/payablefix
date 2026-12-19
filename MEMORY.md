@@ -4,6 +4,8 @@ _Append-only. Newest first within each section. Date every entry._
 
 ## Decisions
 
+- 2026-12-19 · Handle HTTP errors before transport failures because Python's HTTPError is also an OSError. Record only a bounded classification, HTTP status and elapsed time. Keep earlier receipts and alerts across interruptions. A fallback failure cannot identify a hosting outage on its own.
+
 - 2026-12-19 · A missing GitHub run leaves availability unknown. Reserve the optional local check before sending either GET and report its result separately. Preserve missed alerts across polls. Invalidate stale test receipts before displaying a new alert. Confirm drive unlock and archive decryption independently.
 
 - 2026-12-19 · A separate decryption process must succeed and the recovered set must match an independent inventory before any restored bytes are used. Discard output on a failed exit, including partial plaintext. Keep real identities outside the repository and CI. A disposable challenge cannot confirm owner recovery.
