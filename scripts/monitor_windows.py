@@ -1,14 +1,105 @@
-"""Evaluate completed six-hour probe windows from a GitHub run export, offline."""
+"""Evaluate six-hour probes from a complete export or the public GitHub API."""
 
 from __future__ import annotations
 
 import argparse
 import json
+import sys
+import time
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from email.utils import parsedate_to_datetime
+from http.client import HTTPException
 from pathlib import Path
 from typing import Any
+from urllib.error import HTTPError
+from urllib.parse import urlencode
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 INTERVAL = timedelta(hours=6)
+RUNS_URL = "https://api.github.com/repos/riphahsahiwal/payablefix/actions/workflows/monitoring.yml/runs"
+MAX_RESPONSE = 2_000_000
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+
+def _utc(value: str) -> datetime:
+    when = datetime.fromisoformat(value)
+    if when.tzinfo is None:
+        raise ValueError("Timestamp requires timezone")
+    return when.astimezone(UTC)
+
+
+def fetch_schedule(
+    now: datetime, request: Callable[..., Any] | None = None
+) -> dict[str, Any]:
+    """Read a bounded public history. Reject truncation rather than credit partial data."""
+    if now.tzinfo is None:
+        raise ValueError("Timestamp requires timezone")
+    since = (now.astimezone(UTC) - timedelta(days=9)).date()
+    params = urlencode(
+        {
+            "created": f">={since}",
+            "event": "schedule",
+            "branch": "main",
+            "per_page": 100,
+        }
+    )
+    req = Request(
+        f"{RUNS_URL}?{params}",
+        headers={
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "PayableFix-monitor",
+            "Cache-Control": "no-cache",
+        },
+    )
+    request = request or build_opener(_NoRedirect()).open
+    for attempt in range(2):
+        try:
+            with request(req, timeout=25) as response:
+                stamp = parsedate_to_datetime(response.headers.get("Date", ""))
+                if stamp.tzinfo is None or abs(stamp - now) > timedelta(minutes=10):
+                    raise ValueError("Unverified response time")
+                body = response.read(MAX_RESPONSE + 1)
+            break
+        except (OSError, HTTPException) as exc:
+            if attempt or (isinstance(exc, HTTPError) and exc.code < 500):
+                raise
+            time.sleep(2)
+    if len(body) > MAX_RESPONSE:
+        raise ValueError("Response too large")
+    data = json.loads(body)
+    for row in data["workflow_runs"]:
+        created = _utc(row["created_at"])
+        updated = _utc(row["updated_at"])
+        if (
+            row["event"] != "schedule"
+            or row["head_branch"] != "main"
+            or row["path"] != ".github/workflows/monitoring.yml"
+            or type(row["id"]) is not int
+            or row["id"] <= 0
+            or type(row["run_attempt"]) is not int
+            or row["run_attempt"] < 1
+            or created.date() < since
+            or updated < created
+            or updated > now + timedelta(minutes=2)
+            or row["status"]
+            not in {
+                "completed",
+                "queued",
+                "in_progress",
+                "requested",
+                "waiting",
+                "pending",
+            }
+            or (row["status"] == "completed") != (row["conclusion"] is not None)
+        ):
+            raise ValueError("Inconsistent schedule record")
+    latest_week(data, now)
+    return data
 
 
 def windows(
@@ -21,23 +112,45 @@ def windows(
     if start.hour % 6 or start.minute != 17 or start.second or start.microsecond:
         raise ValueError("Start on a six-hour probe boundary at minute 17 UTC")
     bins: list[set[str]] = [set() for _ in range(count)]
+    seen = set()
     for run in runs:
         if run.get("event") != "schedule":
             continue
-        when = datetime.fromisoformat(run["created_at"])
+        if "id" in run:
+            identity = run["id"]
+            if type(identity) is not int or identity <= 0 or identity in seen:
+                raise ValueError("Duplicate or invalid run identifier")
+            seen.add(identity)
+        attempt = run.get("run_attempt", 1)
+        if type(attempt) is not int or attempt < 1:
+            raise ValueError("Invalid attempt")
+        when = _utc(run["created_at"])
         index = (when - start) // INTERVAL
         if 0 <= index < count:
-            bins[index].add(run.get("conclusion") or "incomplete")
+            outcome = run.get("conclusion")
+            if outcome and outcome != "success":
+                status = "failed"
+            elif attempt > 1:
+                status = "retried"
+            elif not outcome:
+                status = "incomplete"
+            elif (
+                "updated_at" in run
+                and _utc(run["updated_at"]) >= start + (index + 1) * INTERVAL
+            ):
+                status = "late"
+            else:
+                status = "success"
+            bins[index].add(status)
     report = []
     for i, results in enumerate(bins):
-        status = (
-            "missed"
-            if not results
-            else "failed"
-            if results - {"success", "incomplete"}
-            else "incomplete"
-            if "incomplete" in results
-            else "success"
+        status = next(
+            (
+                s
+                for s in ("failed", "retried", "late", "incomplete", "success")
+                if s in results
+            ),
+            "missed",
         )
         report.append({"start": (start + i * INTERVAL).isoformat(), "status": status})
     return report
@@ -46,7 +159,12 @@ def windows(
 def latest_week(data: dict[str, Any], now: datetime) -> list[dict[str, str]]:
     """Check only fully closed UTC slots. Require a complete, dated export."""
     rows = data["workflow_runs"]
-    if now.tzinfo is None or data.get("total_count") != len(rows):
+    if (
+        now.tzinfo is None
+        or not isinstance(rows, list)
+        or type(data.get("total_count")) is not int
+        or data.get("total_count") != len(rows)
+    ):
         raise ValueError("Incomplete schedule history or invalid time")
     utc = now.astimezone(UTC)
     end = utc.replace(hour=utc.hour - utc.hour % 6, minute=17, second=0, microsecond=0)
@@ -58,24 +176,45 @@ def latest_week(data: dict[str, Any], now: datetime) -> list[dict[str, str]]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "export", type=Path, help="Monitoring workflow runs JSON, all pages"
+        "export", nargs="?", type=Path, help="Monitoring workflow runs JSON, all pages"
+    )
+    parser.add_argument(
+        "--github", action="store_true", help="Read the public nine-day history"
     )
     parser.add_argument("--start", type=datetime.fromisoformat)
     parser.add_argument("--count", type=int, default=28)
     args = parser.parse_args()
+    if args.github == bool(args.export) or (args.github and args.start is not None):
+        parser.error("Select a complete export or --github for the current week")
     if args.start is not None and (
         args.start.tzinfo is None
         or args.start + args.count * INTERVAL > datetime.now(UTC)
     ):
         parser.error("Use a timezone and completed windows only")
-    data = json.loads(args.export.read_text(encoding="utf-8-sig"))
-    if data.get("total_count", 0) > len(data["workflow_runs"]):
-        parser.error("Incomplete workflow history. Combine all pages before checking.")
-    results = (
-        windows(data["workflow_runs"], args.start, args.count)
-        if args.start
-        else latest_week(data, datetime.now(UTC))
-    )
+    now = datetime.now(UTC)
+    try:
+        data = (
+            fetch_schedule(now)
+            if args.github
+            else json.loads(args.export.read_text(encoding="utf-8-sig"))
+        )
+        results = latest_week(data, now)
+        if args.start:
+            results = windows(data["workflow_runs"], args.start, args.count)
+    except (
+        OSError,
+        HTTPException,
+        ValueError,
+        TypeError,
+        KeyError,
+        AttributeError,
+        OverflowError,
+    ):
+        print(
+            "Unverified monitoring history. Check connectivity, timestamps and completeness.",
+            file=sys.stderr,
+        )
+        return 2
     alerts = [r for r in results if r["status"] != "success"]
     print(
         json.dumps(

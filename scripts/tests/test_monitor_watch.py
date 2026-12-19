@@ -1,0 +1,286 @@
+"""No live requests, task registration or desktop access in these tests."""
+
+import json
+import sys
+from datetime import UTC, datetime, timedelta
+from email.utils import format_datetime
+from io import BytesIO
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import monitor_watch as watch
+import monitor_windows as monitor
+
+END = datetime(2026, 12, 19, 6, 17, tzinfo=UTC)
+NOW = END + timedelta(minutes=40)
+
+
+def record(index, **changes):
+    at = END + timedelta(hours=(index - 28) * 6)
+    return {
+        "id": 100 + index,
+        "event": "schedule",
+        "head_branch": "main",
+        "path": ".github/workflows/monitoring.yml",
+        "run_attempt": 1,
+        "status": "completed",
+        "created_at": at.isoformat(),
+        "updated_at": (at + timedelta(minutes=1)).isoformat(),
+        "conclusion": "success",
+        **changes,
+    }
+
+
+def history():
+    return {"total_count": 28, "workflow_runs": [record(i) for i in range(28)]}
+
+
+def test_history_rejects_duplicate_ids_bad_time_manual_retry_and_count():
+    for patch in [
+        {"id": 100},
+        {"created_at": "2026-12-18T03:00:00"},
+        {"run_attempt": 0},
+        {"id": None},
+    ]:
+        data = history()
+        data["workflow_runs"][1].update(patch)
+        with pytest.raises(ValueError):
+            monitor.latest_week(data, NOW)
+    data = history()
+    data["workflow_runs"][0].update(event="workflow_dispatch")
+    data["workflow_runs"][1].update(run_attempt=2)
+    data["workflow_runs"][2].update(updated_at=NOW.isoformat())
+    data["workflow_runs"][3].update(conclusion="cancelled")
+    result = monitor.latest_week(data, NOW)
+    assert [w["status"] for w in result[:4]] == ["missed", "retried", "late", "failed"]
+    data["total_count"] = 27
+    with pytest.raises(ValueError):
+        monitor.latest_week(data, NOW)
+
+
+class Reply(BytesIO):
+    def __init__(self, data, when=NOW):
+        super().__init__(json.dumps(data).encode())
+        self.headers = {"Date": format_datetime(when, usegmt=True)}
+
+
+def test_public_read_uses_fixed_repo_no_credentials_and_nine_days():
+    def request(req, timeout):
+        assert req.full_url.startswith(
+            "https://api.github.com/repos/riphahsahiwal/payablefix/actions/workflows/monitoring.yml/runs?"
+        )
+        assert "2026-12-10" in req.full_url and "event=schedule" in req.full_url
+        assert (
+            "Authorization" not in req.headers
+            and req.get_method() == "GET"
+            and timeout <= 30
+        )
+        return Reply(history())
+
+    assert monitor.fetch_schedule(NOW, request) == history()
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"event": "workflow_dispatch"},
+        {"head_branch": "other"},
+        {"path": "other"},
+        {"created_at": (NOW + timedelta(hours=2)).isoformat()},
+        {"status": "completed", "conclusion": None},
+        {"status": "in_progress", "conclusion": "success"},
+        {"updated_at": "2020-01-01T00:00:00Z"},
+    ],
+)
+def test_foreign_or_inconsistent_api_response_cannot_pass(patch):
+    data = history()
+    data["workflow_runs"][0].update(patch)
+    with pytest.raises(ValueError):
+        monitor.fetch_schedule(NOW, lambda *a, **k: Reply(data))
+
+
+@pytest.mark.parametrize(
+    "mode", ["stale", "oversized", "truncated", "duplicate", "rate-limited"]
+)
+def test_incomplete_or_stale_api_read_is_unverified(mode):
+    data = history()
+    if mode == "truncated":
+        data["total_count"] += 1
+    if mode == "duplicate":
+        data["workflow_runs"][1]["id"] = 100
+    calls = []
+
+    def request(*args, **kwargs):
+        calls.append(1)
+        if mode == "rate-limited":
+            raise HTTPError("test", 403, "limited", {}, None)
+        if mode == "oversized":
+            return Reply("x" * 2_100_000)
+        return Reply(data, NOW - timedelta(hours=1) if mode == "stale" else NOW)
+
+    with pytest.raises((ValueError, HTTPError)):
+        monitor.fetch_schedule(NOW, request)
+    assert len(calls) == 1
+
+
+def test_deadline_is_in_utc_and_a_failure_cannot_be_diluted():
+    data = history()
+    data["workflow_runs"][-1]["conclusion"] = "failure"
+    data["workflow_runs"].append(record(28))
+    data["total_count"] += 1
+    report = monitor.latest_week(data, NOW)
+    assert report[-1]["status"] == "failed"
+    assert len(report) == 28
+
+
+def test_watch_alert_recovery_and_catchup(tmp_path):
+    notices = []
+
+    def notify(kind, message):
+        notices.append(kind)
+        return "acknowledged"
+
+    def check(data, now=NOW):
+        return watch.check(tmp_path, now, lambda _: data, notify)
+
+    data = history()
+    assert check(data) == 0 and not notices
+    data["workflow_runs"][-1]["conclusion"] = "failure"
+    assert check(data) == 1 and notices == ["failed"]
+    assert check(data) == 1 and notices == ["failed"]
+    data["workflow_runs"].append(record(28))
+    data["total_count"] += 1
+    assert check(data, NOW + timedelta(hours=6)) == 1
+    assert notices == ["failed", "recovered"]
+    assert watch.load_state(tmp_path)["successful"] == 27
+    assert check(data, NOW + timedelta(hours=18)) == 1
+    assert notices[-1] == "missed"
+    assert check(data, NOW + timedelta(hours=18)) == 1 and len(notices) == 3
+
+
+def test_watch_reports_open_failure_stale_and_retried_checks(tmp_path):
+    notices = []
+
+    def notify(kind, message):
+        notices.append(kind)
+        return "acknowledged"
+
+    data = history()
+    data["workflow_runs"].append(record(28, conclusion="failure"))
+    data["total_count"] += 1
+    assert watch.check(tmp_path, NOW, lambda _: data, notify) == 1
+    assert notices == ["failed"]
+    data["workflow_runs"][-1] = record(28, run_attempt=2)
+    assert watch.check(tmp_path, NOW, lambda _: data, notify) == 1
+    assert notices[-1] == "retried"
+
+
+def test_network_failure_redacted_ack_rearm_and_recovery(tmp_path):
+    messages = []
+
+    def notify(kind, message):
+        messages.append((kind, message))
+        return "timed_out"
+
+    def offline(_):
+        raise URLError("do-not-log-this")
+
+    for hours in [0, 1, 6]:
+        assert watch.check(tmp_path, NOW + timedelta(hours=hours), offline, notify) == 2
+    assert [n[0] for n in messages] == ["unverified", "unverified"]
+    assert "do-not-log-this" not in repr(messages) + repr(watch.load_state(tmp_path))
+    data = history()
+    data["workflow_runs"].append(record(28))
+    data["total_count"] += 1
+    assert watch.check(tmp_path, NOW + timedelta(hours=7), lambda _: data, notify) == 0
+    assert messages[-1][0] == "recovered"
+
+
+def test_broken_delivery_is_retried_and_never_counts_as_acknowledged(tmp_path):
+    def bad_notify(*_):
+        raise RuntimeError("private")
+
+    data = history()
+    data["workflow_runs"][-1]["conclusion"] = "cancelled"
+    assert watch.check(tmp_path, NOW, lambda _: data, bad_notify) == 2
+    assert watch.load_state(tmp_path)["delivery"] == "error"
+    seen = []
+    watch.check(
+        tmp_path, NOW, lambda _: data, lambda k, _: seen.append(k) or "acknowledged"
+    )
+    assert seen == ["failed"]
+
+
+def test_test_alert_cannot_clear_real_incident(tmp_path):
+    def fail(_):
+        raise OSError()
+
+    watch.check(tmp_path, NOW, fail, lambda *_: "acknowledged")
+    before = watch.load_state(tmp_path)
+    assert watch.test_alert(tmp_path, lambda *_: "timed_out") == "timed_out"
+    assert watch.load_state(tmp_path) == before
+
+
+def test_old_success_after_failed_rerun_does_not_look_recovered(tmp_path):
+    data = history()
+    data["workflow_runs"].append(record(28, conclusion="failure"))
+    data["total_count"] += 1
+    seen = []
+
+    def notify(kind, _):
+        seen.append(kind)
+        return "acknowledged"
+
+    watch.check(tmp_path, NOW, lambda _: data, notify)
+    data["workflow_runs"][-1] = record(
+        28, run_attempt=2, status="in_progress", conclusion=None
+    )
+    watch.check(tmp_path, NOW, lambda _: data, notify)
+    assert "recovered" not in seen
+
+
+def test_previous_issues_do_not_mask_an_unseen_gap_after_wake(tmp_path):
+    data = history()
+    seen = []
+
+    def notify(kind, _):
+        seen.append(kind)
+        return "acknowledged"
+
+    watch.check(tmp_path, NOW, lambda _: data, notify)
+    data["workflow_runs"].append(record(29))
+    data["total_count"] += 1
+    assert watch.check(tmp_path, NOW + timedelta(hours=12), lambda _: data, notify) == 1
+    assert seen == ["catchup"]
+
+
+def test_inconsistent_snapshot_is_rejected():
+    data = history()
+    data["workflow_runs"][0].update(status="unknown", conclusion=None)
+    with pytest.raises(ValueError):
+        monitor.fetch_schedule(NOW, lambda *a, **k: Reply(data))
+
+
+def test_redirect_refused():
+    assert (
+        monitor._NoRedirect().redirect_request(
+            None, None, 302, "", {}, "https://other.invalid"
+        )
+        is None
+    )
+
+
+def test_transient_transport_failure_retries_once(monkeypatch):
+    attempts = []
+    monkeypatch.setattr(monitor.time, "sleep", lambda _: None)
+
+    def fail(*a, **k):
+        attempts.append(1)
+        raise URLError("offline")
+
+    with pytest.raises(URLError):
+        monitor.fetch_schedule(NOW, fail)
+    assert len(attempts) == 2

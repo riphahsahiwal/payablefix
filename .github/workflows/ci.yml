@@ -414,6 +414,7 @@ jobs:
           test "$(psql "$DATABASE_URL" -Atc "SELECT count(*) FROM pg_database WHERE datname='ap_invoice_drill'")" = 0
           apps/api/.venv/bin/python -m pytest -q scripts/tests/test_verify_restored_documents.py scripts/tests/test_monitor_windows.py scripts/tests/test_scan_metrics.py
           make test-backup-set
+          make test-readiness
 
   scan-evaluation:
     if: github.event_name == 'workflow_dispatch'

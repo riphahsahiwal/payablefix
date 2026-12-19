@@ -9,7 +9,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 jobs:
   coverage:
@@ -20,15 +19,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Check closed six-hour windows
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          from=$(date -u -d '9 days ago' +%F)
-          gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/monitoring.yml/runs" \
-            -f event=schedule -f created=">=$from" -F per_page=100 \
-            --jq '{total_count, workflow_runs: [.workflow_runs[] | {event, created_at, conclusion}]}' > "$RUNNER_TEMP/probes.json"
-          if ! make monitor-check EXPORT="$RUNNER_TEMP/probes.json" > "$RUNNER_TEMP/report.json"; then
+          if ! make monitor-public > "$RUNNER_TEMP/report.json"; then
             cat "$RUNNER_TEMP/report.json" >> "$GITHUB_STEP_SUMMARY"
             echo "::error::Missing, failed or unverified scheduled probes in the last seven days. Check the monitoring run history."
             exit 1

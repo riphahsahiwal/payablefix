@@ -37,8 +37,11 @@ jobs:
       - name: Check Netlify site and login page
         run: |
           set -euo pipefail
-          curl -fsS -m 60 -o /tmp/site.html https://payablefix.netlify.app/
-          curl -fsS -m 60 -o /tmp/login.html https://payablefix.netlify.app/login
+          home=$(curl -fsS -m 60 -w "%{http_code}" -o /tmp/site.html https://payablefix.netlify.app/)
+          # The root may route anonymous visitors to the sign-in page.
+          case "$home" in 200|301|302|303|307|308) ;; *) exit 1 ;; esac
+          login=$(curl -fsS -m 60 -w "%{http_code}" -o /tmp/login.html https://payablefix.netlify.app/login)
+          test "$login" = 200
           # 2026-11-29: the old assertion grepped for the pre-design-system
           # tagline "AI reads and explains. Deterministic code decides.
           # Humans approve." — the design-system publish changed the login
@@ -54,8 +57,12 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in 1 2 3; do
-            if curl -fsS -m 60 -o /tmp/health.json https://payablefix.onrender.com/health; then
+            if code=$(curl -fsS -m 60 -w "%{http_code}" -o /tmp/health.json https://payablefix.onrender.com/health) && test "$code" = 200; then
               break
+            fi
+            if test "$attempt" = 3; then
+              echo "::error::API health unavailable after three attempts"
+              exit 1
             fi
             echo "health attempt $attempt failed; waiting 90s"
             sleep 90
@@ -64,9 +71,15 @@ jobs:
           python3 - <<'PY'
           import json
           import re
-          h = json.load(open('/tmp/health.json'))
-          assert h['status'] == 'ok', h
-          assert h['db'] == 'up', h
+          try:
+              with open('/tmp/health.json', encoding="utf8") as response:
+                  h = json.load(response)
+          except (OSError, ValueError):
+              raise SystemExit("Invalid health response") from None
+          if not isinstance(h, dict) or h.get("service") != "ap-invoice-api":
+              raise SystemExit("Unexpected health service")
+          if h.get("status") != "ok" or h.get("db") != "up":
+              raise SystemExit("API or database unavailable")
           # B-05 fix (2026-11-28): FLOOR, not exact filename. The N-15
           # exact-filename assertion went stale twice (Gate 2 migration
           # 20261125120001, Gate 4 migration 20261125120002) and failed
@@ -96,11 +109,11 @@ jobs:
           # fails the suite instead of the schedule.
           MIN_SCHEMA_VERSION = "20261125120002_set_approval_limit_revoke_anon.sql"
           sv = h.get("schema_version")
-          assert isinstance(sv, str) and re.fullmatch(r"\d{14}_[a-z0-9_]+\.sql", sv), h
-          assert sv >= MIN_SCHEMA_VERSION, h
-          assert h['llm_provider'] == 'none', h
-          assert h['erp_adapter'] == 'mock', h
-          print('health OK:', h)
+          if not isinstance(sv, str) or not re.fullmatch(r"[0-9]{14}_[a-z0-9_]+\.sql", sv) or sv < MIN_SCHEMA_VERSION:
+              raise SystemExit("Missing, malformed or outdated schema marker")
+          if h.get("llm_provider") != "none" or h.get("erp_adapter") != "mock":
+              raise SystemExit("Unexpected integration settings")
+          print("health OK")
           PY
       - name: Probe auth path (bogus login must be refused, 403)
         run: |
@@ -108,6 +121,14 @@ jobs:
           curl -s -m 60 -o /tmp/login.json -w "%{http_code}" -X POST https://payablefix.onrender.com/api/v1/auth/login -H "Content-Type: application/json" -d '{"email":"monitoring-probe@invalid.test","password":"not-a-real-password"}' > /tmp/login.code
           code=$(cat /tmp/login.code)
           test "$code" = "403" || { echo "expected 403, got $code"; exit 1; }
-          grep -q "FORBIDDEN" /tmp/login.json
-          grep -q "Password login is disabled" /tmp/login.json
+          python3 - <<'PY'
+          import json
+          try:
+              with open('/tmp/login.json', encoding="utf8") as response:
+                  error = json.load(response)["error"]
+              if error["code"] != "FORBIDDEN" or not error["message"].startswith("Password login is disabled"):
+                  raise ValueError
+          except (OSError, ValueError, KeyError, TypeError, AttributeError):
+              raise SystemExit("Unexpected login refusal") from None
+          PY
           echo "auth path OK (403 FORBIDDEN, password login disabled, as configured)"

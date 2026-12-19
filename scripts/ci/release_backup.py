@@ -14,6 +14,7 @@ from uuid import uuid4
 import psycopg
 from ap_invoice.services.audit_log import verify_chain, write_audit
 from ap_invoice.storage import key_from_storage_path, supabase_storage_path
+from backup_readiness import verify_archive_list
 from psycopg.rows import dict_row
 from psycopg.sql import SQL, Identifier
 from release_schema import DB, RESTORED, TABLES, check_access, platform_fixture, policy
@@ -150,6 +151,22 @@ def rehearse(source, names):
         expected = fingerprint(origin)
         shutil.copytree(origin, replica)
         verify(replica, expected)
+        # Inspect the captured archive before creating the disposable restore target.
+        with (replica / "database.dump").open("rb") as archive:
+            listing = subprocess.run(
+                ["docker", "exec", "-i", container, "pg_restore", "--list"],
+                stdin=archive,
+                stdout=subprocess.PIPE,
+                check=True,
+                timeout=60,
+            ).stdout.decode("utf8")
+        tables = TABLES | {"unrelated"}
+        if len(names) == 21:
+            tables |= {"evaluation_feedback", "evaluation_invites"}
+        verify_archive_list(listing, tables)
+        print(
+            f"PASS: PG17 archive inventory includes {len(tables)} table data entries and the audit sequence"
+        )
         # Always create a new database. If the name exists, abort without touching it.
         source.execute(
             SQL("CREATE DATABASE {} TEMPLATE template0").format(Identifier(RESTORED))

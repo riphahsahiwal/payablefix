@@ -1,0 +1,100 @@
+"""Run the actual probe steps with in-process shell fakes. No host traffic."""
+
+import json
+import os
+import subprocess
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+WORKFLOW = ROOT / ".github/workflows/monitoring.yml"
+STEPS = yaml.safe_load(WORKFLOW.read_text(encoding="utf8"))["jobs"]["probe"]["steps"]
+HEALTH = {
+    "status": "ok",
+    "db": "up",
+    "service": "ap-invoice-api",
+    "llm_provider": "none",
+    "erp_adapter": "mock",
+    "schema_version": "20261125120003_auth_user_credential_revoke_anon.sql",
+    "extra": "PRIVATE-SENTINEL",
+}
+
+
+def shell(tmp_path, body, scenario, step=1):
+    (tmp_path / "fixture").write_text(json.dumps(body), encoding="utf8")
+    # curl always writes a body, even on transport failure, to simulate a partial transfer.
+    prefix = """
+    curl() {
+      echo attempt >> counts
+      while [[ $# -gt 0 ]]; do
+        if [[ "$1" == "-o" ]]; then cp fixture "$2"; fi
+        shift
+      done
+      case "$MODE" in
+        transport) return 28 ;;
+        redirected) printf 302 ;;
+        cold) if [[ $(wc -l < counts) -lt 3 ]]; then return 28; else printf 200; fi ;;
+        denied) printf 403 ;;
+        *) printf 200 ;;
+      esac
+    }
+    sleep(){ echo "$1" >> waits; }
+    python3(){ python "$@"; }
+    """
+    script = STEPS[step]["run"].replace("/tmp/", "./")
+    bash = "C:/Program Files/Git/bin/bash.exe" if os.name == "nt" else "bash"
+    result = subprocess.run(
+        [bash, "-c", prefix + script],
+        cwd=tmp_path,
+        env={**os.environ, "MODE": scenario},
+        timeout=15,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert "PRIVATE-SENTINEL" not in result.stdout + result.stderr
+    return result.returncode
+
+
+def test_cold_start_waits_twice_before_an_actual_success(tmp_path):
+    assert shell(tmp_path, HEALTH, "cold") == 0
+    assert (tmp_path / "waits").read_text().splitlines() == ["90", "90"]
+
+
+def test_three_transport_failures_never_accept_a_partial_file(tmp_path):
+    assert shell(tmp_path, HEALTH, "transport") != 0
+    assert (tmp_path / "counts").read_text().splitlines() == ["attempt"] * 3
+    assert (tmp_path / "waits").read_text().splitlines() == ["90", "90"]
+
+
+@pytest.mark.parametrize(
+    "mode,patch",
+    [
+        ("redirected", {}),
+        ("ok", {"service": "other"}),
+        ("ok", {"status": "bad"}),
+        ("ok", {"db": "degraded"}),
+        ("ok", {"llm_provider": "external"}),
+        ("ok", {"erp_adapter": "real"}),
+        ("ok", {"schema_version": "invalid"}),
+    ],
+)
+def test_unhealthy_responses_do_not_print_the_body(tmp_path, mode, patch):
+    assert shell(tmp_path, HEALTH | patch, mode) != 0
+
+
+@pytest.mark.parametrize(
+    "payload,ok",
+    [
+        (
+            {"error": {"code": "FORBIDDEN", "message": "Password login is disabled"}},
+            True,
+        ),
+        ({"extra": "FORBIDDEN Password login is disabled"}, False),
+        ({"error": {"code": "OTHER", "message": "Password login is disabled"}}, False),
+    ],
+)
+def test_auth_error_requires_expected_shape(tmp_path, payload, ok):
+    assert (shell(tmp_path, payload, "denied", 2) == 0) is ok

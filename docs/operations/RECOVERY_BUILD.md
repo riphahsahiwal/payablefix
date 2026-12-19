@@ -20,6 +20,29 @@ The default path **temporarily changes grants inside a transaction and rolls bac
 
 ## Prepare a protected copy
 
+Start with a private copy of `scripts/backup-readiness.example.json`. Use
+only booleans, UTC timestamps and byte counts. Mark unknown checks false
+and unknown sizes null. Never enter credentials, storage paths or identity
+details. Run `make backup-readiness EVIDENCE="<private-file>"`. This reads
+evidence only. Exit 0 means the supplied checks pass, 1 means unresolved
+conditions and 2 means invalid evidence. It never authorizes an operation.
+
+For planning, `capacity_bytes` is the total usable budget dedicated to the
+set, including space occupied by its retained generations. The conservative
+estimate reserves 12 complete generations (seven daily, four weekly and one
+incoming) plus `restore_workspace_bytes`. Measure the largest full set to
+estimate `generation_bytes`. Confirm real capacity and transfer quotas.
+
+For each generation record `utc`, `verified` and `protected`. Use a single
+record per recovery point. Count separate UTC dates and earlier ISO weeks.
+An old, unverified or unprotected copy cannot satisfy the 24-hour target.
+The optional restore record requires `source_utc`, `loss_utc`, `completed_utc`
+and the booleans `isolated`, `identities`, `private_files`, `database`,
+`audit`, `permissions` and `mfa`. Verify the source point and compare
+measured loss and restore intervals to 24 and 48 hours. Supply only evidence
+from an approved isolated rehearsal. The CI archive inventory test checks
+every synthetic table data entry and the audit sequence before restoring.
+
 Keep hosted operations paused until the owner approves the operator, destination, access method, cost and capture window. Follow the [backup runbook](BACKUP_RESTORE_RUNBOOK.md) for the inventory. The local scheduling scripts do not export hosted Auth or private bucket contents.
 
 1. Use an owner-controlled encrypted volume outside Git and cloud sync. Keep the key separately. Coordinate one consistent capture across the database, identities and private files. Independently reconcile row counts, the full ledger, memberships, audit heads and every bucket key against the source. Stop if anything changed during capture or the source inventory is uncertain.

@@ -1,5 +1,7 @@
 # PLAN: AP Invoice Exception Agent
 
+**19 December 2026 · Readiness.** Review the [independent monitoring check](docs/operations/MONITORING.md) and [offline recovery evidence](docs/operations/RECOVERY_BUILD.md). The review branch adds probe regression tests and checks both PostgreSQL 17 archives before restoring. Hosting, private backup capture, permissions and release remain on hold.
+
 **19 December 2026 · Recovery inventory.** The [runbook](docs/operations/BACKUP_RESTORE_RUNBOOK.md) separates the historical JSON rehearsal from a future protected capture. Review checks cover identity pairing, inventory failure and cleanup ownership. Published history and hosted recovery still need owner review.
 
 **19 December 2026 · Backup preparation.** The review branch adds an [offline copy check and PostgreSQL 17 restore rehearsal](docs/operations/RECOVERY_BUILD.md#prepare-a-protected-copy) for the 14-file and 21-file schemas. A permission commit now requires the approved ledger size as well as the database name. Hosted export, restore and permission changes remain on hold.

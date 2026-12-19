@@ -1,5 +1,47 @@
 # PayableFix — Monitoring
 
+## Independent check for missed runs · 19 December 2026
+
+Use `make monitor-public` to read the past nine days of public GitHub
+metadata for the PayableFix probe on main. No token or site request is
+needed. The check evaluates the latest 28 **closed** six-hour UTC windows.
+A manual run cannot replace a scheduled run. A failure, incomplete run,
+rerun with uncertain first outcome or late finish prevents a pass. Treat
+truncated pages, stale responses, rate limits and invalid timestamps as
+unverified. Exit 0 means all closed windows passed, 1 indicates gaps or
+failed checks, and 2 indicates the history could not be verified.
+
+[GitHub schedules](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
+run on the default branch and can be delayed or dropped. The secondary
+workflow shares that dependency. A missing run leaves availability unknown.
+The site probe allows three attempts with two 90-second waits. It checks
+the actual HTTP result before reading the response and prints no health
+payload. It verifies the API service, schema marker, database and integration
+settings. The schema marker alone cannot validate the full database ledger.
+
+The optional independent Windows check runs a pinned copy of
+`scripts/monitor_watch.py` beside `scripts/monitor_windows.py` in a private
+local folder. Use a signed-in, limited user and Python 3.12 or newer with
+Tk. Launch with `pythonw.exe -I -S -B monitor_watch.py` every 30 minutes.
+Only register a task with owner approval. A computer that is asleep,
+offline or signed out cannot provide continuous coverage.
+
+* Review `status.json` for the UTC check time, latest window, weekly coverage,
+  incident and delivery. A new incident displays a local alert. Acknowledging
+  it silences that incident. An unacknowledged ongoing incident can repeat
+  after six hours. A later successful window can signal recovery while old
+  gaps remain in the seven-day record. Detect missed windows after wake.
+* Use `--test-alert` to check presentation separately. Only an explicit
+  acknowledgement counts as receipt. The test cannot clear a real alert.
+  It writes `test-alert.json` separately. No email or external message is sent.
+* If the check falls silent, inspect Windows Task Scheduler, network access
+  and the last status time. Investigate failures independently. Run the
+  offline tests with `make test-readiness` before replacing the pinned files.
+  Stop the local task in Task Scheduler to suspend polling. No change to
+  the primary GitHub schedule is required.
+
+## Earlier operating notes
+
 **Scope:** the restricted, synthetic-data-only demo. **Status:** 2026-11-23
 (reconciled Phase 13 — see
 `docs/compliance/FIRST_CUSTOMER_COMPLIANCE_ADDENDUM.md` §21).
