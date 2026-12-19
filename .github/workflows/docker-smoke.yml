@@ -38,6 +38,38 @@ on:
   workflow_dispatch:
 
 jobs:
+  recovery:
+    name: Recovery API / PostgreSQL 17 / ${{ matrix.files }} files
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        files: [14, 21]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: payablefix_release_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Load locked dependencies for the fixture
+        run: cd apps/api && uv sync --frozen --no-dev
+      - name: Exercise isolated permissions and rollback
+        env:
+          PGPASSWORD: postgres
+        run: apps/api/.venv/bin/python scripts/ci/release_schema.py ${{ matrix.files }}
+
   docker-smoke:
     name: Docker build and start
     runs-on: ubuntu-latest
