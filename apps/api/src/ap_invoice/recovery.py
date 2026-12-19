@@ -62,8 +62,8 @@ app = FastAPI(
     openapi_url=None,
     redirect_slashes=False,
     lifespan=_lifespan,
-    exception_handlers=regular_api.exception_handlers.copy(),
 )
+app.exception_handlers.update(regular_api.exception_handlers)
 
 
 @app.middleware("http")
