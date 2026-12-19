@@ -34,6 +34,24 @@ def test_faint_page_stays_separate_from_original(tmp_path):
     assert original.read_bytes() == before
 
 
+def test_pale_text_is_recovered_even_with_dark_speckles(tmp_path):
+    path = tmp_path / "washed-out.png"
+    page = _page().point(lambda v: 224 if v < 200 else 255)
+    page.putpixel((1, 2), 0)
+    page.save(path)
+    corrected, angle, size = prepare_scan(path, tmp_path / "legible.png")
+    assert angle == 0 and size == page.size
+    with Image.open(corrected) as scan:
+        assert scan.getpixel((82, 65)) < 60
+        assert scan.getpixel((82, 82)) > 245
+
+
+def test_blank_gray_sheet_stays_unchanged(tmp_path):
+    path = tmp_path / "blank.png"
+    Image.new("L", (300, 300), 180).save(path)
+    assert prepare_scan(path, tmp_path / "unused.png")[0] == path
+
+
 def test_boxes_return_to_the_original_coordinate_system():
     words = [{"x0": 700.0, "y0": 100.0, "x1": 730.0, "y1": 115.0, "score": 0.6, "text": "100"}]
     restore_boxes(words, -5, (820, 650))

@@ -4,7 +4,7 @@ import math
 from pathlib import Path
 from typing import Any
 
-from PIL import Image, ImageFilter, ImageOps
+from PIL import Image, ImageFilter
 
 
 def correction_angle(gray: Image.Image) -> float:
@@ -52,13 +52,23 @@ def prepare_scan(source: Path, target: Path) -> tuple[Path, float, tuple[int, in
         if count >= cutoff:
             black = level
             break
-    faded = 60 < black < 215
+    white = 255
+    count = 0
+    for level in range(255, -1, -1):
+        count += hist[level]
+        if count >= cutoff:
+            white = level
+            break
+    faded = black > 60 and white - black >= 24
     if not faded and not angle:
         return source, 0.0, gray.size
     if angle:
         gray = gray.rotate(angle, resample=Image.Resampling.BICUBIC, fillcolor=255)
     if faded:
-        gray = ImageOps.autocontrast(gray)
+        # Stretch only the measured range. An isolated dark speck must
+        # not leave all text washed out. Leave uniform paper unchanged.
+        levels = [max(0, min(255, (v - black) * 255 // (white - black))) for v in range(256)]
+        gray = gray.point(levels)
         gray = gray.filter(ImageFilter.UnsharpMask(radius=2, percent=175, threshold=3))
     gray.save(target, format="PNG")
     return target, angle, gray.size

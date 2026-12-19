@@ -11,6 +11,7 @@ import subprocess
 import time
 
 import pytest
+from PIL import Image
 
 from ap_invoice.extraction.errors import ExtractionError
 from ap_invoice.services import invoices as invoice_service
@@ -67,11 +68,9 @@ def test_tesseract_pages_uses_configured_psm(monkeypatch, tmp_path):
 
     monkeypatch.setattr("shutil.which", lambda name: "/usr/bin/tesseract")
     monkeypatch.setattr(subprocess, "run", fake_run)
-    monkeypatch.setattr(
-        ocr_mod, "_render_page_images", lambda path, tmp, rotate_180=False: [tmp_path / "p.png"]
-    )
+    Image.new("L", (300, 300), 255).save(tmp_path / "p.png")
     monkeypatch.setattr(ocr_mod.settings, "tesseract_psm", 4)
-    ocr_mod._tesseract_pages(tmp_path / "scan.pdf")
+    ocr_mod._tesseract_pages(tmp_path / "p.png")
     # argv: ["tesseract", <png>, "stdout", "--psm", <n>, "tsv"]
     assert calls and calls[0]["args"][3:5] == ["--psm", "4"]
 
@@ -89,11 +88,7 @@ def test_tesseract_pages_timeout_maps_to_extraction_error(monkeypatch, tmp_path)
 
     monkeypatch.setattr("shutil.which", lambda name: "/usr/bin/tesseract")
     monkeypatch.setattr(subprocess, "run", fake_run)
-    # _render_page_images takes (path, tmpdir, rotate_180) since the
-    # C-01 OCR merge; the mock accepts the third arg and ignores it.
-    monkeypatch.setattr(
-        ocr_mod, "_render_page_images", lambda path, tmp, rotate_180=False: [tmp_path / "p.png"]
-    )
+    Image.new("L", (300, 300), 255).save(tmp_path / "p.png")
     with pytest.raises(ExtractionError, match="timed out"):
-        ocr_mod._tesseract_pages(tmp_path / "scan.pdf")
+        ocr_mod._tesseract_pages(tmp_path / "p.png")
     assert calls and calls[0].get("timeout") is not None
