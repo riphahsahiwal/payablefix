@@ -1,5 +1,7 @@
 # PLAN: AP Invoice Exception Agent
 
+**19 December 2026 · Release preparation.** The review branch adds a [permissions-only repair and recovery API](docs/operations/RECOVERY_BUILD.md). PostgreSQL 17 checks cover both hosted-style schema versions on disposable runners. Hosted permissions, artifact retention, recovery rehearsal and approval remain separate. Release stays paused.
+
 **19 December 2026** · Stages A and B are under review. Stage C is preparation only. See [operator checks](docs/testing/STAGES_ABC.md) for the sample kit, cleanup, monitoring and release boundaries.
 
 **Current work** · 2026-12-18 · Phase 6 release preparation on `fix/invoice-matching-release` covers database permissions, restore checks and the server financial hold. Release stays paused. Review the [test requirements and deployment boundaries](docs/testing/REVIEW_PHASES_1_5.md) before any rollout. The historical milestone schedule follows.

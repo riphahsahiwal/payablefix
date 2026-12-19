@@ -8,6 +8,7 @@ from uuid import uuid4
 import httpx
 import jwt
 import psycopg
+from release_schema import apply_files, check_access, release_files
 
 
 def bearer(seat, assurance="aal2"):
@@ -114,6 +115,42 @@ def check(client, conn, count):
     print(
         f"PASS: recovery on {count} files, MFA, two tenants, financial hold and replay, blocked uploads, audited revocation"
     )
+    return headers
+
+
+def upgrade(client, conn, revoked):
+    """A single running image must handle a rolled-back upgrade and a committed one."""
+    names = release_files()
+    active = bearer(2)
+    me = "/api/v1/auth/me"
+    assert client.get(me, headers=active).status_code == 200
+    evidence = (
+        "SELECT id,hash,prev_hash,event_type FROM public.audit_events ORDER BY id"
+    )
+    before = conn.execute(evidence).fetchall()
+    assert len(before) == 2 and all(e[3] == "user_logged_out" for e in before)
+    for abort in (True, False):
+        with conn.transaction(force_rollback=abort):
+            apply_files(conn, names[14:])
+            check_access(conn, names)
+            conn.execute("""
+                UPDATE public.tenants SET is_trial=true, trial_expires_at=now()+interval '1 day'
+                WHERE name='Synthetic B'
+            """)
+        check_access(conn, names[:14] if abort else names)
+        session = client.get(me, headers=active)
+        assert session.status_code == 200
+        assert session.json()["memberships"][0]["is_trial"] == (not abort)
+        assert client.get(me, headers=revoked).status_code == 401
+        assert conn.execute(evidence).fetchall() == before
+        assert (
+            conn.execute("SELECT count(*) FROM public.revoked_tokens").fetchone()[0]
+            == 2
+        )
+    check(client, conn, 21)
+    print(
+        "PASS: one running image across 14 -> rollback -> 14 -> 21 with intact sessions and audit evidence"
+    )
 
 
 if __name__ == "__main__":
@@ -129,4 +166,7 @@ if __name__ == "__main__":
         ) as db,
         httpx.Client(base_url="http://127.0.0.1:8088", trust_env=False) as http,
     ):
-        check(http, db, int(sys.argv[1]))
+        files = int(sys.argv[1])
+        revoked = check(http, db, files)
+        if files == 14:
+            upgrade(http, db, revoked)

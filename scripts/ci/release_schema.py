@@ -68,6 +68,28 @@ TRIAL = {
 }
 
 
+def release_files():
+    if os.getenv("GITHUB_ACTIONS") != "true" or sys.flags.optimize:
+        sys.exit("Requires disposable GitHub Actions with assertions enabled")
+    manifest = runpy.run_path(str(ROOT / "scripts/migrate-ci.py"))["MIGRATIONS"]
+    assert manifest[0].endswith("_auth_stub.sql") and len(manifest) == 22
+    return manifest[1:]
+
+
+def apply_files(conn, names):
+    if (
+        conn.info.dbname != DB
+        or conn.info.host != "127.0.0.1"
+        or os.getenv("GITHUB_ACTIONS") != "true"
+    ):
+        sys.exit("Requires isolated release fixture")
+    for name in names:
+        conn.execute((ROOT / "supabase" / "migrations" / name).read_text())
+        conn.execute(
+            "INSERT INTO public.schema_migrations(filename) VALUES (%s)", (name,)
+        )
+
+
 def prepare(conn, names):
     # A hosted-shaped Auth schema, without the local password stub or any real users.
     conn.execute("""
@@ -86,11 +108,7 @@ def prepare(conn, names):
         ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon, authenticated, service_role;
         CREATE TABLE public.schema_migrations(filename text PRIMARY KEY, applied_at timestamptz DEFAULT now());
     """)
-    for name in names:
-        conn.execute((ROOT / "supabase" / "migrations" / name).read_text())
-        conn.execute(
-            "INSERT INTO public.schema_migrations(filename) VALUES (%s)", (name,)
-        )
+    apply_files(conn, names)
     conn.execute("""
         GRANT USAGE ON SCHEMA public TO ap_invoice_app;
         GRANT SELECT, INSERT, UPDATE ON public.schema_migrations TO ap_invoice_app;
@@ -111,10 +129,10 @@ def prepare(conn, names):
     """)
 
 
-def policy(*, failure=None, apply=True):
+def policy(*, failure=None, apply=True, target=DB):
     args = [*PSQL, "-q"]
     if apply:
-        args.extend(["-v", f"commit_permissions_for={DB}"])
+        args.extend(["-v", f"commit_permissions_for={target}"])
     args.extend(["-f", "scripts/db-release-permissions.sql"])
     result = subprocess.run(args, check=False, cwd=ROOT, capture_output=True, text=True)
     if failure:
@@ -193,9 +211,7 @@ def main():
         sys.exit("Requires disposable GitHub Actions with assertions enabled")
     count = int(sys.argv[1])
     assert count in (14, 21)
-    manifest = runpy.run_path(str(ROOT / "scripts/migrate-ci.py"))["MIGRATIONS"]
-    assert manifest[0].endswith("_auth_stub.sql") and len(manifest) == 22
-    names = manifest[1 : count + 1]
+    names = release_files()[:count]
     with psycopg.connect(
         host="127.0.0.1", port=5432, user="postgres", dbname=DB, autocommit=True
     ) as conn:
@@ -210,16 +226,32 @@ def main():
         conn.execute("GRANT unintended_right TO ap_invoice_app")
         policy(failure="Unexpected MAINTAIN")
         conn.execute("REVOKE unintended_right FROM ap_invoice_app")
+        # Same row count and latest version. A max-filename or count check would miss it.
         conn.execute(
-            "INSERT INTO public.schema_migrations(filename) VALUES ('unrelated.sql')"
+            "UPDATE public.schema_migrations SET filename='0000.sql' WHERE filename=%s",
+            (names[2],),
         )
         policy(failure="Migration ledger mismatch")
         conn.execute(
-            "DELETE FROM public.schema_migrations WHERE filename='unrelated.sql'"
+            "UPDATE public.schema_migrations SET filename=%s WHERE filename='0000.sql'",
+            (names[2],),
         )
         conn.execute("ALTER TABLE public.invoices NO FORCE ROW LEVEL SECURITY")
         policy(failure="forced RLS mismatch")
         conn.execute("ALTER TABLE public.invoices FORCE ROW LEVEL SECURITY")
+        conn.execute("GRANT UPDATE (name) ON public.vendors TO unintended_right")
+        conn.execute("REVOKE MAINTAIN ON public.invoices FROM unintended_right")
+        conn.execute("GRANT unintended_right TO authenticated")
+        policy(failure="Unexpected inherited access")
+        conn.execute("REVOKE unintended_right FROM authenticated")
+        conn.execute(
+            "GRANT UPDATE ON SEQUENCE public.audit_events_id_seq TO unintended_right"
+        )
+        conn.execute("GRANT unintended_right TO ap_invoice_app")
+        policy(failure="Unexpected audit sequence privilege")
+        conn.execute("REVOKE unintended_right FROM ap_invoice_app")
+        policy(failure="Database confirmation mismatch", target="different_db")
+        conn.execute("GRANT SELECT (name) ON public.vendors TO anon")
         policy(apply=False)
         assert conn.execute(
             "SELECT has_table_privilege('anon','public.invoices','INSERT')"
@@ -227,6 +259,25 @@ def main():
         for _ in range(2):
             policy()
             check_access(conn, names)
+        assert not conn.execute(
+            "SELECT has_any_column_privilege('anon', 'public.vendors', 'SELECT')"
+        ).fetchone()[0]
+        for role in ROLES:
+            with conn.transaction(force_rollback=True):
+                conn.execute(
+                    psycopg.sql.SQL("SET LOCAL ROLE {}").format(
+                        psycopg.sql.Identifier(role)
+                    )
+                )
+                try:
+                    with conn.transaction():
+                        conn.execute(
+                            "UPDATE public.schema_migrations SET applied_at=now() WHERE false"
+                        )
+                except psycopg.errors.InsufficientPrivilege:
+                    pass
+                else:
+                    raise AssertionError(f"{role} unexpectedly wrote the ledger")
         if count == 21:
             conn.execute("""
                 UPDATE public.tenants SET is_trial=true, trial_expires_at=now()+interval '1 day'

@@ -63,14 +63,34 @@ jobs:
         # in uv.lock); pytest skips the RapidOCR test when it is absent,
         # but mypy fails instead.
       - name: Ruff
+        if: matrix.pg == 16
         run: uv run ruff check src tests
       - name: Ruff format
+        if: matrix.pg == 16
         # C-10: formatting is enforced, not just available — `make
         # format` fixes it, this step fails the build if it drifts.
         run: uv run ruff format --check src tests
       - name: Mypy
+        if: matrix.pg == 16
         run: uv run mypy src
+      - uses: pnpm/action-setup@v4
+        if: matrix.pg == 17
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        if: matrix.pg == 17
+        with:
+          node-version: 22
+      - name: Lint project and run API tests with PostgreSQL 17
+        if: matrix.pg == 17
+        working-directory: .
+        run: |
+          pnpm --dir apps/web install --frozen-lockfile
+          make lint && make test-api
+        env:
+          PYTEST_ADDOPTS: "-rs --cov=src --cov-report=term-missing --cov-report=xml --cov-report=json"
       - name: Pytest
+        if: matrix.pg == 16
         # C-09 stage 1 (report-only): coverage is measured and uploaded
         # as an artifact. NO --cov-fail-under — the numbers never fail
         # the job. Stage 2 (warn) runs as a separate --warn step after

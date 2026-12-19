@@ -1,5 +1,9 @@
 # API: PayableFix — AP Invoice Exception Agent
 
+## Recovery image · 2026-12-19
+
+The [separate recovery image](docs/operations/RECOVERY_BUILD.md) exposes only `GET /health`, `GET /api/v1/auth/me` and `POST /api/v1/auth/logout`. Health adds `mode=recovery` and `financial_action_hold=true` and returns 503 if the database is down. Session authentication, MFA and logout use the ordinary handlers. Other application requests return 403 with `FINANCIAL_ACTION_HOLD` in the standard error envelope. Browser preflight is handled separately. Interactive docs and OpenAPI are disabled for this target. The normal API contract is unchanged.
+
 ## Review branch changes · 2026-12-18
 
 ### Approved examples and cleanup · 2026-12-19

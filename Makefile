@@ -16,7 +16,10 @@ PNPM := pnpm
 .PHONY: help setup check-env dev lint format test-api test-web e2e eval \
 	db-migrate db-reset seed ci clean
 
-.PHONY: monitor-check trial-browser
+.PHONY: monitor-check trial-browser recovery-build
+recovery-build: ## Build the session-only recovery target without publishing it
+	docker build --target recovery -f apps/api/Dockerfile --label org.opencontainers.image.revision="$(shell git rev-parse HEAD)" -t payablefix-recovery:$(shell git rev-parse HEAD) .
+
 monitor-check: ## Check the latest 28 closed windows in a complete scheduled-run export
 	@python3 scripts/monitor_windows.py "$(EXPORT)"
 

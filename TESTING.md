@@ -1,5 +1,7 @@
 # TESTING: AP Invoice Exception Agent
 
+See the [PostgreSQL 17 and recovery checks](docs/operations/RECOVERY_BUILD.md). The two Docker fixtures use disposable Actions services. They never target a workstation or a hosted Supabase database. Both workflows must pass for the same commit.
+
 The [Stages A–C checklist](docs/testing/STAGES_ABC.md) covers the trial-only input policy, recovery of deletion receipts, scan alignment, browser matrix and missing scheduled probes.
 
 The [December release checklist](docs/testing/REVIEW_PHASES_1_5.md) covers manually dispatched CI, synthetic scan probes, full Chromium testing, independent restore checks and the monitoring rehearsal.

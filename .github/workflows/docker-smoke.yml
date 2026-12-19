@@ -74,8 +74,7 @@ jobs:
         run: apps/api/.venv/bin/python scripts/ci/release_schema.py ${{ matrix.files }}
       - name: Build the recovery container for this commit
         run: |
-          docker build --target recovery -f apps/api/Dockerfile \
-            --label org.opencontainers.image.revision="$GITHUB_SHA" -t payablefix-recovery:$GITHUB_SHA .
+          make recovery-build
           docker image inspect --format '{{.Id}}' payablefix-recovery:$GITHUB_SHA
       - name: Reject recovery under a privileged database identity
         run: |

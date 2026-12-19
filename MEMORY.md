@@ -3,6 +3,8 @@
 _Append-only. Newest first within each section. Date every entry._
 
 ## Decisions
+
+- 2026-12-19 · PostgreSQL 17 includes MAINTAIN. Review effective rights after revoking direct grants, including inherited access and column privileges. Keep the repair separate from migration tracking. Test the running recovery image on both sides of the trial upgrade, including transaction rollback.
 | Date | Decision | Reason |
 |---|---|---|
 | 2026-12-19 | Restrict trials to server-created examples and keep the original snapshots with the extraction rows. | A warning alone cannot prevent real document imports. The trial transaction and retention policy now cover the source PDFs. |
