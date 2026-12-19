@@ -37,6 +37,8 @@ Keep hosted operations paused until the owner approves the operator, destination
 5. Each PostgreSQL 17 job captures a custom public-schema archive, two synthetic identity mappings and two synthetic originals. It verifies the copy and restores to a new database on the disposable service. It checks platform default grants, rehearses rollback and repairs access. It compares every application row, migration entry, policy, audit sequence, original and identity, checks both audit chains and verifies tenant isolation. It discards the copy and rechecks the source. These fixtures do not exercise hosted Auth, Storage or key recovery.
 6. Run `make test-backup-set` for offline corruption and target checks. Record the reviewed commit and image IDs. The runners dispose of the images. They never push to a registry. A changed commit requires both workflows again. A rebuilt image needs its own verification before use.
 
+On a blank PostgreSQL 17 target the public schema already exists. The CI drill filters the restore to objects inside that schema and requires a match. Recreating the schema would conflict with the target. Dropping it would lose the defaults the drill needs to test.
+
 ## Owner decision before any rollout
 
 * Record the exact schema, web and API revisions, configuration and retained artifact availability. A historical production build without the financial hold is ineligible for reopening.

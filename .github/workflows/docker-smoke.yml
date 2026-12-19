@@ -57,7 +57,7 @@ jobs:
           POSTGRES_DB: payablefix_release_ci
         ports: ['5432:5432']
         options: >-
-          --health-cmd pg_isready --health-interval 5s
+          --health-cmd "pg_isready -U postgres -d payablefix_release_ci" --health-interval 5s
           --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4

@@ -181,6 +181,10 @@ def rehearse(source, names):
                             "-U",
                             "postgres",
                             "--single-transaction",
+                            # Keep the target's public schema and its platform defaults.
+                            # A schema-scoped pg_dump also archives CREATE SCHEMA public.
+                            "--schema=public",
+                            "--strict-names",
                             "--no-privileges",
                             "--no-owner",
                             "-d",
