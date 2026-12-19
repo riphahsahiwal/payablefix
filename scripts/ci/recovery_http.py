@@ -119,12 +119,14 @@ def check(client, conn, count):
 if __name__ == "__main__":
     if os.getenv("GITHUB_ACTIONS") != "true" or sys.flags.optimize:
         sys.exit("Requires disposable GitHub Actions with assertions enabled")
-    with psycopg.connect(
-        host="127.0.0.1",
-        port=5432,
-        user="postgres",
-        dbname="payablefix_release_ci",
-        autocommit=True,
-    ) as db:
-        with httpx.Client(base_url="http://127.0.0.1:8088", trust_env=False) as http:
-            check(http, db, int(sys.argv[1]))
+    with (
+        psycopg.connect(
+            host="127.0.0.1",
+            port=5432,
+            user="postgres",
+            dbname="payablefix_release_ci",
+            autocommit=True,
+        ) as db,
+        httpx.Client(base_url="http://127.0.0.1:8088", trust_env=False) as http,
+    ):
+        check(http, db, int(sys.argv[1]))
