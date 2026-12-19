@@ -212,6 +212,9 @@ def test_groq_scope_comes_from_tenant_and_preserves_decision(
     from ap_invoice.config import settings
     from ap_invoice.integrations import groq
 
+    # Create the fixture before activating trial restrictions. Trials can
+    # re-match existing records but cannot import arbitrary documents.
+    invoice_id, _ = _upload_exception_invoice(client, tokens, monkeypatch)
     with psycopg.connect(TEST_DSN) as conn:
         conn.execute(
             "UPDATE tenants SET is_synthetic=%s, is_trial=%s,"
@@ -234,10 +237,13 @@ def test_groq_scope_comes_from_tenant_and_preserves_decision(
     monkeypatch.setattr(groq, "groq", groq.GroqExplainer(httpx.MockTransport(provider)))
     monkeypatch.setattr(settings, "llm_provider", "groq")
     monkeypatch.setattr(settings, "groq_api_key", SecretStr("offline-key"))
-    _, exc = _upload_exception_invoice(client, tokens, monkeypatch)
-    detail = client.get(
-        f"/api/v1/exceptions/{exc['id']}", headers=auth_headers(tokens["clerk@demo.test"])
-    ).json()
+    rematch = client.post(
+        f"/api/v1/invoices/{invoice_id}/rematch", headers=auth_headers(tokens["clerk@demo.test"])
+    )
+    assert rematch.status_code == 200, rematch.text
+    detail = next(
+        e for e in rematch.json()["exceptions"] if e["reason_code"] == "PRICE_ABOVE_CONTRACT"
+    )
     assert bool(calls) is (synthetic and trial)
     assert detail["explanation_source"] == ("llm" if synthetic and trial else "template")
     assert detail["status"] == "open"

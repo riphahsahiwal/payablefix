@@ -259,12 +259,12 @@ def test_two_seats_clerk_first_approver_can_decide(client, tokens, super_conn):
     approver_token = _redeem(client, code2, "t14-approver@trial.test")  # already used
     assert approver_token.status_code == 400  # single-use still holds
 
-    # No re-seed: still 3 invoices, 4 exception rows.
+    # No re-seed: still 5 invoices, 6 exception rows.
     clerk_token = _trial_login(client, "t14-clerk@trial.test")
     invoices = client.get("/api/v1/invoices", headers=auth_headers(clerk_token)).json()
-    assert len(invoices["items"]) == 3
+    assert len(invoices["items"]) == 5
     exceptions = client.get("/api/v1/exceptions", headers=auth_headers(clerk_token)).json()
-    assert len(exceptions["items"]) == 4
+    assert len(exceptions["items"]) == 6
 
     approver_token = _trial_login(client, "t14-approver@trial.test")
     exc_id = exceptions["items"][0]["id"]
@@ -583,7 +583,7 @@ def test_supabase_redeem_end_to_end(client, supabase_mode, fake_gotrue, super_co
     assert me.status_code == 200, me.text
     assert me.json()["memberships"][0]["role"] == "ap_clerk"
     invoices = client.get("/api/v1/invoices", headers=auth_headers(token)).json()
-    assert len(invoices["items"]) == 3
+    assert len(invoices["items"]) == 5
 
 
 def test_supabase_redeem_second_seat_joins(client, supabase_mode, fake_gotrue, super_conn):
@@ -615,9 +615,9 @@ def test_supabase_redeem_second_seat_joins(client, supabase_mode, fake_gotrue, s
     me = client.get("/api/v1/auth/me", headers=headers).json()
     assert me["memberships"][0]["role"] == "approver"
     assert me["financial_action_hold"] is True
-    assert len(client.get("/api/v1/invoices", headers=headers).json()["items"]) == 3
+    assert len(client.get("/api/v1/invoices", headers=headers).json()["items"]) == 5
     exceptions = client.get("/api/v1/exceptions", headers=headers).json()["items"]
-    assert len(exceptions) == 4
+    assert len(exceptions) == 6
     detail = f"/api/v1/exceptions/{exceptions[0]['id']}"
     for decision in ("approve", "reject"):
         resp = client.post(

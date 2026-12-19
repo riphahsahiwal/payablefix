@@ -2,6 +2,12 @@
 
 ## Review branch changes · 2026-12-18
 
+### Approved examples and cleanup · 2026-12-19
+
+An active trial uses `GET /api/v1/evaluation/samples` to list available practice invoice IDs and labels. Non-trial requests receive 403. The server rejects trial file submissions to `POST /api/v1/invoices` with 403 `TRIAL_SAMPLES_ONLY` before storage or extraction. File and preview routes use the existing membership checks and audit. Earlier trial records without originals remain unavailable.
+
+Program administrators and evaluation operators can use `GET /api/v1/evaluation/trials/{tenant_id}/receipt` to reconcile an ambiguous deletion response. The response contains the trial ID, deletion time and row counts from the caller’s own program audit. HTTP 404 means the workspace has no receipt. Reconcile with the due list before repeating any operation.
+
 The following paths are relative to `/api/v1`. These contracts describe the review build. For release evidence use the exact commit in CI. Earlier deployment notes below are historical.
 
 | Route | Access and behavior |

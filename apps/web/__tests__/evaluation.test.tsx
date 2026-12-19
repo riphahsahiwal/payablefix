@@ -368,6 +368,26 @@ describe("Feedback dashboard (admin, Task 14)", () => {
     ).toEqual(["/api/bff/evaluation/trials/a"]);
   });
 
+  it("reconciles a lost response by reading the receipt without repeating deletion", async () => {
+    const http = installFetchMock();
+    http.routes.push(
+      { match: (url) => url.endsWith("/evaluation/trials"),
+        response: { items: [{ id: "lost", name: "Lost", retention_due: true, trial_retention_until: yesterday }] } },
+      { match: (url) => url.endsWith("/evaluation/trials/lost"), status: 503,
+        response: {error: {code: "UNAVAILABLE",message: "Connection lost"}} },
+      { match: (url) => url.endsWith("/evaluation/trials/lost/receipt"),
+        response: {tenant_id: "lost", deleted_counts: {memberships: 1, extraction_runs: 5}} },
+    );
+    renderPage(<AdminFeedbackPage />, { user: ADMIN_USER });
+    fireEvent.click(await screen.findByRole("button", { name: "Review cleanup for Lost" }));
+    fireEvent.change(screen.getByLabelText(/Type the trial ID/), {target: {value:"lost"}});
+    fireEvent.click(screen.getByLabelText(/recorded the cleanup inventory/i));
+    fireEvent.click(screen.getByRole("button", {name: "Delete trial records"}));
+    fireEvent.click(await screen.findByRole("button", {name:"Check deletion receipt"}));
+    expect(await screen.findByText(/5 source records/)).toBeDefined();
+    expect(http.calls.filter((c) => c.init?.method === "DELETE")).toHaveLength(1);
+  });
+
   it("keeps the cleanup request visible on rejection", async () => {
     const http = installFetchMock();
     http.routes.push(

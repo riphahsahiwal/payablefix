@@ -17,6 +17,25 @@
    failed in light — #047857 on #d8e6e0 = 4.26, #b45309 on
    #f0e1d5 = 3.93). Icons, borders and fills keep the base colors. */
 
+.trial-samples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+.trial-samples a {
+  display: block;
+  padding: 0.75rem 1rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  text-underline-offset: 0.2em;
+}
+.trial-samples a:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+
 :root {
   /* Surfaces (dark) */
   --page: #0a0a0c;

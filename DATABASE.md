@@ -1,5 +1,7 @@
 # DATABASE: AP Invoice Exception Agent
 
+Trial examples created from 19 December use the reserved `sample:v1` storage marker. The original synthetic PDF is stored as base64 in the tenant-scoped extraction record. Download verifies the SHA-256 recorded on the invoice. The extraction API exposes only the evidence fields. Cleanup removes the snapshot and invoice together. Legacy bucket or local originals still need separate inventory and retention checks. This change adds no schema migration.
+
 ## 1. Database choices
 - **Remote (only DB):** Supabase-hosted PostgreSQL (free tier), with Row-Level Security. The hosted pilot project is `ap-invoice-pilot` (ap-southeast-1, Free).
 - **Local:** a local PostgreSQL 16 cluster in the repo (`.pgdata/`, started with `scripts/db-start.sh`). The Supabase CLI / Docker local stack described in older versions is not used: the Docker daemon cannot start containers on this VM (the sandbox blocks `setns`), and local development moved to apt-installed Postgres in 2026-11-14. No SQLite/Realm/Room (web app).

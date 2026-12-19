@@ -119,6 +119,10 @@ def upload_invoice(
     file: Annotated[UploadFile, File(...)],
 ) -> dict[str, object]:
     """Upload an invoice file (multipart ``file``, ≤ 10 MB)."""
+    if ctx.is_trial:
+        raise ApiError(
+            "TRIAL_SAMPLES_ONLY", "Use the approved practice invoices in this trial.", 403
+        )
     rate_limiter.check(f"upload:{ctx.user.id}", 10, 60)
     # C-15 pre-check: reject a request whose declared body is
     # already over the limit + multipart slack before reading
@@ -250,6 +254,25 @@ def download_invoice_file(
     if invoice is None or not invoice.get("storage_path"):
         raise ApiError("NOT_FOUND", "Invoice file not found.", 404)
     stored_path = str(invoice["storage_path"])
+    if stored_path == "sample:v1":
+        from ap_invoice.services.trial_seed import sample_original
+
+        if not ctx.is_trial:
+            raise ApiError("NOT_FOUND", "Invoice file not found.", 404)
+        with get_conn() as conn:
+            set_rls_context(conn, ctx.user.id)
+            content = sample_original(conn, ctx.tenant_id, invoice_id, invoice["file_sha256"])
+        if content is None:
+            raise ApiError("NOT_FOUND", "Practice document unavailable.", 404)
+        _record_download(ctx, invoice_id)
+        return Response(
+            content=content,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": 'attachment; filename="practice-invoice.pdf"',
+                "Cache-Control": "private, no-store",
+            },
+        )
     if is_supabase_path(stored_path):
         return _download_from_bucket(stored_path, ctx, invoice_id)
     path = Path(stored_path)

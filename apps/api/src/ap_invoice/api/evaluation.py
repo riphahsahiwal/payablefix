@@ -90,7 +90,7 @@ from ap_invoice.auth import hash_password
 from ap_invoice.config import settings
 from ap_invoice.db import get_conn, set_rls_context
 from ap_invoice.services import audit_log
-from ap_invoice.services.trial_seed import seed_trial_tenant
+from ap_invoice.services.trial_seed import list_samples, seed_trial_tenant
 from ap_invoice.supabase_admin import SupabaseAdminClient, SupabaseAdminError
 
 logger = logging.getLogger(__name__)
@@ -467,6 +467,44 @@ def redeem_invite(request: Request, body: RedeemRequest) -> dict[str, Any]:
         "role": role,
         "trial_expires_at": (trial_expires_at.isoformat() if trial_expires_at else None),
         "notice": _EVALUATION_NOTICE,
+    }
+
+
+@router.get("/samples")
+def samples(ctx: Annotated[RequestContext, Depends(get_context)]) -> dict[str, Any]:
+    """Approved examples for this trial only, independent of invoice filters."""
+    if not ctx.is_trial:
+        raise ApiError("NOT_A_TRIAL_TENANT", "Practice invoices require an active trial.", 403)
+    with get_conn() as conn:
+        set_rls_context(conn, ctx.user.id)
+        return {"items": list_samples(conn, ctx.tenant_id)}
+
+
+@router.get("/trials/{tenant_id}/receipt")
+def deletion_receipt(
+    tenant_id: UUID, ctx: Annotated[RequestContext, Depends(get_context)]
+) -> dict[str, Any]:
+    """Reconcile a lost DELETE response from the surviving program audit."""
+    if ctx.is_trial or ctx.role not in PROGRAM_ADMIN_ROLES:
+        raise ApiError("FORBIDDEN", "Only the program operator can check receipts.", 403)
+    with get_conn() as conn:
+        set_rls_context(conn, ctx.user.id)
+        receipt = conn.execute(
+            "SELECT payload->'deleted_counts' AS counts, occurred_at FROM public.audit_events "
+            "WHERE tenant_id=%s AND entity_type='tenant' AND entity_id=%s "
+            "AND event_type='trial_deleted' ORDER BY id DESC LIMIT 1",
+            (ctx.tenant_id, tenant_id),
+        ).fetchone()
+    if receipt is None:
+        raise ApiError(
+            "NOT_FOUND",
+            "No deletion receipt in this workspace. Recheck the due list before retrying.",
+            404,
+        )
+    return {
+        "tenant_id": str(tenant_id),
+        "deleted_counts": receipt["counts"],
+        "deleted_at": receipt["occurred_at"],
     }
 
 

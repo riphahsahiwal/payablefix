@@ -167,25 +167,26 @@ def test_redeem_valid_invite_end_to_end(client, tokens):
     assert m["role"] == "ap_clerk"
     assert m["is_trial"] is True
     assert m["trial_expires_at"]
-    # The trial dataset is seeded: 3 invoices; the match engine
-    # emits TWO exception rows per bad invoice (price-above-PO AND
-    # price-above-contract; vendor-unknown AND PO-not-found), so 4
-    # rows across 2 invoices.
+    # Five examples exercise six independently computed exceptions.
     invoices = client.get("/api/v1/invoices", headers=headers)
     assert invoices.status_code == 200, invoices.text
-    assert len(invoices.json()["items"]) == 3
+    assert len(invoices.json()["items"]) == 5
     exceptions = client.get("/api/v1/exceptions", headers=headers)
     assert exceptions.status_code == 200, exceptions.text
-    assert len(exceptions.json()["items"]) == 4
+    assert len(exceptions.json()["items"]) == 6
     assert {e["reason_code"] for e in exceptions.json()["items"]} == {
         "PRICE_ABOVE_PO",
         "PRICE_ABOVE_CONTRACT",
         "VENDOR_UNKNOWN",
         "PO_NOT_FOUND",
+        "DUPLICATE_INVOICE",
+        "QTY_EXCEEDS_GRN",
     }
     assert {e["invoice_number"] for e in exceptions.json()["items"]} == {
         "TRIAL-INV-002",
         "TRIAL-INV-003",
+        "TRIAL-INV-001",
+        "TRIAL-INV-005",
     }
 
 
@@ -596,6 +597,7 @@ def test_trial_samples_are_private_immutable_and_only_input(client, tokens):
 
     _, token = _make_trial(client, tokens["admin@demo.test"], "dl@trial.test")
     headers = auth_headers(token)
+    assert upload_invoice(client, token).status_code == 403
     for name in ("TRIAL-INV-001.pdf", "sample.txt", "renamed.jpg"):
         denied = client.post(
             "/api/v1/invoices", files={"file": (name, b"unapproved")}, headers=headers

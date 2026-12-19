@@ -15,6 +15,7 @@ export function TrialRetention() {
   const client = useQueryClient();
   const [selected, setSelected] = useState("");
   const [confirmation, setConfirmation] = useState("");
+  const [inventory, setInventory] = useState(false);
   const [receipt, setReceipt] = useState("");
   const trials = useQuery({
     queryKey: ["trial-retention"],
@@ -25,20 +26,21 @@ export function TrialRetention() {
   const active = due.find((t) => t.id === selected);
   const cleanup = useMutation({
     retry: false,
-    mutationFn: async (id: string) => {
+    mutationFn: async ({id, reconcile}: {id: string; reconcile: boolean}) => {
       const result = await apiFetch<{
         tenant_id: string;
         deleted_counts: Record<string, number>;
-      }>("/evaluation/trials/" + encodeURIComponent(id), { method: "DELETE" });
+      }>("/evaluation/trials/" + encodeURIComponent(id) + (reconcile ? "/receipt" : ""), { method: reconcile ? "GET" : "DELETE" });
       if (result?.tenant_id !== id || !result.deleted_counts)
         throw new Error("Unconfirmed cleanup");
       return result;
     },
     onSuccess: async ({ tenant_id, deleted_counts }) => {
       setReceipt(
-        `Removed trial records for ${tenant_id} including ${deleted_counts.memberships ?? 0} memberships. Verify stored files, identities and backup retention separately.`,
+        `Removed trial records for ${tenant_id} including ${deleted_counts.memberships ?? 0} memberships and ${deleted_counts.extraction_runs ?? 0} source records. Verify external originals, identities, invitation history and backup expiry separately.`,
       );
       setSelected("");
+      setInventory(false);
       setConfirmation("");
       await Promise.all(
         ["trial-retention", "evaluation-feedback-all"].map((key) =>
@@ -49,6 +51,7 @@ export function TrialRetention() {
   });
   function select(id: string) {
     setReceipt("");
+    setInventory(false);
     setSelected(id);
     setConfirmation("");
     cleanup.reset();
@@ -89,8 +92,8 @@ export function TrialRetention() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (confirmation === active.id && !cleanup.isPending)
-              cleanup.mutate(active.id);
+            if (inventory && confirmation === active.id && !cleanup.isPending && !cleanup.isError)
+              cleanup.mutate({id: active.id, reconcile: false});
           }}
         >
           <strong>Delete the trial records for {active.name}?</strong>
@@ -99,6 +102,11 @@ export function TrialRetention() {
             trial audit history. Record the authorized file and identity cleanup
             checklist first. The program audit retains the deletion receipt.
           </p>
+          <label>
+            <input type="checkbox" checked={inventory} disabled={cleanup.isPending}
+              onChange={(event) => setInventory(event.target.checked)} />
+            I recorded the cleanup inventory and verified authorization, shared identities, stored files and backup retention.
+          </label>
           <label>
             Type the trial ID to confirm <code>{active.id}</code>
             <input
@@ -115,13 +123,18 @@ export function TrialRetention() {
                 : "Could not confirm deletion. Refresh the trial list before retrying."}
             </p>
           )}
-          <button
+          {cleanup.isError ? (
+            <button type="button" className="button button-secondary"
+              onClick={() => cleanup.mutate({id: active.id, reconcile: true})}>
+              Check deletion receipt
+            </button>
+          ) : <button
             type="submit"
             className="button"
-            disabled={confirmation !== active.id || cleanup.isPending}
+            disabled={!inventory || confirmation !== active.id || cleanup.isPending}
           >
             Delete trial records
-          </button>{" "}
+          </button>}{" "}
           <button
             type="button"
             className="button button-secondary"
