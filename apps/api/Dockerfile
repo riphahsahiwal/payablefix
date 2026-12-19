@@ -23,7 +23,7 @@
 #   docker build -f apps/api/Dockerfile -t ap-invoice-api .
 # Run (local dev values only — production values come from the host):
 #   docker run -p 8000:8000 -e DATABASE_URL=... -e JWT_SECRET=... ap-invoice-api
-FROM python:3.12-slim
+FROM python:3.12-slim AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -66,4 +66,10 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"
 
+# Separate, explicit containment target. The normal application is still
+# the last stage and remains the default for existing production builds.
+FROM runtime AS recovery
+ENTRYPOINT ["/app/.venv/bin/uvicorn", "ap_invoice.recovery:app", "--lifespan", "on", "--host", "0.0.0.0", "--port", "8000"]
+
+FROM runtime AS production
 CMD ["/app/.venv/bin/uvicorn", "ap_invoice.main:app", "--host", "0.0.0.0", "--port", "8000"]

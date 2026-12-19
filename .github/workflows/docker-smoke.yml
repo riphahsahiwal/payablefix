@@ -74,8 +74,19 @@ jobs:
         run: apps/api/.venv/bin/python scripts/ci/release_schema.py ${{ matrix.files }}
       - name: Build the recovery container for this commit
         run: |
-          docker build -f apps/api/Dockerfile -t payablefix-recovery:$GITHUB_SHA .
+          docker build --target recovery -f apps/api/Dockerfile \
+            --label org.opencontainers.image.revision="$GITHUB_SHA" -t payablefix-recovery:$GITHUB_SHA .
           docker image inspect --format '{{.Id}}' payablefix-recovery:$GITHUB_SHA
+      - name: Reject recovery under a privileged database identity
+        run: |
+          set -euo pipefail
+          if timeout 45 docker run --rm --add-host=host.docker.internal:host-gateway \
+            -e APP_ENV=pilot -e AUTH_PROVIDER=supabase -e SUPABASE_URL=https://synthetic.invalid \
+            -e DATABASE_URL=postgresql://postgres:postgres@host.docker.internal:5432/payablefix_release_ci \
+            payablefix-recovery:$GITHUB_SHA > "$RUNNER_TEMP/refused.log" 2>&1; then
+            exit 1
+          fi
+          grep -q "Recovery requires restricted access" "$RUNNER_TEMP/refused.log"
       - name: Prove the recovery API fails closed with either schema
         env:
           PGPASSWORD: postgres

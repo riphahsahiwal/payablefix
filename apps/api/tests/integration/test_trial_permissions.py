@@ -53,6 +53,7 @@ def _check_permissions(conn, role, *, stub=True):
                 "TRUNCATE",
                 "TRIGGER",
                 "REFERENCES",
+                *(("MAINTAIN",) if conn.info.server_version >= 170000 else ()),
             )
             if conn.execute(
                 "SELECT has_table_privilege(%s, %s, %s)", (role, f"public.{table}", perm)

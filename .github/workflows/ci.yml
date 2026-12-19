@@ -23,11 +23,15 @@ on:
 
 jobs:
   api:
-    name: API (ruff, mypy, pytest)
+    name: API (ruff, mypy, pytest) / PostgreSQL ${{ matrix.pg }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        pg: [16, 17]
     services:
       postgres:
-        image: postgres:16
+        image: postgres:${{ matrix.pg }}
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -78,6 +82,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         run: uv run pytest -qs tests/unit/test_eval_runner.py -k synthetic_invoice_decisions
       - name: Upload API coverage
+        if: matrix.pg == 16
         uses: actions/upload-artifact@v4
         # Release fallback (2026-11-24): artifact upload is
         # best-effort. A quota/egress failure here must not fail the
