@@ -4,6 +4,8 @@ _Append-only. Newest first within each section. Date every entry._
 
 ## Decisions
 
+**20 December 2026 · Usage and gaps.** Build-minute limits cover a different resource from bandwidth. Default to GitHub-only polling when the no-overage condition is unverified. A delayed start can still pass before the deadline. Preserve incidents, wait deadlines and historical results while flagging the delay.
+
 **20 December 2026 · Evidence checks.** Windows can clear its missed count after a single resumed poll. Keep the elapsed gap visible and reconcile closed windows separately. Require one-to-one scan line matches and test precision as well as recall. A restore needs both manifest sections and full filenames because two migrations share a timestamp. Keep the server hold active for invalid ports and URL fragments even in local demo mode.
 
 **19 December 2026 · Monitoring.** The proposed second GitHub trigger previously coincided with the earliest Windows fallback. Space them apart and check the deadline after each wait. A subsequent one-time API success can explain the current incident to the operator while the historical failure and scheduled score remain intact. Preserve reservations and server wait deadlines through Windows updates.

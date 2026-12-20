@@ -46,6 +46,14 @@ history. The PC still needs power and connectivity. These limits remain.
 
 ## Silent Windows history · 19 December 2026
 
+The page shows the local mode at the last refresh. **GitHub only** means
+Windows reads public run history and sends no site requests. Prior site
+receipts stay visible with their original timestamps. A missing start
+shows **Delayed** at the first poll three hours into an open window.
+The label stays in the poll history. A delayed start cannot count as
+a missed window until the window closes. A failure or an active incident
+keeps priority in the headline. Unavailable history leaves coverage unknown.
+
 The latest local gap stays visible after Windows resumes. The page
 estimates missed half-hour polls from elapsed time with five minutes
 of tolerance. Check Windows power events and the scheduled trigger
@@ -167,6 +175,10 @@ both public requests and verifies that overages cannot incur charges, place
 `{"public_gets": true}` in `fallback.json` beside the installed scripts.
 Set it to false to stop future site checks while keeping GitHub monitoring.
 Never include a credential. Keep this folder outside the repository.
+Only one boolean field is accepted. Missing, oversized, malformed or
+ambiguous configuration keeps site checks off. Review bandwidth billing
+separately from pipeline spending. A zero build limit does not cap
+[outbound bandwidth](https://render.com/docs/outbound-bandwidth).
 
 When a complete GitHub response shows **no scheduled run** three hours into
 the current six-hour UTC window, the next poll reserves one check. It sends

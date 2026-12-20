@@ -157,10 +157,19 @@ def _timed(request, url, limit, timeout):
     return reason, status, elapsed, headers
 
 
-def _enabled(root):
+def site_checks_enabled(root):
+    """Only a single, explicit boolean can enable optional public requests."""
     try:
-        config = json.loads((root / "fallback.json").read_text(encoding="utf8"))
-        return isinstance(config, dict) and config.get("public_gets") is True
+        with (root / "fallback.json").open("rb") as file:
+            raw = file.read(1025)
+        if len(raw) > 1024:
+            return False
+        # Preserve duplicate keys. A later true must never override a preceding false.
+        config = json.loads(raw.decode("utf8"), object_pairs_hook=tuple)
+        if not isinstance(config, tuple) or len(config) != 1:
+            return False
+        name, value = config[0]
+        return name == "public_gets" and value is True
     except (OSError, ValueError, RecursionError):
         return False
 
@@ -275,7 +284,7 @@ def observe(root: Path, start: datetime, now: datetime, request=None):
     live = request is None
     if live:
         now = datetime.now(UTC)
-    if not _enabled(root) or not INTERVAL / 2 <= now - start < INTERVAL:
+    if not site_checks_enabled(root) or not INTERVAL / 2 <= now - start < INTERVAL:
         return None
     start = start.astimezone(UTC)
     if start.hour % 6 or start.minute != 17 or start.second or start.microsecond:

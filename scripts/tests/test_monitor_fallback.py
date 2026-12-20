@@ -52,6 +52,10 @@ def test_explicit_consent_and_halfway_deadline(tmp_path):
         "{}",
         '{"public_gets":1}',
         '{"public_gets":"true"}',
+        '{"public_gets":false,"public_gets":true}',
+        '{"public_gets":true,"extra":true}',
+        '[["public_gets",true]]',
+        '{"public_gets":true}' + " " * 1024,
         "broken",
     ):
         if contents:

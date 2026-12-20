@@ -9,7 +9,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import monitor_watch as watch
-from monitor_fallback import health_wait
+from monitor_fallback import health_wait, site_checks_enabled
+from monitor_windows import INTERVAL, window_start
 
 PKT = timezone(timedelta(hours=5))
 LIMIT = 336
@@ -238,6 +239,14 @@ def _local_gap(older, newer, data):
     )
 
 
+def _delayed(row):
+    """A late start is provisional until the window closes."""
+    if row["current"] != "pending" or row["count"] is None:
+        return False
+    when = datetime.fromisoformat(row["at"])
+    return when - window_start(when) >= INTERVAL / 2
+
+
 def render(root, rows, data):
     current = rows[0]
     kind = current["kind"]
@@ -255,6 +264,15 @@ def render(root, rows, data):
     if sample:
         sampletext = f"{local(sample['sample_at'])} PKT &nbsp; · &nbsp; Login {escape(sample['login'])} &nbsp; · &nbsp; API {escape(sample['health'])}"
     why = KINDS[kind][1]
+    title = label(kind)
+    delayed = _delayed(current)
+    if delayed and kind in ("success", "recovered"):
+        title = "Scheduled run delayed"
+        tone = "check"
+        why = (
+            "No scheduled run has appeared after three hours. "
+            "This window is still open. Check again after the next poll."
+        )
     if (
         kind == "fallback_failed"
         and (data.get("fallback") or {}).get("health") == "rate_limited"
@@ -294,7 +312,7 @@ def render(root, rows, data):
                 for v in (
                     local(row["at"]),
                     label(row["kind"]) + elapsed,
-                    label(row["current"]),
+                    "Delayed" if _delayed(row) else label(row["current"]),
                     label(row["latest"]),
                     score(row),
                     row["health"] if row["sample_at"] else "—",
@@ -320,12 +338,14 @@ def render(root, rows, data):
     )
     page = (ROOT / "silent-template.html").read_text(encoding="utf8")
     boundary = datetime.fromisoformat(current["at"])
-    slot = boundary.replace(
-        hour=boundary.hour // 6 * 6, minute=17, second=0, microsecond=0
+    slot = window_start(boundary) + INTERVAL
+    outlook = (
+        "Closed windows passed"
+        if current["count"] == 28
+        else "Weekly coverage is unknown."
+        if current["count"] is None
+        else "Review the gaps below."
     )
-    if slot <= boundary:
-        slot += timedelta(hours=6)
-    outlook = "Closed windows passed"
     if missing and current["count"] is not None and data.get("last_closed_utc"):
         newest = max(datetime.fromisoformat(stamp(i["start"])) for i in data["issues"])
         earliest = newest + timedelta(hours=6 * 29)
@@ -333,18 +353,24 @@ def render(root, rows, data):
         if 1 <= remaining <= 28:
             plural = "" if remaining == 1 else "s"
             outlook = f"28/28 requires {remaining} more successful window{plural}. Earliest possible finish {local(earliest.isoformat())} PKT."
+    mode = (
+        "Optional site checks are on. Windows can sample the site once when a run is missing after three hours."
+        if site_checks_enabled(root)
+        else "GitHub only. Windows site checks are off. Any local result below is from an earlier check."
+    )
     fields = {
         "AT": current["at"],
         "WHEN": local(current["at"]),
         "TONE": tone,
-        "TITLE": label(kind),
+        "TITLE": title,
         "WHY": why,
         "OUTLOOK": outlook,
         "COVERAGE": score(current),
-        "OPEN": label(current["current"]),
+        "OPEN": "Delayed" if delayed else label(current["current"]),
         "CLOSED": label(current["latest"]),
         "NEXT": local(slot.isoformat()),
         "SAMPLE": sampletext,
+        "MODE": mode,
         "GAPS": gaptext,
         "LOCAL_GAP": local_gap,
         "RECORDS": "".join(records),

@@ -89,6 +89,75 @@ class TestSilent(unittest.TestCase):
         self.assertNotIn("private data", self.page())
         self.assertIn("Timeout", self.page())
 
+    def test_unavailable_history_never_claims_closed_windows_passed(self):
+        ui.poll(self.root, NOW, fetch=lambda _: report(True))
+        self.assertIn("Closed windows passed", self.page())
+        self.assertEqual(
+            ui.poll(self.root, NOW + timedelta(minutes=1), fetch=lambda _: None), 2
+        )
+        self.assertIn("Weekly coverage is unknown", self.page())
+        self.assertNotIn("Closed windows passed", self.page())
+        self.assertNotIn("Scheduled run delayed", self.page())
+
+    def test_local_mode_is_visible_and_rendering_never_checks_the_site(self):
+        ui.poll(self.root, NOW, fetch=lambda _: report(True))
+        saved = self.state()
+        settings = self.root / "fallback.json"
+        for value in (
+            None,
+            "broken",
+            '{"public_gets":false}',
+            '{"public_gets":false,"public_gets":true}',
+        ):
+            if value:
+                settings.write_text(value, encoding="utf8")
+            ui.publish(self.root)
+            self.assertIn("GitHub only", self.page())
+            self.assertIn("Windows site checks are off", self.page())
+        settings.write_text('{"public_gets":true}', encoding="utf8")
+        ui.publish(self.root)
+        self.assertIn("Optional site checks are on", self.page())
+        self.assertNotIn("GitHub only", self.page())
+        self.assertEqual(saved, self.state())
+        self.assertEqual(len(self.history()), 1)
+        self.assertFalse((self.root / "observations").exists())
+
+    def test_delayed_start_warns_at_halfway_then_clears_without_weekly_credit(self):
+        data = report(True)
+        last = data["workflow_runs"].pop(0)
+        data["total_count"] -= 1
+        midpoint = NOW.replace(hour=9, minute=17)
+        ui.poll(self.root, midpoint - timedelta(seconds=1), fetch=lambda _: data)
+        self.assertNotIn("Scheduled run delayed", self.page())
+        self.assertIn("Pending", self.page())
+        ui.poll(self.root, midpoint, fetch=lambda _: data)
+        self.assertIn("Scheduled run delayed", self.page())
+        self.assertIn("Delayed", self.page())
+        self.assertIn("28 / 28", self.page())
+        self.assertEqual(self.state()["current"], "pending")
+        self.assertEqual(self.state()["successful"], 28)
+        self.assertFalse((self.root / "observations").exists())
+        data["workflow_runs"].insert(0, last)
+        data["total_count"] += 1
+        ui.poll(self.root, NOW, fetch=lambda _: data)
+        self.assertNotIn("Scheduled run delayed", self.page())
+        self.assertEqual(self.state()["current"], "success")
+        self.assertEqual(self.state()["successful"], 28)
+        self.assertIn("Delayed", self.page())
+
+    def test_delay_keeps_wait_deadline_and_failure_visible(self):
+        data = report(True)
+        data["workflow_runs"].pop(0)
+        data["total_count"] -= 1
+        with patch.object(ui, "health_wait", return_value=NOW + timedelta(hours=2)):
+            ui.poll(self.root, NOW, fetch=lambda _: data)
+            self.assertIn("Retry-After pauses local site checks", self.page())
+        data["workflow_runs"][0]["conclusion"] = "failure"
+        ui.poll(self.root, NOW + timedelta(minutes=30), fetch=lambda _: data)
+        self.assertIn("Scheduled check failed", self.page())
+        self.assertNotIn("Scheduled run delayed", self.page())
+        self.assertIn("Delayed", self.page())
+
     def test_render_only_preserves_state_and_deduplicates(self):
         state = {
             "checked_utc": NOW.isoformat(),
