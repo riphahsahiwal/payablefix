@@ -11,6 +11,24 @@ FIELDS = {
     "tax": "tax_total",
 }
 
+RAPID_BUDGET_MIB = 448
+
+
+def rapid_memory_gaps(rows: list[dict], probes: list[dict]) -> list[str]:
+    """Require Linux RSS evidence for every scan, oversized input and warm reuse."""
+    def within_budget(row: dict) -> bool:
+        peak = row.get("peak_rss_mb")
+        return type(peak) in (int, float) and 0 < peak <= RAPID_BUDGET_MIB
+
+    gaps = [] if rows and all(map(within_budget, rows)) else ["cases"]
+    for mode in ("probe_large", "probe_reuse"):
+        matches = [
+            p for p in probes if p.get("engine") == "rapidocr" and p.get("mode") == mode
+        ]
+        if len(matches) != 1 or matches[0].get("result") != "ok" or not within_budget(matches[0]):
+            gaps.append(mode)
+    return gaps
+
 
 def line_score(expected, detected) -> tuple[int, int, int]:
     """Pair exact rows one to one, independent of extraction order."""

@@ -230,6 +230,32 @@ def latest_week(data: dict[str, Any], now: datetime) -> list[dict[str, str]]:
     return windows(rows, end - 28 * INTERVAL, 28)
 
 
+def select_run(run_id: int, clock: Callable[[], datetime]) -> tuple[bool, datetime]:
+    """Allow a short delay for GitHub to index our own newly scheduled run.
+
+    Retry only a complete history missing this identity. Re-evaluate all
+    candidates on each read. Never carry a decision into another UTC slot.
+    """
+    now = clock()
+    deadline = window_start(now) + INTERVAL
+    for delay in (0, 5, 15):
+        if now + timedelta(seconds=delay) >= deadline:
+            break
+        if delay:
+            time.sleep(delay)
+            now = clock()
+            if now >= deadline:
+                break
+        data = fetch_schedule(now)
+        now = clock()
+        if window_start(now) + INTERVAL != deadline:
+            break
+        latest_week(data, now)
+        if any(row["id"] == run_id for row in data["workflow_runs"]):
+            return should_probe(data, run_id, now), deadline
+    raise ValueError("Scheduled run unavailable in this window")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -248,11 +274,9 @@ def main() -> int:
         if args.github or args.export or args.start:
             parser.error("Run selection always uses current public metadata")
         try:
-            data = fetch_schedule(datetime.now(UTC))
-            checked = datetime.now(UTC)
-            allowed = should_probe(data, args.select_run, checked)
+            allowed, deadline = select_run(args.select_run, lambda: datetime.now(UTC))
             print("probe=yes" if allowed else "probe=no")
-            print(f"deadline={int((window_start(checked) + INTERVAL).timestamp())}")
+            print(f"deadline={int(deadline.timestamp())}")
             return 0
         except (
             OSError,

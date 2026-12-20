@@ -27,13 +27,14 @@ import json
 import os
 import statistics
 import subprocess
+import tempfile
 from datetime import date
 from pathlib import Path
 
 if __package__:
-    from .scan_metrics import accuracy_gaps, scan_fields
+    from .scan_metrics import RAPID_BUDGET_MIB, accuracy_gaps, rapid_memory_gaps, scan_fields
 else:
-    from scan_metrics import accuracy_gaps, scan_fields
+    from scan_metrics import RAPID_BUDGET_MIB, accuracy_gaps, rapid_memory_gaps, scan_fields
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DATASET = REPO_ROOT / "eval" / "datasets" / "27pct_ocr"
@@ -90,7 +91,7 @@ def main() -> int:
     ap.add_argument("--cases", default="")
     ap.add_argument("--tag", default="")
     ap.add_argument("--require-accuracy", action="store_true",
-                    help="Require full coverage, field F1, line, safety and overbilling targets")
+                    help="Require coverage, field, line, safety, overbilling and RapidOCR RSS targets")
     ap.add_argument("--out", default=str(DEFAULT_OUT))
     ap.add_argument("--probes-only", action="store_true",
                     help="run only the failure probes (no cases); the "
@@ -100,6 +101,8 @@ def main() -> int:
         ap.error("Accuracy checks require the complete scan set")
     dataset = Path(args.dataset)
     engines = [e.strip() for e in args.engines.split(",") if e.strip()]
+    if not engines or len(set(engines)) != len(engines) or set(engines) - {"rapidocr", "tesseract"}:
+        ap.error("Select one or both supported engines exactly once")
     labels = json.loads((dataset / "labels.json").read_text())
     cases = labels["cases"]
     if args.probes_only:
@@ -143,12 +146,20 @@ def main() -> int:
             {"OCR_ENGINE": eng},
             ["--dataset", str(dataset), "--mode", "probe_corrupt",
              "--engine", eng]))
-        # Oversized-scan probe, once per engine (it used to hardcode
-        # Tesseract, so the RapidOCR ceiling was never measured).
-        probes.append(_run_worker(
-            {"OCR_ENGINE": eng},
-            ["--dataset", str(dataset), "--mode", "probe_large",
-             "--engine", eng]))
+        if eng == "rapidocr":
+            probes.append(_run_worker(
+                {"OCR_ENGINE": eng},
+                ["--dataset", str(dataset), "--mode", "probe_reuse", "--engine", eng]))
+    with tempfile.TemporaryDirectory(prefix="ocr-eval-") as tmp:
+        fixture = ["--dataset", str(dataset), "--large-file", str(Path(tmp) / "large.pdf")]
+        preparation = _run_worker({}, [*fixture, "--mode", "prepare_large"])
+        if preparation.get("result") != "ready":
+            probes.append({"mode": "prepare_large", "result": "error"})
+        else:
+            for eng in engines:
+                probes.append(_run_worker(
+                    {"OCR_ENGINE": eng},
+                    [*fixture, "--mode", "probe_large", "--engine", eng]))
     for p in probes:
         eng_note = f" [{p['engine']}]" if p.get("engine") else ""
         outcome = p.get("result") or f"WORKER-ERROR: {p.get('error', '')[:120]}"
@@ -198,7 +209,13 @@ def main() -> int:
     suffix = f"-{args.tag}" if args.tag else ""
     if args.probes_only:
         suffix += "-probes"
+    memory_gaps = rapid_memory_gaps(
+        [r for r in results if r["engine"] == "rapidocr"], probes
+    ) if "rapidocr" in engines and cases else []
     payload = {
+        "rapidocr_budget_mib": RAPID_BUDGET_MIB,
+        "rapidocr_memory_gaps": memory_gaps,
+        "fixture_preparation": preparation,
         "dataset": labels["dataset_version"], "seed": labels["seed"],
         "case_count": len(cases), "engines": engines,
         "total_false_auto_approvals": total_false_approvals,
@@ -261,6 +278,11 @@ def main() -> int:
             lines.append(f"* {eng} {detail}")
             gaps = payload["accuracy_gaps"][eng]
             lines.append(f"* {eng} targets " + ("unmet — " + ", ".join(gaps) if gaps else "passed"))
+    if "rapidocr" in engines and cases:
+        memory = f"RapidOCR peak RSS limit {RAPID_BUDGET_MIB} MiB " + (
+            "unmet " + ", ".join(memory_gaps) if memory_gaps else "PASS")
+        print(memory)
+        lines.extend(["", memory])
     lines += ["",
               (f"**Hard gate — false auto-approvals: {total_false_approvals} "
               "(must be 0).**"),
@@ -270,7 +292,8 @@ def main() -> int:
         outcome = p.get("result") or f"WORKER-ERROR: {p.get('error', '')[:200]}"
         lines.append(f"- `{p.get('mode')}`{engine_note}: **{outcome}**"
                      f"{' — ' + str(p.get('message', ''))[:200] if p.get('message') else ''}"
-                     f"{' — ' + str(p.get('secs')) + 's' if p.get('secs') is not None else ''}")
+                     f"{' — ' + str(p.get('secs')) + 's' if p.get('secs') is not None else ''}"
+                     f"{' — ' + str(p['peak_rss_mb']) + ' MiB' if 'peak_rss_mb' in p else ''}")
     (out_dir / f"27pct-ocr-{stamp}{suffix}.md").write_text("\n".join(lines) + "\n",
                                                    encoding="utf-8")
     print(f"wrote {out_dir}/27pct-ocr-{stamp}{suffix}.md + .json")
@@ -304,8 +327,10 @@ def main() -> int:
               f"p95={_p95([r['secs'] for r in scored]):.2f}s")
         if not scored and not args.probes_only:
             broken.append(f"{engine} returned no scored scans")
+    if args.require_accuracy and memory_gaps:
+        broken.append("RapidOCR peak RSS missing or over limit")
     broken.extend(p.get("mode","worker failure") for p in probes
-                  if p.get("result") not in ({"ok","fail-safe"} if p.get("mode")=="probe_large"
+                  if p.get("result") not in ({"ok"} if p.get("mode") in ("probe_large", "probe_reuse")
                                             else {"fail-safe"}))
     if broken:
         print("Incomplete evaluation:", broken)

@@ -1,6 +1,6 @@
 # PayableFix — Monitoring
 
-## Review proposal · 19 December 2026
+## Review proposal · 20 December 2026
 
 **The live schedule stays unchanged while this branch is under review.**
 The proposal gives GitHub two opportunities per six-hour window. It adds
@@ -16,6 +16,12 @@ again before that decision. Only CI and Docker run during branch review.
    cannot authorize site traffic. The runner checks the deadline before
    each request, including retries and the auth check. Manual dispatch still needs separate
    approval and contributes no scheduled coverage.
+   If a complete history lacks the newly started run, the selector waits
+   five seconds and then another 15 seconds before its final read. Each
+   read checks the full ordering again. A rate limit, incomplete history
+   or expired window stops selection. These waits apply only to GitHub
+   metadata. They add no requests to the site or API and cannot recover
+   a window where GitHub dropped both starts.
 2. Only the selected job may check the site. If the first event never
    arrives, a later event can run the complete probe. A failed, queued
    or late start cannot be replaced with a passing duplicate. HTTP 429

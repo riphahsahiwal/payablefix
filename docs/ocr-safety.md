@@ -1,5 +1,29 @@
 # OCR safety (Phase 2 P5, 2026-11-15)
 
+## RapidOCR memory checks · 20 December 2026
+
+The previous five Linux runs peaked above 767 MiB on ordinary scans.
+Keep the hosted API on text extraction with manual entry for scans.
+The review branch uses a 448 MiB regression limit per OCR worker.
+The remaining 64 MiB of a 512 MiB instance is an allowance for testing.
+Only measurements of the full API under concurrent load can establish
+whether the service fits.
+
+* Keep the 200 DPI PDF render and RapidOCR 1.4.4 recognition scale.
+  The detector reads 256 rows at a time with up to 96 rows of context
+  on either side. It joins the central scores into one map before finding
+  boxes. Recheck the tensor shape and all five scan sets on upgrades.
+* Serialize RapidOCR calls within each process. Release cached decoded
+  PDF images between pages. Route pages over nine million rendered pixels
+  or a 3 to 1 aspect ratio to manual entry before rasterization or decode.
+  Each additional process still needs its own memory.
+* The full scan evaluation with `--require-accuracy` checks peak resident
+  memory on Linux for each case, a 600 DPI source and three successive
+  reads in one worker. Missing readings or peaks above the limit fail
+  the run. A separate process generates the large synthetic source and
+  records its own peak. The worker still renders and reads the entire PDF.
+  This sample cannot bound the cost of every compressed PDF.
+
 ## Scan regression checks · 20 December 2026
 
 The review workflow measures both RapidOCR and Tesseract on two sets of

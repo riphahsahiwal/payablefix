@@ -16,6 +16,10 @@ def test_corrupt_probe_uses_selected_engine(tmp_path, monkeypatch, result, exit_
 
     def worker(env, args):
         mode = args[args.index("--mode") + 1]
+        if mode == "prepare_large":
+            return {"mode": mode, "result": "ready"}
+        if mode in ("probe_reuse", "probe_large"):
+            return {"mode": mode, "result": "ok"}
         if mode == "probe_corrupt":
             invocations.append((env["OCR_ENGINE"], args))
             return {"mode": mode, "result": result}

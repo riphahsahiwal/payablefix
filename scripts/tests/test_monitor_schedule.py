@@ -82,6 +82,7 @@ def test_workflow_only_runs_probe_if_elected():
 
 
 def test_selection_emits_only_a_decision_and_fixed_utc_deadline(monkeypatch, capsys):
+    monkeypatch.setattr(windows.time, "sleep", lambda seconds: None)
     class Clock(datetime):
         @classmethod
         def now(cls, tz=None):
@@ -101,6 +102,40 @@ def test_selection_emits_only_a_decision_and_fixed_utc_deadline(monkeypatch, cap
         ]
     monkeypatch.setattr(sys, "argv", ["monitor_windows.py", "--select-run", "5"])
     assert windows.main() == 2 and not capsys.readouterr().out
+
+
+@pytest.mark.parametrize("earlier,expected", [(False, True), (True, False)])
+def test_selection_waits_for_github_index_and_rechecks_all_starts(monkeypatch, earlier, expected):
+    first = [candidate(3)] if earlier else []
+    responses = iter([history(*first), history(*first), history(*first, candidate(4, 180))])
+    sleeps = []
+    monkeypatch.setattr(windows, "fetch_schedule", lambda now: next(responses))
+    monkeypatch.setattr(windows.time, "sleep", sleeps.append)
+    assert windows.select_run(4, lambda: NOW) == (expected, START + windows.INTERVAL)
+    assert sleeps == [5, 15]
+
+
+def test_selection_never_retries_rate_limit_or_partial_history(monkeypatch):
+    monkeypatch.setattr(windows.time, "sleep", lambda _: pytest.fail("retried"))
+
+    def limited(now):
+        raise windows.HTTPError("https://example.invalid", 429, "limited", {}, None)
+
+    monkeypatch.setattr(windows, "fetch_schedule", limited)
+    with pytest.raises(windows.HTTPError):
+        windows.select_run(4, lambda: NOW)
+    monkeypatch.setattr(windows, "fetch_schedule", lambda now: dict(history(), total_count=1))
+    with pytest.raises(ValueError):
+        windows.select_run(4, lambda: NOW)
+
+
+def test_wait_cannot_authorize_a_different_window(monkeypatch):
+    deadline = START + windows.INTERVAL
+    times = iter([deadline - timedelta(seconds=7), deadline - timedelta(seconds=6), deadline])
+    monkeypatch.setattr(windows, "fetch_schedule", lambda now: history())
+    monkeypatch.setattr(windows.time, "sleep", lambda _: None)
+    with pytest.raises(ValueError):
+        windows.select_run(4, lambda: next(times))
 
 
 def limited(root):

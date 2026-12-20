@@ -1,5 +1,7 @@
 # PLAN: AP Invoice Exception Agent
 
+**20 December 2026 · Scan memory and monitoring.** Check the [RapidOCR memory limit](docs/ocr-safety.md) on every seed, including model reuse and a 600 DPI scan. Keep hosted scans on manual entry until the full API fits under load. Exercise [delayed schedule indexing](docs/operations/MONITORING.md) offline. Require 28 successful closed windows before release review. No change to hosting or backup status.
+
 **20 December 2026 · Monitoring reliability.** Show the Windows mode, flag delayed GitHub starts halfway through each open window and keep unverified weekly results unknown. Check individual job steps and confirm bandwidth billing independently of build limits. Continue measuring the 28 closed windows before release review.
 
 **20 December 2026 · Independent verification.** Compare Windows polling gaps with closed GitHub windows. Exercise rate limits, stricter scan scoring, the local financial hold and recovery evidence checks. Keep hosted recovery, release, invitations and financial actions on hold. Review the [monitor](docs/operations/MONITORING.md), [scan targets](docs/ocr-safety.md) and [restore criteria](docs/recovery/RESTORE_VERIFICATION.md) before activation.

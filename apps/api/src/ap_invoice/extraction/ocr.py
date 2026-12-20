@@ -14,9 +14,9 @@ Engines (``OCR_ENGINE``):
   (``tesseract-ocr`` package, no Python dependency). Measured 2026-11-15
   on the same 9 frozen scans as RapidOCR: lines 16/16 vs 15/16, fields
   27/36 both, ~2.6 s/page vs ~10.2 s/page, peak RSS 148 MB vs 652-693 MB.
-  The lightest engine and the only one that fits the Render free tier
-  (512 MB) alongside the API worker — but like RapidOCR it is only
-  verified on synthetic scans, never on diverse real-world documents.
+  Historical measurements predate the strip detector. Both engines
+  have only been evaluated on synthetic scans. Neither has been
+  qualified alongside the hosted API worker.
 - ``paddleocr``: the real PaddleOCR package (PP-OCRv5 via PaddleX).
   Installed but NOT runnable on this VM: PaddlePaddle 3.3.1 fails at
   inference with ``NotImplementedError ... onednn ... PIR`` (tried
@@ -36,7 +36,9 @@ never produce a confident auto-match.
 from __future__ import annotations
 
 import re
+from math import ceil
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
 from ap_invoice.config import settings
@@ -77,10 +79,48 @@ _TESSERACT_TIMEOUT_SECONDS = 300
 _ORPHAN_TAX = re.compile(r"^[^\da-zA-Z]{0,2}\d+(?:\.\d+)?\s*%\s*$")
 
 _PADDLE_OCR = None  # lazy singleton: model load is slow (~seconds)
-_RAPID_OCR = None  # lazy singleton
+_RAPID_OCR: Any = None
+_RAPID_LOCK = Lock()
 
 
-def _render_page_images(path: Path, tmpdir: Path, rotate_180: bool = False) -> list[Path]:
+def _check_rapid_size(width: int, height: int) -> None:
+    # Bound full-page allocations before either rasterisation or image decode.
+    # RapidOCR also upscales the shorter side of a very narrow page.
+    if (
+        min(width, height) <= 0
+        or width * height > 9_000_000
+        or max(width, height) > 3 * min(width, height)
+    ):
+        raise ExtractionError("Scan dimensions exceed the OCR limit. Use manual entry.")
+
+
+def _detect_strips(infer: Any, image: Any) -> list[Any]:
+    """Run the pinned PP-OCR detector on overlapping bands of its NCHW tensor.
+
+    Keep the detector stride (32 px) and full recognition resolution. Discard
+    redundant context before RapidOCR finds contours on the single score map.
+    Cutting the final boxes instead would duplicate or truncate invoice rows.
+    """
+    import numpy as np
+
+    rows, context = 256, 96
+    height, width = image.shape[2:]
+    scores = np.empty((1, 1, height, width), dtype=np.float32)
+    step = height if height <= rows + 2 * context else rows
+    for start in range(0, height, step):
+        end = min(start + step, height)
+        top = max(0, start - context)
+        bottom = min(height, end + context)
+        outputs = infer(np.ascontiguousarray(image[:, :, top:bottom, :]))
+        if len(outputs) != 1 or outputs[0].shape != (1, 1, bottom - top, width):
+            raise ExtractionError("Unexpected OCR detector geometry. Use manual entry.")
+        scores[:, :, start:end] = outputs[0][:, :, start - top : end - top]
+    return [scores]
+
+
+def _render_page_images(
+    path: Path, tmpdir: Path, rotate_180: bool = False, *, rapid: bool = False
+) -> list[Path]:
     """Rasterise a PDF (one PNG per page) or return [path] for images.
 
     With ``rotate_180`` the renders are turned upside-down-corrected:
@@ -105,10 +145,24 @@ def _render_page_images(path: Path, tmpdir: Path, rotate_180: bool = False) -> l
         with pymupdf.open(path) as doc:  # type: ignore[no-untyped-call]
             for i, page in enumerate(doc):
                 img = tmpdir / f"p{i + 1}.png"
-                pix = page.get_pixmap(dpi=RENDER_DPI)
-                _maybe_rotate(pix.tobytes("png"), img)
+                if rapid:
+                    _check_rapid_size(
+                        ceil(page.rect.width * RENDER_DPI / 72),
+                        ceil(page.rect.height * RENDER_DPI / 72),
+                    )
+                try:
+                    pix = page.get_pixmap(dpi=RENDER_DPI)
+                    _maybe_rotate(pix.tobytes("png"), img)
+                    del pix
+                finally:
+                    if rapid:
+                        # Release cached decoded PDF images between pages and invoices.
+                        pymupdf.TOOLS.store_shrink(100)  # type: ignore[no-untyped-call]
                 images.append(img)
         return images
+    if rapid:
+        with Image.open(path) as source:
+            _check_rapid_size(*source.size)
     if rotate_180:
         out = tmpdir / f"rotated{path.suffix.lower()}"
         with Image.open(path) as im:
@@ -120,19 +174,33 @@ def _render_page_images(path: Path, tmpdir: Path, rotate_180: bool = False) -> l
 def _rapidocr_pages(
     path: Path, rotate_180: bool = False
 ) -> tuple[list[str], list[list[dict[str, Any]]]]:
-    """Run RapidOCR (PP-OCR models via ONNX Runtime) over a PDF/image."""
+    """Only one model load, page render and inference at a time per process."""
+    with _RAPID_LOCK:
+        return _read_rapid_pages(path, rotate_180)
+
+
+def _rapid_engine() -> Any:
+    from importlib import import_module
+
+    global _RAPID_OCR
+    if _RAPID_OCR is not None:
+        return _RAPID_OCR
     try:
-        from rapidocr_onnxruntime import RapidOCR  # type: ignore[import-untyped]
+        rapid = import_module("rapidocr_onnxruntime")
     except ImportError as exc:
         raise ExtractionError(
             "OCR engine 'rapidocr' is configured but the "
             "rapidocr-onnxruntime package is not installed"
         ) from exc
 
-    global _RAPID_OCR
-    if _RAPID_OCR is None:
-        _RAPID_OCR = RapidOCR()
-    ocr = _RAPID_OCR
+    engine = rapid.RapidOCR(intra_op_num_threads=1, inter_op_num_threads=1)
+    infer = engine.text_det.infer
+    engine.text_det.infer = lambda tensor: _detect_strips(infer, tensor)
+    _RAPID_OCR = engine
+    return _RAPID_OCR
+
+
+def _read_rapid_pages(path: Path, rotate_180: bool) -> tuple[list[str], list[list[dict[str, Any]]]]:
 
     def recognize_cells(cells: list[Any]) -> list[tuple[str, float]]:
         # RapidOCR already provides a batched recognizer. Reuse its loaded
@@ -145,7 +213,8 @@ def _rapidocr_pages(
     import tempfile
 
     with tempfile.TemporaryDirectory(prefix="ap-ocr-") as tmp:
-        page_images = _render_page_images(path, Path(tmp), rotate_180)
+        page_images = _render_page_images(path, Path(tmp), rotate_180, rapid=True)
+        ocr = _rapid_engine()
         pages: list[str] = []
         words_by_page: list[list[dict[str, Any]]] = []
         checked_number = False

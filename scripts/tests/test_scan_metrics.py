@@ -128,3 +128,22 @@ def test_line_gate_rejects_excess_output_and_invalid_evidence():
         assert "lines" in accuracy_gaps(
             [case], [dict(row, lines_matched=matched, lines_detected=detected)]
         )
+
+
+def test_memory_gate_requires_all_workers_and_probes_within_budget():
+    from scan_metrics import rapid_memory_gaps
+
+    rows = [{"peak_rss_mb": 321}, {"peak_rss_mb": 448.0}]
+    probes = [
+        {"mode": mode, "engine": "rapidocr", "result": "ok", "peak_rss_mb": 390}
+        for mode in ("probe_large", "probe_reuse")
+    ]
+    assert rapid_memory_gaps(rows, probes) == []
+    assert rapid_memory_gaps([], probes)
+    assert rapid_memory_gaps(rows, probes[:1])
+    assert rapid_memory_gaps(rows, probes + probes)
+    assert rapid_memory_gaps(rows, [dict(p, engine="tesseract") for p in probes])
+    for value in [None, False, -3, 0, float("nan"), float("inf"), "400", 448.01]:
+        assert rapid_memory_gaps([rows[0], {"peak_rss_mb": value}], probes)
+        assert rapid_memory_gaps(rows, [dict(p, peak_rss_mb=value) for p in probes])
+    assert rapid_memory_gaps(rows, [dict(p, result="fail-safe") for p in probes])
