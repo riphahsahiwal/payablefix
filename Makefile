@@ -23,6 +23,22 @@ pilot-kit: ## Build five synthetic exercises in a new private OUT folder
 pilot-score: ## Validate one anonymous five-case timing sheet
 	$(API)/.venv/bin/python scripts/pilot_kit.py score "$(SESSION)"
 
+.PHONY: test-offline pilot-summary pilot-closeout check-ledger check-budget
+check-ledger: ## Compare an offline filename-only ledger against the review branch
+	@$(API)/.venv/bin/python scripts/review_inventory.py ledger "$(LEDGER)"
+
+check-budget: ## Check a private traffic and build estimate without network requests
+	@$(API)/.venv/bin/python scripts/review_inventory.py budget "$(BUDGET)"
+
+pilot-closeout: ## List missing trial cleanup attestations without taking action
+	@$(API)/.venv/bin/python scripts/pilot_kit.py closeout "$(CLOSEOUT)"
+
+test-offline: ## Unit tests without the database-backed MCP fixture
+	cd $(API) && .venv/bin/python -m pytest -q tests/unit --ignore=tests/unit/test_mcp_server.py
+
+pilot-summary: ## Aggregate all anonymous session CSVs in a private folder
+	@$(API)/.venv/bin/python scripts/pilot_kit.py summary "$(SESSIONS)"
+
 test-pilot: ## Test offline case packets and anonymous scoring
 	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_pilot_kit.py
 
@@ -41,6 +57,7 @@ monitor-public: ## Check public probe history without authentication
 	@python3 scripts/monitor_windows.py --github
 
 test-readiness: ## Verify monitoring and recovery readiness without touching hosted services
+	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_coverage_gate.py scripts/tests/test_review_inventory.py
 	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_monitor_evidence.py
 	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_monitor_watch.py scripts/tests/test_monitor_transfer.py scripts/tests/test_monitor_silent.py scripts/tests/test_monitor_fallback.py scripts/tests/test_monitor_schedule.py scripts/tests/test_probe_safety.py scripts/tests/test_backup_readiness.py
 

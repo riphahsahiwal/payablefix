@@ -2,6 +2,8 @@
 
 _Append-only. Newest first within each section. Date every entry._
 
+**2026-12-20** · The unit directory includes a database-backed MCP fixture. Use `make test-offline` for local work under the CI-only database rule. The full CI suite still includes the fixture. Monitor job steps can share a second, so compare their sequence numbers as well as their start and end times. Compare repeated printed tax amounts numerically while preserving the distinction between different tax labels.
+
 ## Decisions
 
 **20 December 2026 · Faded scans.** Clipping erased digits on the 100 DPI synthetic scans. Enlarging the file cannot recover missing marks. Score a fresh capture separately and preserve every original miss. On a legible scan a percent sign can look like a third rate digit. Require agreement on the printed amount and leave rate inference disabled. Verify a scheduled run against its first attempt and the actual site, health and auth steps before release review.

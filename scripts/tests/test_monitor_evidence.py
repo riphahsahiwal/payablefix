@@ -21,22 +21,22 @@ PROBE = yaml.safe_load(
 
 
 def sample():
-    run = dict(
-        id=31,
-        created_at=START.isoformat(),
-        head_sha="a" * 40,
-        event="schedule",
-        run_attempt=1,
-        updated_at=(START + timedelta(minutes=5)).isoformat(),
-        display_title=windows.GUARDED,
-        conclusion="success",
-    )
-    finished = dict(
-        status="completed",
-        conclusion="success",
-        started_at=(START + timedelta(minutes=1)).isoformat(),
-        completed_at=(START + timedelta(minutes=3)).isoformat(),
-    )
+    run = {
+        "id": 31,
+        "created_at": START.isoformat(),
+        "head_sha": "a" * 40,
+        "event": "schedule",
+        "run_attempt": 1,
+        "updated_at": (START + timedelta(minutes=5)).isoformat(),
+        "display_title": windows.GUARDED,
+        "conclusion": "success",
+    }
+    finished = {
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": (START + timedelta(minutes=1)).isoformat(),
+        "completed_at": (START + timedelta(minutes=3)).isoformat(),
+    }
     job = dict(
         run_id=31,
         run_attempt=1,
@@ -44,15 +44,24 @@ def sample():
         head_sha=run["head_sha"],
         head_branch="main",
         **finished,
-        steps=[dict(name=s["name"], **finished) for s in PROBE["steps"]],
+        steps=[
+            dict(
+                finished,
+                name=s["name"],
+                number=i,
+                started_at=(START + timedelta(seconds=60 + i * 10)).isoformat(),
+                completed_at=(START + timedelta(seconds=65 + i * 10)).isoformat(),
+            )
+            for i, s in enumerate(PROBE["steps"], 1)
+        ],
     )
     return run, job
 
 
 def check(run, jobs):
-    history = dict(total_count=1, workflow_runs=[run])
+    history = {"total_count": 1, "workflow_runs": [run]}
     result = evidence.verify_week(
-        history, END, lambda _: dict(total_count=len(jobs), jobs=jobs)
+        history, END, lambda _: {"total_count": len(jobs), "jobs": jobs}
     )
     assert len(result) == 28
     assert all(r["status"] == "missed" for r in result[:-1])
@@ -61,7 +70,7 @@ def check(run, jobs):
 
 def test_probe_matches_current_workflow_on_first_attempt():
     run, job = sample()
-    assert check(run, [dict(name="window"), job]) == "success"
+    assert check(run, [{"name": "window"}, job]) == "success"
     run.pop("display_title")
     assert check(run, [job]) == "success"
 
@@ -69,15 +78,15 @@ def test_probe_matches_current_workflow_on_first_attempt():
 @pytest.mark.parametrize(
     "change",
     [
-        dict(run_id=32),
-        dict(run_attempt=2),
-        dict(head_branch="feature"),
-        dict(head_sha="b" * 40),
-        dict(status="queued"),
-        dict(conclusion="skipped"),
-        dict(started_at=(START - timedelta(seconds=1)).isoformat()),
-        dict(completed_at=END.isoformat()),
-        dict(steps=[]),
+        {"run_id": 32},
+        {"run_attempt": 2},
+        {"head_branch": "feature"},
+        {"head_sha": "b" * 40},
+        {"status": "queued"},
+        {"conclusion": "skipped"},
+        {"started_at": (START - timedelta(seconds=1)).isoformat()},
+        {"completed_at": END.isoformat()},
+        {"steps": []},
     ],
 )
 def test_green_wrapper_cannot_stand_in_for_a_probe(change):
@@ -89,11 +98,11 @@ def test_green_wrapper_cannot_stand_in_for_a_probe(change):
 @pytest.mark.parametrize(
     "change",
     [
-        dict(name="missing"),
-        dict(conclusion="skipped"),
-        dict(status="in_progress"),
-        dict(started_at=START.isoformat()),
-        dict(completed_at=END.isoformat()),
+        {"name": "missing"},
+        {"conclusion": "skipped"},
+        {"status": "in_progress"},
+        {"started_at": START.isoformat()},
+        {"completed_at": END.isoformat()},
     ],
 )
 def test_each_required_step_must_pass_inside_job(step, change):
@@ -112,14 +121,37 @@ def test_missing_or_ambiguous_evidence_is_never_success():
 def test_no_extra_lookups_for_guarded_duplicates_or_red_windows():
     run, job = sample()
     second = dict(run, id=32)
-    history = dict(total_count=2, workflow_runs=[second, run])
+    history = {"total_count": 2, "workflow_runs": [second, run]}
     calls = []
 
     def fetch(run_id):
         calls.append(run_id)
-        return dict(total_count=2, jobs=[job])  # incomplete
+        return {"total_count": 2, "jobs": [job]}  # incomplete
 
     assert evidence.verify_week(history, END, fetch)[-1]["status"] == "unverified"
     run["conclusion"] = "failure"
     assert evidence.verify_week(history, END, fetch)[-1]["status"] == "failed"
     assert calls == [31]
+
+
+def test_rolling_target_uses_last_gap_and_closed_windows_only():
+    slots = [
+        {"start": (END - (28 - i) * windows.INTERVAL).isoformat(), "status": "success"}
+        for i in range(28)
+    ]
+    assert evidence.progress(slots)["remaining"] == 0
+    slots[21]["status"] = "unverified"
+    slots[0]["status"] = "missed"
+    p = evidence.progress(slots)
+    assert p["consecutive"] == 6 and p["remaining"] == 22
+    assert p["earliest_clean_utc"] == (END + 22 * windows.INTERVAL).isoformat()
+    assert p["by_status"] == {"unverified": 1, "missed": 1, "success": 26}
+    with pytest.raises(ValueError):
+        evidence.progress(slots[:-1])
+
+
+def test_impossible_probe_step_order_never_receives_credit():
+    run, job = sample()
+    names = {s["name"]: s for s in job["steps"]}
+    names[evidence.STEPS[1]]["number"] = 1
+    assert check(run, [job]) == "unverified"

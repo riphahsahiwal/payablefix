@@ -87,6 +87,7 @@ _ORPHAN_TAX = re.compile(r"^[^\da-zA-Z]{0,2}\d+(?:\.\d+)?\s*%\s*$")
 _PADDLE_OCR = None  # lazy singleton: model load is slow (~seconds)
 _RAPID_OCR: Any = None
 _RAPID_LOCK = Lock()
+_RAPID_WAIT_SECONDS = 5
 
 
 def _check_rapid_size(width: int, height: int) -> None:
@@ -189,8 +190,12 @@ def _rapidocr_pages(
     path: Path, rotate_180: bool = False
 ) -> tuple[list[str], list[list[dict[str, Any]]]]:
     """Only one model load, page render and inference at a time per process."""
-    with _RAPID_LOCK:
+    if not _RAPID_LOCK.acquire(timeout=_RAPID_WAIT_SECONDS):
+        raise ExtractionError("Scan reader is busy. Retry later or use manual entry.")
+    try:
         return _read_rapid_pages(path, rotate_180)
+    finally:
+        _RAPID_LOCK.release()
 
 
 def _rapid_engine() -> Any:

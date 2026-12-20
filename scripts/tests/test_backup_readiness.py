@@ -177,3 +177,27 @@ def test_archive_requires_every_table_data_entry_even_if_empty():
     ]:
         with pytest.raises(ValueError):
             b.verify_archive_list("\n".join([*lines, bad]), wanted)
+
+
+def test_retention_plan_lists_only_protected_recovery_points_without_reusing_days():
+    data = document()
+    data["copies"][2]["protected"] = False
+    data["copies"][8]["verified"] = False
+    data["copies"].reverse()
+    before = json.dumps(data)
+    report = b.assess(data, NOW)
+    plan = report["retention"]
+    assert len(plan["daily_utc"]) == 6
+    assert len(plan["weekly_utc"]) == 4
+    assert plan["missing_days"] == ["2026-12-17"]
+    assert not set(plan["weekly_utc"]) & set(plan["daily_utc"])
+    assert (NOW - timedelta(days=7)).isoformat() in plan["weekly_utc"]
+    assert json.dumps(data) == before
+
+
+def test_new_copy_cannot_make_an_old_gap_disappear():
+    data = document()
+    data["copies"] = []
+    plan = b.assess(data, NOW)["retention"]
+    assert len(plan["missing_days"]) == 7 and len(plan["missing_weeks"]) == 4
+    assert plan["daily_utc"] == plan["weekly_utc"] == []

@@ -20,8 +20,8 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-ENGINE_VERSION = "0.6.0"
-RULES_VERSION = "2026.12.18"
+ENGINE_VERSION = "0.6.1"
+RULES_VERSION = "2026.12.20"
 
 
 def duplicate_number(
@@ -44,7 +44,7 @@ def duplicate_number(
         or current_currency != prior_currency
     ):
         return False
-    separators = str.maketrans("", "", "-_ ./\t\n\r")
+    separators = str.maketrans("", "", "-_ ./\t\n\r\u2010\u2011\u2013\u00a0\u202f")
     key = current.casefold().translate(separators)
     return bool(key) and key == prior.casefold().translate(separators)
 
@@ -393,7 +393,7 @@ def _check_multi_tax(invoice: InvoiceInput, findings: list[Finding]) -> None:
     invoice must never auto-clear on a tax model the engine does not
     understand. A single rate (including no rate at all) is unaffected.
     """
-    rates = {str(line.tax_rate) for line in invoice.lines if line.tax_rate is not None}
+    rates = {line.tax_rate for line in invoice.lines if line.tax_rate is not None}
     if invoice.multi_tax or len(rates) > 1:
         findings.append(
             _finding(
@@ -403,7 +403,7 @@ def _check_multi_tax(invoice: InvoiceInput, findings: list[Finding]) -> None:
                         "multiple tax rates on one invoice — multi-tax"
                         " is not modelled; manual review"
                     ),
-                    "tax_rates": sorted(rates),
+                    "tax_rates": sorted(str(rate) for rate in rates),
                 },
             )
         )

@@ -782,8 +782,8 @@ def test_match_engine_and_rules_versions():
         [],
         Tolerances(),
     )
-    assert result.engine_version == "0.6.0"
-    assert result.rules_version == "2026.12.18"
+    assert result.engine_version == "0.6.1"
+    assert result.rules_version == "2026.12.20"
 
 
 @pytest.mark.parametrize("reason", ["DUPLICATE_INVOICE", "TOTAL_MISMATCH", "PRICE_ABOVE_CONTRACT"])
@@ -968,3 +968,24 @@ def test_low_line_reading_confidence_cannot_auto_clear():
         result = match_invoice(invoice, _po([item]), [_grn(item, "10")], [], [], Tolerances())
         assert _codes(result) == ["LOW_CONFIDENCE_FIELD"]
         assert result.findings[0].evidence["field"] == key
+
+
+def test_equivalent_tax_rates_do_not_trigger_a_multi_tax_exception():
+    ordered = _po_line(1, "RB-100", "100", "1000")
+    lines = [
+        _line(1, "RB-100", "10", "1000", TAX),
+        _line(2, "RB-100", "5", "1000", TAX.quantize(Decimal("0.000000"))),
+    ]
+    result = match_invoice(
+        _invoice(lines), _po([ordered]), [_grn(ordered, "100")], [], [], Tolerances()
+    )
+    assert _codes(result) == []
+
+
+def test_duplicate_unicode_separator_still_requires_same_date_and_currency():
+    day = date(2026, 12, 20)
+    for separator in ("\u2011", "\u2013", "\u00a0", "\u202f"):
+        variant = f"ab{separator}901"
+        assert duplicate_number("AB-901", variant, day, day, "PKR", "PKR")
+        assert not duplicate_number("AB-901", variant, day, None, "PKR", "PKR")
+        assert not duplicate_number("AB-901", variant, day, day, "PKR", "USD")

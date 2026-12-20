@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import UTC, datetime
 from http.client import HTTPException
 from urllib.request import Request, build_opener
@@ -72,13 +72,39 @@ def _confirmed(run: dict, data: dict) -> bool:
         )
     ):
         return False
+    previous_number = 0
+    previous_end = monitor._utc(job["started_at"])
     for name in STEPS:
         (step,) = (s for s in job["steps"] if s["name"] == name)
-        if not _passed(
-            step, monitor._utc(job["started_at"]), monitor._utc(job["completed_at"])
-        ):
+        # GitHub numbers steps in execution order. Adjacent timestamps can
+        # coincide since the jobs API only reports whole seconds.
+        number = step["number"]
+        if type(number) is not int or number <= previous_number:
             return False
+        if not _passed(step, previous_end, monitor._utc(job["completed_at"])):
+            return False
+        previous_number = number
+        previous_end = monitor._utc(step["completed_at"])
     return True
+
+
+def progress(slots: list[dict]) -> dict:
+    """Project the first possible clean week without crediting a future probe."""
+    if len(slots) != 28:
+        raise ValueError("Expected 28 closed windows")
+    start = monitor._utc(slots[0]["start"])
+    consecutive = 0
+    for i, slot in enumerate(slots):
+        if monitor._utc(slot["start"]) != start + i * monitor.INTERVAL:
+            raise ValueError("Non-contiguous history")
+        consecutive = consecutive + 1 if slot["status"] == "success" else 0
+    remaining = len(slots) - consecutive
+    return {
+        "by_status": dict(Counter(slot["status"] for slot in slots)),
+        "consecutive": consecutive,
+        "remaining": remaining,
+        "earliest_clean_utc": (start + (28 + remaining) * monitor.INTERVAL).isoformat(),
+    }
 
 
 def verify_week(history: dict, now: datetime, fetch=fetch_jobs) -> list[dict]:
@@ -128,6 +154,7 @@ def main() -> int:
                 "as_of": now.isoformat(),
                 "expected": len(slots),
                 "verified": len(slots) - len(alerts),
+                "projection_if_all_pass": progress(slots),
                 "alerts": alerts,
             },
             indent=2,

@@ -40,6 +40,7 @@ def test_participant_packet_uses_private_local_files_only(tmp_path):
             assert "DO NOT PAY" in page and amount in page
     assert len(list(folder.iterdir())) == 6
     assert (root / "Facilitator.md").is_file()
+    assert (root / "Private-review.md").is_file()
     template = root / "session.csv"
     with template.open(encoding="utf8", newline="") as f:
         rows = list(csv.DictReader(f))
@@ -103,3 +104,45 @@ def test_missing_or_extra_rows_fail(tmp_path):
     ]:
         with pytest.raises(ValueError):
             kit.score(sheet(tmp_path, edit))
+
+
+def test_multiple_sessions_never_exclude_a_failed_exercise(tmp_path):
+    a = sheet(tmp_path).rename(tmp_path / "a.csv")
+    b = sheet(tmp_path, lambda rows: rows[2].__setitem__(3, "stopped"))
+    report = kit.summarize([a, b])
+    assert report["sessions"] == 2 and report["complete_sessions"] == 1
+    assert report["pairs"] == 9 and "time_target" not in report
+    assert report["cases"]["C"]["stopped"] == 1
+    assert "a.csv" not in str(report)
+
+
+def test_each_complete_session_must_hit_the_time_goal(tmp_path):
+    a = sheet(tmp_path).rename(tmp_path / "a.csv")
+    with pytest.raises(ValueError):
+        kit.summarize([a, a])
+    b = sheet(tmp_path, lambda rows: [r.__setitem__(2, "41") for r in rows])
+    report = kit.summarize([a, b])
+    assert report["meeting_target"] == 1 and report["time_target"] is False
+    assert report["cases"]["A"]["correct"] == 2
+
+
+def test_cleanup_requires_reconciled_external_records_and_protected_shared_members(
+    tmp_path,
+):
+    root = tmp_path / "packet"
+    kit.prepare(root)
+    doc = kit.read_closeout(root / "closeout.json")
+    assert "shared_identities_preserved" in kit.outstanding(doc)
+    closed = dict.fromkeys(doc, True)
+    assert kit.outstanding(closed) == []
+    for key in doc:
+        assert kit.outstanding(closed | {key: False}) == [key]
+    with pytest.raises(ValueError):
+        kit.outstanding(closed | {"email": "private"})
+    with pytest.raises(ValueError):
+        kit.outstanding(closed | {"shared_identities_preserved": 1})
+    (root / "closeout.json").write_text(
+        '{"deleted":true,"deleted":true}', encoding="utf8"
+    )
+    with pytest.raises(ValueError):
+        kit.read_closeout(root / "closeout.json")

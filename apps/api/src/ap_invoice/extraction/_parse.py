@@ -77,11 +77,17 @@ def _repair_ocr_po_number(value: str) -> str | None:
 
 _DATE_ISO = re.compile(r"(\d{4}-\d{2}-\d{2})")
 _DATE_DMY = re.compile(r"(\d{2})/(\d{2})/(\d{4})")
-_DATE_LABEL = re.compile(r"Date\s*:", re.IGNORECASE)
+_DATE_LABEL = re.compile(r"^(?:Invoice\s*|Issue\s*)?Date\s*:", re.IGNORECASE)
+_OTHER_DATE = re.compile(
+    r"\b(?:due|delivery|dispatch|payment|order|expiry|shipping|service|receipt)\s*(?:date)?\b",
+    re.IGNORECASE,
+)
 _CURRENCY_LABEL = re.compile(r"Currency\s*:\s*([A-Za-z]{3})\b", re.IGNORECASE)
 _CURRENCY_ANY = re.compile(r"\b(PKR|USD|EUR|GBP|AED|INR)\b")
-_AMOUNT = r"(-?[\d,]+(?:\.\d{1,4})?)"
-_SUBTOTAL = re.compile(r"^Subtotal\s*:\s*" + _AMOUNT, re.IGNORECASE)
+# Never accept a numeric prefix of a damaged total. Commas group three digits.
+_NUMBER = r"(-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,4})?)"
+_AMOUNT = _NUMBER + r"\s*$"
+_SUBTOTAL = re.compile(r"^Sub\s*total\s*:\s*" + _AMOUNT, re.IGNORECASE)
 # OCR-tolerant label variants: lowercase L read as digit 1 ("Tota1").
 # Used only when the strict label finds nothing; see the GUESSED
 # confidence rule in the amount sections below.
@@ -91,10 +97,13 @@ _TAX = re.compile(r"^Tax(?:\s*\(\s*(\d+(?:\.\d+)?)\s*%\s*\))?\s*:\s*" + _AMOUNT,
 # because a GST line may be only one component of the total tax.
 _TAX_ALIAS = re.compile(
     r"^(?:(?:GST|Sales\s+Tax)\s*\(\s*(\d+(?:\.\d+)?)\s*%\s*\)"
-    r"|Tax\s*@\s*(\d+(?:\.\d+)?)\s*%)\s*:\s*" + _AMOUNT + r"\s*$",
+    r"|Tax\s*@\s*(\d+(?:\.\d+)?)\s*%)\s*:\s*" + _AMOUNT,
     re.IGNORECASE,
 )
 _TOTAL = re.compile(r"^(?:Grand\s+)?Total\s*:\s*" + _AMOUNT, re.IGNORECASE)
+_ALTERNATE_LABEL = r"^(?:(?:Grand|Invoice)\s*)?Total(?:\s*Amount)?\s*:\s*"
+_TOTAL_ALIAS = re.compile(_ALTERNATE_LABEL + r"(?:PKR\s*)?" + _AMOUNT, re.IGNORECASE)
+_TOTAL_PKR = re.compile(_ALTERNATE_LABEL + _NUMBER + r"\s*PKR$", re.IGNORECASE)
 _TOTAL_FUZZY = re.compile(r"^(?:Grand\s+)?Tota[l1]\s*:\s*" + _AMOUNT, re.IGNORECASE)
 _TABLE_HEADER = re.compile(r"SKU(?![A-Za-z])", re.IGNORECASE)
 # Fallback header signature: the column labels themselves. OCR may
@@ -372,7 +381,7 @@ def parse_invoice_text(
         confidence["po_number"] = MISSING
 
     for line in lines:
-        if _DATE_LABEL.search(line):
+        if _DATE_LABEL.match(line):
             parsed = _parse_date(line)
             if parsed is not None:
                 match = _DATE_ISO.search(line) or _DATE_DMY.search(line)
@@ -385,6 +394,8 @@ def parse_invoice_text(
                 break
     else:
         for line in lines:
+            if _OTHER_DATE.search(line):
+                continue
             parsed = _parse_date(line)
             if parsed is not None:
                 set_field("invoice_date", parsed, FALLBACK)
@@ -433,7 +444,7 @@ def parse_invoice_text(
     # multi_tax, so matching routes the invoice to manual review
     # instead of silently ignoring the second tax. An identical repeat
     # of the same Tax line is not multi-tax.
-    _tax_seen: tuple[str | None, str] | None = None
+    _tax_seen: tuple[str, Decimal | None, Decimal] | None = None
     for line in lines:
         match = _TAX.match(line)
         if match:
@@ -449,7 +460,8 @@ def parse_invoice_text(
         value = _money(amount_text)
         if value is None:
             continue
-        signature = (rate_text, amount_text)
+        label = line.split("(", 1)[0].split("@", 1)[0].split(":", 1)[0]
+        signature = ("".join(label.lower().split()), _num(rate_text) if rate_text else None, value)
         if _tax_seen is None:
             _tax_seen = signature
             set_field("tax_total", value, score, bbox_text=amount_text)
@@ -461,24 +473,23 @@ def parse_invoice_text(
             extraction.multi_tax = True
     if _tax_seen is None:
         confidence["tax_total"] = MISSING
+    # Conflicting printed totals must be reconciled by a person. Alternative
+    # labels and OCR repairs are suggestions even when the arithmetic agrees.
+    totals: dict[Decimal, tuple[str, float]] = {}
     for line in lines:
-        match = _TOTAL.match(line)
+        exact = _TOTAL.match(line)
+        match = (
+            exact or _TOTAL_ALIAS.match(line) or _TOTAL_PKR.match(line) or _TOTAL_FUZZY.match(line)
+        )
         if match:
             value = _money(match.group(1))
-            if value is not None:
-                set_field("total", value, EXACT, bbox_text=match.group(1))
-            break
+            if value is not None and (value not in totals or exact):
+                totals[value] = (match.group(1), EXACT if exact else GUESSED)
+    if len(totals) == 1:
+        total, (printed, certainty) = next(iter(totals.items()))
+        set_field("total", total, certainty, bbox_text=printed)
     else:
-        # Fuzzy label ("Tota1"): GUESSED — see the subtotal note above.
-        for line in lines:
-            match = _TOTAL_FUZZY.match(line)
-            if match:
-                value = _money(match.group(1))
-                if value is not None:
-                    set_field("total", value, GUESSED, bbox_text=match.group(1))
-                break
-        else:
-            confidence["total"] = MISSING
+        confidence["total"] = MISSING
 
     # --- Line items --------------------------------------------------------
     in_table = False

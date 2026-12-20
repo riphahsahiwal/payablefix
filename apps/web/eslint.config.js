@@ -15,5 +15,5 @@ module.exports = defineConfig([
     files: ["eslint.config.js"],
     rules: { "@typescript-eslint/no-require-imports": "off" },
   },
-  globalIgnores([".next/", "node_modules/", "out/", "next-env.d.ts"]),
+  globalIgnores([".next/", "node_modules/", "out/", "coverage/", "next-env.d.ts"]),
 ]);

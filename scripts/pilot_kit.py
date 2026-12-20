@@ -12,6 +12,46 @@ from statistics import median
 ROOT = Path(__file__).resolve().parents[1]
 
 FIELDS = ("case", "manual_seconds", "assisted_seconds", "result", "corrections")
+CLOSEOUT = (
+    "retention_terms_confirmed",
+    "inventory_reconciled",
+    "expiry_confirmed",
+    "operator_authorized",
+    "invitation_revocation_checked",
+    "trial_access_denied",
+    "purge_counts_match_receipt",
+    "private_files_reconciled",
+    "shared_identities_preserved",
+    "external_accounts_reconciled",
+    "audit_receipt_retained",
+    "backup_expiry_reconciled",
+)
+
+
+def outstanding(record):
+    """Report missing owner attestations. This function has no deletion authority."""
+    if (
+        type(record) is not dict
+        or set(record) != set(CLOSEOUT)
+        or any(type(v) is not bool for v in record.values())
+    ):
+        raise ValueError
+    return [key for key in CLOSEOUT if not record[key]]
+
+
+def read_closeout(path):
+    def unique(pairs):
+        if len(dict(pairs)) != len(pairs):
+            raise ValueError
+        return dict(pairs)
+
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > 4096:
+        raise ValueError
+    record = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=unique)
+    outstanding(record)
+    return record
+
+
 CASES = {
     "A": ("Correct invoice", "001", [(1, 10, 1000), (2, 5, 500)]),
     "B": ("Contract overcharge", "002", [(1, 10, 1200), (2, 5, 500)]),
@@ -53,6 +93,7 @@ def prepare(root):
     source = ROOT / "docs/validation"
     html = (source / "practice.html").read_text(encoding="utf8")
     guide = (source / "SYNTHETIC_PILOT.md").read_text(encoding="utf8")
+    review = (source / "PILOT_REVIEW.md").read_text(encoding="utf8")
     root.mkdir(mode=0o700, parents=False, exist_ok=False)
     participant = root / "participant"
     participant.mkdir(mode=0o700)
@@ -60,13 +101,17 @@ def prepare(root):
         (participant / f"Case-{key}.pdf").write_bytes(files[label])
     (participant / "Start.html").write_text(html, encoding="utf8")
     (root / "Facilitator.md").write_text(guide, encoding="utf8")
+    (root / "Private-review.md").write_text(review, encoding="utf8")
+    (root / "closeout.json").write_text(
+        json.dumps(dict.fromkeys(CLOSEOUT, False), indent=2) + "\n", encoding="utf8"
+    )
     with (root / "session.csv").open("x", encoding="utf8", newline="") as handle:
         writer = csv.writer(handle)
         writer.writerow(FIELDS)
         writer.writerows([key, "", "", "", ""] for key in CASES)
 
 
-def score(path):
+def _session(path):
     """Validate one five-case session. Never include supplied text in output."""
     if path.stat().st_size > 4096:
         raise ValueError
@@ -93,10 +138,10 @@ def score(path):
             assisted.append(int(tool))
             changes += int(edits)
     if len(manual) != len(CASES):
-        return {"complete": False, "pairs": len(manual)}
+        return rows, {"complete": False, "pairs": len(manual)}
     before, after = median(manual), median(assisted)
     change = Decimal(100) * (before - after) / before
-    return {
+    return rows, {
         "complete": True,
         "pairs": len(manual),
         "manual_median_s": before,
@@ -107,9 +152,56 @@ def score(path):
     }
 
 
+def score(path):
+    return _session(path)[1]
+
+
+def summarize(paths):
+    """Count every exercise, including stopped sessions. No personal identifiers."""
+    cases = {
+        key: {
+            "correct": 0,
+            "assisted": 0,
+            "wrong": 0,
+            "stopped": 0,
+            "blank": 0,
+            "corrections": 0,
+        }
+        for key in CASES
+    }
+    seen = set()
+    complete = pairs = met = 0
+    for path in paths:
+        info = path.stat()
+        key = (info.st_dev, info.st_ino)
+        if path.is_symlink() or not path.is_file() or key in seen:
+            raise ValueError
+        seen.add(key)
+        rows, result = _session(path)
+        for case, _, _, outcome, edits in rows:
+            cases[case][outcome or "blank"] += 1
+            cases[case]["corrections"] += int(edits or 0)
+        complete += int(result["complete"])
+        pairs += result["pairs"]
+        met += int(result.get("time_target", False))
+    if not seen:
+        raise ValueError
+    report = {
+        "sessions": len(seen),
+        "complete_sessions": complete,
+        "pairs": pairs,
+        "cases": cases,
+    }
+    if complete == len(seen):
+        report.update(meeting_target=met, time_target=met == complete)
+    return report
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=("prepare", "score"))
+    parser.add_argument(
+        "operation", choices=("prepare", "score", "summary", "closeout")
+    )
     parser.add_argument("path", type=Path)
     args = parser.parse_args()
     try:
@@ -118,13 +210,36 @@ def main():
             print(
                 "Five practice invoices and a blank worksheet prepared. No invitations sent."
             )
+        elif args.operation == "closeout":
+            gaps = outstanding(read_closeout(args.path))
+            print(
+                json.dumps(
+                    {
+                        "outstanding_attestations": gaps,
+                        "provider_actions_performed": False,
+                    },
+                    indent=2,
+                )
+            )
+            return int(bool(gaps))
+        elif args.operation == "summary":
+            if not args.path.name or args.path.is_symlink():
+                raise ValueError
+            print(
+                json.dumps(
+                    summarize(
+                        p for p in args.path.iterdir() if p.suffix.lower() == ".csv"
+                    ),
+                    indent=2,
+                )
+            )
         else:
             print(json.dumps(score(args.path)))
     except (ValueError, OSError, csv.Error):
         parser.error(
-            "Use a new folder with an existing parent or an intact five-case worksheet."
+            "Check the output folder, five-case worksheets or closeout inventory."
         )
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

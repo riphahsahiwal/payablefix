@@ -51,9 +51,14 @@ def _total_percent(report: dict, source: str) -> float:
     ``statementMap`` — the summary percent is computed from the
     file entries when no top-level total exists.
     """
+    if not isinstance(report, dict):
+        raise TypeError("Unexpected coverage report")
     totals = report.get("totals")
     if isinstance(totals, dict) and "percent_covered" in totals:
-        return float(totals["percent_covered"])
+        value = totals["percent_covered"]
+        if type(value) not in (float, int) or not 0 <= value <= 100:
+            raise ValueError("Invalid coverage percentage")
+        return float(value)
     # Vitest v8 coverage-final.json: {path: {s: {id: count}, ...}}.
     # A statement counts as covered when its hit count is > 0.
     covered = total = 0
@@ -64,6 +69,8 @@ def _total_percent(report: dict, source: str) -> float:
         if not isinstance(statements, dict):
             continue
         for hits in statements.values():
+            if type(hits) is not int or hits < 0:
+                raise ValueError("Invalid statement count")
             total += 1
             if hits:
                 covered += 1
@@ -86,6 +93,9 @@ def check_reports(
         ("web", web_report, web_floor),
     ):
         if path is None:
+            continue
+        if not 0 <= floor <= 100:
+            failures.append(f"{label}: invalid coverage floor")
             continue
         if not path.exists():
             failures.append(f"{label}: report not found: {path}")

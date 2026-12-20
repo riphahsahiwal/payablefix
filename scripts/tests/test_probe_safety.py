@@ -97,7 +97,9 @@ def test_service_backoff_respects_cold_start_floor(tmp_path, monkeypatch, delay,
     assert (tmp_path / "waits").read_text().splitlines() == [wait]
 
 
-@pytest.mark.parametrize("delay", ["181", "PRIVATE-SENTINEL", "0\r\nRetry-After: 140", "-5"])
+@pytest.mark.parametrize(
+    "delay", ["181", "PRIVATE-SENTINEL", "0\r\nRetry-After: 140", "-5"]
+)
 def test_excessive_or_unclear_backoff_never_retries(tmp_path, monkeypatch, delay):
     monkeypatch.setenv("BACKOFF", delay)
     assert shell(tmp_path, HEALTH, "unavailable") != 0
@@ -187,3 +189,13 @@ def test_scheduled_success_inside_window(tmp_path, monkeypatch):
     monkeypatch.setenv("PROBE_DEADLINE", "2000000000")
     monkeypatch.setenv("FAKE_BOUNDARY", "1")
     assert shell(tmp_path, HEALTH, "ok") == 0
+
+
+def test_scheduled_probe_refuses_to_start_with_less_than_request_budget(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "schedule")
+    monkeypatch.setenv("PROBE_DEADLINE", "1899999730")
+    monkeypatch.setenv("FAKE_BOUNDARY", "1")
+    assert shell(tmp_path, HEALTH, "ok") != 0
+    assert not (tmp_path / "counts").exists()

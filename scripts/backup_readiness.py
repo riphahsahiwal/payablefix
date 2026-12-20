@@ -100,12 +100,26 @@ def assess(data, now):
         if newest and newest.date() == now.date()
         else now.date() - timedelta(days=1)
     )
-    days = {point.date() for point in verified}
-    daily = sum(anchor - timedelta(days=d) in days for d in range(7))
+    # Keep the newest eligible point per bucket, independent of input order.
+    # Never propose deletion. Additional copies may be under a retention hold.
+    days = {point.date(): point for point in sorted(verified)}
+    daily_keys = [anchor - timedelta(days=d) for d in range(7)]
     weekly_edge = anchor - timedelta(days=7)
     monday = weekly_edge - timedelta(days=weekly_edge.weekday())
-    weeks = {day - timedelta(days=day.weekday()) for day in days if day <= weekly_edge}
-    weekly = sum(monday - timedelta(weeks=w) in weeks for w in range(4))
+    weeks = {
+        day - timedelta(days=day.weekday()): point
+        for day, point in days.items()
+        if day <= weekly_edge
+    }
+    weekly_keys = [monday - timedelta(weeks=w) for w in range(4)]
+    plan = {
+        "daily_utc": [days[d].isoformat() for d in daily_keys if d in days],
+        "weekly_utc": [weeks[w].isoformat() for w in weekly_keys if w in weeks],
+        "missing_days": [d.isoformat() for d in daily_keys if d not in days],
+        "missing_weeks": [w.isoformat() for w in weekly_keys if w not in weeks],
+    }
+    daily = len(plan["daily_utc"])
+    weekly = len(plan["weekly_utc"])
     if daily < 7:
         recovery.append("daily_retention")
     if weekly < 4:
@@ -131,6 +145,7 @@ def assess(data, now):
         "capture_blockers": capture,
         "recovery_blockers": recovery,
         "required_bytes": required,
+        "retention": plan,
         "daily": daily,
         "weekly": weekly,
         "age_hours": round(age.total_seconds() / 3600, 4) if age is not None else None,
