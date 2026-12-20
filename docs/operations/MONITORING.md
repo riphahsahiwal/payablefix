@@ -1,5 +1,22 @@
 # PayableFix — Monitoring
 
+## Verify a week before release review
+
+Run `make monitor-evidence` on demand. This reads public GitHub metadata
+only. It requests the schedule once, with one possible transport retry,
+and up to 28 first-attempt job lists. Keep this separate from the silent
+Windows poll. Check for **28 verified windows**. Exit 1 lists gaps and
+exit 2 means the history could not be verified. A missing, skipped, late
+or ambiguous job or step cannot establish coverage. Each qualifying job
+must match the scheduled run, commit and branch. Its site, health and
+auth checks must all finish successfully inside the job and window.
+
+The proposed health probe waits at least 90 seconds before retrying
+a transient failure. It honors a longer numeric `Retry-After` through
+180 seconds. Duplicate, nonnumeric (including HTTP dates), excessive
+or out-of-window delays stop the check. HTTP 429 still stops immediately.
+No response headers or bodies go into the report.
+
 ## Review proposal · 20 December 2026
 
 **The live schedule stays unchanged while this branch is under review.**

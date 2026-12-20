@@ -1,0 +1,140 @@
+"""Check actual probe steps for release review. Never contact either host."""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+from collections import defaultdict
+from datetime import UTC, datetime
+from http.client import HTTPException
+from urllib.request import Request, build_opener
+
+import monitor_windows as monitor
+
+STEPS = (
+    "Check Netlify site and login page",
+    "Check Render API health (bounded retries for cold starts)",
+    "Probe auth path (bogus login must be refused, 403)",
+)
+JOBS = "https://api.github.com/repos/riphahsahiwal/payablefix/actions/runs"
+LIMIT = 256_000
+
+
+def fetch_jobs(run_id: int) -> dict:
+    if type(run_id) is not int or run_id <= 0:
+        raise ValueError("Invalid scheduled run")
+    request = Request(
+        f"{JOBS}/{run_id}/attempts/1/jobs?per_page=10",
+        headers={
+            "User-Agent": "PayableFix-review",
+            "Accept": "application/vnd.github+json",
+        },
+    )
+    with build_opener(monitor._NoRedirect()).open(request, timeout=15) as response:
+        payload = response.read(LIMIT + 1)
+    if len(payload) > LIMIT:
+        raise ValueError("Oversized job history")
+    return json.loads(payload)
+
+
+def _passed(item: dict, earliest: datetime, latest: datetime) -> bool:
+    return (
+        item["status"] == "completed"
+        and item["conclusion"] == "success"
+        and earliest
+        <= monitor._utc(item["started_at"])
+        <= monitor._utc(item["completed_at"])
+        <= latest
+    )
+
+
+def _confirmed(run: dict, data: dict) -> bool:
+    jobs = data["jobs"]
+    if (
+        not isinstance(jobs, list)
+        or type(data["total_count"]) is not int
+        or len(jobs) != data["total_count"]
+        or len(jobs) > 10
+    ):
+        return False
+    (job,) = (item for item in jobs if item["name"] == "Probe site and API")
+    if not (
+        job["run_id"] == run["id"]
+        and type(job["run_id"]) is int
+        and type(job["run_attempt"]) is int
+        and job["run_attempt"] == 1
+        and job["head_branch"] == "main"
+        and re.fullmatch("[0-9a-f]{40}", run["head_sha"])
+        and job["head_sha"] == run["head_sha"]
+        and _passed(
+            job, monitor._utc(run["created_at"]), monitor._utc(run["updated_at"])
+        )
+    ):
+        return False
+    for name in STEPS:
+        (step,) = (s for s in job["steps"] if s["name"] == name)
+        if not _passed(
+            step, monitor._utc(job["started_at"]), monitor._utc(job["completed_at"])
+        ):
+            return False
+    return True
+
+
+def verify_week(history: dict, now: datetime, fetch=fetch_jobs) -> list[dict]:
+    """At most one jobs request per closed green window. Stop on network errors."""
+    slots = monitor.latest_week(history, now)
+    by_window = defaultdict(list)
+    for run in monitor.scheduled_probes(history["workflow_runs"]):
+        slot = monitor.window_start(monitor._utc(run["created_at"]))
+        by_window[slot.isoformat()].append(run)
+    for slot in slots:
+        if slot["status"] != "success":
+            continue
+        runs = by_window[slot["start"]]
+        slot["status"] = "unverified"
+        if len(runs) != 1:
+            continue
+        run = runs[0]
+        data = fetch(run["id"])
+        try:
+            if _confirmed(run, data):
+                slot["status"] = "success"
+        except (KeyError, ValueError, TypeError, AttributeError, OverflowError):
+            # Missing fields, duplicate steps or malformed dates are not proof.
+            continue
+    return slots
+
+
+def main() -> int:
+    now = datetime.now(UTC)
+    try:
+        slots = verify_week(monitor.fetch_schedule(now), now)
+    except (
+        OSError,
+        HTTPException,
+        KeyError,
+        ValueError,
+        TypeError,
+        AttributeError,
+        OverflowError,
+    ):
+        print("Unable to verify monitoring evidence.", file=sys.stderr)
+        return 2
+    alerts = [slot for slot in slots if slot["status"] != "success"]
+    print(
+        json.dumps(
+            {
+                "as_of": now.isoformat(),
+                "expected": len(slots),
+                "verified": len(slots) - len(alerts),
+                "alerts": alerts,
+            },
+            indent=2,
+        )
+    )
+    return int(bool(alerts))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

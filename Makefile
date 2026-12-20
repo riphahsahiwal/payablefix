@@ -33,10 +33,15 @@ test-backup-encryption: ## Test synthetic recovery with age 1.4.0 in PAYABLEFIX_
 backup-readiness: ## Check a non-secret evidence file without capturing or pruning backups
 	@python3 scripts/backup_readiness.py "$(EVIDENCE)"
 
+.PHONY: monitor-evidence
+monitor-evidence: ## Verify actual probe jobs and steps in the last 28 closed windows
+	@python3 scripts/monitor_evidence.py
+
 monitor-public: ## Check public probe history without authentication
 	@python3 scripts/monitor_windows.py --github
 
 test-readiness: ## Verify monitoring and recovery readiness without touching hosted services
+	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_monitor_evidence.py
 	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_monitor_watch.py scripts/tests/test_monitor_transfer.py scripts/tests/test_monitor_silent.py scripts/tests/test_monitor_fallback.py scripts/tests/test_monitor_schedule.py scripts/tests/test_probe_safety.py scripts/tests/test_backup_readiness.py
 
 test-backup-set: ## Check synthetic backup integrity and release command safeguards offline

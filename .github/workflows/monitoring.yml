@@ -101,7 +101,8 @@ jobs:
                 exit 1
               }
             fi
-            if code=$(curl -fsS -m 60 -w "%{http_code}" -o /tmp/health.json https://payablefix.onrender.com/health) && test "$code" = 200; then
+            : > /tmp/health.headers
+            if code=$(curl -fsS -m 60 -D /tmp/health.headers -w "%{http_code}" -o /tmp/health.json https://payablefix.onrender.com/health) && test "$code" = 200; then
               break
             fi
             # Only transport failures and transient statuses may be cold starts.
@@ -114,8 +115,34 @@ jobs:
               echo "::error::API health unavailable after three attempts"
               exit 1
             fi
-            echo "health attempt $attempt failed; waiting 90s"
-            sleep 90
+            # Respect a longer service backoff. Ambiguous values and
+            # waits beyond our time budget stop the probe without retry.
+            wait_for=$(python3 - <<'BACKOFF'
+          import re
+          from email.parser import BytesHeaderParser
+          with open('/tmp/health.headers', 'rb') as stream:
+              headers = stream.read(65537)
+          if len(headers) > 65536:
+              raise SystemExit("Health headers too large")
+          values = []
+          for block in re.split(rb'\r?\n\r?\n', headers):
+              if block.startswith(b'HTTP/'):
+                  parsed = BytesHeaderParser().parsebytes(block.partition(b'\n')[2])
+                  values.extend(parsed.get_all('Retry-After', []))
+          if len(values) > 1 or (values and not re.fullmatch(r'[0-9]{1,3}', values[0].strip())):
+              raise SystemExit("Unverified retry delay")
+          delay = max(90, int(values[0]) if values else 0)
+          if delay > 180:
+              raise SystemExit("Retry delay exceeds probe budget")
+          print(delay)
+          BACKOFF
+            )
+            if [[ "$GITHUB_EVENT_NAME" = schedule ]] && (( $(date +%s) + wait_for >= PROBE_DEADLINE )); then
+              echo "::error::Insufficient time for a retry in this window."
+              exit 1
+            fi
+            echo "health attempt $attempt failed; waiting ${wait_for}s"
+            sleep "$wait_for"
           done
           test -s /tmp/health.json
           python3 - <<'PY'

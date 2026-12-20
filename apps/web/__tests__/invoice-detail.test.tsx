@@ -123,6 +123,23 @@ describe("Invoice detail page", () => {
     });
   });
 
+  it("explains how to check a faint scan without guessing missing digits", async () => {
+    const fetchMock = installFetchMock();
+    fetchMock.routes.push({
+      match: (url) => url.includes("/invoices/inv-1"),
+      response: { ...INVOICE, status: "failed", raw_text: null, lines: [] },
+    });
+    fetchMock.routes.push({
+      match: (url) => url.includes("/exceptions"),
+      response: { items: [], next_cursor: null },
+    });
+    renderPage(<InvoiceDetailPage />);
+    const banner = await screen.findByText(/Extraction failed for this file/);
+    expect(banner.textContent).toMatch(/rescan the original/i);
+    expect(banner.textContent).toMatch(/decimal point/i);
+    expect(banner.textContent).toMatch(/manually/i);
+  });
+
   it("points to manual entry when no text could be read", async () => {
     const fetchMock = installFetchMock();
     fetchMock.routes.push({

@@ -1,5 +1,34 @@
 # OCR safety (Phase 2 P5, 2026-11-15)
 
+## Severely faded scans · 20 December 2026
+
+Use the original PDF with selectable text when possible. For faint
+paper, rescan the source at 200 DPI or higher. Check decimal points,
+signs and every digit against the original. Enter verified values on
+the existing invoice. Leave unreadable fields unresolved.
+
+RapidOCR can request a rescan after one pass when an upright invoice
+heading sits above several nearly white bands, at most two digits are
+recognized and no core field or line can be read. A different orientation,
+multiple pages or stronger ink keeps the usual retry path available.
+
+On clearer scans a percent sign in a tax label can look like a digit.
+RapidOCR checks one such label in three wider views. At least two must
+read the percent sign and the same amount at 91% confidence or higher.
+The remaining view must agree or repeat the original reading. Missing
+glyphs, conflicting amounts or another tax label block the suggestion.
+The original transcript remains available. Only the amount can be
+suggested, with confidence capped at 0.50 for human review.
+
+The RapidOCR CI jobs run `eval/check_rescans.py` after the usual
+34 cases on each seed. Each damaged 100 DPI original must prompt a
+rescan. Each independent 200 DPI capture keeps the same blur, contrast,
+brightness and JPEG settings. It must reproduce all eight fields and
+every scored line, respect the memory limit and keep faulty invoices
+out of the clear path. The separate `recaptures.json` report contributes
+no points to the original benchmark. These synthetic checks do not
+qualify hosted OCR.
+
 ## Noisy totals and speed · 20 December 2026
 
 On the second noisy scan in seed 8191, a speck between the total label

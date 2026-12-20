@@ -44,8 +44,14 @@ from typing import Any
 from ap_invoice.config import settings
 from ap_invoice.extraction._parse import _money, parse_invoice_text
 from ap_invoice.extraction.errors import ExtractionError
-from ap_invoice.extraction.scan_grid import Block, number_evidence, recover_grid, total_evidence
-from ap_invoice.extraction.scan_quality import prepare_scan, restore_boxes
+from ap_invoice.extraction.scan_grid import (
+    Block,
+    number_evidence,
+    recover_grid,
+    tax_evidence,
+    total_evidence,
+)
+from ap_invoice.extraction.scan_quality import faint_body, prepare_scan, restore_boxes
 from ap_invoice.extraction.scan_rows import recover_separators
 from ap_invoice.extraction.scan_sku import confirm_skus, read_code
 from ap_invoice.extraction.schemas import InvoiceExtraction
@@ -227,14 +233,24 @@ def _read_rapid_pages(path: Path, rotate_180: bool) -> tuple[list[str], list[lis
         words_by_page: list[list[dict[str, Any]]] = []
         checked_number = False
         checked_total = False
-        for img in page_images:
-            img, angle, size = prepare_scan(img, Path(tmp) / "aligned.png")
+        checked_tax = False
+        for source in page_images:
+            img, angle, size = prepare_scan(source, Path(tmp) / "aligned.png")
             result, _elapse = ocr(str(img))
             blocks: list[Block] = []
             for box, line_text, score in result or []:
                 line_text = _normalize_ocr_text(str(line_text))
                 quad = [[float(x), float(y)] for x, y in box]
                 blocks.append((line_text, _split_line_to_words(line_text, quad, float(score))))
+                if (
+                    not checked_tax
+                    and hasattr(ocr, "text_rec")
+                    and re.match(r"Tax\s*\([0-9]{3}\)", line_text, re.IGNORECASE)
+                ):
+                    checked_tax = True
+                    token = tax_evidence(img, line_text, quad, float(score), recognize_cells)
+                    if token:
+                        blocks[-1][1].append(token)
                 if (
                     not checked_number
                     and hasattr(ocr, "text_rec")
@@ -263,6 +279,14 @@ def _read_rapid_pages(path: Path, rotate_180: bool) -> tuple[list[str], list[lis
                     page_number=len(pages) + 1,
                 )
             words = [word for _, items in blocks for word in items]
+            if (
+                not rotate_180
+                and len(page_images) == 1
+                and not angle
+                and sum(ch.isdigit() for w in words for ch in w["text"]) <= 2
+                and faint_body(source, words)
+            ):
+                words[0]["faint_body"] = True
             pages.append("\n".join(text for text, _ in blocks))
             restore_boxes(words, angle, size)
             words_by_page.append(words)
@@ -733,6 +757,22 @@ def apply_ocr_confidence(
                 extraction.field_confidence[key] = min(value, 0.5)
     for page_no, page in enumerate(words_by_page):
         for word in page:
+            if "source_tax" in word and extraction.tax_total is None:
+                labels = [
+                    line.strip()
+                    for line in extraction.raw_text.splitlines()
+                    if re.match(
+                        r"^\s*(?:Tax|GST|Sales\s+Tax|WHT|Withholding)\b", line, re.IGNORECASE
+                    )
+                    and not re.fullmatch(r"\s*Tax\s+Invoice\s*", line, re.IGNORECASE)
+                ]
+                if labels == [word["source_tax"]]:
+                    extraction.tax_total = _money(word["text"])
+                    extraction.field_confidence["tax_total"] = 0.5
+                    extraction.field_bbox["tax_total"] = {
+                        "page": page_no,
+                        **{key: word[key] for key in ("x0", "x1", "y0", "y1")},
+                    }
             if "source_total" in word and extraction.total is None:
                 totals = [
                     line.strip()
@@ -779,6 +819,16 @@ def _ocr_pass(pdf_path: Path, rotate_180: bool) -> InvoiceExtraction:
     if not any(page.strip() for page in pages):
         raise ExtractionError("OCR found no readable text in the document")
     result = _parse_ocr_pages(pages, words_by_page)
+    if (
+        any(word.get("faint_body") for page in words_by_page for word in page)
+        and not result.lines
+        and result.invoice_number is None
+        and result.total is None
+        and result.vendor_name is None
+    ):
+        raise ExtractionError(
+            "Faint invoice body. Please rescan the original at 200 DPI or higher."
+        )
     result.rotated_180 = rotate_180
     return result
 

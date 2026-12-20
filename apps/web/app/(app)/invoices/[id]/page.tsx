@@ -446,8 +446,10 @@ export default function InvoiceDetailPage() {
       ) : null}
       {invoice.status === "failed" ? (
         <div className="banner" role="alert">
-          Extraction failed for this file. Correct the fields below to enter the
-          invoice manually.
+          Extraction failed for this file. If the print is faint, rescan the
+          original at 200 DPI or higher or ask for a PDF with selectable text.
+          Check each digit and decimal point against the source before you enter
+          the invoice manually with Correct fields below.
         </div>
       ) : null}
       {!["uploaded", "extracting", "failed"].includes(invoice.status) &&

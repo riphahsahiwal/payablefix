@@ -30,6 +30,9 @@ def shell(tmp_path, body, scenario, step=1):
       echo attempt >> counts
       while [[ $# -gt 0 ]]; do
         if [[ "$1" == "-o" ]]; then cp fixture "$2"; fi
+        if [[ "$1" == "-D" && "$MODE" = unavailable ]]; then
+          printf 'HTTP/2 503\r\nrEtRy-AfTeR: %s\r\n\r\n' "$BACKOFF" > "$2"
+        fi
         shift
       done
       case "$MODE" in
@@ -38,6 +41,9 @@ def shell(tmp_path, body, scenario, step=1):
         cold) if [[ $(wc -l < counts) -lt 3 ]]; then return 28; else printf 200; fi ;;
         denied) printf 403 ;;
         limited) printf 429; return 22 ;;
+        unavailable)
+          if [[ $(wc -l < counts) -eq 1 ]]; then printf 503; return 22; fi
+          printf 200 ;;
         cold_then_limited)
           if [[ $(wc -l < counts) -eq 1 ]]; then printf 503; else printf 429; fi
           return 22 ;;
@@ -80,6 +86,21 @@ def test_cold_start_waits_twice_before_an_actual_success(tmp_path):
 
 def test_rate_limit_is_not_a_cold_start(tmp_path):
     assert shell(tmp_path, HEALTH, "limited") != 0
+    assert (tmp_path / "counts").read_text().splitlines() == ["attempt"]
+    assert not (tmp_path / "waits").exists()
+
+
+@pytest.mark.parametrize("delay,wait", [("30", "90"), ("117", "117"), ("180", "180")])
+def test_service_backoff_respects_cold_start_floor(tmp_path, monkeypatch, delay, wait):
+    monkeypatch.setenv("BACKOFF", delay)
+    assert shell(tmp_path, HEALTH, "unavailable") == 0
+    assert (tmp_path / "waits").read_text().splitlines() == [wait]
+
+
+@pytest.mark.parametrize("delay", ["181", "PRIVATE-SENTINEL", "0\r\nRetry-After: 140", "-5"])
+def test_excessive_or_unclear_backoff_never_retries(tmp_path, monkeypatch, delay):
+    monkeypatch.setenv("BACKOFF", delay)
+    assert shell(tmp_path, HEALTH, "unavailable") != 0
     assert (tmp_path / "counts").read_text().splitlines() == ["attempt"]
     assert not (tmp_path / "waits").exists()
 

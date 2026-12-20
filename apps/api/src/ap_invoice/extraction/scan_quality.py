@@ -74,6 +74,28 @@ def prepare_scan(source: Path, target: Path) -> tuple[Path, float, tuple[int, in
     return target, angle, gray.size
 
 
+def faint_body(source: Path, words: list[dict[str, Any]]) -> bool:
+    """Recognize a readable upright title above several almost-white rows."""
+    if not words or words[0]["y0"] < 0 or words[0]["score"] < 0.85:
+        return False
+    title = "".join(w["text"] for w in words if w["y0"] == words[0]["y0"]).casefold()
+    if title not in ("invoice", "taxinvoice"):
+        return False
+    with Image.open(source) as image:
+        y = math.ceil(words[0]["y1"]) + 6
+        if y > image.height // 3 or image.width * image.height > 6_000_000:
+            return False
+        body = image.crop((0, y, image.width, image.height)).convert("L")
+        if any(body.histogram()[:205]):
+            return False
+        rows = body.point(lambda v: 255 if v < 248 else 0).resize(
+            (1, body.height), Image.Resampling.BOX
+        )
+        # Require separated bands. A blank sheet or uniform grey paper
+        # cannot distinguish a faded document from an empty cover.
+        return sum(bool(row) for row in rows.tobytes().split(b"\x00")) >= 4
+
+
 def restore_boxes(words: list[dict[str, Any]], angle: float, size: tuple[int, int]) -> None:
     """Map OCR coordinates back to the same page used for highlights."""
     if not angle:

@@ -463,6 +463,11 @@ jobs:
           mkdir -p _tmp
           apps/api/.venv/bin/python eval/generator_27pct.py --seed "${{ matrix.seed }}"
           apps/api/.venv/bin/python eval/run_27pct.py --engines "${{ matrix.engine }}" --tag "seed-${{ matrix.seed }}" --require-accuracy
+      - name: Check faded originals and separate synthetic recaptures
+        if: matrix.engine == 'rapidocr'
+        env:
+          OCR_ENGINE: rapidocr
+        run: apps/api/.venv/bin/python eval/check_rescans.py
       - name: Report measured accuracy even if a target failed
         if: always()
         run: |

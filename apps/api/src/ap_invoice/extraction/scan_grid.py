@@ -30,6 +30,66 @@ def _spans(profile: bytes) -> list[tuple[int, int]]:
     return spans
 
 
+def tax_evidence(
+    source: Path, text: str, quad: list[list[float]], score: float, recognize: Reader
+) -> dict[str, Any] | None:
+    """Read a tax amount when a digit may have displaced a percent sign.
+
+    Two wider views must show the percent sign and agree with every
+    amount digit. Never recover a rate or change the original transcript.
+    """
+    match = re.fullmatch(
+        r"Tax\s*\(([0-9]{2})[0-9]\)\s*:\s*([0-9]{1,12}\.[0-9]{2})",
+        text,
+        re.ASCII | re.IGNORECASE,
+    )
+    if not match or not 0.8 <= score <= 1:
+        return None
+    rate, amount = match.groups()
+    xs, ys = [int(p[0]) for p in quad], [int(p[1]) for p in quad]
+    left, top, right, bottom = min(xs), min(ys), max(xs), max(ys)
+    if not (12 <= bottom - top <= 100 and 40 <= right - left <= 2000):
+        return None
+    with Image.open(source) as page:
+        if min(left, page.width - right) < 14 or min(top, page.height - bottom) < 8:
+            return None
+        band = page.crop((left, top, right, bottom)).convert("L")
+        profile = band.point(lambda v: 255 if v < 145 else 0).resize(
+            (band.width, 1), Image.Resampling.BOX
+        )
+        spans = _spans(profile.tobytes())
+        # Nine label glyphs, including the colon, then the complete amount.
+        if len(spans) != 9 + len(amount) or spans[9][0] - spans[8][1] < 5:
+            return None
+        crops = [
+            page.crop((left - dx, top - dy, right + dx, bottom + dy)).convert("L")
+            for dx, dy in ((8, 8), (12, 6), (14, 5))
+        ]
+    votes = recognize(crops)
+    label = re.compile(rf"Tax\s*\({rate}%\)\s*:\s*{re.escape(amount)}", re.ASCII | re.IGNORECASE)
+    if len(votes) != len(crops):
+        return None
+    confirmed = 0
+    for value, confidence in votes:
+        if not 0 <= confidence <= 1:
+            return None
+        if label.fullmatch(value):
+            confirmed += int(confidence >= 0.91)
+        elif value.replace(" ", "").casefold() != text.replace(" ", "").casefold():
+            return None
+    if confirmed < 2:
+        return None
+    return {
+        "text": amount,
+        "source_tax": text,
+        "score": 0.5,
+        "x0": left + spans[9][0],
+        "x1": left + spans[-1][1],
+        "y0": top,
+        "y1": bottom,
+    }
+
+
 def total_evidence(
     source: Path, text: str, quad: list[list[float]], score: float, recognize: Reader
 ) -> dict[str, Any] | None:

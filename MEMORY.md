@@ -4,6 +4,8 @@ _Append-only. Newest first within each section. Date every entry._
 
 ## Decisions
 
+**20 December 2026 · Faded scans.** Clipping erased digits on the 100 DPI synthetic scans. Enlarging the file cannot recover missing marks. Score a fresh capture separately and preserve every original miss. On a legible scan a percent sign can look like a third rate digit. Require agreement on the printed amount and leave rate inference disabled. Verify a scheduled run against its first attempt and the actual site, health and auth steps before release review.
+
 **20 December 2026 · Scan and scheduling limits.** An extra dot after the total label could leave the field empty despite passing F1. Test noisy totals separately. Skip inference only on completely white bands with their overlap. Three scheduled opportunities per window can overflow nine days of history on a single GitHub page. Derive the query from the oldest required window, including just before midnight UTC rolls into a new slot.
 
 **20 December 2026 · OCR working memory.** Smaller page renders lost a field on the first synthetic test. Preserve the recognition scale and combine detector scores before creating boxes. Decoded PDF images also accumulated across requests, so test the same process repeatedly. Record fixture construction separately from the OCR worker. Keep the RSS and accuracy checks independent.
