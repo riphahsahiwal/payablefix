@@ -2,7 +2,7 @@
 
 _Append-only. Newest first within each section. Date every entry._
 
-**2026-12-20** · Firefox crashed twice during the dashboard accessibility scan. Keep the full rule set on the frame-free guidance section with a single-document scan in Firefox. Test keyboard navigation at 320 pixels and audit both practice sections at 360 pixels.
+**2026-12-20** · The Firefox trial guide crash reproduced with Playwright role lookup and axe in the same document, including an isolated copy without the API. The directly named region retained its visible heading and avoided the crash. Verify the region name and heading together and keep the same live scan in every browser.
 
 **2026-12-20** · A shared backup folder and a free service with possible bandwidth charges both require a hold. Track the archive and protected restore space separately. A failed GitHub metadata lookup must not erase confirmed windows or turn unchecked jobs green. Verify the trial dashboard does not recommend uploads that the server forbids.
 

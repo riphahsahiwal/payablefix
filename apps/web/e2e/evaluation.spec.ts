@@ -20,7 +20,6 @@ const API = "http://localhost:8000/api/v1";
 test("evaluation: invite -> redeem -> trial workspace -> feedback", async ({
   page,
   request,
-  browserName,
 }) => {
   const stamp = Date.now();
   const trialEmail = `eval-${stamp}@trial.test`;
@@ -75,18 +74,17 @@ test("evaluation: invite -> redeem -> trial workspace -> feedback", async ({
   const start = page.getByRole("region", { name: "Your first invoice review" });
   await page.setViewportSize({ width: 360, height: 800 });
   await expect(start).toBeVisible();
-  // Firefox crashed while axe evaluated frames on the dashboard. This
-  // section is a single document. Assert that before using axe.run there.
-  await expect(start.locator("iframe, frame")).toHaveCount(0);
-  const guide = await new AxeBuilder({ page })
-    .include(".trial-start")
-    .setLegacyMode(browserName === "firefox")
-    .analyze();
+  await expect(start.getByRole("heading", { level: 2 })).toHaveText("Your first invoice review");
+  await expect(start.getByRole("listitem")).toHaveCount(3);
+  await expect(start.getByRole("listitem").nth(1)).toContainText("Show Total on page 1");
+  await expect(start.locator("iframe, frame, script")).toHaveCount(0);
+  const guide = await new AxeBuilder({ page }).include(".trial-start").analyze();
   expect(guide.passes.length).toBeGreaterThan(0);
   expect(guide.violations).toEqual([]);
   await page.setViewportSize({ width: 320, height: 800 });
   expect(await start.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   const begin = start.getByRole("link", { name: "Open practice invoices" });
+  await expect(begin).toHaveAttribute("href", "/invoices");
   await begin.focus();
   await expect(begin).toBeFocused();
   await begin.press("Enter");

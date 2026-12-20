@@ -105,9 +105,9 @@ export default function DashboardPage() {
     <div aria-live="polite">
       <PageHeader title="Dashboard" subtitle={subtitle} />
       {membership?.is_trial && (
-        <section className="card trial-start" aria-labelledby="trial-start-heading">
+        <section className="card trial-start" aria-label="Your first invoice review">
           <div>
-            <h2 id="trial-start-heading">Your first invoice review</h2>
+            <h2>Your first invoice review</h2>
             <ol>
               <li>Choose a practice invoice. Use only the samples provided.</li>
               <li>Select “Show Total on page 1” and compare the highlighted amount with the invoice.</li>
