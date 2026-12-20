@@ -8,7 +8,7 @@ from ap_invoice.extraction import ocr
 from ap_invoice.extraction.errors import ExtractionError
 
 
-@pytest.mark.parametrize("height", [32, 256, 448, 480, 1984, 2016])
+@pytest.mark.parametrize("height", [32, 384, 448, 512, 544, 1984, 2016])
 def test_strip_context_is_discarded_without_gaps(height: int) -> None:
     np = pytest.importorskip("numpy")
     image = np.arange(height * 3 * 32, dtype=np.float32).reshape(1, 3, height, 32)
@@ -21,14 +21,14 @@ def test_strip_context_is_discarded_without_gaps(height: int) -> None:
         calls.append(offset)
         scores = tile[:, :1].copy()
         if offset:
-            scores[:, :, :96] = -1
+            scores[:, :, :32] = -1
         if offset + tile.shape[2] < height:
-            scores[:, :, -96:] = -1
+            scores[:, :, -32:] = -1
         return [scores]
 
     (scores,) = ocr._detect_strips(infer, image)
     np.testing.assert_array_equal(scores, image[:, :1])
-    assert len(calls) == (1 if height <= 448 else (height + 255) // 256)
+    assert len(calls) == (1 if height <= 448 else (height + 383) // 384)
 
 
 def test_invalid_detector_geometry_never_reaches_recognizer() -> None:

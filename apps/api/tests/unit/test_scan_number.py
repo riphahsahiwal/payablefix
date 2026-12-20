@@ -58,3 +58,20 @@ def test_gap_and_improved_certainty_required(tmp_path):
     votes = [("AB-12", 0.995)] * 2
     assert evidence(tmp_path, votes, gutter=4) is None
     assert evidence(tmp_path, votes, score=0.998) is None
+
+
+def test_identifier_keeps_side_clearance_at_both_vertical_margins(tmp_path):
+    def recognize(crops):
+        assert len(crops) == 2
+        assert [c.height for c in crops] == [32, 34]
+        # The taller crop still needs the same gutter at the left edge.
+        return [("AB-12", 0.998 if c.width == 81 else 0.95) for c in crops]
+
+    token = number_evidence(
+        ink(tmp_path),
+        "InvoiceNumber:Ab-12",
+        [[20, 10], [210, 10], [210, 40], [20, 40]],
+        0.94,
+        recognize,
+    )
+    assert token and token["score"] < 0.70

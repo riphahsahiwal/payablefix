@@ -10,7 +10,7 @@ Only measurements of the full API under concurrent load can establish
 whether the service fits.
 
 * Keep the 200 DPI PDF render and RapidOCR 1.4.4 recognition scale.
-  The detector reads 256 rows at a time with up to 96 rows of context
+  The detector reads 384 rows at a time with up to 32 rows of context
   on either side. It joins the central scores into one map before finding
   boxes. Recheck the tensor shape and all five scan sets on upgrades.
 * Serialize RapidOCR calls within each process. Release cached decoded

@@ -104,6 +104,15 @@ def test_ocr_clean_scan_parses_fields(ocr_stub, tmp_path: Path) -> None:
     assert ext.field_confidence["total"] >= 0.70
 
 
+def test_fuzzy_total_requires_review_even_with_high_ocr_scores() -> None:
+    from ap_invoice.extraction.ocr import _parse_ocr_pages
+
+    lines = [*LINES[:-1], "Tota1: 11800.00"]
+    ext = _parse_ocr_pages(["\n".join(lines)], _words_for(lines, 1.0))
+    assert ext.total == Decimal("11800.00")
+    assert 0 < ext.field_confidence["total"] <= 0.5
+
+
 def test_ocr_p0_po_number_normalized_to_po() -> None:
     """C-11(e) guard: OCR reads 'O' as '0' in the PO number
     ('P0-2026-1849' for 'PO-2026-1849'). Evidence: RW RapidOCR eval
@@ -480,10 +489,16 @@ def test_real_rapidocr_on_rendered_scan(monkeypatch: pytest.MonkeyPatch, tmp_pat
     assert ext.method == "ocr"
     assert ext.vendor_name.replace(" ", "") == case["vendor"]["name"].replace(" ", "")
     assert ext.invoice_number == case["invoice_number"]
-    # "Tota1" (L read as 1) is a fuzzy label: the VALUE is right, but the
-    # confidence is GUESSED, so the total forces human review.
+    # A detector update can resolve the old L/1 confusion. Require direct
+    # evidence of a strict label for any high-confidence reading.
     assert ext.total == Decimal("222430.00")
-    assert ext.field_confidence.get("total", 1) < 0.70
+    if ext.field_confidence["total"] >= 0.70:
+        assert any(
+            line.lower().replace(" ", "").replace(",", "") == "total:222430.00"
+            for line in ext.raw_text.splitlines()
+        )
+    else:
+        assert 0 < ext.field_confidence["total"] < 0.70
     assert len(ext.lines) == 1
     assert ext.lines[0].sku == "KBD-WL"
     assert ext.lines[0].qty == 29

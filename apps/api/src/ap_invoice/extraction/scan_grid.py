@@ -68,10 +68,9 @@ def number_evidence(
         if start - spans[-len(value) - 1][1] < max(6, (bottom - top) / 4):
             return None
         x = left + start
-        crops = [
-            page.crop((x - dx, top - dy, right + dx, bottom + dy)).convert("L")
-            for dx, dy in ((3, 1), (2, 2))
-        ]
+        # Keep the three-pixel side gutters when varying vertical context.
+        # Narrowing both sides can clip skewed end glyphs after resizing.
+        crops = [page.crop((x - 3, top - dy, right + 3, bottom + dy)).convert("L") for dy in (1, 2)]
     votes = recognize(crops)
     if len(votes) != 2 or not all(0.99 <= s <= 1 and s > score for _, s in votes):
         return None

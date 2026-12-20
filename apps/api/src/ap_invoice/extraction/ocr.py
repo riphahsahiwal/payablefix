@@ -103,7 +103,9 @@ def _detect_strips(infer: Any, image: Any) -> list[Any]:
     """
     import numpy as np
 
-    rows, context = 256, 96
+    # Keep more consecutive table rows together with one stride of overlap
+    # on either edge, still limiting each inference to 448 rows.
+    rows, context = 384, 32
     height, width = image.shape[2:]
     scores = np.empty((1, 1, height, width), dtype=np.float32)
     step = height if height <= rows + 2 * context else rows
