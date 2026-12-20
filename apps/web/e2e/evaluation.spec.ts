@@ -20,6 +20,7 @@ const API = "http://localhost:8000/api/v1";
 test("evaluation: invite -> redeem -> trial workspace -> feedback", async ({
   page,
   request,
+  browserName,
 }) => {
   const stamp = Date.now();
   const trialEmail = `eval-${stamp}@trial.test`;
@@ -72,13 +73,22 @@ test("evaluation: invite -> redeem -> trial workspace -> feedback", async ({
   // Let the app own navigation, including the sign-in redirect in WebKit.
   await expect(page).toHaveURL("/");
   const start = page.getByRole("region", { name: "Your first invoice review" });
-  await page.setViewportSize({ width: 320, height: 800 });
+  await page.setViewportSize({ width: 360, height: 800 });
   await expect(start).toBeVisible();
-  expect(await start.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-  const guide = await new AxeBuilder({ page }).include(".trial-start").analyze();
+  // Firefox crashed while axe evaluated frames on the dashboard. This
+  // section is a single document. Assert that before using axe.run there.
+  await expect(start.locator("iframe, frame")).toHaveCount(0);
+  const guide = await new AxeBuilder({ page })
+    .include(".trial-start")
+    .setLegacyMode(browserName === "firefox")
+    .analyze();
+  expect(guide.passes.length).toBeGreaterThan(0);
   expect(guide.violations).toEqual([]);
+  await page.setViewportSize({ width: 320, height: 800 });
+  expect(await start.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   const begin = start.getByRole("link", { name: "Open practice invoices" });
   await begin.focus();
+  await expect(begin).toBeFocused();
   await begin.press("Enter");
   await expect(page).toHaveURL("/invoices");
   const kit = page.getByRole("region", { name: "Practice invoices" });

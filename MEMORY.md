@@ -2,6 +2,8 @@
 
 _Append-only. Newest first within each section. Date every entry._
 
+**2026-12-20** · Firefox crashed twice during the dashboard accessibility scan. Keep the full rule set on the frame-free guidance section with a single-document scan in Firefox. Test keyboard navigation at 320 pixels and audit both practice sections at 360 pixels.
+
 **2026-12-20** · A shared backup folder and a free service with possible bandwidth charges both require a hold. Track the archive and protected restore space separately. A failed GitHub metadata lookup must not erase confirmed windows or turn unchecked jobs green. Verify the trial dashboard does not recommend uploads that the server forbids.
 
 **2026-12-20** · One multipage RapidOCR run reached 482.7 MiB on seed 8191 despite passing accuracy checks. Splitting inference still allowed full-page float64 temporaries in normalization. Use the pinned normalizer on all 256 byte values, expand only the current detector band and compare all channels with the original preprocessing. Keep the 448 MiB ceiling.
