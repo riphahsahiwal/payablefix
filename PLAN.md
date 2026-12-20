@@ -1,5 +1,7 @@
 # PLAN: AP Invoice Exception Agent
 
+**20 December 2026 · Noisy totals and speed.** Require exact amounts on the noisy scan fixtures, retain human review on confirmed re-reads and compare latency on the same five RapidOCR sets. Test three opportunities for each scheduled probe with one winner. Keep the live schedule and manual scan handling unchanged. See [OCR safety](docs/ocr-safety.md) and [monitoring](docs/operations/MONITORING.md).
+
 **20 December 2026 · Scan memory and monitoring.** Check the [RapidOCR memory limit](docs/ocr-safety.md) on every seed, including model reuse and a 600 DPI scan. Keep hosted scans on manual entry until the full API fits under load. Exercise [delayed schedule indexing](docs/operations/MONITORING.md) offline. Require 28 successful closed windows before release review. No change to hosting or backup status.
 
 **20 December 2026 · Monitoring reliability.** Show the Windows mode, flag delayed GitHub starts halfway through each open window and keep unverified weekly results unknown. Check individual job steps and confirm bandwidth billing independently of build limits. Continue measuring the 28 closed windows before release review.

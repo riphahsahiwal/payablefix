@@ -31,6 +31,27 @@ def test_strip_context_is_discarded_without_gaps(height: int) -> None:
     assert len(calls) == (1 if height <= 448 else (height + 383) // 384)
 
 
+def test_only_pure_white_strips_including_overlap_skip_inference() -> None:
+    np = pytest.importorskip("numpy")
+    image = np.ones((1, 3, 1152, 32), dtype=np.float32)
+    calls = []
+
+    def infer(tile):
+        calls.append(tile.shape[2])
+        return [1.0 - tile[:, :1]]
+
+    (blank,) = ocr._detect_strips(infer, image)
+    assert not calls and not blank.any()
+    image[0, 0, 383, 0] = 0.999
+    (scores,) = ocr._detect_strips(infer, image)
+    assert calls == [416, 448]
+    np.testing.assert_array_equal(scores, 1.0 - image[:, :1])
+    image.fill(-1.0)
+    calls.clear()
+    ocr._detect_strips(infer, image)
+    assert calls == [416, 448, 416]
+
+
 def test_invalid_detector_geometry_never_reaches_recognizer() -> None:
     np = pytest.importorskip("numpy")
     image = np.zeros((1, 3, 512, 32), dtype=np.float32)

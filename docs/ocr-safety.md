@@ -1,5 +1,27 @@
 # OCR safety (Phase 2 P5, 2026-11-15)
 
+## Noisy totals and speed · 20 December 2026
+
+On the second noisy scan in seed 8191, a speck between the total label
+and the amount prevented parsing. The full scan test now requires an
+exact printed total on every noise case, even if aggregate F1 passes.
+
+RapidOCR can suggest a total for review only when the extra dot follows
+the exact label and precedes a complete unsigned amount with two decimal
+places. A visible gap must separate the six label characters from the
+amount. Each printed digit and decimal point needs its own ink span.
+Two crops must reproduce the original digits and decimal position with
+at least 99% confidence and improve on the first reading. The original
+text stays intact. A second total label, an existing parsed value or
+conflicting evidence blocks the suggestion. The score stays at 0.50
+and requires human review. No calculation supplies a missing amount.
+
+The detector skips a band only if every pixel, including both overlaps,
+is exactly white after normalization. Faded marks, noise and shadows still
+run through inference. RapidOCR requests two CPU threads within a model
+operation. Only one document at a time enters the worker. Compare the
+same synthetic seeds and inspect the slowest cases as well as the median.
+
 ## RapidOCR memory checks · 20 December 2026
 
 The previous five Linux runs peaked above 767 MiB on ordinary scans.

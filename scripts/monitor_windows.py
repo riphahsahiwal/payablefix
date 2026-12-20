@@ -43,7 +43,9 @@ def fetch_schedule(
     """Read a bounded public history. Reject truncation rather than credit partial data."""
     if now.tzinfo is None:
         raise ValueError("Timestamp requires timezone")
-    since = (now.astimezone(UTC) - timedelta(days=9)).date()
+    # Three starts per window would exceed a 100-row response over nine
+    # days. Include the entire UTC day containing the oldest required slot.
+    since = (window_start(now) - 28 * INTERVAL).date()
     params = urlencode(
         {
             "created": f">={since}",
@@ -262,7 +264,7 @@ def main() -> int:
         "export", nargs="?", type=Path, help="Monitoring workflow runs JSON, all pages"
     )
     parser.add_argument(
-        "--github", action="store_true", help="Read the public nine-day history"
+        "--github", action="store_true", help="Read the 28 closed windows and current starts"
     )
     parser.add_argument("--start", type=datetime.fromisoformat)
     parser.add_argument("--count", type=int, default=28)

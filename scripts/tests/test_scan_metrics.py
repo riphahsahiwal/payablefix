@@ -64,6 +64,14 @@ def test_scan_accuracy_checks_each_field_and_complete_denominators():
         for c in cases
     ]
     assert accuracy_gaps(cases, rows) == []
+    # A single noisy invoice used to be lost even while aggregate F1 passed.
+    cases[0]["category"] = "noise"
+    rows[0]["field_detail"]["total"] = False
+    rows[0]["present"].remove("total")
+    assert accuracy_gaps(cases, rows) == ["noisy total"]
+    rows[0]["field_detail"]["total"] = True
+    rows[0]["present"].append("total")
+    assert accuracy_gaps(cases, rows) == []
     for row in rows[:2]:
         row.update(lines_matched=0, predicted=[])
         row["field_detail"]["vendor"] = False

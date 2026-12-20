@@ -88,6 +88,13 @@ def accuracy_gaps(cases: list[dict], rows: list[dict]) -> list[str]:
     ):
         return ["coverage"]
     gaps = []
+    # A missing total on one noisy scan can hide inside passing aggregate F1.
+    if any(
+        scored[case["case_id"]].get("field_detail", {}).get("total") is not True
+        for case in cases
+        if case.get("category") == "noise" and case.get("total") is not None
+    ):
+        gaps.append("noisy total")
     for name, stats in scan_fields(cases, rows).items():
         hits = 2 * stats["tp"]
         if not hits or 100 * hits < 95 * (hits + stats["fp"] + stats["fn"]):

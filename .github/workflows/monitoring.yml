@@ -16,10 +16,11 @@ on:
     # Off the hour: 00:17, 06:17, 12:17, 18:17 UTC (05:17, 11:17,
     # 17:17, 23:17 PKT).
     - cron: "17 */6 * * *"
-    # A second opportunity if the first trigger was dropped. Both use
-    # the same UTC window and read the same immutable run ordering.
-    # Leave 94 minutes for GitHub to start before the local fallback.
+    # Two more opportunities in case GitHub drops earlier triggers.
+    # Only the earliest start in a UTC window can probe the site.
     - cron: "43 1,7,13,19 * * *"
+    # Leave 40 minutes before the optional local fallback is eligible.
+    - cron: "37 2,8,14,20 * * *"
   workflow_dispatch:
 
 # Read only the public scorer. Do not retain checkout credentials.

@@ -216,8 +216,22 @@ def test_backup_trigger_leaves_time_before_local_fallback():
     assert workflow[True]["schedule"] == [
         {"cron": "17 */6 * * *"},
         {"cron": "43 1,7,13,19 * * *"},
+        {"cron": "37 2,8,14,20 * * *"},
     ]
     assert "PROBE_DEADLINE" in workflow["jobs"]["probe"]["env"]
+
+
+@pytest.mark.parametrize("mask", range(8))
+def test_three_opportunities_still_authorize_at_most_one_probe(mask):
+    rows = [candidate(11+i, t) for i, t in enumerate((0, 86, 140)) if mask & (1 << i)]
+    snapshot = history(*reversed(rows))
+    winners = [r for r in rows if windows.should_probe(snapshot, r["id"], NOW)]
+    assert winners == rows[:1]
+    if rows:
+        rows[0]["conclusion"] = "failure"
+        assert windows.windows(rows, START, 1)[0]["status"] == "failed"
+    else:
+        assert windows.windows(rows, START, 1)[0]["status"] == "missed"
 
 
 def test_diagnostic_is_separate_from_scheduled_recovery(tmp_path):

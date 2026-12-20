@@ -67,12 +67,12 @@ class Reply(BytesIO):
         self.headers = {"Date": format_datetime(when, usegmt=True)}
 
 
-def test_public_read_uses_fixed_repo_no_credentials_and_nine_days():
+def test_public_read_starts_on_first_required_day_without_credentials():
     def request(req, timeout):
         assert req.full_url.startswith(
             "https://api.github.com/repos/riphahsahiwal/payablefix/actions/workflows/monitoring.yml/runs?"
         )
-        assert "2026-12-10" in req.full_url and "event=schedule" in req.full_url
+        assert "2026-12-12" in req.full_url and "event=schedule" in req.full_url
         assert (
             "Authorization" not in req.headers
             and req.get_method() == "GET"
@@ -81,6 +81,33 @@ def test_public_read_uses_fixed_repo_no_credentials_and_nine_days():
         return Reply(history())
 
     assert monitor.fetch_schedule(NOW, request) == history()
+
+
+@pytest.mark.parametrize("minute", [0, 16, 17, 18])
+@pytest.mark.parametrize("hour", [0, 6, 12, 18, 23])
+def test_full_schedule_fits_one_page_and_keeps_the_oldest_slot(hour, minute):
+    from urllib.parse import parse_qs, urlsplit
+
+    now = NOW.replace(hour=hour, minute=minute)
+    first = monitor.window_start(now) - 28 * monitor.INTERVAL
+
+    def request(req, timeout):
+        query = parse_qs(urlsplit(req.full_url).query)
+        assert query["created"] == [f">={first.date()}"]
+        rows = []
+        for i in range(-4, 29):
+            for offset in (0, 86, 140):
+                at = first + i * monitor.INTERVAL + timedelta(minutes=offset)
+                if first.date() <= at.date() and at < now:
+                    rows.append(record(
+                        len(rows), display_title=monitor.GUARDED,
+                        created_at=at.isoformat(), updated_at=at.isoformat(),
+                    ))
+        assert len(rows) <= int(query["per_page"][0]) == 100
+        return Reply({"workflow_runs": rows, "total_count": len(rows)}, now)
+
+    actual = monitor.latest_week(monitor.fetch_schedule(now, request), now)
+    assert len(actual) == 28 and all(r["status"] == "success" for r in actual)
 
 
 @pytest.mark.parametrize(

@@ -4,6 +4,8 @@ _Append-only. Newest first within each section. Date every entry._
 
 ## Decisions
 
+**20 December 2026 · Scan and scheduling limits.** An extra dot after the total label could leave the field empty despite passing F1. Test noisy totals separately. Skip inference only on completely white bands with their overlap. Three scheduled opportunities per window can overflow nine days of history on a single GitHub page. Derive the query from the oldest required window, including just before midnight UTC rolls into a new slot.
+
 **20 December 2026 · OCR working memory.** Smaller page renders lost a field on the first synthetic test. Preserve the recognition scale and combine detector scores before creating boxes. Decoded PDF images also accumulated across requests, so test the same process repeatedly. Record fixture construction separately from the OCR worker. Keep the RSS and accuracy checks independent.
 
 **20 December 2026 · Usage and gaps.** Build-minute limits cover a different resource from bandwidth. Default to GitHub-only polling when the no-overage condition is unverified. A delayed start can still pass before the deadline. Preserve incidents, wait deadlines and historical results while flagging the delay.

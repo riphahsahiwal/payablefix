@@ -42,9 +42,9 @@ from threading import Lock
 from typing import Any
 
 from ap_invoice.config import settings
-from ap_invoice.extraction._parse import parse_invoice_text
+from ap_invoice.extraction._parse import _money, parse_invoice_text
 from ap_invoice.extraction.errors import ExtractionError
-from ap_invoice.extraction.scan_grid import Block, number_evidence, recover_grid
+from ap_invoice.extraction.scan_grid import Block, number_evidence, recover_grid, total_evidence
 from ap_invoice.extraction.scan_quality import prepare_scan, restore_boxes
 from ap_invoice.extraction.scan_rows import recover_separators
 from ap_invoice.extraction.scan_sku import confirm_skus, read_code
@@ -113,7 +113,13 @@ def _detect_strips(infer: Any, image: Any) -> list[Any]:
         end = min(start + step, height)
         top = max(0, start - context)
         bottom = min(height, end + context)
-        outputs = infer(np.ascontiguousarray(image[:, :, top:bottom, :]))
+        band = image[:, :, top:bottom, :]
+        # The pinned detector normalizes white to exactly +1. Check the
+        # entire overlap too. Even one faint pixel keeps the model pass.
+        if band.min() == 1.0 and band.max() == 1.0:
+            scores[:, :, start:end] = 0
+            continue
+        outputs = infer(np.ascontiguousarray(band))
         if len(outputs) != 1 or outputs[0].shape != (1, 1, bottom - top, width):
             raise ExtractionError("Unexpected OCR detector geometry. Use manual entry.")
         scores[:, :, start:end] = outputs[0][:, :, start - top : end - top]
@@ -195,7 +201,7 @@ def _rapid_engine() -> Any:
             "rapidocr-onnxruntime package is not installed"
         ) from exc
 
-    engine = rapid.RapidOCR(intra_op_num_threads=1, inter_op_num_threads=1)
+    engine = rapid.RapidOCR(intra_op_num_threads=2, inter_op_num_threads=1)
     infer = engine.text_det.infer
     engine.text_det.infer = lambda tensor: _detect_strips(infer, tensor)
     _RAPID_OCR = engine
@@ -220,6 +226,7 @@ def _read_rapid_pages(path: Path, rotate_180: bool) -> tuple[list[str], list[lis
         pages: list[str] = []
         words_by_page: list[list[dict[str, Any]]] = []
         checked_number = False
+        checked_total = False
         for img in page_images:
             img, angle, size = prepare_scan(img, Path(tmp) / "aligned.png")
             result, _elapse = ocr(str(img))
@@ -235,6 +242,15 @@ def _read_rapid_pages(path: Path, rotate_180: bool) -> tuple[list[str], list[lis
                 ):
                     checked_number = True
                     token = number_evidence(img, line_text, quad, float(score), recognize_cells)
+                    if token:
+                        blocks[-1][1].append(token)
+                if (
+                    not checked_total
+                    and hasattr(ocr, "text_rec")
+                    and re.match(r"Total\s*:\s*\.", line_text, re.IGNORECASE)
+                ):
+                    checked_total = True
+                    token = total_evidence(img, line_text, quad, float(score), recognize_cells)
                     if token:
                         blocks[-1][1].append(token)
             if blocks and hasattr(ocr, "text_rec"):
@@ -717,6 +733,19 @@ def apply_ocr_confidence(
                 extraction.field_confidence[key] = min(value, 0.5)
     for page_no, page in enumerate(words_by_page):
         for word in page:
+            if "source_total" in word and extraction.total is None:
+                totals = [
+                    line.strip()
+                    for line in extraction.raw_text.splitlines()
+                    if re.match(r"^\s*(?:Grand\s*)?Tota[l1]\b", line, re.IGNORECASE)
+                ]
+                if totals == [word["source_total"]]:
+                    extraction.total = _money(word["text"])
+                    extraction.field_confidence["total"] = 0.5
+                    extraction.field_bbox["total"] = {
+                        "page": page_no,
+                        **{key: word[key] for key in ("x0", "x1", "y0", "y1")},
+                    }
             if "source_number" in word and word["source_number"] == extraction.invoice_number:
                 extraction.invoice_number = word["text"]
                 extraction.field_bbox["invoice_number"] = {

@@ -16,6 +16,8 @@ type Block = tuple[str, list[dict[str, Any]]]
 type Box = tuple[int, int, int, int]
 type Reader = Callable[[list[Image.Image]], list[tuple[str, float]]]
 
+_DOTTED_TOTAL = re.compile(r"Total\s*:\s*\.([0-9]{1,12}\.[0-9]{2})", re.ASCII | re.IGNORECASE)
+
 
 def _spans(profile: bytes) -> list[tuple[int, int]]:
     spans = []
@@ -26,6 +28,56 @@ def _spans(profile: bytes) -> list[tuple[int, int]]:
             spans.append((start, end))
         start = end
     return spans
+
+
+def total_evidence(
+    source: Path, text: str, quad: list[list[float]], score: float, recognize: Reader
+) -> dict[str, Any] | None:
+    """Confirm an extra speck after 'Total:' using two isolated readings.
+
+    Accept only an intact decimal with a separate glyph for every character.
+    Never infer a missing digit, sign or decimal position from the other fields.
+    """
+    match = _DOTTED_TOTAL.fullmatch(text)
+    if not match or not 0.5 <= score < 1:
+        return None
+    amount = match[1]
+    xs, ys = [int(p[0]) for p in quad], [int(p[1]) for p in quad]
+    left, top, right, bottom = min(xs), min(ys), max(xs), max(ys)
+    height = bottom - top
+    if not (12 <= height <= 100 and 40 <= right - left <= 2000):
+        return None
+    with Image.open(source) as page:
+        if left < 0 or top < 2 or bottom + 2 > page.height or right + 4 > page.width:
+            return None
+        band = page.crop((left, top, right, bottom)).convert("L")
+        profile = band.point(lambda v: 255 if v < 135 else 0).resize(
+            (band.width, 1), Image.Resampling.BOX
+        )
+        spans = _spans(profile.tobytes())
+        # Require five letters and the colon, followed by a clear gutter.
+        if len(spans) != 6 + len(amount) or spans[6][0] - spans[5][1] < max(8, height / 3):
+            return None
+        x = left + spans[6][0]
+        crops = [
+            page.crop((x - dx, top - dy, right + dx, bottom + dy)).convert("L")
+            for dx, dy in ((2, 1), (4, 2))
+        ]
+    votes = recognize(crops)
+    if len(votes) != 2 or not all(
+        value == amount and 0.99 <= confidence <= 1 and confidence > score
+        for value, confidence in votes
+    ):
+        return None
+    return {
+        "text": amount,
+        "source_total": text,
+        "score": 0.5,
+        "x0": x,
+        "x1": left + spans[-1][1],
+        "y0": top,
+        "y1": bottom,
+    }
 
 
 def number_evidence(

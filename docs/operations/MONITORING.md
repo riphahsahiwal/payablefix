@@ -3,9 +3,10 @@
 ## Review proposal · 20 December 2026
 
 **The live schedule stays unchanged while this branch is under review.**
-The proposal gives GitHub two opportunities per six-hour window. It adds
-another event at 01:43, 07:43, 13:43 and 19:43 UTC. This gives GitHub
-94 minutes before the Windows fallback becomes eligible. The windows
+The proposal gives GitHub three opportunities per six-hour window. The
+second starts at 01:43, 07:43, 13:43 and 19:43 UTC. The third starts at
+02:37, 08:37, 14:37 and 20:37 UTC, 40 minutes before the optional Windows
+fallback becomes eligible. Only one scheduled run can probe the site. The windows
 still open at 00:17, 06:17, 12:17 and 18:17 UTC. The owner must approve
 activation on the default branch. Check free runner and hosting capacity
 again before that decision. Only CI and Docker run during branch review.
@@ -21,7 +22,7 @@ again before that decision. Only CI and Docker run during branch review.
    read checks the full ordering again. A rate limit, incomplete history
    or expired window stops selection. These waits apply only to GitHub
    metadata. They add no requests to the site or API and cannot recover
-   a window where GitHub dropped both starts.
+   a window where GitHub dropped all three starts.
 2. Only the selected job may check the site. If the first event never
    arrives, a later event can run the complete probe. A failed, queued
    or late start cannot be replaced with a passing duplicate. HTTP 429
@@ -43,11 +44,17 @@ again before that decision. Only CI and Docker run during branch review.
    The date assumes every remaining window passes. A local result cannot
    backfill a missed scheduled check.
 
-After a separately approved activation, inspect the first two opportunities
+Before activation, update any old Windows reader that still fetches nine
+days. At 12 starts per day it could exceed the 100-run page. The new
+reader starts at midnight UTC on the date of the oldest required window.
+It still rejects incomplete history. The extra scheduled events consume
+GitHub runner time even when the site check is skipped.
+
+After a separately approved activation, inspect all three opportunities
 and verify that only one probe runs, including a case where the first
 trigger is absent. Validate the window deadline and compare the Windows
 history with actual job steps. Require 28 consecutive successful closed
-windows. Both GitHub opportunities depend on its scheduler and public
+windows. All three opportunities depend on GitHub's scheduler and public
 history. The PC still needs power and connectivity. These limits remain.
 
 ## Silent Windows history · 19 December 2026
@@ -128,7 +135,7 @@ The pop-up instructions below apply only to installations using
 
 ## Independent check for missed runs · 19 December 2026
 
-Use `make monitor-public` to read the past nine days of public GitHub
+Use `make monitor-public` to read the required week of public GitHub
 metadata for the PayableFix probe on main. No token or site request is
 needed. The check evaluates the latest 28 **closed** six-hour UTC windows.
 A manual run cannot replace a scheduled run. A failure, incomplete run,
