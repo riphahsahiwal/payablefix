@@ -17,6 +17,29 @@
    failed in light — #047857 on #d8e6e0 = 4.26, #b45309 on
    #f0e1d5 = 3.93). Icons, borders and fills keep the base colors. */
 
+.trial-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 2rem;
+}
+.trial-start > div {
+  flex: 1 1 30rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.trial-start ol {
+  margin: 0.5rem 0;
+  padding-inline-start: 1.25rem;
+  line-height: 1.65;
+}
+.trial-start p {
+  margin: 0;
+}
+.trial-start .button {
+  max-width: 100%;
+  white-space: normal;
+}
 .trial-samples {
   display: flex;
   flex-wrap: wrap;

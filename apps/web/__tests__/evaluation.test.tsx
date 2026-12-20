@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DEMO_USER, installFetchMock, navMocks, renderPage } from "./helpers";
 import DashboardPage from "../app/(app)/page";
+import FeedbackPage from "../app/(app)/feedback/page";
 import AdminFeedbackPage from "../app/(app)/admin/feedback/page";
 import RedeemPage from "../app/evaluation/redeem/page";
 import RegisterPage from "../app/register/page";
@@ -210,6 +211,7 @@ describe("Dashboard expired trial", () => {
       expect(screen.getByText(/This evaluation has expired/)).toBeDefined();
     });
     expect(screen.queryByText("Total invoices")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open practice invoices" })).toBeNull();
     expect(
       fetchMock.calls.filter((c) => c.url.includes("/metrics")),
     ).toHaveLength(0);
@@ -239,9 +241,54 @@ describe("Dashboard expired trial", () => {
     await waitFor(() => {
       expect(screen.getByText("Total invoices")).toBeDefined();
     });
+    expect(screen.getByRole("link", { name: "Open practice invoices" }).getAttribute("href")).toBe("/invoices");
+    expect(screen.getByText(/Show Total on page 1/)).toBeDefined();
+    expect(screen.queryByText(/upload an invoice|upload new invoices/i)).toBeNull();
     expect(
       fetchMock.calls.filter((c) => c.url.includes("/metrics")),
     ).toHaveLength(1);
+  });
+});
+
+describe("Participant feedback", () => {
+  it.each([DEMO_USER, EXPIRED_TRIAL_USER, { ...TRIAL_USER, memberships: [...TRIAL_USER.memberships, ...DEMO_USER.memberships] }])(
+    "does not load or accept feedback without one active trial", (user) => {
+      const mock = installFetchMock();
+      renderPage(<FeedbackPage />, { user });
+      expect(screen.queryByRole("button", { name: "Submit feedback" })).toBeNull();
+      expect(mock.calls).toHaveLength(0);
+    },
+  );
+
+  it("keeps drafts on failure, blocks repeated submits and uses API limits", async () => {
+    const mock = installFetchMock();
+    mock.routes.push({
+      match: (_, init) => init?.method === "POST",
+      status: 503,
+      response: { error: { code: "UNAVAILABLE", message: "Try later" } },
+    });
+    renderPage(<FeedbackPage />, { user: TRIAL_USER });
+    await screen.findByText("Nothing submitted yet.");
+    const notes = screen.getByLabelText("What was easy or hard to use?") as HTMLTextAreaElement;
+    fireEvent.change(notes, { target: { value: "Practice feedback" } });
+    fireEvent.submit(notes.form!);
+    fireEvent.submit(notes.form!);
+    await screen.findByRole("alert");
+    expect(mock.calls.filter((c) => c.init?.method === "POST")).toHaveLength(1);
+    expect(notes.value).toBe("Practice feedback");
+    expect(notes.maxLength).toBe(2000);
+    expect(screen.getByLabelText("Current ERP").getAttribute("maxlength")).toBe("200");
+    expect(screen.getByText(/leave out names/i)).toBeDefined();
+  });
+
+  it("allows a manual retry after the history request fails", async () => {
+    const mock = installFetchMock();
+    mock.routes.push({ match: () => true, status: 503, response: {} });
+    renderPage(<FeedbackPage />, { user: TRIAL_USER });
+    const retry = await screen.findByRole("button", { name: "Retry loading feedback" });
+    mock.routes.length = 0;
+    fireEvent.click(retry);
+    await screen.findByText("Nothing submitted yet.");
   });
 });
 

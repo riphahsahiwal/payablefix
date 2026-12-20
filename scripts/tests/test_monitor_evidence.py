@@ -155,3 +155,32 @@ def test_impossible_probe_step_order_never_receives_credit():
     names = {s["name"]: s for s in job["steps"]}
     names[evidence.STEPS[1]]["number"] = 1
     assert check(run, [job]) == "unverified"
+
+
+def test_interrupted_history_keeps_verified_windows_and_stops_requests():
+    run, job = sample()
+    runs = [run]
+    for delta in (1, 2):
+        runs.append(
+            dict(
+                run,
+                id=31 - delta,
+                created_at=(START - delta * windows.INTERVAL).isoformat(),
+                updated_at=(
+                    START - delta * windows.INTERVAL + timedelta(minutes=4)
+                ).isoformat(),
+            )
+        )
+    calls = []
+
+    def fetch(identity):
+        calls.append(identity)
+        if identity != 31:
+            raise TimeoutError("private network details")
+        return {"total_count": 1, "jobs": [job]}
+
+    slots = evidence.verify_week({"total_count": 3, "workflow_runs": runs}, END, fetch)
+    assert calls == [31, 30]
+    assert [s["status"] for s in slots[-3:]] == ["unverified", "unverified", "success"]
+    assert evidence.progress(slots)["consecutive"] == 1
+    assert "private" not in str(slots)

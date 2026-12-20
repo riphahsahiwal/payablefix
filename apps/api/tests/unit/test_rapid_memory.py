@@ -8,6 +8,42 @@ from ap_invoice.extraction import ocr
 from ap_invoice.extraction.errors import ExtractionError
 
 
+def test_packed_blank_bands_skip_conversion_and_inference(monkeypatch: pytest.MonkeyPatch) -> None:
+    np = pytest.importorskip("numpy")
+    cv2 = pytest.importorskip("cv2")
+    page = np.full((1, 3, 1152, 32), 255, dtype=np.uint8)
+    table = np.linspace(-1, 1, 256, dtype=np.float32)[None, :].repeat(3, axis=0)
+    converted = []
+    original = cv2.LUT
+
+    def track(plane, lookup, **kwargs):
+        converted.append(plane.shape[0])
+        return original(plane, lookup, **kwargs)
+
+    monkeypatch.setattr(cv2, "LUT", track)
+
+    def infer(band):
+        return [1 - band[:, :1]]
+
+    assert not ocr._detect_strips(infer, page, table=table)[0].any()
+    assert converted == []
+    page[0, 0, 383, 0] = 254
+    (scores,) = ocr._detect_strips(infer, page, table=table)
+    assert converted == [416] * 3 + [448] * 3
+    assert np.count_nonzero(scores) == 1
+    # If white is no longer normalized to +1, no blank shortcut is safe.
+    table[0, 255] = 0.9
+    assert ocr._detect_strips(infer, page, table=table)[0].min() > 0
+
+
+def test_packed_detector_rejects_invalid_table_before_inference() -> None:
+    np = pytest.importorskip("numpy")
+    page = np.zeros((1, 3, 32, 32), dtype=np.uint8)
+    for table in [np.zeros((3, 255), dtype=np.float32), np.zeros((3, 256), dtype=np.float64)]:
+        with pytest.raises(ExtractionError):
+            ocr._detect_strips(lambda band: pytest.fail("inference"), page, table=table)
+
+
 @pytest.mark.parametrize("shape", [(64, 256), (775, 523), (1152, 768)])
 def test_bounded_detector_preserves_every_input_pixel(shape: tuple[int, int]) -> None:
     np = pytest.importorskip("numpy")

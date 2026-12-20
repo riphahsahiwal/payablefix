@@ -1,5 +1,7 @@
 # PLAN: AP Invoice Exception Agent
 
+**20 December 2026 · Prepare the invite-only pilot.** Check [launch requirements](docs/operations/PILOT_HANDOFF.md) and [trial help](docs/validation/TRIAL_HELP.md). Verify bounded scan conversion, three concurrent reviewers, trial guidance, feedback safety and partial monitoring evidence. Keep hosted actions and invitations on hold.
+
 **20 December 2026 · Multipage memory.** Bound RapidOCR normalization to one detector band and verify exact pixel parity. Recheck all scan sets and probes against the existing worker limit. Keep hosted scans on manual review.
 
 **20 December 2026 · Five-phase independent review.** Check the [offline tasks and release requirements](docs/testing/INDEPENDENT_REVIEW.md). Include the alternate supplier layout, decimal tax rates, busy OCR worker, accessible sign-in, monitoring deadlines, capacity checks, retention inventory and multi-session pilot outcomes. Use disposable CI for database tests. Keep real backups, hosted changes, financial actions and invitations on hold.

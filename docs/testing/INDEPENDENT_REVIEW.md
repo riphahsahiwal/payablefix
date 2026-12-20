@@ -1,5 +1,9 @@
 # Review the five phases before a synthetic pilot
 
+Use the [pilot handoff checklist](../operations/PILOT_HANDOFF.md) to combine the
+five private evidence files. The [participant guide](../validation/TRIAL_HELP.md)
+explains practice, feedback and how to report a problem.
+
 Use synthetic data. These steps run locally unless marked as disposable CI. Check the
 exact review commit in both CI and Docker smoke. Keep production, hosted permissions,
 invitations and financial actions on hold. A successful rehearsal cannot lift those holds.

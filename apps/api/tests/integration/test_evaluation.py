@@ -509,6 +509,56 @@ def test_feedback_is_tenant_scoped(client, tokens):
     assert listed_b.json()["items"] == []
 
 
+def test_concurrent_trial_reviews_keep_files_feedback_and_revocation_separate(client, tokens):
+    """Three simultaneous synthetic reviewers on the disposable app-role pool."""
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from fastapi.testclient import TestClient
+
+    url = "/api/v1/evaluation"
+    admin = tokens["admin@demo.test"]
+    trials = [_make_trial(client, admin, f"review-{i}@trial.test") for i in range(3)]
+    headers = [auth_headers(token) for _, token in trials]
+    samples = [client.get(f"{url}/samples", headers=h).json()["items"] for h in headers]
+    assert all(len(items) == 5 for items in samples)
+    assert len({s["id"] for items in samples for s in items}) == 15
+    start = Barrier(len(trials), timeout=15)
+
+    def review(i):
+        # Independent sessions share the same application, never a cookie jar.
+        session = TestClient(client.app, raise_server_exceptions=False)
+        try:
+            session.headers.update(headers[i])
+            start.wait()
+            neighbor = (i + 1) % len(trials)
+            for n, sample in enumerate(samples[i]):
+                own = f"/api/v1/invoices/{sample['id']}/file"
+                foreign = f"/api/v1/invoices/{samples[neighbor][n]['id']}/file"
+                result = session.get(own)
+                assert result.status_code == 200 and result.content.startswith(b"%PDF")
+                assert session.get(foreign).status_code == 404
+            path = f"{url}/feedback"
+            assert (
+                session.get(path, headers={"X-Tenant-ID": trials[neighbor][0]}).status_code == 403
+            )
+            note = {"usability_notes": f"Practice {i}"}
+            assert session.post(path, json=note).status_code == 201
+        finally:
+            session.close()
+
+    with ThreadPoolExecutor(max_workers=len(trials)) as pool:
+        list(pool.map(review, range(len(trials))))
+
+    for i, header in enumerate(headers):
+        notes = client.get(f"{url}/feedback", headers=header).json()["items"]
+        assert [note["usability_notes"] for note in notes] == [f"Practice {i}"]
+    assert client.post("/api/v1/auth/logout", headers=headers[0]).status_code == 200
+    assert client.get(f"{url}/samples", headers=headers[0]).status_code == 401
+    assert client.get(f"{url}/samples", headers=headers[1]).status_code == 200
+    assert client.get(f"{url}/samples").status_code == 401
+
+
 # ---------------------------------------------------------------- trials admin
 
 

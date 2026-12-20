@@ -127,6 +127,17 @@ def _bound_rapid_detector(detector: Any) -> None:
     detector.infer = lambda image: _detect_strips(infer, image, table=table)
 
 
+def _normalize_band(band: Any, table: Any) -> Any:
+    """Expand a single interleaved byte strip directly into the model's planes."""
+    import cv2
+    import numpy as np
+
+    result = np.empty(band.shape, dtype=np.float32)
+    for channel, plane in enumerate(cv2.split(band[0].transpose(1, 2, 0))):
+        cv2.LUT(plane, table[channel], dst=result[0, channel])
+    return result
+
+
 def _detect_strips(infer: Any, image: Any, *, table: Any = None) -> list[Any]:
     """Run the pinned PP-OCR detector on overlapping bands of its NCHW tensor.
 
@@ -136,12 +147,17 @@ def _detect_strips(infer: Any, image: Any, *, table: Any = None) -> list[Any]:
     """
     import numpy as np
 
-    # Keep more consecutive table rows together with one stride of overlap
-    # on either edge, still limiting each inference to 448 rows.
     if table is not None and (
-        image.dtype != np.uint8 or image.ndim != 4 or image.shape[:2] != (1, 3)
+        image.dtype != np.uint8
+        or image.ndim != 4
+        or image.shape[:2] != (1, 3)
+        or table.shape != (3, 256)
+        or table.dtype != np.float32
     ):
         raise ExtractionError("Unexpected OCR detector pixels. Use manual entry.")
+    white_is_one = table is not None and bool((table[:, 255] == 1.0).all())
+    # Keep more consecutive table rows together with one stride of overlap
+    # on either edge, still limiting each inference to 448 rows.
     rows, context = 384, 32
     height, width = image.shape[2:]
     scores = np.empty((1, 1, height, width), dtype=np.float32)
@@ -151,17 +167,17 @@ def _detect_strips(infer: Any, image: Any, *, table: Any = None) -> list[Any]:
         top = max(0, start - context)
         bottom = min(height, end + context)
         band = image[:, :, top:bottom, :]
-        if table is not None:
-            normalized = np.empty(band.shape, dtype=np.float32)
-            for channel in range(3):
-                normalized[0, channel] = table[channel, band[0, channel]]
-            band = normalized
-            del normalized
-        # The pinned detector normalizes white to exactly +1. Check the
-        # entire overlap too. Even one faint pixel keeps the model pass.
-        if band.min() == 1.0 and band.max() == 1.0:
+        # Include the overlap. Even one faint pixel keeps the model pass.
+        blank = (
+            white_is_one and band.min() == 255
+            if table is not None
+            else band.min() == 1.0 and band.max() == 1.0
+        )
+        if blank:
             scores[:, :, start:end] = 0
             continue
+        if table is not None:
+            band = _normalize_band(band, table)
         outputs = infer(np.ascontiguousarray(band))
         if len(outputs) != 1 or outputs[0].shape != (1, 1, bottom - top, width):
             raise ExtractionError("Unexpected OCR detector geometry. Use manual entry.")

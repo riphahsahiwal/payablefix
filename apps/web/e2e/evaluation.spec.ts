@@ -71,7 +71,15 @@ test("evaluation: invite -> redeem -> trial workspace -> feedback", async ({
   await expect(page.getByText("Total invoices")).toBeVisible();
   // Let the app own navigation, including the sign-in redirect in WebKit.
   await expect(page).toHaveURL("/");
-  await page.getByRole("navigation").getByRole("link", { name: "Invoices", exact: true }).click();
+  const start = page.getByRole("region", { name: "Your first invoice review" });
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect(start).toBeVisible();
+  expect(await start.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  const guide = await new AxeBuilder({ page }).include(".trial-start").analyze();
+  expect(guide.violations).toEqual([]);
+  const begin = start.getByRole("link", { name: "Open practice invoices" });
+  await begin.focus();
+  await begin.press("Enter");
   await expect(page).toHaveURL("/invoices");
   const kit = page.getByRole("region", { name: "Practice invoices" });
   await expect(kit.getByRole("link")).toHaveCount(5);

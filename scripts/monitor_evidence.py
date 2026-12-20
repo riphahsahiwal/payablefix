@@ -114,18 +114,23 @@ def verify_week(history: dict, now: datetime, fetch=fetch_jobs) -> list[dict]:
     for run in monitor.scheduled_probes(history["workflow_runs"]):
         slot = monitor.window_start(monitor._utc(run["created_at"]))
         by_window[slot.isoformat()].append(run)
-    for slot in slots:
+    # Resolve the newest closed windows first. A rate limit or interrupted
+    # download must neither erase earlier proof nor credit unchecked runs.
+    interrupted = False
+    for slot in reversed(slots):
         if slot["status"] != "success":
             continue
         runs = by_window[slot["start"]]
         slot["status"] = "unverified"
-        if len(runs) != 1:
+        if interrupted or len(runs) != 1:
             continue
         run = runs[0]
-        data = fetch(run["id"])
         try:
+            data = fetch(run["id"])
             if _confirmed(run, data):
                 slot["status"] = "success"
+        except (OSError, HTTPException):
+            interrupted = True
         except (KeyError, ValueError, TypeError, AttributeError, OverflowError):
             # Missing fields, duplicate steps or malformed dates are not proof.
             continue

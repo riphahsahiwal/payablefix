@@ -23,7 +23,10 @@ pilot-kit: ## Build five synthetic exercises in a new private OUT folder
 pilot-score: ## Validate one anonymous five-case timing sheet
 	$(API)/.venv/bin/python scripts/pilot_kit.py score "$(SESSION)"
 
-.PHONY: test-offline pilot-summary pilot-closeout check-ledger check-budget
+.PHONY: test-offline pilot-summary pilot-closeout check-ledger check-budget launch-review
+launch-review: ## Read five private evidence files without changing any service
+	@$(API)/.venv/bin/python scripts/launch_review.py "$(INPUTS)"
+
 check-ledger: ## Compare an offline filename-only ledger against the review branch
 	@$(API)/.venv/bin/python scripts/review_inventory.py ledger "$(LEDGER)"
 
@@ -57,7 +60,7 @@ monitor-public: ## Check public probe history without authentication
 	@python3 scripts/monitor_windows.py --github
 
 test-readiness: ## Verify monitoring and recovery readiness without touching hosted services
-	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_coverage_gate.py scripts/tests/test_review_inventory.py
+	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_coverage_gate.py scripts/tests/test_review_inventory.py scripts/tests/test_launch_review.py
 	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_monitor_evidence.py
 	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_monitor_watch.py scripts/tests/test_monitor_transfer.py scripts/tests/test_monitor_silent.py scripts/tests/test_monitor_fallback.py scripts/tests/test_monitor_schedule.py scripts/tests/test_probe_safety.py scripts/tests/test_backup_readiness.py
 

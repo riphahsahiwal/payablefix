@@ -396,7 +396,7 @@ export default function InvoicesPage() {
           {error instanceof ApiError && error.requestId ? ` Request ${error.requestId}.` : ""}
         </div>
       ) : data.items.length === 0 ? (
-        <EmptyState message="No invoices match these filters. Upload an invoice to begin." />
+        <EmptyState message={membership?.is_trial ? "No matching samples. Clear the filters or use the practice links above." : "No invoices match these filters. Upload an invoice to begin."} />
       ) : (
         <section aria-live="polite">
           <p className="muted">Showing {data.items.length} invoice{data.items.length === 1 ? "" : "s"}{data.next_cursor ? " — more invoices match these filters; use Next to see them." : ""}.</p>
