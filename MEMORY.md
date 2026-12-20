@@ -2,6 +2,8 @@
 
 _Append-only. Newest first within each section. Date every entry._
 
+**2026-12-20** · One multipage RapidOCR run reached 482.7 MiB on seed 8191 despite passing accuracy checks. Splitting inference still allowed full-page float64 temporaries in normalization. Use the pinned normalizer on all 256 byte values, expand only the current detector band and compare all channels with the original preprocessing. Keep the 448 MiB ceiling.
+
 **2026-12-20** · The unit directory includes a database-backed MCP fixture. Use `make test-offline` for local work under the CI-only database rule. The full CI suite still includes the fixture. Monitor job steps can share a second, so compare their sequence numbers as well as their start and end times. Compare repeated printed tax amounts numerically while preserving the distinction between different tax labels.
 
 ## Decisions

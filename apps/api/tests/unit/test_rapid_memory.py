@@ -8,6 +8,60 @@ from ap_invoice.extraction import ocr
 from ap_invoice.extraction.errors import ExtractionError
 
 
+@pytest.mark.parametrize("shape", [(64, 256), (775, 523), (1152, 768)])
+def test_bounded_detector_preserves_every_input_pixel(shape: tuple[int, int]) -> None:
+    np = pytest.importorskip("numpy")
+    det = pytest.importorskip("rapidocr_onnxruntime.ch_ppocr_det.utils")
+    seen = []
+
+    class Detector:
+        def get_preprocess(self, max_wh):
+            # Include unequal channels so a colour-order change is visible.
+            return det.DetPreProcess(64, "min", [0.5, 0.4, 0.3], [0.5, 0.6, 0.7])
+
+        def infer(self, band):
+            assert band.dtype == np.float32 and band.flags.c_contiguous
+            assert band.shape[2] <= 448
+            seen.append(band.copy())
+            return [band[:, :1].copy()]
+
+    detector = Detector()
+    page = np.arange(shape[0] * shape[1] * 3, dtype=np.uint8).reshape(*shape, 3)
+    baseline = detector.get_preprocess(max(shape))(page)
+    (expected,) = ocr._detect_strips(detector.infer, baseline)
+    original_bands = seen.copy()
+    seen.clear()
+    ocr._bound_rapid_detector(detector)
+    packed = detector.get_preprocess(max(shape))(page)
+    assert packed.dtype == np.uint8 and packed.shape == baseline.shape
+    (actual,) = detector.infer(packed)
+    np.testing.assert_array_equal(actual, expected)
+    for actual_band, expected_band in zip(seen, original_bands, strict=True):
+        np.testing.assert_array_equal(actual_band, expected_band)
+
+
+def test_invalid_resize_and_unexpected_pixel_types_fail_safely(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    np = pytest.importorskip("numpy")
+    det = pytest.importorskip("rapidocr_onnxruntime.ch_ppocr_det.utils")
+
+    class Detector:
+        def get_preprocess(self, max_wh):
+            return det.DetPreProcess(64, "min")
+
+        def infer(self, band):
+            pytest.fail("unexpected inference")
+
+    detector = Detector()
+    ocr._bound_rapid_detector(detector)
+    pre = detector.get_preprocess(100)
+    monkeypatch.setattr(det.DetPreProcess, "resize", lambda self, image: None)
+    assert pre(np.zeros((64, 64, 3), dtype=np.uint8)) is None
+    with pytest.raises(ExtractionError):
+        detector.infer(np.zeros((1, 3, 64, 64), dtype=np.float32))
+
+
 @pytest.mark.parametrize("height", [32, 384, 448, 512, 544, 1984, 2016])
 def test_strip_context_is_discarded_without_gaps(height: int) -> None:
     np = pytest.importorskip("numpy")

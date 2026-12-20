@@ -101,7 +101,33 @@ def _check_rapid_size(width: int, height: int) -> None:
         raise ExtractionError("Scan dimensions exceed the OCR limit. Use manual entry.")
 
 
-def _detect_strips(infer: Any, image: Any) -> list[Any]:
+def _bound_rapid_detector(detector: Any) -> None:
+    """Keep resized pages in bytes until a strip enters the pinned 1.4.4 detector."""
+    import numpy as np
+
+    get_preprocess, infer = detector.get_preprocess, detector.infer
+    # RapidOCR normalizes each channel independently with a fixed mean and
+    # deviation. Use its own arithmetic on every possible byte once. This
+    # avoids page-sized float64 intermediates and a full float32 input copy.
+    levels = np.arange(256, dtype=np.uint8).reshape(1, 256, 1).repeat(3, axis=2)
+    table = get_preprocess(256).normalize(levels)[0].astype(np.float32).T.copy()
+
+    def preprocess(max_wh: int) -> Any:
+        op = get_preprocess(max_wh)
+
+        def pack(image: Any) -> Any:
+            resized = op.resize(image)
+            if resized is None:
+                return None
+            return np.expand_dims(op.permute(resized), axis=0)
+
+        return pack
+
+    detector.get_preprocess = preprocess
+    detector.infer = lambda image: _detect_strips(infer, image, table=table)
+
+
+def _detect_strips(infer: Any, image: Any, *, table: Any = None) -> list[Any]:
     """Run the pinned PP-OCR detector on overlapping bands of its NCHW tensor.
 
     Keep the detector stride (32 px) and full recognition resolution. Discard
@@ -112,6 +138,10 @@ def _detect_strips(infer: Any, image: Any) -> list[Any]:
 
     # Keep more consecutive table rows together with one stride of overlap
     # on either edge, still limiting each inference to 448 rows.
+    if table is not None and (
+        image.dtype != np.uint8 or image.ndim != 4 or image.shape[:2] != (1, 3)
+    ):
+        raise ExtractionError("Unexpected OCR detector pixels. Use manual entry.")
     rows, context = 384, 32
     height, width = image.shape[2:]
     scores = np.empty((1, 1, height, width), dtype=np.float32)
@@ -121,6 +151,12 @@ def _detect_strips(infer: Any, image: Any) -> list[Any]:
         top = max(0, start - context)
         bottom = min(height, end + context)
         band = image[:, :, top:bottom, :]
+        if table is not None:
+            normalized = np.empty(band.shape, dtype=np.float32)
+            for channel in range(3):
+                normalized[0, channel] = table[channel, band[0, channel]]
+            band = normalized
+            del normalized
         # The pinned detector normalizes white to exactly +1. Check the
         # entire overlap too. Even one faint pixel keeps the model pass.
         if band.min() == 1.0 and band.max() == 1.0:
@@ -213,8 +249,7 @@ def _rapid_engine() -> Any:
         ) from exc
 
     engine = rapid.RapidOCR(intra_op_num_threads=2, inter_op_num_threads=1)
-    infer = engine.text_det.infer
-    engine.text_det.infer = lambda tensor: _detect_strips(infer, tensor)
+    _bound_rapid_detector(engine.text_det)
     _RAPID_OCR = engine
     return _RAPID_OCR
 

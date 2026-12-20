@@ -22,6 +22,12 @@ the worker before returning a retry or manual-entry error. This limits queue tim
 Recheck peak memory and cold starts for the entire API before considering hosted OCR.
 Keep manual review for scans. Run the frozen evaluation and the scan matrix separately.
 
+Check the paired detector inputs in `test_rapid_memory.py` with RapidOCR installed.
+The detector keeps resized pixels as bytes and converts one overlapping band at a
+time using the installed normalizer. Every channel in every band must match the
+original float32 values exactly. Keep the 448 MiB worker limit on every scan,
+including the multipage case in seed 8191. Include repeated calls and large scans.
+
 ## 2 Sign in and verification
 
 Use `make test-offline` for API unit checks without the database-backed MCP module.

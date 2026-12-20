@@ -1,5 +1,7 @@
 # PLAN: AP Invoice Exception Agent
 
+**20 December 2026 · Multipage memory.** Bound RapidOCR normalization to one detector band and verify exact pixel parity. Recheck all scan sets and probes against the existing worker limit. Keep hosted scans on manual review.
+
 **20 December 2026 · Five-phase independent review.** Check the [offline tasks and release requirements](docs/testing/INDEPENDENT_REVIEW.md). Include the alternate supplier layout, decimal tax rates, busy OCR worker, accessible sign-in, monitoring deadlines, capacity checks, retention inventory and multi-session pilot outcomes. Use disposable CI for database tests. Keep real backups, hosted changes, financial actions and invitations on hold.
 
 **20 December 2026 · Faint scans and monitoring evidence.** Keep damaged originals in the benchmark. Test the rescan request and a fresh image of the same synthetic invoice separately. Require human review for tax suggestions. Check all three probe steps before counting a successful window. Keep hosted OCR, monitoring changes and release on hold. See [scan checks](docs/ocr-safety.md) and [monitoring evidence](docs/operations/MONITORING.md).
