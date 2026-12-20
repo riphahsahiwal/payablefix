@@ -16,7 +16,10 @@ def test_wrong_value_counts_both_ways_and_error_is_not_dropped():
         {"case_id": "3", "error": "ExtractionError"},
     ]
     assert scan_fields(cases, rows)["tax"] == {
-        "tp": 1, "fp": 1, "fn": 3, "f1": 0.3333,
+        "tp": 1,
+        "fp": 1,
+        "fn": 3,
+        "f1": 0.3333,
     }
 
 
@@ -27,7 +30,10 @@ def test_correct_absence_is_not_a_positive():
         {"case_id": "b", "field_detail": {"tax": False}, "present": ["tax"]},
     ]
     assert scan_fields(cases, rows)["tax"] == {
-        "tp": 0, "fp": 1, "fn": 0, "f1": 0.0,
+        "tp": 0,
+        "fp": 1,
+        "fn": 0,
+        "f1": 0.0,
     }
     assert scan_fields(cases, [])["tax"]["f1"] is None
 
@@ -35,11 +41,28 @@ def test_correct_absence_is_not_a_positive():
 def test_scan_accuracy_checks_each_field_and_complete_denominators():
     from scan_metrics import FIELDS, accuracy_gaps
 
-    cases = [{"case_id": str(i), "tax_total": "1", "total": "5", "lines": [{}],
-              "expected_reasons": ["PRICE_ABOVE_CONTRACT"]} for i in range(20)]
-    rows = [{"case_id": c["case_id"], "lines_matched": 1, "outcome": "exception",
-             "predicted": c["expected_reasons"], "present": list(FIELDS),
-             "field_detail": dict.fromkeys(FIELDS, True)} for c in cases]
+    cases = [
+        {
+            "case_id": str(i),
+            "tax_total": "1",
+            "total": "5",
+            "lines": [{}],
+            "expected_reasons": ["PRICE_ABOVE_CONTRACT"],
+        }
+        for i in range(20)
+    ]
+    rows = [
+        {
+            "case_id": c["case_id"],
+            "lines_matched": 1,
+            "lines_detected": 1,
+            "outcome": "exception",
+            "predicted": c["expected_reasons"],
+            "present": list(FIELDS),
+            "field_detail": dict.fromkeys(FIELDS, True),
+        }
+        for c in cases
+    ]
     assert accuracy_gaps(cases, rows) == []
     for row in rows[:2]:
         row.update(lines_matched=0, predicted=[])
@@ -48,7 +71,60 @@ def test_scan_accuracy_checks_each_field_and_complete_denominators():
     rows[2]["lines_matched"] = 0
     assert "lines" in accuracy_gaps(cases, rows)
     assert "coverage" in accuracy_gaps(cases, rows[:-1])
-    assert "coverage" in accuracy_gaps(cases, rows+[rows[-1]])
+    assert "coverage" in accuracy_gaps(cases, rows + [rows[-1]])
     assert "coverage" in accuracy_gaps([], [])
     rows[0]["outcome"] = "clear"
     assert "unsafe" in accuracy_gaps(cases, rows)
+
+
+def test_line_score_counts_repeated_rows_once_and_checks_money_exactly():
+    from decimal import Decimal
+    from types import SimpleNamespace
+
+    from scan_metrics import line_score
+
+    truth = {
+        "line_no": 1,
+        "sku": "T",
+        "qty": "2",
+        "unit_price": "9.99",
+        "amount": "19.98",
+    }
+    line = SimpleNamespace(
+        line_no=1,
+        sku="T",
+        qty=Decimal(2),
+        unit_price=Decimal("9.99"),
+        amount=Decimal("19.98"),
+    )
+    assert line_score([truth], [line, line]) == (1, 1, 2)
+    assert line_score([truth, truth], [line]) == (1, 2, 1)
+    assert line_score([truth], []) == (0, 1, 0)
+    line.unit_price += Decimal("0.01")
+    assert line_score([truth], [line]) == (0, 1, 1)
+
+
+def test_line_gate_rejects_excess_output_and_invalid_evidence():
+    from scan_metrics import FIELDS, accuracy_gaps
+
+    case = {
+        "case_id": "test",
+        "lines": [{}] * 9,
+        "total": 1,
+        "tax_total": 1,
+        "expected_reasons": ["PRICE_ABOVE_CONTRACT"],
+    }
+    row = {
+        "case_id": "test",
+        "predicted": case["expected_reasons"],
+        "outcome": "exception",
+        "present": list(FIELDS),
+        "field_detail": dict.fromkeys(FIELDS, True),
+        "lines_matched": 9,
+        "lines_detected": 10,
+    }
+    assert accuracy_gaps([case], [row]) == []
+    for matched, detected in [(9, 11), (10, 10), (9, 8), (True, 9), (9, None), (-1, 9)]:
+        assert "lines" in accuracy_gaps(
+            [case], [dict(row, lines_matched=matched, lines_detected=detected)]
+        )

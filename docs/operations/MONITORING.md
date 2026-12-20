@@ -46,6 +46,19 @@ history. The PC still needs power and connectivity. These limits remain.
 
 ## Silent Windows history · 19 December 2026
 
+The latest local gap stays visible after Windows resumes. The page
+estimates missed half-hour polls from elapsed time with five minutes
+of tolerance. Check Windows power events and the scheduled trigger
+for the actual cause and count. The card counts only GitHub windows
+that closed between these two observations. If the history is unavailable
+or too short, the page marks coverage unknown. A passed window records a
+successful probe at one point in time. It cannot prove continuous uptime.
+
+Keep the PC's power settings unchanged. After waking, confirm a fresh poll
+and inspect any missed windows. Windows honors a valid API Retry-After
+deadline on both HTTP 429 and 503, even across a window boundary.
+The limit stays at one eligible pair of requests per missing window.
+
 Use the existing limited-user task with the reviewed five files in one
 private directory outside Git. Keep `monitor_silent.py` and
 `silent-template.html` beside `monitor_watch.py`, `monitor_windows.py`

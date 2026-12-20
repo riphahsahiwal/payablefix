@@ -163,6 +163,8 @@ class Settings(BaseSettings):
             db = urlsplit(self.database_url)
             return (
                 db.scheme not in {"postgres", "postgresql"}
+                or db.port == 0  # Reading .port also rejects invalid and oversized ports.
+                or bool(db.fragment)
                 or db.hostname not in {"localhost", "127.0.0.1", "::1", "host.docker.internal"}
                 or bool(
                     {"host", "hostaddr", "service"}

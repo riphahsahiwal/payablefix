@@ -1,16 +1,19 @@
 # OCR safety (Phase 2 P5, 2026-11-15)
 
-## Scan regression checks · 19 December 2026
+## Scan regression checks · 20 December 2026
 
 The review workflow measures both RapidOCR and Tesseract on two sets of
 34 synthetic scans. Each engine must meet the targets on each set. The
 full run requires all cases, at least 95% F1 for each core field, at least
-90% correct lines, at least 95% recall on contract overbilling and zero
+90% line precision and recall, at least 95% recall on contract overbilling and zero
 false clearances. It also runs the 200-invoice text benchmark. Neither
 scan set establishes performance on new supplier layouts. A third
 RapidOCR set (seed 48271) checks a skewed invoice identifier that the
 original evaluation missed. A fourth set (seed 20261219) checks missing
-rows on second pages. Both are now regression sets. Keep the hosted
+rows on second pages. A fifth RapidOCR set uses seed 20261220.
+Pair each expected line with at most one detected line using its number,
+SKU, quantity, unit price and amount. Extra rows reduce precision and
+missing rows reduce recall. Reject missing or inconsistent counts. Keep the hosted
 pilot on manual entry for scans.
 
 For a mixed-case invoice number beside a label, RapidOCR can read the

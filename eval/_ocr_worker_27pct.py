@@ -24,7 +24,6 @@ import json
 import resource
 import sys
 import time
-from decimal import Decimal
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -33,11 +32,11 @@ for _p in (str(API_SRC), str(REPO_ROOT / "eval"), str(REPO_ROOT)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import runner as eval_runner  # noqa: E402
-from scan_metrics import FIELDS  # noqa: E402
-from ap_invoice.extraction import ocr as ocr_mod  # noqa: E402
-from ap_invoice.extraction._parse import parse_invoice_text  # noqa: E402
-from ap_invoice.extraction.errors import ExtractionError  # noqa: E402
+import runner as eval_runner
+from ap_invoice.extraction import ocr as ocr_mod
+from ap_invoice.extraction._parse import parse_invoice_text
+from ap_invoice.extraction.errors import ExtractionError
+from scan_metrics import FIELDS, line_score
 
 
 def _run_engine(engine: str, pdf_path: Path):
@@ -52,24 +51,6 @@ def _run_engine(engine: str, pdf_path: Path):
     extraction = parse_invoice_text(joined, words_by_page, method="ocr")
     ocr_mod.apply_ocr_confidence(extraction, words_by_page)
     return extraction, time.monotonic() - start
-
-
-def _score_lines(case: dict, extraction) -> tuple[int, int]:
-    matched = 0
-    for truth in case["lines"]:
-        got = next(
-            (ln for ln in extraction.lines if ln.line_no == truth["line_no"]),
-            None,
-        )
-        if (
-            got is not None
-            and got.sku == truth["sku"]
-            and got.qty == Decimal(truth["qty"])
-            and got.unit_price == Decimal(truth["unit_price"])
-            and got.amount == Decimal(truth["amount"])
-        ):
-            matched += 1
-    return matched, len(case["lines"])
 
 
 def _peak_rss_mb() -> float:
@@ -94,10 +75,10 @@ def run_case(dataset: Path, case_id: str, engine: str) -> dict:
         f: eval_runner._field_matches(f, case, extraction)
         for f in eval_runner.FIELD_NAMES
     }
-    lines_matched, lines_total = _score_lines(case, extraction)
+    lines_matched, lines_total, lines_detected = line_score(case["lines"], extraction.lines)
     outcome, predicted = None, []
     try:
-        import ap_invoice.domain.matching as matching
+        from ap_invoice.domain import matching
 
         inputs = eval_runner._build_match_inputs(matching, case, extraction, [])
         result = matching.match_invoice(**inputs)
@@ -113,6 +94,7 @@ def run_case(dataset: Path, case_id: str, engine: str) -> dict:
         "field_detail": fields,
         "present": [key for key, attr in FIELDS.items() if getattr(extraction, attr) is not None],
         "lines_matched": lines_matched, "lines_total": lines_total,
+        "lines_detected": lines_detected,
         "outcome": outcome, "predicted": predicted,
         "secs": round(secs, 2), "peak_rss_mb": _peak_rss_mb(),
     }

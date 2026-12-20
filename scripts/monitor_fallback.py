@@ -298,7 +298,7 @@ def observe(root: Path, start: datetime, now: datetime, request=None):
         health, health_http, health_ms = "window_closed", None, 0
     else:
         health, health_http, health_ms, headers = _timed(request, HEALTH, 65536, 90)
-        if health_http == 429:
+        if health_http in (429, 503):
             observed = datetime.now(UTC) if live else now
             _save_wait(root, observed.astimezone(UTC), headers or {})
     record = {

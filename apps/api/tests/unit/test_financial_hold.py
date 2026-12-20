@@ -44,6 +44,14 @@ def test_financial_actions_held(env, auth, storage, adapter, force, held):
         "postgresql://localhost/pilot?hostaddr=192.0.2.1",
         "host=db.example.invalid dbname=pilot",
         "postgresql://[bad",
+        "postgresql://localhost:invalid/test",
+        "postgresql://localhost:65536/test",
+        "postgresql://localhost:0/test",
+        "postgresql://localhost/test#fragment",
+        "postgresql://localhost/test?%73ervice=other",
+        "postgresql://localhost/test?host=",
+        "postgresql://localhost/test?hostaddr=127.0.0.1&hostaddr=192.0.2.1",
+        "postgresql://localhost,db.example.invalid/test",
     ],
 )
 def test_dev_defaults_do_not_unlock_remote_or_unrecognised_databases(dsn):

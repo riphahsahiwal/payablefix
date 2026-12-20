@@ -38,6 +38,9 @@ def shell(tmp_path, body, scenario, step=1):
         cold) if [[ $(wc -l < counts) -lt 3 ]]; then return 28; else printf 200; fi ;;
         denied) printf 403 ;;
         limited) printf 429; return 22 ;;
+        cold_then_limited)
+          if [[ $(wc -l < counts) -eq 1 ]]; then printf 503; else printf 429; fi
+          return 22 ;;
         *) printf 200 ;;
       esac
     }
@@ -79,6 +82,12 @@ def test_rate_limit_is_not_a_cold_start(tmp_path):
     assert shell(tmp_path, HEALTH, "limited") != 0
     assert (tmp_path / "counts").read_text().splitlines() == ["attempt"]
     assert not (tmp_path / "waits").exists()
+
+
+def test_rate_limit_stops_an_in_progress_cold_start_retry(tmp_path):
+    assert shell(tmp_path, HEALTH, "cold_then_limited") != 0
+    assert (tmp_path / "counts").read_text().splitlines() == ["attempt"] * 2
+    assert (tmp_path / "waits").read_text().splitlines() == ["90"]
 
 
 @pytest.mark.parametrize("deadline", ["", "one", "1000000000"])

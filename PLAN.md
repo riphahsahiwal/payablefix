@@ -1,5 +1,7 @@
 # PLAN: AP Invoice Exception Agent
 
+**20 December 2026 · Independent verification.** Compare Windows polling gaps with closed GitHub windows. Exercise rate limits, stricter scan scoring, the local financial hold and recovery evidence checks. Keep hosted recovery, release, invitations and financial actions on hold. Review the [monitor](docs/operations/MONITORING.md), [scan targets](docs/ocr-safety.md) and [restore criteria](docs/recovery/RESTORE_VERIFICATION.md) before activation.
+
 **19 December 2026 · API monitoring.** Review the [rate-limit response](docs/operations/MONITORING.md#investigate-a-rate-limit) and earlier backup trigger. Check the deadline before each scheduled request. Verify future closed windows independently. Activation and release remain on hold.
 
 **19 December 2026 · Pilot accessibility.** Wait for rendered headings before inspecting the screen-reader tree. Check the complete Chromium run and repeated pilot journeys before release review.

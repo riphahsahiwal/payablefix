@@ -553,7 +553,10 @@ def test_warning_displays_only_redacted_reason_code_and_timing():
 
 
 @pytest.mark.parametrize("style", ["seconds", "date", "error", "invalid", "absent"])
-def test_health_rate_limit_defers_future_windows_without_replaying(tmp_path, style):
+@pytest.mark.parametrize("status", [429, 503])
+def test_health_rate_limit_defers_future_windows_without_replaying(
+    tmp_path, style, status
+):
     from email.utils import format_datetime
     from urllib.error import HTTPError
 
@@ -578,13 +581,13 @@ def test_health_rate_limit_defers_future_windows_without_replaying(tmp_path, sty
             headers["Retry-After"] = value
         body = Response(b"PRIVATE-SENTINEL")
         if style == "error":
-            raise HTTPError(req.full_url, 429, "private", headers, body)
-        body.status = 429
+            raise HTTPError(req.full_url, status, "private", headers, body)
+        body.status = status
         body.headers = headers
         return body
 
     first = fallback.observe(tmp_path, START, NOW, limited)
-    assert first["health"] == "rate_limited"
+    assert first["health"] == ("rate_limited" if status == 429 else "server_error")
     assert fallback.recorded(tmp_path, START, NOW) == first
     assert calls == [fallback.LOGIN, fallback.HEALTH]
     limit = json.loads((tmp_path / "health-wait.json").read_text())

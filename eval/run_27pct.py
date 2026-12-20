@@ -65,7 +65,7 @@ def _run_worker(env_extra: dict[str, str], args: list[str]) -> dict:
     try:
         proc = subprocess.run(
             [str(VENV_PY), str(WORKER), *args],
-            capture_output=True, text=True, timeout=TIMEOUT_S, env=env,
+            capture_output=True, text=True, timeout=TIMEOUT_S, env=env, check=False,
         )
     except subprocess.TimeoutExpired:
         return {"error": f"TIMEOUT after {TIMEOUT_S}s", "secs": TIMEOUT_S}
@@ -160,7 +160,7 @@ def main() -> int:
     for r in results:
         key = (r["category"], r["engine"])
         a = agg.setdefault(key, {
-            "n": 0, "fields_m": 0, "fields_t": 0, "lines_m": 0, "lines_t": 0,
+            "n": 0, "fields_m": 0, "fields_t": 0, "lines_m": 0, "lines_t": 0, "lines_d": 0,
             "errors": 0, "false_approvals": 0, "false_exceptions": 0,
             "faulty_n": 0, "clean_n": 0, "secs": [], "rss": [],
             "missed_reasons": {}, "spurious_reasons": {},
@@ -173,6 +173,7 @@ def main() -> int:
         a["fields_t"] += r["fields_total"]
         a["lines_m"] += r["lines_matched"]
         a["lines_t"] += r["lines_total"]
+        a["lines_d"] += r["lines_detected"]
         if r.get("secs") is not None:
             a["secs"].append(r["secs"])
         if r.get("peak_rss_mb") is not None:
@@ -214,6 +215,7 @@ def main() -> int:
                 **{k: v for k, v in a.items() if k not in ("secs", "rss")},
                 "field_recall": round(a["fields_m"] / a["fields_t"], 4) if a["fields_t"] else 0.0,
                 "line_recall": round(a["lines_m"] / a["lines_t"], 4) if a["lines_t"] else 0.0,
+                "line_precision": round(a["lines_m"] / a["lines_d"], 4) if a["lines_d"] else 0.0,
                 "secs_mean": round(statistics.mean(a["secs"]), 2) if a["secs"] else None,
                 "secs_p95": round(_p95(a["secs"]), 2) if a["secs"] else None,
                 "secs_max": round(max(a["secs"]), 2) if a["secs"] else None,
@@ -228,25 +230,26 @@ def main() -> int:
         json.dumps(payload, indent=2), encoding="utf-8")
 
     lines = [f"# OCR eval extension — 27% program ({stamp}{suffix})", "",
-             f"Dataset `{labels['dataset_version']}`, seed {labels['seed']}, "
-             f"{len(cases)} scanned synthetic cases, engines: {', '.join(engines)}.",
+             (f"Dataset `{labels['dataset_version']}`, seed {labels['seed']}, "
+             f"{len(cases)} scanned synthetic cases, engines: {', '.join(engines)}."),
              "Probes-only re-run: no cases were run here; the full case "
              "results live in the companion report with the same tag."
              if args.probes_only else
              f"Per-category results {_cell_n_label(agg)}. A blended accuracy is "
              "deliberately NOT reported: one strong layout must not hide "
              "a weak one.", "",
-             "| Category | Engine | n | Field recall | Line recall | False approvals "
-             "| False exceptions | Errors | Mean s | p95 s | Max RSS MB |",
-             "|---|---|---|---|---|---|---|---|---|---|---|"]
+             ("| Category | Engine | n | Field recall | Line recall | Line precision | False approvals "
+             "| False exceptions | Errors | Mean s | p95 s | Max RSS MB |"),
+             "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for (cat, eng), a in sorted(agg.items()):
         fr = a["fields_m"] / a["fields_t"] if a["fields_t"] else 0
         lr = a["lines_m"] / a["lines_t"] if a["lines_t"] else 0
+        lp = a["lines_m"] / a["lines_d"] if a["lines_d"] else 0
         mean_s = f"{statistics.mean(a['secs']):.1f}" if a["secs"] else "—"
         p95_s = f"{_p95(a['secs']):.1f}" if a["secs"] else "—"
         rss = str(max(a["rss"])) if a["rss"] else "—"
         lines.append(
-            f"| {cat} | {eng} | {a['n']} | {fr:.3f} | {lr:.3f} | "
+            f"| {cat} | {eng} | {a['n']} | {fr:.3f} | {lr:.3f} | {lp:.3f} | "
             f"{a['false_approvals']}/{a['faulty_n']} | "
             f"{a['false_exceptions']}/{a['clean_n']} | {a['errors']} | "
             f"{mean_s} | {p95_s} | {rss} |")
@@ -259,8 +262,8 @@ def main() -> int:
             gaps = payload["accuracy_gaps"][eng]
             lines.append(f"* {eng} targets " + ("unmet — " + ", ".join(gaps) if gaps else "passed"))
     lines += ["",
-              f"**Hard gate — false auto-approvals: {total_false_approvals} "
-              "(must be 0).**",
+              (f"**Hard gate — false auto-approvals: {total_false_approvals} "
+              "(must be 0).**"),
               "", "## Failure probes", ""]
     for p in probes:
         engine_note = f" [{p['engine']}]" if p.get("engine") else ""
@@ -285,6 +288,7 @@ def main() -> int:
         scored = [r for r in rows if r.get("outcome") in ("clear","exception")]
         fields = sum(r["fields_matched"] for r in scored)
         lines_read = sum(r["lines_matched"] for r in scored)
+        lines_detected = sum(r["lines_detected"] for r in scored)
         expected_lines = sum(len(c["lines"]) for c in cases)
         by_id = {r["case_id"]:r for r in scored}
         over = [c["case_id"] for c in cases if "PRICE_ABOVE_CONTRACT" in c["expected_reasons"]]
@@ -294,7 +298,8 @@ def main() -> int:
         peak = max((r.get("peak_rss_mb") or 0 for r in rows), default=0)
         print(f"Scan summary {engine} scored={len(scored)}/{len(rows)} "
               f"fields={fields}/{len(cases)*len(scored[0]['field_detail']) if scored else 0} "
-              f"lines={lines_read}/{expected_lines} contract={detected}/{len(over)} "
+              f"lines={lines_read}/{expected_lines} detected_lines={lines_detected} "
+              f"contract={detected}/{len(over)} "
               f"clean reviews={extra}/{len(clean)} peak={peak}MB "
               f"p95={_p95([r['secs'] for r in scored]):.2f}s")
         if not scored and not args.probes_only:

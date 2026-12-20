@@ -206,6 +206,38 @@ def _later_confirmation(root, data):
     return None
 
 
+def _local_gap(older, newer, data):
+    """Relate elapsed poll time to verified six-hour closures without replay."""
+    start = datetime.fromisoformat(older)
+    end = datetime.fromisoformat(newer)
+    minutes = (end - start) // timedelta(minutes=1)
+    # Leave five minutes for polling jitter. Only Windows can confirm missed triggers.
+    estimate = (minutes - 5) // 30
+    unit = "poll" if estimate == 1 else "polls"
+    coverage = "Full GitHub coverage for this gap is unknown."
+    if data.get("successful") is not None and data.get("last_closed_utc"):
+        step = timedelta(hours=6)
+        last = datetime.fromisoformat(stamp(data["last_closed_utc"]))
+        if last - 27 * step <= start < end < last + 2 * step:
+            issues = {datetime.fromisoformat(stamp(i["start"])) for i in data["issues"]}
+            slots = {last - i * step for i in range(28)}
+            closed = {s for s in slots if start < s + step <= end}
+            if not closed:
+                coverage = "No GitHub windows closed during this gap."
+            elif len(closed) == 1:
+                coverage = "The GitHub window that closed during this gap " + (
+                    "passed." if closed.isdisjoint(issues) else "did not pass."
+                )
+            else:
+                coverage = f"{len(closed - issues)} of {len(closed)} GitHub windows passed during this gap."
+    return (
+        '<section class="card"><div class="note"><h2>Latest local gap</h2>'
+        f"<p>{local(older)} to {local(newer)} PKT</p>"
+        f"<p>{minutes} minutes between checks, about {estimate} local {unit} missed. "
+        f"{coverage} Local gaps do not change the weekly score.</p></div></section>"
+    )
+
+
 def render(root, rows, data):
     current = rows[0]
     kind = current["kind"]
@@ -242,6 +274,7 @@ def render(root, rows, data):
     except (OSError, ValueError, TypeError, RecursionError, OverflowError):
         why += " The local rate-limit record needs review. Site checks are on hold."
     records = []
+    local_gap = ""
     for index, row in enumerate(rows):
         elapsed = ""
         if index + 1 < len(rows):
@@ -249,6 +282,8 @@ def render(root, rows, data):
                 rows[index + 1]["at"]
             )
             if interval >= timedelta(minutes=45):
+                if not local_gap:
+                    local_gap = _local_gap(rows[index + 1]["at"], row["at"], data)
                 elapsed = (
                     f" · {interval // timedelta(minutes=1)} min between local polls"
                 )
@@ -311,6 +346,7 @@ def render(root, rows, data):
         "NEXT": local(slot.isoformat()),
         "SAMPLE": sampletext,
         "GAPS": gaptext,
+        "LOCAL_GAP": local_gap,
         "RECORDS": "".join(records),
         "COUNT": str(len(records)),
     }

@@ -118,10 +118,49 @@ class TestSilent(unittest.TestCase):
         self.assertIn("0 / 28", self.page())
         self.assertEqual(len(self.history()), 2)
 
+    def test_overnight_gap_survives_catchup_and_keeps_schedules_separate(self):
+        for minutes in (-520, -30, 0):
+            ui.poll(
+                self.root,
+                NOW + timedelta(minutes=minutes),
+                fetch=lambda _: report(True),
+            )
+        self.assertIn("490 minutes", self.page())
+        self.assertIn("about 16 local polls", self.page())
+        self.assertIn(
+            "The GitHub window that closed during this gap passed.", self.page()
+        )
+        self.assertEqual(len(self.history()), 3)
+        self.assertEqual(self.state()["successful"], 28)
+        ui.poll(self.root, NOW + timedelta(minutes=30), fetch=lambda _: report())
+        self.assertIn(
+            "The GitHub window that closed during this gap did not pass.", self.page()
+        )
+        self.assertEqual(self.state()["successful"], 0)
+
+    def test_gap_does_not_infer_success_from_unavailable_or_expired_history(self):
+        ui.poll(self.root, NOW - timedelta(days=9), fetch=lambda _: report())
+        ui.poll(self.root, NOW, fetch=lambda _: report(True))
+        self.assertIn("Full GitHub coverage for this gap is unknown", self.page())
+        ui.poll(self.root, NOW + timedelta(minutes=30), fetch=lambda _: None)
+        self.assertIn("Full GitHub coverage for this gap is unknown", self.page())
+
+    def test_two_closed_windows_can_disagree_during_local_sleep(self):
+        now = NOW.replace(hour=13)
+        ui.poll(self.root, now - timedelta(minutes=490), fetch=lambda _: report())
+        ui.poll(self.root, now, fetch=lambda _: report(True))
+        self.assertIn("2 of 2 GitHub windows passed", self.page())
+        partial = report(True)
+        partial["workflow_runs"].pop(0)
+        partial["total_count"] -= 1
+        ui.poll(self.root, now + timedelta(minutes=30), fetch=lambda _: partial)
+        self.assertIn("1 of 2 GitHub windows passed", self.page())
+
     def test_normal_poll_spacing_is_not_a_local_gap(self):
         for delay in (0, 30, 63):
             ui.poll(self.root, NOW + timedelta(minutes=delay), fetch=lambda _: report())
         self.assertNotIn("min between local polls", self.page())
+        self.assertNotIn("Latest local gap", self.page())
 
     def test_silent_incident_does_not_claim_prior_acknowledgement(self):
         ui.poll(self.root, NOW, fetch=lambda _: report())
