@@ -1,5 +1,11 @@
 # PLAN: AP Invoice Exception Agent
 
+## Monitoring update · 23 December 2026
+
+Run up to three scheduled starts per six-hour window. Verify the selected
+job with `make monitor-evidence` and keep historical gaps visible. App rollout,
+database changes and invitations remain deferred.
+
 **Current phase:** Phase 0 · Discovery & shared core
 **Phase goal:** validated problem + working skeleton (ingest → audit → eval harness) before any agent work.
 **Timeline:** 2026-11-16 → 2027-02-07 (12 weeks, solo). Dates are targets, adjust honestly.

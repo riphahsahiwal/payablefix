@@ -18,6 +18,16 @@ PNPM := pnpm
 help: ## Show available targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sort | awk -F':.*##' '{printf "  %-12s %s\n", $$1, $$2}'
 
+.PHONY: test-monitor monitor-public monitor-evidence
+test-monitor: ## Exercise the scheduler, silent fallback and probe without contacting hosts
+	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_monitor_*.py scripts/tests/test_probe_safety.py
+
+monitor-public: ## Read the last week of scheduled GitHub runs
+	@python3 scripts/monitor_windows.py --github
+
+monitor-evidence: ## Verify the jobs and steps in each closed six-hour window
+	@python3 scripts/monitor_evidence.py
+
 check-env: ## Print verified toolchain versions
 	@echo "git:      $$(git --version)"
 	@echo "node:     $$(node --version)"

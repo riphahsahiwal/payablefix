@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>PayableFix · Monitoring history</title>
+<style>
+:root{font:16px/1.5 "Segoe UI",system-ui,sans-serif;background:#f6f8f7;color:#142e32;--line:#d5dfdc;--muted:#52696c;--accent:#006657}
+*{box-sizing:border-box}body{margin:0}main,header{width:min(1060px,93%);margin:auto}header,section.head,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{padding:23px 0;border-bottom:1px solid var(--line);font-size:.94rem}header b{font-size:1.2rem;color:var(--accent);letter-spacing:-.5px}header span{font-weight:500}
+.head{margin:26px 0 18px}h1,h2,p{margin:0}h1{font-size:clamp(1.65rem,4vw,2.15rem);letter-spacing:-.035em;line-height:1.2;margin-bottom:6px}h2{font-size:1.12rem}p,header span,footer{color:var(--muted)}
+button{background:var(--accent);font:600 .95rem "Segoe UI",sans-serif;color:white;border:none;border-radius:7px;padding:13px 20px;cursor:pointer}.controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.controls label{font-size:.92rem;cursor:pointer;display:flex;gap:6px;align-items:center;min-height:44px;color:var(--accent)}input{margin:0;accent-color:var(--accent);width:17px;height:17px}button:hover{background:#094d43}:focus-visible{outline:3px solid #2579b4;outline-offset:3px}
+.alert{border-left:5px solid currentColor;background:#fff2da;color:#795013;padding:16px 20px;border-radius:6px;margin:12px 0}.bad{background:#ffe9e3;color:#902f18}.ok{background:#dff5eb;color:#075744}.alert p{color:inherit;margin-top:3px;max-width:83ch}
+.card{border:1px solid var(--line);background:#fff;border-radius:10px;overflow:hidden;margin:15px 0}.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.metrics div{padding:18px 20px}.metrics div+div{border-left:1px solid var(--line)}
+small,th{font-weight:600;font-size:.83rem;color:var(--muted)}.metrics strong{display:block;font-size:1.5rem;line-height:1.25;margin:.32rem 0;letter-spacing:-.025em}
+.row,.note,details{padding:16px 20px}.note,details{border-top:1px solid var(--line)}.note p,details p,.row p{font-size:.91rem;margin-top:4px}summary{cursor:pointer;color:var(--accent);font-weight:600}ul{columns:2;padding-left:20px;font-size:.92rem}li{break-inside:avoid;margin:.25rem 0}
+.table{max-height:460px;overflow:auto}table{font-variant-numeric:tabular-nums;text-align:left;width:100%;font-size:.91rem;border-spacing:0}th,td{padding:11px 15px;border-top:1px solid #e1e9e6;vertical-align:top}th{background:#eef4f2;position:sticky;top:0}td:first-child{white-space:nowrap}tbody tr:hover{background:#f4faf8}
+footer{font-size:.86rem;margin:18px 0 34px}.skip{position:absolute;left:-500px}.skip:focus{left:8px;top:6px;background:white;padding:8px}#age{color:#45615b}
+@media(max-width:720px){.metrics{display:block}.metrics div+div{border:0;border-top:1px solid var(--line)}.metrics div{padding:13px 16px}.metrics strong{font-size:1.25rem}ul{columns:1}header{padding:15px 0;gap:4px}.row,.note,details{padding:15px}.alert{padding:14px}.table{max-height:380px}th,td{padding:9px 12px}.head{margin:19px 0}.card{margin:12px 0}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to status</a>
+<header><b>PayableFix</b><span>Silent monitoring · This PC only</span></header>
+<main id="main">
+<section class="head">
+<div><h1>Service monitoring</h1>
+<p>Last poll <time datetime="{{AT}}" id="stamp">{{WHEN}} PKT</time> <span id="age"></span></p></div>
+<div class="controls"><label><input id="auto" type="checkbox" checked> Auto-refresh</label><button id="reload" type="button">Reload status</button></div>
+</section>
+<div aria-live="polite"><div class="alert" id="stale" hidden><h2>This snapshot is stale</h2><p>Reload the page. If the time stays the same, check that this PC is awake, online and signed in, then check the PayableFix Monitoring task.</p></div></div>
+<noscript>Check the time above. If it is over 45 minutes old, refresh this file and check the Windows task.</noscript>
+<section class="alert {{TONE}}"><h2>{{TITLE}}</h2><p>{{WHY}}</p></section>
+<section class="card" aria-label="GitHub monitoring">
+<div class="metrics">
+<div><small>Open six-hour window</small><strong>{{OPEN}}</strong><p>Closes {{NEXT}} PKT</p></div>
+<div><small>Last closed window</small><strong>{{CLOSED}}</strong><p>Scheduled checks only</p></div>
+<div><small>Seven-day coverage</small><strong>{{COVERAGE}}</strong><p>{{OUTLOOK}}</p></div>
+</div>
+<div class="note"><h2>Windows monitoring</h2><p>{{MODE}}</p><p>Latest local site check · {{SAMPLE}}</p><p>A local check cannot fill a missing GitHub run.</p></div>
+<details><summary>Review gaps and failed windows</summary><p>Times show the start of each affected window in Pakistan time.</p>{{GAPS}}</details>
+</section>
+{{LOCAL_GAP}}
+<section class="card"><div class="row"><div><h2>Poll history</h2><p>Newest first · All times in PKT · Repeated API results can refer to the same sample.</p></div><small>{{COUNT}} saved</small></div>
+<div class="table" tabindex="0" role="region" aria-label="Scrollable poll history">
+<table aria-label="Windows polling history"><thead><tr><th scope="col">Poll time</th><th scope="col">Monitor</th><th scope="col">Open window</th><th scope="col">Last closed</th><th scope="col">7 days</th><th scope="col">Local API</th></tr></thead>
+<tbody>{{RECORDS}}</tbody></table></div></section>
+<footer>Windows checks every 30 minutes while you are signed in. This page refreshes from disk after each scheduled poll while visible. This file keeps the last 336 polls. Reloading reads the local file only. No pop-ups, sounds or external notifications.</footer>
+</main>
+<script>
+const age = document.getElementById('age'), stale = document.getElementById('stale');
+const auto = document.getElementById('auto'), details = document.querySelector('details');
+const table = document.querySelector('.table'), loaded = Date.now();
+const previous = history.state || {};
+auto.checked = previous.paused !== true;
+if (previous.restore) {
+  details.open = previous.expanded === true;
+  table.scrollTop = previous.top || 0;
+  table.scrollLeft = previous.left || 0;
+  if (previous.focus === 'auto') auto.focus({preventScroll:true});
+}
+function remember(restore) {
+  try {
+    history.replaceState({paused:!auto.checked,restore,lastRead:initialStamp,expanded:details.open,top:table.scrollTop,left:table.scrollLeft,focus:document.activeElement.id},'');
+  } catch {}
+}
+auto.addEventListener('change', () => remember(false));
+function tick(check = false) {
+  const mins = Math.floor((Date.now() - Date.parse(document.getElementById('stamp').dateTime)) / 60000);
+  stale.hidden = Number.isFinite(mins) && mins >= -1 && mins < 45;
+  age.textContent = mins >= 0 ? ' · ' + (mins === 0 ? 'just now' : mins + ' min ago') : '';
+  if (check && auto.checked && !document.hidden && mins >= 30) {
+    if (mins >= 45 && Date.now() - loaded < 300000 && previous.lastRead === initialStamp) return;
+    remember(true);
+    location.reload();
+  }
+}
+const initialStamp = document.getElementById('stamp').dateTime;
+document.getElementById('reload').addEventListener('click', () => location.reload());
+tick();
+setInterval(() => tick(true), 60000);
+document.addEventListener('visibilitychange', () => tick(!document.hidden && Date.now() - loaded > 15000));
+</script>
+</body></html>
