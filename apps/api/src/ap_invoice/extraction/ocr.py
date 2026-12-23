@@ -36,6 +36,7 @@ never produce a confident auto-match.
 from __future__ import annotations
 
 import re
+import sys
 from math import ceil
 from pathlib import Path
 from threading import Lock
@@ -138,6 +139,24 @@ def _normalize_band(band: Any, table: Any) -> Any:
     return result
 
 
+def _release_rapid_scratch() -> None:
+    """Return freed native scratch pages before the next large inference.
+
+    ONNX Runtime has its CPU arena disabled, but glibc may retain the space
+    released by the PDF renderer, image decoder and previous inference.
+    Other allocators and non-Linux platforms need no glibc call.
+    """
+    if sys.platform != "linux":
+        return
+    import ctypes
+
+    trim = getattr(ctypes.CDLL(None), "malloc_trim", None)
+    if trim is not None:
+        trim.argtypes = [ctypes.c_size_t]
+        trim.restype = ctypes.c_int
+        trim(0)
+
+
 def _detect_strips(infer: Any, image: Any, *, table: Any = None) -> list[Any]:
     """Run the pinned PP-OCR detector on overlapping bands of its NCHW tensor.
 
@@ -177,11 +196,15 @@ def _detect_strips(infer: Any, image: Any, *, table: Any = None) -> list[Any]:
             scores[:, :, start:end] = 0
             continue
         if table is not None:
+            _release_rapid_scratch()
             band = _normalize_band(band, table)
         outputs = infer(np.ascontiguousarray(band))
         if len(outputs) != 1 or outputs[0].shape != (1, 1, bottom - top, width):
             raise ExtractionError("Unexpected OCR detector geometry. Use manual entry.")
         scores[:, :, start:end] = outputs[0][:, :, start - top : end - top]
+        # Assignment to outputs in the next iteration keeps the previous
+        # tensor alive during that inference unless we release it here.
+        del outputs, band
     return [scores]
 
 
@@ -292,6 +315,7 @@ def _read_rapid_pages(path: Path, rotate_180: bool) -> tuple[list[str], list[lis
         checked_tax = False
         for source in page_images:
             img, angle, size = prepare_scan(source, Path(tmp) / "aligned.png")
+            _release_rapid_scratch()
             result, _elapse = ocr(str(img))
             blocks: list[Block] = []
             for box, line_text, score in result or []:

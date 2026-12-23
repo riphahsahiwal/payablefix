@@ -51,7 +51,13 @@ run through inference. RapidOCR requests two CPU threads within a model
 operation. Only one document at a time enters the worker. Compare the
 same synthetic seeds and inspect the slowest cases as well as the median.
 
-## RapidOCR memory checks · 20 December 2026
+## RapidOCR memory checks · 23 December 2026
+
+An initial review build reached 461.6 MiB. Release the previous detector
+output as soon as its rows enter the shared map. On Linux with glibc,
+return free native memory before loading the page and expanding each
+nonblank band. Keep the same rows, context, recognition scale and limits.
+Measure all five seeds and the separate recaptures after dependency changes.
 
 The previous five Linux runs peaked above 767 MiB on ordinary scans.
 Keep the hosted API on text extraction with manual entry for scans.

@@ -174,3 +174,22 @@ def test_oversized_pdf_fails_before_render(tmp_path: Path, monkeypatch: pytest.M
     monkeypatch.setattr(ocr, "_RAPID_OCR", lambda path: pytest.fail("model ran"))
     with pytest.raises(ExtractionError, match="dimensions"):
         ocr._rapidocr_pages(source)
+
+
+def test_previous_score_map_is_released_before_next_strip() -> None:
+    import weakref
+
+    np = pytest.importorskip("numpy")
+    image = np.zeros((1, 3, 1152, 32), dtype=np.float32)
+    outputs = []
+
+    def infer(band):
+        assert all(ref() is None for ref in outputs)
+        scores = band[:, :1].copy()
+        outputs.append(weakref.ref(scores))
+        return [scores]
+
+    (joined,) = ocr._detect_strips(infer, image)
+    assert len(outputs) == 3
+    assert all(ref() is None for ref in outputs)
+    np.testing.assert_array_equal(joined, image[:, :1])
