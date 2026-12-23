@@ -28,6 +28,22 @@ monitoring change. Use synthetic samples only.
    `make test-monitor` before updating the Windows installation. The tests
    use fake responses and never contact the live application.
 
+## Temporary audit decision for PR 19
+
+On 23 December 2026 the owner accepted [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)
+in Pillow 13.0.0 for the monitoring pull request and its immediate merge
+only. This exception expires on **25 December 2026 at 00:00 UTC**.
+No fixed release was available at review. The scheduler and Windows
+monitor use only the Python standard library. They process no invoices.
+The application stays on its existing deployment.
+
+CI checks the repository, event, branch, merge parents, app tree and
+expiry before applying the one advisory identifier. It issues a warning.
+Any mismatch, later change to the application, manual dispatch or later
+merge restores the unfiltered audit. Other findings still fail the job.
+Before an app release, update Pillow when a fixed version is available
+and require a clean, unfiltered audit.
+
 ## Historical baseline
 
 **Scope:** the restricted, synthetic-data-only demo. **Status:** 2026-11-23
