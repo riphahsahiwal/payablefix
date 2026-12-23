@@ -121,3 +121,33 @@ def test_blank_or_strong_body_keeps_orientation_retry(tmp_path, ink):
     page.save(path)
     title = {"text": "Invoice", "y0": 50, "y1": 95, "score": 0.96}
     assert not faint_body(path, [title])
+
+
+@pytest.mark.parametrize("rotated", ["", "unreadable fragments"])
+def test_fruitless_orientation_retry_asks_for_a_fresh_scan(tmp_path, monkeypatch, rotated):
+    source = tmp_path / "fragments.png"
+    source.touch()
+    calls = []
+
+    def read(path, rotate_180):
+        calls.append(rotate_180)
+        return ([rotated if rotate_180 else "smudges"], [[]])
+
+    monkeypatch.setattr(ocr, "ocr_pages", read)
+    with pytest.raises(ExtractionError, match="rescan the original at 200 DPI"):
+        ocr.extract_invoice_ocr(source)
+    assert calls == [False, True]
+
+
+def test_failed_orientation_engine_does_not_blame_the_scan(tmp_path, monkeypatch):
+    source = tmp_path / "unavailable.png"
+    source.touch()
+
+    def read(path, rotate_180):
+        if rotate_180:
+            raise ExtractionError("engine unavailable")
+        return (["smudges"], [[]])
+
+    monkeypatch.setattr(ocr, "ocr_pages", read)
+    with pytest.raises(ExtractionError, match="^engine unavailable$"):
+        ocr.extract_invoice_ocr(source)

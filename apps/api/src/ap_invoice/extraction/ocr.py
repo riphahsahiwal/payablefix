@@ -897,7 +897,10 @@ def _ocr_pass(pdf_path: Path, rotate_180: bool) -> InvoiceExtraction:
     """One OCR pass: recognise, join split rows, parse, cap confidence."""
     pages, words_by_page = ocr_pages(pdf_path, rotate_180=rotate_180)
     if not any(page.strip() for page in pages):
-        raise ExtractionError("OCR found no readable text in the document")
+        raise ExtractionError(
+            "OCR found no readable text in the document. "
+            "Please rescan the original at 200 DPI or higher."
+        )
     result = _parse_ocr_pages(pages, words_by_page)
     if (
         any(word.get("faint_body") for page in words_by_page for word in page)
@@ -941,8 +944,16 @@ def extract_invoice_ocr(path: Path | str) -> InvoiceExtraction:
     try:
         assert_invoice_like(extraction)
     except ExtractionError:
+        # A failed engine call must keep its original error. Only a completed
+        # orientation retry with no core fields warrants this guidance.
         retry = _ocr_pass(pdf_path, rotate_180=True)
-        assert_invoice_like(retry)
+        try:
+            assert_invoice_like(retry)
+        except ExtractionError as exc:
+            raise ExtractionError(
+                "No invoice fields were readable in either orientation. "
+                "Please rescan the original at 200 DPI or higher."
+            ) from exc
         return retry
     if not extraction.lines:
         try:

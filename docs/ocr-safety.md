@@ -7,6 +7,10 @@ paper, rescan the source at 200 DPI or higher. Check decimal points,
 signs and every digit against the original. Enter verified values on
 the existing invoice. Leave unreadable fields unresolved.
 
+If OCR returns no text, request a fresh scan. If it reads fragments and
+cannot identify the vendor, invoice number or total in either orientation,
+request a fresh scan after the retry. Engine failures keep their own errors.
+
 RapidOCR can request a rescan after one pass when an upright invoice
 heading sits above several nearly white bands, at most two digits are
 recognized and no core field or line can be read. A different orientation,
