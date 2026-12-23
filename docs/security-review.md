@@ -6,6 +6,14 @@ running the tests; findings are marked **fixed**, **documented** (a
 pilot/hosting step, not a code change), or **accepted** (a known
 limitation with a stated boundary).
 
+## Review branch controls (2026-12-18)
+
+Use the [release checklist](testing/REVIEW_PHASES_1_5.md) for the current test scope. Preview access must pass the same tenant and storage checks as original downloads. Keep rendered pages private and uncached. Registration requires an invitation. An evaluation operator can preview due trials and request cleanup only after the server verifies the retention deadline. External storage, identity records and backup retention still need separate operator verification.
+
+Keep the optional heading provider disabled. Only an active synthetic trial is eligible. The outbound request contains an approved reason code and a fixed set of headings. Provider errors fall back to rule text. The daily worker counter resets on restart. Obtain separate authorization and enforce a provider-side spending boundary before enabling live access.
+
+Verify admin MFA, rotation of any previously exposed credentials, the hosted migration ledger and the recovery procedure before rollout. The entries below describe the earlier review.
+
 ## Closed in Phase 2 (2026-11-15)
 
 ### A. RLS is bypassed by the superuser database connection (HIGH) — CLOSED

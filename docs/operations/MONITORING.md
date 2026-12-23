@@ -28,23 +28,263 @@ monitoring change. Use synthetic samples only.
    `make test-monitor` before updating the Windows installation. The tests
    use fake responses and never contact the live application.
 
-## Temporary audit decision for PR 19
+The Pillow audit exception applied only to PR 19 and its immediate merge.
+The application branch removes that exception. The release review checks the
+full transfer of each job list, including compressed size and decoded size.
+A partial HTTP response cannot prove that a probe ran.
 
-On 23 December 2026 the owner accepted [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)
-in Pillow 13.0.0 for the monitoring pull request and its immediate merge
-only. This exception expires on **25 December 2026 at 00:00 UTC**.
-No fixed release was available at review. The scheduler and Windows
-monitor use only the Python standard library. They process no invoices.
-The application stays on its existing deployment.
+## Verify a week before release review
 
-CI checks the repository, event, branch, merge parents, app tree and
-expiry before applying the one advisory identifier. It issues a warning.
-Any mismatch, later change to the application, manual dispatch or later
-merge restores the unfiltered audit. Other findings still fail the job.
-Before an app release, update Pillow when a fixed version is available
-and require a clean, unfiltered audit.
+Run `make monitor-evidence` on demand. This reads public GitHub metadata
+only. It requests the schedule once, with one possible transport retry,
+and up to 28 first-attempt job lists. Keep this separate from the silent
+Windows poll. Check for **28 verified windows**. Exit 1 lists gaps and
+exit 2 means the history could not be verified. A missing, skipped, late
+or ambiguous job or step cannot establish coverage. Each qualifying job
+must match the scheduled run, commit and branch. Its site, health and
+auth checks must all finish successfully inside the job and window.
 
-## Historical baseline
+The health probe waits at least 90 seconds before retrying
+a transient failure. It honors a longer numeric `Retry-After` through
+180 seconds. Duplicate, nonnumeric (including HTTP dates), excessive
+or out-of-window delays stop the check. HTTP 429 still stops immediately.
+No response headers or bodies go into the report.
+
+## Active schedule · 23 December 2026
+
+The schedule gives GitHub three opportunities per six-hour window. The
+second starts at 01:43, 07:43, 13:43 and 19:43 UTC. The third starts at
+02:37, 08:37, 14:37 and 20:37 UTC, 40 minutes before the optional Windows
+fallback becomes eligible. Only one scheduled run can probe the site. The windows
+still open at 00:17, 06:17, 12:17 and 18:17 UTC. Check free runner and hosting capacity
+again before publishing the application. Only CI and Docker run during branch review.
+
+1. Each scheduled start reads the public history. The earliest scheduled
+   creation time in the current window wins. GitHub run ID breaks ties.
+   Unknown identity, an incomplete API response, a rerun or a stale window
+   cannot authorize site traffic. The runner checks the deadline before
+   each request, including retries and the auth check. Manual dispatch still needs separate
+   approval and contributes no scheduled coverage.
+   If a complete history lacks the newly started run, the selector waits
+   five seconds and then another 15 seconds before its final read. Each
+   read checks the full ordering again. A rate limit, incomplete history
+   or expired window stops selection. These waits apply only to GitHub
+   metadata. They add no requests to the site or API and cannot recover
+   a window where GitHub dropped all three starts.
+2. Only the selected job may check the site. If the first event never
+   arrives, a later event can run the complete probe. A failed, queued
+   or late start cannot be replaced with a passing duplicate. HTTP 429
+   ends the API check immediately. Keep the service state unknown until
+   a newer probe verifies it. The health probe retries only transport
+   failures, HTTP 408, 500, 502, 503 or 504. A redirect or a denied
+   request ends that check immediately. The maximum is three attempts.
+3. Use complete, unmodified GitHub history including `display_title`,
+   `id`, `run_attempt`, event and timestamps. The scorer excludes later
+   guarded runs named `PayableFix scheduled check v2` in the same slot.
+   Preserve the title and ordering contract when editing either side.
+   A green workflow whose probe was skipped does not prove availability.
+   If records were deleted or the history cannot be reconciled with
+   actual job steps, treat coverage as unverified and investigate.
+4. Windows retains its one optional pair of public reads per missing
+   window. It separates the open result from the 28 closed results,
+   keeps an unresolved rate limit visible across a window boundary
+   and shows the earliest possible recovery of the rolling score.
+   The date assumes every remaining window passes. A local result cannot
+   backfill a missed scheduled check.
+
+Before activation, update any old Windows reader that still fetches nine
+days. At 12 starts per day it could exceed the 100-run page. The new
+reader starts at midnight UTC on the date of the oldest required window.
+It still rejects incomplete history. The extra scheduled events consume
+GitHub runner time even when the site check is skipped.
+
+After a separately approved activation, inspect all three opportunities
+and verify that only one probe runs, including a case where the first
+trigger is absent. Validate the window deadline and compare the Windows
+history with actual job steps. Require 28 consecutive successful closed
+windows. All three opportunities depend on GitHub's scheduler and public
+history. The PC still needs power and connectivity. These limits remain.
+
+## Silent Windows history · 19 December 2026
+
+The page shows the local mode at the last refresh. **GitHub only** means
+Windows reads public run history and sends no site requests. Prior site
+receipts stay visible with their original timestamps. A missing start
+shows **Delayed** at the first poll three hours into an open window.
+The label stays in the poll history. A delayed start cannot count as
+a missed window until the window closes. A failure or an active incident
+keeps priority in the headline. Unavailable history leaves coverage unknown.
+
+The latest local gap stays visible after Windows resumes. The page
+estimates missed half-hour polls from elapsed time with five minutes
+of tolerance. Check Windows power events and the scheduled trigger
+for the actual cause and count. The card counts only GitHub windows
+that closed between these two observations. If the history is unavailable
+or too short, the page marks coverage unknown. A passed window records a
+successful probe at one point in time. It cannot prove continuous uptime.
+
+Keep the PC's power settings unchanged. After waking, confirm a fresh poll
+and inspect any missed windows. Windows honors a valid API Retry-After
+deadline on both HTTP 429 and 503, even across a window boundary.
+The limit stays at one eligible pair of requests per missing window.
+
+Use the existing limited-user task with the reviewed five files in one
+private directory outside Git. Keep `monitor_silent.py` and
+`silent-template.html` beside `monitor_watch.py`, `monitor_windows.py`
+and `monitor_fallback.py`. The silent entry point is
+`pythonw.exe -I -S -B monitor_silent.py`. A separate task is unnecessary.
+Keep the existing fallback reservations, configuration and status.
+Render the last saved reading with `--render-only` without probing the site.
+
+Open `status.html` locally. The visible page can refresh from disk after
+a poll is due. It flags stale data at 45 minutes and shows intervals of
+at least 45 minutes in the history. The last 336 polls stay on this PC.
+Silent delivery records no human acknowledgement and sends no message.
+The owner must review results. A sleeping PC cannot observe a live outage.
+The most recent local site sample can predate a successful scheduled job.
+Compare timestamps before acting.
+
+### Investigate a rate limit
+
+1. Compare the sample timestamp with the poll time. Several polls can
+   display the same HTTP 429. Preserve the receipt. Check provider
+   events and request metrics for the matching interval if available.
+   An HTTP status alone cannot identify the limiting service.
+2. After a local API 429, Windows saves the observation time, a Boolean
+   indicating whether the Render origin header was present and any
+   usable wait deadline in `health-wait.json`. It saves no header values,
+   request identifiers or response content. Header presence does not
+   establish the cause. Keep this file through updates and restarts.
+3. A future [Retry-After](https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3)
+   date or delay in seconds defers the local pair of site checks. GitHub
+   history polling continues. The first eligible poll after expiry still
+   needs a missing scheduled run and an unused reservation. A missing
+   or invalid header leaves the single-pair limit in place. A damaged
+   wait record blocks new local requests until reviewed. No state is
+   shared between Windows and GitHub. Delayed triggers can still overlap.
+4. Only after separate approval for a manual diagnostic, validate the
+   service, database, schema floor and disabled integrations. For a
+   passing check, the operator can save a private `health-confirmation.json`
+   containing exactly `checked_utc` (ISO time with offset), `status`
+   (200) and `validation` (`ok`). The silent page shows this as an
+   operator record only when it follows the rate limit and predates
+   or matches the poll. It cannot change poll results, clear an
+   incident, permit retries or improve scheduled coverage. A separate
+   scheduled first-attempt success is the independent recovery signal.
+
+The GitHub reader requests gzip, limits both wire and expanded data to
+two million bytes and still validates the server timestamp and complete
+scheduled response. A corrupt transfer or unsupported encoding leaves
+coverage unverified. Keep the next poll and any fallback separate from
+official coverage. No skipped window is backfilled.
+
+The pop-up instructions below apply only to installations using
+`monitor_watch.py` as their entry point. Never start both modes together.
+
+## Independent check for missed runs · 19 December 2026
+
+Use `make monitor-public` to read the required week of public GitHub
+metadata for the PayableFix probe on main. No token or site request is
+needed. The check evaluates the latest 28 **closed** six-hour UTC windows.
+A manual run cannot replace a scheduled run. A failure, incomplete run,
+rerun with uncertain first outcome or late finish prevents a pass. Treat
+truncated pages, stale responses, rate limits and invalid timestamps as
+unverified. Exit 0 means all closed windows passed, 1 indicates gaps or
+failed checks, and 2 indicates the history could not be verified.
+
+[GitHub schedules](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
+run on the default branch and can be delayed or dropped. The secondary
+workflow shares that dependency. A missing run leaves availability unknown.
+The site probe allows three attempts with two 90-second waits. It checks
+the actual HTTP result before reading the response and prints no health
+payload. It verifies the API service, schema marker, database and integration
+settings. The schema marker alone cannot validate the full database ledger.
+
+The optional independent Windows check runs a pinned copy of
+`scripts/monitor_watch.py` beside `scripts/monitor_windows.py` and
+`scripts/monitor_fallback.py` in a private
+local folder. Use a signed-in, limited user and Python 3.12 or newer with
+Tk. Launch with `pythonw.exe -I -S -B monitor_watch.py` every 30 minutes.
+Only register a task with owner approval. A computer that is asleep,
+offline or signed out cannot provide continuous coverage.
+
+* Review `status.json` for the UTC check time, latest window, weekly coverage,
+  incident and delivery. A new incident displays a local alert. Acknowledging
+  it silences that incident. Unread gaps and failed public checks can repeat
+  after an hour. A queued or running probe that has not finished in an hour
+  triggers a separate warning without sending either public request.
+  Unavailable history can repeat after six hours. A gap
+  discovered after wake stays active until acknowledged or aged out of the
+  report, unless a newer incident takes priority.
+* Use `--test-alert` to check presentation separately. Only an explicit
+  acknowledgement counts as receipt. The test cannot clear a real alert.
+  Run this manually in the signed-in desktop session. The centered window
+  allows ten minutes. The test replaces the previous receipt with a pending
+  state before opening. Check the new start time and `received: true` in
+  `test-alert.json`. A dismissal, timeout or display error exits with code 2.
+  No email or external message is sent.
+* If the check falls silent, inspect Windows Task Scheduler, network access
+  and the last status time. Investigate failures independently. Run the
+  offline tests with `make test-readiness` before replacing the pinned files.
+  Stop the local task in Task Scheduler to suspend polling. No change to
+  the primary GitHub schedule is required.
+
+### Optional public checks for a delayed run
+
+The default installation reads GitHub history only. After the owner approves
+both public requests and verifies that overages cannot incur charges, place
+`{"public_gets": true}` in `fallback.json` beside the installed scripts.
+Set it to false to stop future site checks while keeping GitHub monitoring.
+Never include a credential. Keep this folder outside the repository.
+Only one boolean field is accepted. Missing, oversized, malformed or
+ambiguous configuration keeps site checks off. Review bandwidth billing
+separately from pipeline spending. A zero build limit does not cap
+[outbound bandwidth](https://render.com/docs/outbound-bandwidth).
+
+When a complete GitHub response shows **no scheduled run** three hours into
+the current six-hour UTC window, the next poll reserves one check. It sends
+one GET to the public login page and one to API health. It does not follow
+redirects, retry a cold start, submit credentials or save response bodies.
+The checks validate the visible login copy, API service, database, schema
+floor and disabled integrations. A queued, failed or completed GitHub run
+prevents the fallback. Unverified GitHub history generates its own alert.
+
+Each new observation records the result, HTTP status when available and
+elapsed milliseconds separately for each endpoint. The login socket timeout
+is 25 seconds. API health allows 90 seconds for a [free service to wake
+up](https://render.com/docs/free). These are socket limits. The Windows
+task has a four-minute execution limit. The watcher rechecks the window
+before sending a request. It does not print headers, payloads or exception
+messages. Existing receipts remain valid and are never replayed. An older
+`unavailable` result cannot identify the original error.
+
+| Result | Follow-up |
+|---|---|
+| `timeout`, `connection`, `tls`, `dns` or `protocol` | Compare the time with provider events and local connectivity. Keep certificate verification on. |
+| `rate_limited` or `server_error` | Check the HTTP status and hosting events. Wait for the next check. |
+| `database`, `degraded`, `service`, `schema` or `integration` | Check service configuration and dependencies with approved read-only access. A 200 response alone cannot pass. |
+| `redirect`, `http_error`, `size`, `invalid_json` or `login_copy` | Check the destination, response contract and login page. Do not follow redirects or assume partial data is valid. |
+| `window_closed` or `unverified` | Preserve the reservation. The API was skipped at the deadline or the receipt could not be verified. |
+
+Use `supplemental` in `status.json` to review the last 28 closed windows.
+`attempted` counts complete local receipts including `failed` checks.
+`additional_success` counts successful local pairs only when the scheduled
+probe was absent. `unobserved` counts missing scheduled probes without
+a complete local measurement. `unverified` counts unreadable or incomplete
+reservations. A later scheduled success in the same slot cannot count twice.
+The current window is outside these totals. An intervening GitHub read
+failure preserves the previous alert receipt. An older success discovered
+late cannot clear a newer failed local check in that window.
+
+Inspect `observations/YYYYMMDDTHHMMZ.json` for each reserved UTC slot.
+Keep the record in place, including after a crash. An incomplete record is
+unverified. The next poll will not repeat those requests. A failed check
+raises an alert and may reflect a cold start. Review the scheduled probe
+independently. Public checks omit the authentication refusal test. They
+never increase GitHub's 28-window score. This PC must be awake, online and
+signed in to help during a delay. Earlier gaps cannot be backfilled.
+
+## Earlier operating notes
 
 **Scope:** the restricted, synthetic-data-only demo. **Status:** 2026-11-23
 (reconciled Phase 13 — see
@@ -347,7 +587,7 @@ enabled by founder approval on 2026-11-18 (PR #2, merge commit
 `docs/operations/proposed-monitoring-workflow.yml`; it was moved,
 not copied, so there is only one copy.
 
-- **Original schedule:** every 6 hours, off the hour (`17 */6 * * *` UTC —
+- **Schedule:** every 6 hours, off the hour (`17 */6 * * *` UTC —
   00:17, 06:17, 12:17, 18:17 UTC; 05:17, 11:17, 17:17, 23:17 PKT),
   plus manual dispatch. GitHub runs the schedule best-effort —
   scheduled runs fire late or not at all. Measured adherence is

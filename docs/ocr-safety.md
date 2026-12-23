@@ -1,5 +1,129 @@
 # OCR safety (Phase 2 P5, 2026-11-15)
 
+## Severely faded scans · 20 December 2026
+
+Use the original PDF with selectable text when possible. For faint
+paper, rescan the source at 200 DPI or higher. Check decimal points,
+signs and every digit against the original. Enter verified values on
+the existing invoice. Leave unreadable fields unresolved.
+
+RapidOCR can request a rescan after one pass when an upright invoice
+heading sits above several nearly white bands, at most two digits are
+recognized and no core field or line can be read. A different orientation,
+multiple pages or stronger ink keeps the usual retry path available.
+
+On clearer scans a percent sign in a tax label can look like a digit.
+RapidOCR checks one such label in three wider views. At least two must
+read the percent sign and the same amount at 91% confidence or higher.
+The remaining view must agree or repeat the original reading. Missing
+glyphs, conflicting amounts or another tax label block the suggestion.
+The original transcript remains available. Only the amount can be
+suggested, with confidence capped at 0.50 for human review.
+
+The RapidOCR CI jobs run `eval/check_rescans.py` after the usual
+34 cases on each seed. Each damaged 100 DPI original must prompt a
+rescan. Each independent 200 DPI capture keeps the same blur, contrast,
+brightness and JPEG settings. It must reproduce all eight fields and
+every scored line, respect the memory limit and keep faulty invoices
+out of the clear path. The separate `recaptures.json` report contributes
+no points to the original benchmark. These synthetic checks do not
+qualify hosted OCR.
+
+## Noisy totals and speed · 20 December 2026
+
+On the second noisy scan in seed 8191, a speck between the total label
+and the amount prevented parsing. The full scan test now requires an
+exact printed total on every noise case, even if aggregate F1 passes.
+
+RapidOCR can suggest a total for review only when the extra dot follows
+the exact label and precedes a complete unsigned amount with two decimal
+places. A visible gap must separate the six label characters from the
+amount. Each printed digit and decimal point needs its own ink span.
+Two crops must reproduce the original digits and decimal position with
+at least 99% confidence and improve on the first reading. The original
+text stays intact. A second total label, an existing parsed value or
+conflicting evidence blocks the suggestion. The score stays at 0.50
+and requires human review. No calculation supplies a missing amount.
+
+The detector skips a band only if every pixel, including both overlaps,
+is exactly white after normalization. Faded marks, noise and shadows still
+run through inference. RapidOCR requests two CPU threads within a model
+operation. Only one document at a time enters the worker. Compare the
+same synthetic seeds and inspect the slowest cases as well as the median.
+
+## RapidOCR memory checks · 20 December 2026
+
+The previous five Linux runs peaked above 767 MiB on ordinary scans.
+Keep the hosted API on text extraction with manual entry for scans.
+The review branch uses a 448 MiB regression limit per OCR worker.
+The remaining 64 MiB of a 512 MiB instance is an allowance for testing.
+Only measurements of the full API under concurrent load can establish
+whether the service fits.
+
+* Keep the 200 DPI PDF render and RapidOCR 1.4.4 recognition scale.
+  The detector reads 384 rows at a time with up to 32 rows of context
+  on either side. It joins the central scores into one map before finding
+  boxes. Recheck the tensor shape and all five scan sets on upgrades.
+* Serialize RapidOCR calls within each process. Release cached decoded
+  PDF images between pages. Route pages over nine million rendered pixels
+  or a 3 to 1 aspect ratio to manual entry before rasterization or decode.
+  Each additional process still needs its own memory.
+* The full scan evaluation with `--require-accuracy` checks peak resident
+  memory on Linux for each case, a 600 DPI source and three successive
+  reads in one worker. Missing readings or peaks above the limit fail
+  the run. A separate process generates the large synthetic source and
+  records its own peak. The worker still renders and reads the entire PDF.
+  This sample cannot bound the cost of every compressed PDF.
+
+## Scan regression checks · 20 December 2026
+
+The review workflow measures both RapidOCR and Tesseract on two sets of
+34 synthetic scans. Each engine must meet the targets on each set. The
+full run requires all cases, at least 95% F1 for each core field, at least
+90% line precision and recall, at least 95% recall on contract overbilling and zero
+false clearances. It also runs the 200-invoice text benchmark. Neither
+scan set establishes performance on new supplier layouts. A third
+RapidOCR set (seed 48271) checks a skewed invoice identifier that the
+original evaluation missed. A fourth set (seed 20261219) checks missing
+rows on second pages. A fifth RapidOCR set uses seed 20261220.
+Pair each expected line with at most one detected line using its number,
+SKU, quantity, unit price and amount. Extra rows reduce precision and
+missing rows reduce recall. Reject missing or inconsistent counts. Keep the hosted
+pilot on manual entry for scans.
+
+For a mixed-case invoice number beside a label, RapidOCR can read the
+isolated identifier at two crop margins. Both must agree, exceed the
+first score and reach at least 99% recognition confidence. Accept only
+a one-letter case change. Keep the original text and corrected location,
+cap confidence at 0.50 and require review. Never assume a supplier's
+invoice numbers are uppercase or change any digit.
+
+RapidOCR can read an incomplete printed grid a second time. It requires
+five visible separators, a recognized header, six populated cells and
+consistent quantities, prices and amounts. An intact earlier row must
+remain present in order, including repeated products. The pass covers
+up to 24 data rows and three million cropped pixels on a page. It uses
+the loaded recognizer and maps the cell boxes back to the original page.
+
+When a page omits the headings, the previous page must end with a
+continuation notice naming this page. It must have one complete header
+and readable rows with no intervening totals. The new grid must start
+before other content. The previous header is only used to check the
+rows. Every recovered value and its location come from the new page.
+Repeated headers use the current page. All recovered rows need review.
+
+Tesseract separates labeled fields across a wide gutter. For an uncertain
+product code on a complete row, two cropped readings must agree on a
+single changed character and improve confidence. The document budget
+is 16 reads at two seconds each. No product dictionary fills in missing
+characters. A split printed total requires a narrow gap on a common
+baseline and a three-digit final group with two decimal places.
+
+The parser caps the confidence of recovered table values and split
+totals at 0.50. Review the originals, especially similar letters and
+digits. Poor scans can still require manual entry. Run the complete
+synthetic matrix before any future decision to change hosted OCR.
+
 Scanned invoices are the one place the system can lose money
 silently: if OCR misreads a price, the matcher may see a clean
 invoice that is actually overbilled. This note states the pilot

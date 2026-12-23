@@ -44,6 +44,44 @@ def _reason_codes(detail: dict) -> list[str]:
     return [e["reason_code"] for e in detail.get("exceptions", [])]
 
 
+def test_split_overbill_reaches_approver_queue_once(client, tokens, monkeypatch):
+    make_master_data(price="1000", qty="100")
+    extraction = extraction_dict(qty="120", invoice_number="INV-SPLIT")
+    line = extraction_dict(qty="60")["lines"][0]
+    extraction["lines"] = [line, {**line, "line_no": 2}]
+    monkeypatch.setattr(invoice_service, "_extract_file", lambda path, ext: extraction)
+    upload = upload_invoice(client, tokens["clerk@demo.test"])
+    assert upload.status_code == 202, upload.text
+    detail = _detail(client, tokens, upload.json()["id"])
+    assert detail["status"] == "exception"
+    assert _reason_codes(detail) == ["QTY_EXCEEDS_GRN"]
+    finding = detail["exceptions"][0]
+    assert finding["evidence"]["invoice_lines"] == [1, 2]
+    assert finding["evidence"]["cumulative_qty"] == "120"
+    queue = client.get(
+        "/api/v1/exceptions", headers=auth_headers(tokens["approver@demo.test"])
+    ).json()["items"]
+    assert [item["id"] for item in queue] == [finding["id"]]
+
+
+def test_duplicate_number_variations_require_date_and_amount(client, tokens, monkeypatch):
+    make_master_data(price="1000", qty="100")
+    first = _upload(client, tokens, monkeypatch, "INV-2107", "10")
+    second = _upload(client, tokens, monkeypatch, "inv2107", "10")
+    detail = _detail(client, tokens, second)
+    assert _reason_codes(detail) == ["DUPLICATE_INVOICE"]
+    assert detail["exceptions"][0]["evidence"]["candidates"][0]["id"] == first
+    unrelated = _upload(client, tokens, monkeypatch, "INV-2108", "10")
+    assert _detail(client, tokens, unrelated)["status"] == "matched"
+    changed = _upload(client, tokens, monkeypatch, "INV_2107", "11")
+    assert _detail(client, tokens, changed)["status"] == "matched"
+    data = extraction_dict(invoice_number="INV.2107", qty="10")
+    data["invoice_date"] = "2026-11-03"
+    monkeypatch.setattr(invoice_service, "_extract_file", lambda path, ext: data)
+    upload = upload_invoice(client, tokens["clerk@demo.test"], content=b"different date")
+    assert upload.json()["status"] == "matched"
+
+
 def test_second_invoice_over_consumed_po_flagged(client, tokens, monkeypatch):
     """60 received-invoiced + 60 more = 120 > 100 received: the second
     invoice is an exception, with the prior quantity in evidence."""
@@ -58,6 +96,33 @@ def test_second_invoice_over_consumed_po_flagged(client, tokens, monkeypatch):
     assert finding["evidence"]["prior_invoiced_qty"] == "60"
     assert finding["evidence"]["cumulative_qty"] == "120"
     assert finding["evidence"]["qty_received"] == "100"
+
+
+def test_simultaneous_uploads_cannot_both_consume_the_same_units(client, tokens, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    make_master_data(price="1000", qty="100")
+    barrier = Barrier(2, timeout=15)
+
+    def extract(path, ext):
+        n = barrier.wait()
+        return extraction_dict(qty="60", invoice_number=f"INV-C{n}")
+
+    monkeypatch.setattr(invoice_service, "_extract_file", extract)
+
+    def submit(index):
+        response = upload_invoice(
+            client, tokens["clerk@demo.test"], content=f"file {index}".encode()
+        )
+        assert response.status_code == 202, response.text
+        return response.json()["id"]
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        ids = list(pool.map(submit, range(2)))
+    results = [_detail(client, tokens, invoice_id) for invoice_id in ids]
+    assert sorted(item["status"] for item in results) == ["exception", "matched"]
+    assert [c for item in results for c in _reason_codes(item)] == ["QTY_EXCEEDS_GRN"]
 
 
 def test_second_invoice_within_remaining_qty_clears(client, tokens, monkeypatch):
@@ -113,3 +178,12 @@ def test_cumulative_qty_within_tolerance_clears(client, tokens, monkeypatch):
     detail = _detail(client, tokens, second)
     assert detail["status"] == "matched", detail["exceptions"]
     assert detail["exceptions"] == []
+
+
+def test_unlinked_credit_does_not_increase_received_quantity(client, tokens, monkeypatch):
+    make_master_data(price="1000", qty="100")
+    _upload(client, tokens, monkeypatch, "INV-RESERVED", "100")
+    credit = _upload(client, tokens, monkeypatch, "CREDIT-A", "-30")
+    assert _detail(client, tokens, credit)["status"] == "exception"
+    more = _upload(client, tokens, monkeypatch, "INV-OVER", "12")
+    assert "QTY_EXCEEDS_GRN" in _reason_codes(_detail(client, tokens, more))

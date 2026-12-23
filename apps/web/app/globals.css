@@ -17,6 +17,48 @@
    failed in light — #047857 on #d8e6e0 = 4.26, #b45309 on
    #f0e1d5 = 3.93). Icons, borders and fills keep the base colors. */
 
+.trial-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 2rem;
+}
+.trial-start > div {
+  flex: 1 1 30rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.trial-start ol {
+  margin: 0.5rem 0;
+  padding-inline-start: 1.25rem;
+  line-height: 1.65;
+}
+.trial-start p {
+  margin: 0;
+}
+.trial-start .button {
+  max-width: 100%;
+  white-space: normal;
+}
+.trial-samples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+.trial-samples a {
+  display: block;
+  padding: 0.75rem 1rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  text-underline-offset: 0.2em;
+}
+.trial-samples a:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+
 :root {
   /* Surfaces (dark) */
   --page: #0a0a0c;
@@ -1654,3 +1696,26 @@ input[type="radio"] {
   background: var(--bc, var(--info));
   display: block;
 }
+.source-link {
+  background: transparent;
+  border: none;
+  color: inherit;
+  margin-inline-start: .5rem;
+  padding: .35rem;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: .18em;
+  cursor: pointer;
+}
+.preview-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-bottom: .75rem;
+}
+.preview-controls strong { margin-inline-end: auto; }
+.preview-controls button { padding: .4rem .65rem; cursor: pointer; }
+.preview-scroll { max-height: 68vh; overflow: auto; border: 1px solid #c1cbd4; }
+.preview-scroll img { display: block; height: auto; }
+.invoice-preview { margin-bottom: 1rem; }

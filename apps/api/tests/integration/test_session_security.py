@@ -32,9 +32,12 @@ from .conftest import (
 
 def test_expired_stub_token_is_rejected(client, monkeypatch):
     """A stub token past its expiry is a 401, not a session."""
-    monkeypatch.setattr(settings, "jwt_expiry_hours", -1)
-    expired = create_token(CLERK, "clerk@demo.test")
-    monkeypatch.undo()
+    valid = create_token(CLERK, "clerk@demo.test")
+    with monkeypatch.context() as expiry:
+        expiry.setattr(settings, "jwt_expiry_hours", -1)
+        expired = create_token(CLERK, "clerk@demo.test")
+    # Undoing all patches would also reset the signing key and the app-role DSN.
+    assert client.get("/api/v1/auth/me", headers=auth_headers(valid)).status_code == 200
     resp = client.get("/api/v1/auth/me", headers=auth_headers(expired))
     assert resp.status_code == 401, resp.text
     assert resp.json()["error"]["code"] == "UNAUTHENTICATED"

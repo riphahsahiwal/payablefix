@@ -6,6 +6,23 @@ import {
   uploadInvoice,
 } from './helpers';
 
+test('split overbilling reaches the approver with both invoice lines', async ({ browser }) => {
+  const clerk = await pageAs(browser, 'clerk');
+  const approver = await pageAs(browser, 'approver');
+  try {
+    await uploadInvoice(clerk.page, 'split-overbill.pdf');
+    await openExceptionFromInvoice(clerk.page, 'QTY_EXCEEDS_GRN');
+    await approver.page.goto(clerk.page.url());
+    await expect(approver.page.getByRole('row', { name: /Invoice Lines/ })).toContainText(
+      /1,\s*2/,
+    );
+    await expect(approver.page.getByRole('button', { name: 'Reject', exact: true })).toBeVisible();
+  } finally {
+    await clerk.ctx.close();
+    await approver.ctx.close();
+  }
+});
+
 test('upload -> exception -> evidence -> approve -> ERP post', async ({ browser }) => {
   const { ctx, page } = await pageAs(browser, 'clerk');
   const approver = await pageAs(browser, 'approver');

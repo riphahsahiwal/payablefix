@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { installFetchMock, navMocks, renderPage } from "./helpers";
+import { APPROVER_USER, installFetchMock, navMocks, renderPage } from "./helpers";
 import InvoiceDetailPage from "../app/(app)/invoices/[id]/page";
 
 const INVOICE = {
@@ -49,6 +49,43 @@ const INVOICE = {
 };
 
 describe("Invoice detail page", () => {
+  it("opens nested extraction evidence, zooms and falls back if page rendering fails", async () => {
+    const http = installFetchMock();
+    http.routes.push({
+      match: (url) => url.includes("/invoices/inv-1"),
+      response: {
+        id: "inv-1",
+        status: "exception",
+        storage_path: "file.pdf",
+        extraction: {
+          raw_text: "Original page text",
+          field_bbox: INVOICE.field_bbox,
+          field_confidence: INVOICE.field_confidence,
+        },
+      },
+    });
+    http.routes.push({
+      match: (url) => url.includes("/exceptions"),
+      response: { items: [] },
+    });
+    renderPage(<InvoiceDetailPage />);
+    const source = await screen.findByRole("button", {
+      name: /show total on page 2/i,
+    });
+    expect(
+      screen.queryByRole("button", { name: /show currency on/i }),
+    ).toBeNull();
+    fireEvent.click(source);
+    const image = screen.getByRole("img", {
+      name: /total highlighted on page 2/i,
+    });
+    expect(image.getAttribute("src")).toContain("/inv-1/preview?field=total");
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(screen.getByText("125%")).toBeDefined();
+    fireEvent.error(image);
+    expect(screen.getByText(/preview unavailable/i)).toBeDefined();
+    expect(screen.getByText("Original page text")).toBeDefined();
+  });
   beforeEach(() => {
     vi.clearAllMocks();
     navMocks.pathname = "/invoices/inv-1";
@@ -84,6 +121,23 @@ describe("Invoice detail page", () => {
       ).toBeDefined();
       expect(screen.getByText(/Total 1,462,500\.00/)).toBeDefined();
     });
+  });
+
+  it("explains how to check a faint scan without guessing missing digits", async () => {
+    const fetchMock = installFetchMock();
+    fetchMock.routes.push({
+      match: (url) => url.includes("/invoices/inv-1"),
+      response: { ...INVOICE, status: "failed", raw_text: null, lines: [] },
+    });
+    fetchMock.routes.push({
+      match: (url) => url.includes("/exceptions"),
+      response: { items: [], next_cursor: null },
+    });
+    renderPage(<InvoiceDetailPage />);
+    const banner = await screen.findByText(/Extraction failed for this file/);
+    expect(banner.textContent).toMatch(/rescan the original/i);
+    expect(banner.textContent).toMatch(/decimal point/i);
+    expect(banner.textContent).toMatch(/manually/i);
   });
 
   it("points to manual entry when no text could be read", async () => {
@@ -127,8 +181,7 @@ describe("Invoice detail page", () => {
     // Hold the exceptions response briefly: the section must show a
     // loading state in that window, never the empty state.
     const impl = fetchMock.fetchMock.getMockImplementation() as
-      | ((url: string, init?: RequestInit) => Promise<Response>)
-      | undefined;
+      ((url: string, init?: RequestInit) => Promise<Response>) | undefined;
     fetchMock.fetchMock.mockImplementation(
       async (url: string, init?: RequestInit) => {
         if (String(url).includes("/exceptions")) {
@@ -204,6 +257,20 @@ describe("Phase 5 financial policy (FR-07 / FR-08 / FR-30 / FR-33)", () => {
       response: { items: [], next_cursor: null },
     });
   }
+
+  it("hides new and retry posting actions during a financial hold", async () => {
+    mockInvoice(installFetchMock(), {
+      ...INVOICE,
+      status: "approved",
+      latest_posting: { status: "failed", transient: true, idempotency_key: "retry-1" },
+    });
+    renderPage(<InvoiceDetailPage />, {
+      user: { ...APPROVER_USER, financial_action_hold: true },
+    });
+    expect(await screen.findByText(/ERP posting is on hold/i)).toBeDefined();
+    expect(screen.queryByRole("button", { name: /post draft|retry posting/i })).toBeNull();
+    expect(screen.getByRole("button", { name: /re-run match/i })).toBeDefined();
+  });
 
   it("retries a transient failed posting with the stored key (FR-30)", async () => {
     const fetchMock = installFetchMock();

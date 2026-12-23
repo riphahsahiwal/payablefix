@@ -68,6 +68,29 @@ def main() -> int:
                 " pl.unit_price, pl.tax_rate"
             )
             vendor, sku, desc, po_qty, price, tax_rate, grn_qty = cur.fetchone()
+            # A separate, unused order keeps this overbill from reserving
+            # quantity on the order used by the other browser scenarios.
+            cur.execute(
+                "SELECT v.name, pl.sku, pl.unit_price, pl.tax_rate, SUM(gl.qty_received)"
+                " FROM purchase_orders po JOIN vendors v ON v.id = po.vendor_id"
+                " JOIN po_lines pl ON pl.po_id = po.id"
+                " JOIN grn_lines gl ON gl.po_line_id = pl.id"
+                " WHERE po.po_number = 'PO-2026-0041' AND pl.line_no = 1"
+                " GROUP BY v.name, pl.sku, pl.unit_price, pl.tax_rate"
+            )
+            name, item, cost, rate, received = cur.fetchone()
+    # Each line would individually pass. Together they exceed receipts.
+    per_line = (received * Decimal("0.6")).quantize(Decimal("0.01"))
+    line_amount = per_line * cost
+    subtotal = line_amount * 2
+    line = {"sku": item, "description": "Supply", "qty": str(per_line),
+            "unit_price": str(cost), "amount": str(line_amount), "tax_rate": str(rate)}
+    _render_pdf(OUT / "split-overbill.pdf", {
+        "vendor": {"name": name}, "invoice_number": "E2E-SPLIT-01",
+        "invoice_date": "2026-11-14", "currency": "PKR", "po_number": "PO-2026-0041",
+        "lines": [line, line], "subtotal": str(subtotal), "tax_total": str(subtotal * rate),
+        "total": str(subtotal + subtotal * rate),
+    })
     qty = min(Decimal("10"), Decimal(str(po_qty)), Decimal(str(grn_qty)))
     assert qty > 0, "PO-2026-0001 line 1 has no GRN coverage"
     amount = (qty * Decimal(str(price))).quantize(Decimal("0.01"))

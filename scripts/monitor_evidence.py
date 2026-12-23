@@ -28,13 +28,16 @@ def fetch_jobs(run_id: int) -> dict:
         f"{JOBS}/{run_id}/attempts/1/jobs?per_page=10",
         headers={
             "User-Agent": "PayableFix-review",
+            "Accept-Encoding": "gzip",
+            "Cache-Control": "no-cache",
             "Accept": "application/vnd.github+json",
         },
     )
     with build_opener(monitor._NoRedirect()).open(request, timeout=15) as response:
-        payload = response.read(LIMIT + 1)
-    if len(payload) > LIMIT:
-        raise ValueError("Oversized job history")
+        try:
+            payload = monitor.read_history(response, LIMIT)
+        except EOFError as exc:
+            raise ValueError("Incomplete job history") from exc
     return json.loads(payload)
 
 

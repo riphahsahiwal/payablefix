@@ -1,0 +1,15 @@
+{
+  "operator_confirmed": false,
+  "encrypted_destination": false,
+  "outside_git_and_sync": false,
+  "key_recovery_tested": false,
+  "zero_cost_verified": false,
+  "full_source_access": false,
+  "consistent_window": false,
+  "capture_authorized": false,
+  "capacity_bytes": null,
+  "generation_bytes": null,
+  "restore_workspace_bytes": null,
+  "copies": [],
+  "restore": null
+}

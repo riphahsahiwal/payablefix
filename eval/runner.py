@@ -29,6 +29,7 @@ import json
 import re
 import sys
 from datetime import date
+from time import perf_counter
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -145,9 +146,9 @@ def _build_match_inputs(
             line_no=ln.line_no,
             sku=ln.sku or "",
             description=ln.description,
-            qty=ln.qty if ln.qty is not None else Decimal(0),
-            unit_price=ln.unit_price if ln.unit_price is not None else Decimal(0),
-            amount=ln.amount if ln.amount is not None else Decimal(0),
+            qty=ln.qty,
+            unit_price=ln.unit_price,
+            amount=ln.amount,
             tax_rate=ln.tax_rate,
         )
         for ln in extraction.lines
@@ -236,8 +237,11 @@ def _build_match_inputs(
         }
         for other in earlier_cases
         if other["vendor"]["id"] == vendor_id
-        and other["invoice_number"] == case["invoice_number"]
-        and Decimal(other["total"]) == Decimal(case["total"])
+        and Decimal(other["total"]) == extraction.total
+        and matching.duplicate_number(
+            invoice.invoice_number, other["invoice_number"], invoice.invoice_date,
+            date.fromisoformat(other["invoice_date"]), invoice.currency, other.get("currency"),
+        )
     ]
     return {
         "invoice": invoice,
@@ -371,7 +375,9 @@ def run_eval(
             return bool(predicted & (expected | flagged))
         return predicted == expected
 
+    latencies_ms: list[float] = []
     for idx, case in enumerate(cases):
+        started = perf_counter()
         earlier = cases[:idx]
         variant = case.get("variant", "standard")
         stats = variant_stats.setdefault(
@@ -465,6 +471,7 @@ def run_eval(
 
         inputs = _build_match_inputs(matching, case, extraction, earlier)
         result = matching.match_invoice(**inputs)
+        latencies_ms.append(round((perf_counter() - started) * 1000, 2))
         predicted = {f.reason_code for f in result.findings}
         predicted_sets.append(predicted)
         outcome = result.outcome
@@ -502,7 +509,13 @@ def run_eval(
         }
     line_accuracy = line_matched / line_total if line_total else 0.0
 
+    warm = sorted(latencies_ms[1:])
     report: dict[str, Any] = {
+        "timing_ms": {
+            "first": latencies_ms[0] if latencies_ms else None,
+            "warm_p95": warm[(95 * len(warm) - 1) // 100] if warm else None,
+            "measured": len(latencies_ms),
+        },
         "dataset_version": labels.get("dataset_version"),
         "dataset_seed": labels.get("seed"),
         "ocr_engine": _ocr_engine_label(),

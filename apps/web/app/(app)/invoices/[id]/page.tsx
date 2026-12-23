@@ -11,6 +11,7 @@ import {
   downloadInvoiceFileUrl,
   formatMoney,
   getInvoice,
+  invoicePreviewUrl,
   linkCreditNoteOriginal,
   listExceptions,
   listVendors,
@@ -20,6 +21,7 @@ import {
   rematchInvoice,
   voidInvoice,
 } from "../../../../lib/api";
+import { useAuth } from "../../../../lib/auth";
 import { formatDate } from "../../../../lib/dates";
 import type { Invoice } from "../../../../lib/types";
 import { reasonLabel } from "../../../../lib/reasons";
@@ -38,24 +40,81 @@ import { useToast } from "../../../../components/Toast";
  *  sentence, so a reviewer can see what was checked. */
 const MATCH_LEGS = ["PO", "GRN", "Contract price", "Tax & totals"];
 
-/** Invoice detail (DESIGN.md §6): document panel left, extracted data
- *  right. The backend serves the original file at GET
- *  /invoices/{id}/file (tenant-scoped, via the secure file API); the
- *  "document" panel shows the extracted text plus each field's source
- *  coordinates as text (DESIGN.md §9). There is no inline PDF embed —
- *  the reviewer downloads the original from the header action.
- *
- *  PATCH /invoices/{id}/fields body shape is not pinned in the
- *  contract; this page sends flat header fields plus a `lines` array of
- *  {line_no, sku, qty, unit_price, amount}. Confirm with the backend
- *  during integration. */
+type Source = { field: string; label: string; page: number };
+
+function DocumentPreview({
+  id,
+  source,
+  close,
+}: {
+  id: string;
+  source: Source;
+  close: () => void;
+}) {
+  const [zoom, setZoom] = useState(100);
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="invoice-preview">
+      <div className="preview-controls">
+        <strong aria-live="polite">
+          {source.label} · Page {source.page}
+        </strong>
+        <button
+          type="button"
+          disabled={failed || zoom <= 75}
+          aria-label="Zoom out"
+          onClick={() => setZoom((z) => z - 25)}
+        >
+          −
+        </button>
+        <span>{zoom}%</span>
+        <button
+          type="button"
+          disabled={failed || zoom >= 250}
+          aria-label="Zoom in"
+          onClick={() => setZoom((z) => z + 25)}
+        >
+          +
+        </button>
+        <button type="button" onClick={close}>
+          Close preview
+        </button>
+      </div>
+      {failed ? (
+        <p role="alert">
+          Preview unavailable. Review the text below or download the original.
+        </p>
+      ) : (
+        <div
+          role="region"
+          aria-label="Invoice preview"
+          className="preview-scroll"
+          tabIndex={0}
+        >
+          {/* The authenticated BFF must receive the browser session directly. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={invoicePreviewUrl(id, source.field)}
+            onError={() => setFailed(true)}
+            alt={`${source.label} highlighted on page ${source.page}`}
+            style={{ width: `${zoom}%`, maxWidth: "none" }}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
 
 function FieldRow({
   label,
   value,
   confidence,
   bbox,
+  field,
+  show,
 }: {
+  field: string;
+  show: (source: Source) => void;
   label: string;
   value: string;
   confidence?: number;
@@ -74,12 +133,14 @@ function FieldRow({
           <span className="muted">—</span>
         )}
         {bbox ? (
-          <div>
-            <small className="muted mono">
-              p{bbox.page} ({bbox.x0.toFixed(0)}, {bbox.y0.toFixed(0)})–(
-              {bbox.x1.toFixed(0)}, {bbox.y1.toFixed(0)})
-            </small>
-          </div>
+          <button
+            type="button"
+            className="source-link"
+            onClick={() => show({ label, field, page: bbox.page + 1 })}
+            aria-label={`Show ${label} on page ${bbox.page + 1}`}
+          >
+            Page {bbox.page + 1}
+          </button>
         ) : null}
       </td>
     </tr>
@@ -88,6 +149,7 @@ function FieldRow({
 
 export default function InvoiceDetailPage() {
   const params = useParams();
+  const held = useAuth().user?.financial_action_hold;
   const id = String(params.id);
   const queryClient = useQueryClient();
   const { showToast } = useToast();
@@ -96,6 +158,13 @@ export default function InvoiceDetailPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [originalId, setOriginalId] = useState("");
+  const [selection, setSelection] = useState<(Source & { id: string }) | null>(
+    null,
+  );
+  function showSource(source: Source) {
+    setSelection({ ...source, id });
+    document.getElementById("invoice-source")?.focus();
+  }
 
   async function handleDownloadOriginal() {
     setActionError(null);
@@ -299,7 +368,10 @@ export default function InvoiceDetailPage() {
             >
               Re-run match
             </button>
-            {invoice.status === "approved" ? (
+            {invoice.status === "approved" && held ? (
+              <span className="banner" role="status">ERP posting is on hold, including retries.</span>
+            ) : null}
+            {invoice.status === "approved" && !held ? (
               <button
                 type="button"
                 className="button"
@@ -309,7 +381,7 @@ export default function InvoiceDetailPage() {
                 Post draft to ERP
               </button>
             ) : null}
-            {invoice.status === "approved" &&
+            {invoice.status === "approved" && !held &&
             invoice.latest_posting?.status === "failed" &&
             invoice.latest_posting.transient === true &&
             invoice.latest_posting.idempotency_key ? (
@@ -374,8 +446,10 @@ export default function InvoiceDetailPage() {
       ) : null}
       {invoice.status === "failed" ? (
         <div className="banner" role="alert">
-          Extraction failed for this file. Correct the fields below to enter the
-          invoice manually.
+          Extraction failed for this file. If the print is faint, rescan the
+          original at 200 DPI or higher or ask for a PDF with selectable text.
+          Check each digit and decimal point against the source before you enter
+          the invoice manually with Correct fields below.
         </div>
       ) : null}
       {!["uploaded", "extracting", "failed"].includes(invoice.status) &&
@@ -460,8 +534,21 @@ export default function InvoiceDetailPage() {
       ) : null}
 
       <div className="split">
-        <section className="card" aria-label="Document">
+        <section
+          className="card"
+          aria-label="Document"
+          id="invoice-source"
+          tabIndex={-1}
+        >
           <h2>Document</h2>
+          {selection?.id === id && (
+            <DocumentPreview
+              key={selection.field}
+              id={id}
+              source={selection}
+              close={() => setSelection(null)}
+            />
+          )}
           {invoice.raw_text ? (
             <div className="doc-panel">{invoice.raw_text}</div>
           ) : (
@@ -507,12 +594,16 @@ export default function InvoiceDetailPage() {
                   value={invoice.vendor?.name ?? "Not identified"}
                   confidence={conf.vendor_name}
                   bbox={invoice.field_bbox?.vendor_name}
+                  field="vendor_name"
+                  show={showSource}
                 />
                 <FieldRow
                   label="Invoice number"
                   value={invoice.invoice_number ?? "—"}
                   confidence={conf.invoice_number}
                   bbox={invoice.field_bbox?.invoice_number}
+                  field="invoice_number"
+                  show={showSource}
                 />
                 <FieldRow
                   label="Invoice date"
@@ -523,36 +614,48 @@ export default function InvoiceDetailPage() {
                   }
                   confidence={conf.invoice_date}
                   bbox={invoice.field_bbox?.invoice_date}
+                  field="invoice_date"
+                  show={showSource}
                 />
                 <FieldRow
                   label="PO number"
                   value={invoice.po_number ?? "—"}
                   confidence={conf.po_number}
                   bbox={invoice.field_bbox?.po_number}
+                  field="po_number"
+                  show={showSource}
                 />
                 <FieldRow
                   label="Currency"
                   value={invoice.currency ?? "—"}
                   confidence={conf.currency}
                   bbox={invoice.field_bbox?.currency}
+                  field="currency"
+                  show={showSource}
                 />
                 <FieldRow
                   label="Subtotal"
                   value={formatMoney(invoice.subtotal, invoice.currency)}
                   confidence={conf.subtotal}
                   bbox={invoice.field_bbox?.subtotal}
+                  field="subtotal"
+                  show={showSource}
                 />
                 <FieldRow
                   label="Tax total"
                   value={formatMoney(invoice.tax_total, invoice.currency)}
                   confidence={conf.tax_total}
                   bbox={invoice.field_bbox?.tax_total}
+                  field="tax_total"
+                  show={showSource}
                 />
                 <FieldRow
                   label="Total"
                   value={formatMoney(invoice.total, invoice.currency)}
                   confidence={conf.total}
                   bbox={invoice.field_bbox?.total}
+                  field="total"
+                  show={showSource}
                 />
               </tbody>
             </table>
@@ -579,7 +682,27 @@ export default function InvoiceDetailPage() {
                   {invoice.lines?.map((line) => (
                     <tr key={line.line_no}>
                       <td>{line.line_no}</td>
-                      <td className="nowrap">{line.sku ?? "—"}</td>
+                      <td className="nowrap">
+                        {line.sku ?? "—"}
+                        {invoice.field_bbox?.[`lines.${line.line_no}.sku`] && (
+                          <button
+                            type="button"
+                            className="source-link"
+                            onClick={() => {
+                              const field = `lines.${line.line_no}.sku`;
+                              const box = invoice.field_bbox?.[field];
+                              if (box)
+                                showSource({
+                                  field,
+                                  label: `Line ${line.line_no}`,
+                                  page: box.page + 1,
+                                });
+                            }}
+                          >
+                            Show line {line.line_no}
+                          </button>
+                        )}
+                      </td>
                       <td>{line.description ?? "—"}</td>
                       <td className="amount">{line.qty ?? "—"}</td>
                       <td className="amount">
@@ -859,6 +982,7 @@ function CorrectFieldsForm({
       style={{ marginTop: 16 }}
     >
       <h3>Correct extracted fields</h3>
+      <p>Check all values and lines against the original. Saving confirms the fields you submit and runs matching again.</p>
       <p className="muted">
         Corrections re-run the deterministic match and are recorded in the audit
         trail with their old and new values. The AI never changes amounts — you

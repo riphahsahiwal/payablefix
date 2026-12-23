@@ -20,8 +20,34 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-ENGINE_VERSION = "0.5.0"
-RULES_VERSION = "2026.11.25"
+ENGINE_VERSION = "0.6.1"
+RULES_VERSION = "2026.12.20"
+
+
+def duplicate_number(
+    current: str,
+    prior: str,
+    current_date: date | None,
+    prior_date: date | None,
+    current_currency: str | None,
+    prior_currency: str | None,
+) -> bool:
+    """Compare invoice references after the caller has matched tenant, vendor and total."""
+    if not current.strip() or not prior.strip():
+        return False
+    if current == prior:
+        return True
+    if (
+        not current_date
+        or current_date != prior_date
+        or not current_currency
+        or current_currency != prior_currency
+    ):
+        return False
+    separators = str.maketrans("", "", "-_ ./\t\n\r\u2010\u2011\u2013\u00a0\u202f")
+    key = current.casefold().translate(separators)
+    return bool(key) and key == prior.casefold().translate(separators)
+
 
 REASON_DUPLICATE = "DUPLICATE_INVOICE"
 REASON_VENDOR_UNKNOWN = "VENDOR_UNKNOWN"
@@ -295,36 +321,42 @@ def match_invoice(
             )
         )
 
-    # Received quantity per PO line, summed across all GRNs for this PO.
-    received: dict[str, Decimal] = {}
-    for grn in grns:
-        for grn_line in grn.lines:
-            key = str(grn_line.po_line_id) if grn_line.po_line_id else f"no:{grn_line.po_line_no}"
-            received[key] = received.get(key, Decimal(0)) + grn_line.qty_received
-
-    po_lines_by_sku: dict[str, POLineInput] = {}
+    po_lines_by_sku: dict[str, list[POLineInput]] = {}
     po_lines_by_no: dict[int, POLineInput] = {}
     if po is not None:
         for pl in po.lines:
             if pl.sku is not None:
-                po_lines_by_sku.setdefault(pl.sku, pl)
+                po_lines_by_sku.setdefault(pl.sku, []).append(pl)
             po_lines_by_no.setdefault(pl.line_no, pl)
 
+    # Resolve the PO line once. Quantity is cumulative, whereas prices
+    # must still be checked on every line, even when a SKU repeats.
+    resolved: list[tuple[InvoiceLineInput, POLineInput | None]] = []
     for line in invoice.lines:
-        _check_line(
-            line,
-            invoice,
-            po,
-            po_lines_by_sku,
-            po_lines_by_no,
-            received,
-            prior,
-            contract_prices,
-            tolerances,
-            findings,
-        )
+        candidates = po_lines_by_sku.get(line.sku or "", [])
+        ordered = po_lines_by_no.get(line.line_no)
+        if len(candidates) == 1:
+            ordered = candidates[0]
+        elif line.sku and ordered and ordered.sku != line.sku:
+            ordered = None
+        if po is not None and ordered is None:
+            findings.append(
+                _finding(
+                    REASON_LOW_CONFIDENCE,
+                    {
+                        "field": "sku",
+                        "invoice_line": line.line_no,
+                        "detail": "Cannot identify a unique purchase order line",
+                    },
+                )
+            )
+        resolved.append((line, ordered))
+    if po is not None:
+        _check_quantities(resolved, po, grns, prior, tolerances, findings)
+    for line, po_line in resolved:
+        _check_prices(line, invoice, po, po_line, contract_prices, tolerances, findings)
 
-    _check_totals(invoice, po, po_lines_by_sku, tolerances, findings)
+    _check_totals(invoice, resolved, tolerances, findings)
     _check_confidence(invoice, tolerances, findings)
     _check_multi_tax(invoice, findings)
 
@@ -361,7 +393,7 @@ def _check_multi_tax(invoice: InvoiceInput, findings: list[Finding]) -> None:
     invoice must never auto-clear on a tax model the engine does not
     understand. A single rate (including no rate at all) is unaffected.
     """
-    rates = {str(line.tax_rate) for line in invoice.lines if line.tax_rate is not None}
+    rates = {line.tax_rate for line in invoice.lines if line.tax_rate is not None}
     if invoice.multi_tax or len(rates) > 1:
         findings.append(
             _finding(
@@ -371,54 +403,78 @@ def _check_multi_tax(invoice: InvoiceInput, findings: list[Finding]) -> None:
                         "multiple tax rates on one invoice — multi-tax"
                         " is not modelled; manual review"
                     ),
-                    "tax_rates": sorted(rates),
+                    "tax_rates": sorted(str(rate) for rate in rates),
                 },
             )
         )
 
 
-def _check_line(
-    line: InvoiceLineInput,
-    invoice: InvoiceInput,
-    po: POInput | None,
-    by_sku: dict[str, POLineInput],
-    by_no: dict[int, POLineInput],
-    received: dict[str, Decimal],
+def _check_quantities(
+    resolved: list[tuple[InvoiceLineInput, POLineInput | None]],
+    po: POInput,
+    grns: list[GRNInput],
     prior_invoiced: dict[str, Decimal],
-    contract_prices: list[ContractPriceInput],
     tolerances: Tolerances,
     findings: list[Finding],
 ) -> None:
-    """Price/quantity checks for one invoice line (absolute values)."""
-    po_line = None
-    if line.sku is not None:
-        po_line = by_sku.get(line.sku)
-    if po_line is None:
-        po_line = by_no.get(line.line_no)
+    """Apply tolerance once per PO line, including all splits and earlier invoices."""
+    keys = {p.line_no: str(p.id) if p.id else f"no:{p.line_no}" for p in po.lines}
+    received: dict[str, Decimal] = {}
+    for grn in grns:
+        if grn.po_id != po.id:
+            continue
+        for receipt in grn.lines:
+            if receipt.po_line_id is not None:
+                key = str(receipt.po_line_id)
+            elif receipt.po_line_no is not None and receipt.po_line_no in keys:
+                key = keys[receipt.po_line_no]
+            else:
+                continue
+            received[key] = received.get(key, Decimal(0)) + receipt.qty_received
 
-    if line.qty is not None and po_line is not None and po_line.id is not None:
-        qty_received = received.get(str(po_line.id), Decimal(0))
-        # Cumulative check: this invoice plus everything already
-        # invoiced against the PO line must not exceed receipts.
-        prior_qty = prior_invoiced.get(str(po_line.id), Decimal(0))
-        cumulative_qty = prior_qty + abs(line.qty)
+    totals: dict[str, Decimal] = {}
+    contributors: dict[str, list[InvoiceLineInput]] = {}
+    for line, po_line in resolved:
+        if line.qty is None or po_line is None:
+            continue
+        key = keys[po_line.line_no]
+        totals[key] = totals.get(key, Decimal(0)) + abs(line.qty)
+        contributors.setdefault(key, []).append(line)
+
+    for key, invoice_qty in totals.items():
+        lines = contributors[key]
+        qty_received = received.get(key, Decimal(0))
+        prior_qty = prior_invoiced.get(key, Decimal(0))
+        cumulative_qty = prior_qty + invoice_qty
         if not _within(cumulative_qty, qty_received, tolerances.qty_tolerance_pct):
             findings.append(
                 _finding(
                     REASON_QTY_EXCEEDS_GRN,
                     {
-                        "invoice_line": line.line_no,
-                        "sku": line.sku,
-                        "invoice_qty": str(line.qty),
+                        "invoice_line": lines[0].line_no,
+                        "invoice_lines": [item.line_no for item in lines],
+                        "sku": lines[0].sku,
+                        "invoice_qty": str(invoice_qty),
                         "qty_received": str(qty_received),
                         "prior_invoiced_qty": str(prior_qty),
                         "cumulative_qty": str(cumulative_qty),
-                        "po_number": po.po_number if po else None,
+                        "po_number": po.po_number,
                     },
                     variance=cumulative_qty - qty_received,
                 )
             )
 
+
+def _check_prices(
+    line: InvoiceLineInput,
+    invoice: InvoiceInput,
+    po: POInput | None,
+    po_line: POLineInput | None,
+    contract_prices: list[ContractPriceInput],
+    tolerances: Tolerances,
+    findings: list[Finding],
+) -> None:
+    """Keep PO and contract price findings specific to their invoice line."""
     if (
         line.unit_price is not None
         and po_line is not None
@@ -479,8 +535,7 @@ def _check_line(
 
 def _check_totals(
     invoice: InvoiceInput,
-    po: POInput | None,
-    by_sku: dict[str, POLineInput],
+    resolved: list[tuple[InvoiceLineInput, POLineInput | None]],
     tolerances: Tolerances,
     findings: list[Finding],
 ) -> None:
@@ -490,7 +545,7 @@ def _check_totals(
     tax_recomputed = Decimal(0)
     tax_known = False
 
-    for line in invoice.lines:
+    for line, ordered in resolved:
         if line.qty is not None and line.unit_price is not None:
             expected = (line.qty * line.unit_price).quantize(FOUR_DP)
             line_amounts.append(expected)
@@ -507,8 +562,8 @@ def _check_totals(
                     )
                 )
             rate = line.tax_rate
-            if rate is None and line.sku is not None and line.sku in by_sku:
-                rate = by_sku[line.sku].tax_rate
+            if rate is None and ordered is not None:
+                rate = ordered.tax_rate
             if rate is not None:
                 tax_known = True
                 tax_recomputed += (expected * rate).quantize(FOUR_DP)
@@ -585,13 +640,15 @@ def _check_confidence(
             ("unit_price", line.unit_price),
             ("amount", line.amount),
         ):
-            if value is None:
+            key = f"lines.{line.line_no}.{field}"
+            score = invoice.field_confidence.get(key, 1.0) if value is not None else 0.0
+            if value is None or score < tolerances.confidence_threshold:
                 findings.append(
                     _finding(
                         REASON_LOW_CONFIDENCE,
                         {
-                            "field": f"lines.{line.line_no}.{field}",
-                            "confidence": 0.0,
+                            "field": key,
+                            "confidence": score,
                         },
                     )
                 )

@@ -24,9 +24,9 @@
 -- * It does NOT grant DELETE on audit_events, tenants, memberships,
 --   vendors, POs, GRNs, contracts, approvals or postings: only
 --   invoice_lines, exceptions and match_results are deletable (see
---   the scoped grant below), and only by the app's own
+--   the shared permission policy), and only by the app's own
 --   correction / re-match code paths. The one further DELETE grant is
---   on revoked_tokens (see the guarded re-assertion below): the
+--   on revoked_tokens: the
 --   logout path prunes expired revocation rows, and the RLS delete
 --   policy — expired rows only — is what restricts it, not the
 --   absence of the grant.
@@ -42,6 +42,7 @@
 -- connected as this role before the pilot opens to anyone
 -- (tests/integration/test_rls_app_role.py does exactly that).
 
+\set ON_ERROR_STOP on
 \if :{?app_password}
 \else
   \echo 'ERROR: pass -v app_password=''<password>'' (a strong random password, 32+ chars)'
@@ -64,95 +65,8 @@ SELECT CASE
   )
 END AS _ddl \gexec
 
--- GRANT CONNECT needs a database name, not an expression, so the
--- current database is granted through dynamic SQL.
-DO $$
-BEGIN
-  EXECUTE format('GRANT CONNECT ON DATABASE %I TO ap_invoice_app', current_database());
-END $$;
-GRANT USAGE ON SCHEMA public, auth TO ap_invoice_app;
-
--- The API reads and writes the tenant tables. DELETE is granted ONLY
--- on the three tables the app itself deletes from, all tenant-scoped
--- and only inside the correction / re-match flow:
---   invoice_lines (a correction replaces an invoice's lines),
---   exceptions + match_results (a re-match drops the OPEN exceptions
---   and match result for one invoice; decided exceptions are history
---   and are kept).
--- revoked_tokens DELETE is granted separately below (guarded
--- re-assertion): the logout path prunes expired revocation rows, and
--- the RLS delete policy restricts that to expired rows only.
--- The app never deletes audit_events (append-only; the trigger blocks
--- UPDATE/DELETE on it regardless of grant), tenants, memberships,
--- vendors, POs, GRNs, contracts, approvals or postings — those stay
--- without DELETE, so a bug can never wipe them.
-GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA public TO ap_invoice_app;
-GRANT DELETE ON public.invoice_lines, public.exceptions, public.match_results
-  TO ap_invoice_app;
--- Phase 4a (FR-16): revoked_tokens must never be UPDATEable by the app
--- role — a revocation's expiry is fixed at insert time, and the only
--- mutation paths besides INSERT are the delete policy (expired rows
--- only) and the migration's own DELETE grant. The blanket UPDATE grant
--- above would otherwise re-grant UPDATE on every run of this script
--- (it runs after the migrations, so the migration's withheld grant
--- cannot hold on its own). Guarded on the table existing, so this
--- script still runs on databases that predate the 4a migration.
-DO $$
-BEGIN
-  IF EXISTS (
-    SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND tablename = 'revoked_tokens'
-  ) THEN
-    EXECUTE 'REVOKE UPDATE ON TABLE public.revoked_tokens FROM ap_invoice_app';
-  END IF;
-END $$;
--- Task 7 (evaluation): evaluation_invites carries bearer credentials
--- (invite-code hashes) and has NO RLS policies by design — the app
--- role must never read it, even though the blanket SELECT grant above
--- would otherwise cover it. Revoke all access here (guarded on the
--- table existing); the SECURITY DEFINER functions run as postgres and
--- do not need the app role's table grants. Same pattern as the
--- revoked_tokens REVOKE above.
-DO $$
-BEGIN
-  IF EXISTS (
-    SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND tablename = 'evaluation_invites'
-  ) THEN
-    EXECUTE 'REVOKE ALL ON TABLE public.evaluation_invites FROM ap_invoice_app';
-  END IF;
-END $$;
--- Phase 4a (FR-16): re-assert the DELETE grant on revoked_tokens.
--- The migration (20261125120000) grants SELECT/INSERT/DELETE on this
--- table, but guarded on the role existing at migration time; on a
--- fresh database the role is created AFTER the migrations run (by
--- this script), so the migration's grant is skipped and the logout
--- path's prune DELETE fails with InsufficientPrivilege — which fails
--- the whole logout, because its INSERT + DELETE share one try block
--- (Gate 1, hosted CI run 45637016427: 7 session-revocation failures).
--- The blanket DELETE grant above deliberately excludes this table,
--- so it is re-asserted here instead. The grant is table-wide; what
--- restricts it to expired rows is the RLS delete policy
--- (revoked_tokens_app_prune_expired), NOT the absence of the grant —
--- a live revocation can never be deleted through this path, and the
--- migration test asserts exactly that. Guarded on the table existing,
--- like the REVOKE above, so this script still runs on databases that
--- predate the 4a migration.
-DO $$
-BEGIN
-  IF EXISTS (
-    SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND tablename = 'revoked_tokens'
-  ) THEN
-    EXECUTE 'GRANT DELETE ON TABLE public.revoked_tokens TO ap_invoice_app';
-  END IF;
-END $$;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ap_invoice_app;
--- RLS policies call auth.uid(); the audit trigger calls its function.
-GRANT EXECUTE ON FUNCTION auth.uid() TO ap_invoice_app;
-GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO ap_invoice_app;
--- New tables created by future migrations need the same grants; the
--- migration author must re-run the GRANTs above (or set default
--- privileges for the migration role). Documented, not automated:
--- ALTER DEFAULT PRIVILEGES is intentionally left out so a migration
--- never silently widens access.
+-- Bootstrap and restore must grant the same access.
+\ir db-apply-app-role-grants.sql
 
 COMMIT;
 

@@ -263,7 +263,9 @@ def test_cross_tenant_decision_and_detail_are_404(client, tokens, monkeypatch):
 def test_forged_token_with_wrong_secret_is_401(client):
     """A JWT signed with any secret other than the server's is
     rejected — no crafted token reaches the API."""
-    forged = _craft_token(APPROVER, "approver@demo.test", secret="attacker-secret")
+    forged = _craft_token(
+        APPROVER, "approver@demo.test", secret="wrong-signing-key-for-forged-token"
+    )
     resp = client.get("/api/v1/auth/me", headers=auth_headers(forged))
     assert resp.status_code == 401, resp.text
     assert resp.json()["error"]["code"] == "UNAUTHENTICATED"

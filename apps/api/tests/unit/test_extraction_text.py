@@ -10,6 +10,19 @@ import pytest
 from ap_invoice.extraction.errors import ExtractionError
 from ap_invoice.extraction.text import extract_invoice_txt
 
+
+@pytest.mark.parametrize("header", ["GST (18%):", "Sales Tax (18%):", "Tax @ 18%:"])
+def test_tax_alias_is_read_but_requires_confirmation(header: str) -> None:
+    from ap_invoice.extraction._parse import parse_invoice_text
+
+    invoice = parse_invoice_text([f"{header} 180.00"], None, method="text_layer")
+    assert invoice.tax_total == Decimal(180)
+    assert 0 < invoice.field_confidence["tax_total"] < 0.70
+    mixed = parse_invoice_text([f"Tax (5%): 50.00\n{header} 180.00"], None, method="ocr")
+    assert mixed.multi_tax
+    assert mixed.tax_total == Decimal(50)
+
+
 SAMPLE_TXT = """TAX INVOICE
 Vendor: Alpha Steel Ltd
 Invoice Number: AS-2291
@@ -137,3 +150,16 @@ def test_single_tax_line_is_not_multi_tax() -> None:
     )
     ext2 = parse_invoice_text([repeated], None, method="text_layer")
     assert ext2.multi_tax is False
+
+
+def test_repeated_sku_has_distinct_evidence_across_pages():
+    from ap_invoice.extraction._parse import parse_invoice_text
+
+    pages = [
+        "SKU | Description | Qty | Unit price | Amount | Tax\nA1 | Steel | 2 | 10 | 20 | 18%",
+        "SKU | Description | Qty | Unit price | Amount | Tax\nA1 | Steel | 1 | 10 | 10 | 18%",
+    ]
+    words = [[{"text": "A1", "x0": 1, "x1": 8, "y0": 2, "y1": 12}]] * 2
+    result = parse_invoice_text(pages, words, method="text_layer")
+    assert [row.bbox["page"] for row in result.lines] == [0, 1]
+    assert result.field_bbox["lines.2.sku"]["page"] == 1

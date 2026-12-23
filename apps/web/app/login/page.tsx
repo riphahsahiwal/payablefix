@@ -3,7 +3,7 @@
 import { Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState, type FormEvent } from "react";
+import { Suspense, useRef, useState, type FormEvent } from "react";
 
 import { ApiError } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
@@ -48,14 +48,33 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [requestId, setRequestId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
+  const emailInput = useRef<HTMLInputElement>(null);
+  const passwordInput = useRef<HTMLInputElement>(null);
+  const [invalid, setInvalid] = useState<"email" | "password" | "both">("both");
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (submitting.current) return;
     setError(null);
     setRequestId(null);
+    if (!email.trim() || emailInput.current?.validity.typeMismatch) {
+      setInvalid("email");
+      setError("Enter a valid email address.");
+      emailInput.current?.focus();
+      return;
+    }
+    if (!password) {
+      setInvalid("password");
+      setError("Enter your password.");
+      passwordInput.current?.focus();
+      return;
+    }
+    submitting.current = true;
+    setInvalid("both");
     setBusy(true);
     try {
-      const result = await login(email, password);
+      const result = await login(email.trim(), password);
       if (result?.mfa_required) {
         // Approver/admin at AAL1: the second factor is still owed.
         showToast("Enter your authenticator code to finish signing in.");
@@ -77,6 +96,7 @@ export default function LoginPage() {
         setError("Sign-in failed. Check the API is running and try again.");
       }
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
@@ -95,21 +115,32 @@ export default function LoginPage() {
           <div className="field">
             <label htmlFor="email">Email</label>
             <input
+              ref={emailInput}
               id="email"
               type="email"
+              inputMode="email"
+              autoCapitalize="none"
+              spellCheck={false}
               autoComplete="username"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              aria-invalid={error ? true : undefined}
-              aria-describedby={error ? "login-error" : undefined}
+              aria-invalid={error && invalid !== "password" ? true : undefined}
+              aria-describedby={
+                error && invalid !== "password" ? "login-error" : undefined
+              }
             />
           </div>
           <div className="field">
             <label htmlFor="password">Password</label>
             <div className="pw">
               <input
+                ref={passwordInput}
                 id="password"
+                aria-invalid={error && invalid !== "email" ? true : undefined}
+                aria-describedby={
+                  error && invalid !== "email" ? "login-error" : undefined
+                }
                 type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
                 value={password}
@@ -146,9 +177,8 @@ export default function LoginPage() {
         </p>
         <p style={{ margin: 0 }}>
           <small className="muted">
-            No account? <Link href="/register">Create one</Link>
-            {" · "}
-            Have an invite? <Link href="/evaluation/redeem">Redeem it</Link>
+            Have an evaluation invite?{" "}
+            <Link href="/evaluation/redeem">Redeem invite</Link>
           </small>
         </p>
         <p style={{ margin: 0 }}>

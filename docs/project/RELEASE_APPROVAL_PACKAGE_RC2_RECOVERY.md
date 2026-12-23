@@ -374,7 +374,7 @@ If the deployment fails or the smoke checks fail:
   "schema_version":"v1+v2-applied"}`. **No Netlify publish; no
   Supabase/secret/env/schema change.**
 - **Read-only smoke (approver session, 11:28–11:30 PKT):** signed in
-  as approver `abdullahshafique2019@gmail.com`, Role Approver, limit
+  as approver `approver@example.invalid`, Role Approver, limit
   PKR 500,000.00. Dashboard: 24 invoices, 9 open exceptions.
   INV-2026-207 confirmed Open, USD 342,694.42, CURRENCY_MISMATCH.
   Approval dialog opened on INV-2026-204 (PKR 11,800.00) for viewing

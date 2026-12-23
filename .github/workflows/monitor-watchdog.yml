@@ -1,0 +1,29 @@
+name: Monitor missed probes
+
+# Separate from the probe so missing runs can be detected. The offline
+# checker also accepts a complete schedule export from an independent host.
+on:
+  schedule:
+    - cron: "47 0,6,12,18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check closed six-hour windows
+        run: |
+          set -euo pipefail
+          if ! make monitor-public > "$RUNNER_TEMP/report.json"; then
+            cat "$RUNNER_TEMP/report.json" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Missing, failed or unverified scheduled probes in the last seven days. Check the monitoring run history."
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/report.json" >> "$GITHUB_STEP_SUMMARY"

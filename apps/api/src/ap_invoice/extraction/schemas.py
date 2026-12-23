@@ -49,6 +49,7 @@ class InvoiceExtraction(BaseModel):
     field_bbox: dict[str, dict[str, float | int]] = Field(default_factory=dict)
     method: str  # "text_layer" | "ocr" | "manual"
     raw_text: str = ""
+    rotated_180: bool = False
     # FR-33: True when the PO number was repaired from an OCR misread
     # ('P0-…' → 'PO-…'); po_number_raw is the verbatim printed value,
     # so verbatim vs repaired stays auditable in match evidence.

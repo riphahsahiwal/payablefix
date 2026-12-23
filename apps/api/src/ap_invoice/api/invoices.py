@@ -119,6 +119,10 @@ def upload_invoice(
     file: Annotated[UploadFile, File(...)],
 ) -> dict[str, object]:
     """Upload an invoice file (multipart ``file``, ≤ 10 MB)."""
+    if ctx.is_trial:
+        raise ApiError(
+            "TRIAL_SAMPLES_ONLY", "Use the approved practice invoices in this trial.", 403
+        )
     rate_limiter.check(f"upload:{ctx.user.id}", 10, 60)
     # C-15 pre-check: reject a request whose declared body is
     # already over the limit + multipart slack before reading
@@ -250,6 +254,25 @@ def download_invoice_file(
     if invoice is None or not invoice.get("storage_path"):
         raise ApiError("NOT_FOUND", "Invoice file not found.", 404)
     stored_path = str(invoice["storage_path"])
+    if stored_path == "sample:v1":
+        from ap_invoice.services.trial_seed import sample_original
+
+        if not ctx.is_trial:
+            raise ApiError("NOT_FOUND", "Invoice file not found.", 404)
+        with get_conn() as conn:
+            set_rls_context(conn, ctx.user.id)
+            content = sample_original(conn, ctx.tenant_id, invoice_id, invoice["file_sha256"])
+        if content is None:
+            raise ApiError("NOT_FOUND", "Practice document unavailable.", 404)
+        _record_download(ctx, invoice_id)
+        return Response(
+            content=content,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": 'attachment; filename="practice-invoice.pdf"',
+                "Cache-Control": "private, no-store",
+            },
+        )
     if is_supabase_path(stored_path):
         return _download_from_bucket(stored_path, ctx, invoice_id)
     path = Path(stored_path)
@@ -273,6 +296,45 @@ def download_invoice_file(
         resolved,
         media_type=media_types.get(resolved.suffix.lower(), "application/octet-stream"),
         filename=resolved.name,
+    )
+
+
+@router.get(
+    "/{invoice_id}/preview",
+    response_class=Response,
+    responses={200: {"content": {"image/png": {}}}},
+)
+def preview_invoice_field(
+    invoice_id: UUID,
+    field: Annotated[str, Query(max_length=64)],
+    ctx: Annotated[RequestContext, Depends(get_context)],
+) -> Response:
+    """Render only a stored evidence location, using the original download checks."""
+    from ap_invoice.extraction.preview import render_preview
+
+    with get_conn() as conn:
+        set_rls_context(conn, ctx.user.id)
+        detail = invoice_service.get_invoice_detail(conn, ctx.tenant_id, invoice_id)
+    extraction = (detail or {}).get("extraction") or {}
+    box = (extraction.get("field_bbox") or {}).get(field)
+    if not box:
+        raise ApiError("NOT_FOUND", "No source location for this field.", 404)
+    original = download_invoice_file(invoice_id, ctx)
+    try:
+        content = (
+            Path(original.path).read_bytes()
+            if isinstance(original, FileResponse)
+            else bytes(original.body)
+        )
+        png = render_preview(
+            content, box, extraction.get("method") == "ocr", extraction.get("rotated_180", False)
+        )
+    except (ValueError, KeyError, IndexError, TypeError, RuntimeError, OSError, OverflowError):
+        raise ApiError(
+            "PREVIEW_UNAVAILABLE", "Use the original document to review this field.", 422
+        ) from None
+    return Response(
+        content=png, media_type="image/png", headers={"Cache-Control": "private, no-store"}
     )
 
 

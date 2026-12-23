@@ -37,26 +37,26 @@ def _utc(value: str) -> datetime:
     return when.astimezone(UTC)
 
 
-def _read_history(response: Any) -> bytes:
+def read_history(response: Any, limit: int = MAX_RESPONSE) -> bytes:
     """Read one complete, bounded response before considering any window."""
     if getattr(response, "status", 200) != 200 or "Content-Range" in response.headers:
-        raise ValueError("Partial schedule response")
+        raise ValueError("Partial history response")
     length = response.headers.get("Content-Length")
-    if length is not None and (not length.isdecimal() or int(length) > MAX_RESPONSE):
-        raise ValueError("Invalid schedule size")
-    body = response.read(MAX_RESPONSE + 1)
-    if len(body) > MAX_RESPONSE:
+    if length is not None and (not length.isdecimal() or int(length) > limit):
+        raise ValueError("Invalid history size")
+    body = response.read(limit + 1)
+    if len(body) > limit:
         raise ValueError("Response too large")
     if length is not None and len(body) != int(length):
-        raise EOFError("Short schedule response")
+        raise EOFError("Short history response")
     encoding = response.headers.get("Content-Encoding", "identity").lower()
     if encoding == "gzip":
         try:
             with gzip.GzipFile(fileobj=io.BytesIO(body)) as stream:
-                body = stream.read(MAX_RESPONSE + 1)
+                body = stream.read(limit + 1)
         except (OSError, zlib.error) as exc:
-            raise ValueError("Invalid compressed schedule history") from exc
-        if len(body) > MAX_RESPONSE:
+            raise ValueError("Invalid compressed history") from exc
+        if len(body) > limit:
             raise ValueError("Expanded response too large")
     elif encoding != "identity":
         raise ValueError("Unexpected response encoding")
@@ -96,7 +96,7 @@ def fetch_schedule(
                 stamp = parsedate_to_datetime(response.headers.get("Date", ""))
                 if stamp.tzinfo is None or abs(stamp - now) > timedelta(minutes=10):
                     raise ValueError("Unverified response time")
-                body = _read_history(response)
+                body = read_history(response)
             break
         except EOFError as exc:
             if attempt:

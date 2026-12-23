@@ -9,12 +9,12 @@ import { AuthLayout } from "../../../components/AuthLayout";
  *
  * Public page: the founder issues an invite code out of band, and
  * the prospect redeems it here to create their trial workspace.
- * The password bar is the register page's rule, enforced again
- * server-side by the API (≥ 12 chars, mixed case, digit, symbol).
+ * The API also enforces the password rules.
  * On success the page says to sign in — it never signs the user in
  * itself and never receives a token. */
 
 interface RedeemResponse {
+  tenant_id?: string;
   error?: { message?: string };
   email?: string;
   trial_expires_at?: string | null;
@@ -82,9 +82,18 @@ export default function RedeemPage() {
         setServerError(body?.error?.message ?? "The invite could not be redeemed.");
         return;
       }
+      if (
+        typeof body?.tenant_id !== "string" ||
+        !body.tenant_id.trim() ||
+        typeof body.email !== "string" ||
+        body.email.toLowerCase() !== email.trim().toLowerCase()
+      ) {
+        setServerError("We could not confirm your evaluation. Contact the person who invited you.");
+        return;
+      }
       setRedeemed({
-        email: body?.email ?? email.trim(),
-        expires: body?.trial_expires_at ?? null,
+        email: body.email,
+        expires: body.trial_expires_at ?? null,
       });
     } catch {
       setServerError("The API did not answer the request.");
@@ -106,7 +115,7 @@ export default function RedeemPage() {
           Each company gets two seats — an AP Clerk and an Approver —
           each with their own invite. The evaluation runs 14 days from
           redemption. Your data is kept for 30 days after expiry, then
-          deleted.
+          becomes eligible for administrator cleanup.
         </p>
         {redeemed ? (
           <div role="status">

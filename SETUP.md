@@ -12,7 +12,7 @@
 | uv (or pip-tools) | latest | lockfile management |
 | Docker Desktop / Engine | latest stable | Not required for local dev (the API runs directly with `uv`; the container image is built with `buildah` for Render). The daemon runs on this VM but cannot start containers — the sandbox blocks the `setns(2)` syscall runc needs (see §1a). |
 | Supabase CLI | latest stable | Optional. Not used for the local database (see §1a); migrations are applied with `scripts/db-migrate.sh`. |
-| Ollama (optional) | — | **Not used.** No LLM is wired into the product (see ARCHITECTURE.md §7); there is nothing to pull and no local model to run. Do not install Ollama for this project. |
+| Explanation templates | Built in | Local development and CI require no model download or provider account. |
 | Make | any | task runner |
 No Xcode, Android Studio, JDK or Flutter needed (web only).
 
@@ -62,8 +62,9 @@ make setup        # uv sync + pnpm install
 | `ADMIN_DATABASE_URL` | Superuser connection — seed and migration scripts only, never the API |
 | `STORAGE_BUCKET` | Originals bucket name (`invoice-originals`) |
 | `STORAGE_BACKEND` | `disk` (local files under `storage_dir`) / `supabase` (private bucket) |
-| `LLM_PROVIDER` | `none` (default, only working mode — template explanations) |
-| `LLM_DAILY_CALL_CAP` | Per-tenant call limit (no LLM calls are made; the cap is inert) |
+| `LLM_PROVIDER` | Keep `none` for rules only. Optional `groq` selects a heading for a server-verified active synthetic evaluation. |
+| `GROQ_API_KEY` | Leave blank. A live synthetic evaluation would require explicit permission and a server-side key. |
+| `LLM_DAILY_CALL_CAP` | Maximum attempts per tenant per worker per UTC day. Zero disables calls. Restarting the worker resets this count. |
 | `OCR_ENGINE` | `rapidocr` (local default) / `tesseract` / `paddleocr` / `text_layer` (hosted) |
 | `ERP_ADAPTER` | `mock` (only value in use) |
 | `NEXT_PUBLIC_API_BASE_URL` | API base for the browser |
@@ -73,11 +74,7 @@ Never commit `.env`. Rotate any key that was ever committed.
 **Keys the code does NOT read** (do not set them expecting an effect):
 `LLM_API_KEY`, `LLM_MODEL`, `OLLAMA_BASE_URL`, `OLLAMA_MODEL`,
 `LANGFUSE_*`, `SUPABASE_ANON_KEY` (server-side), `SUPABASE_SERVICE_ROLE_KEY`.
-The LLM ladder is not wired to any provider (the explainer uses
-templates with `LLM_PROVIDER=none`), and the API verifies Supabase
-Auth tokens itself rather than calling Supabase Auth. The older
-version of this table listed several of these as live configuration;
-they are not.
+Use the [review checklist](docs/testing/REVIEW_PHASES_1_5.md) to verify the offline provider fallback, invitation flow and recovery drill. The API verifies Supabase Auth tokens locally using the configured signing material.
 
 ## 4. Backend & local services
 ```bash
@@ -120,7 +117,7 @@ Netlify: connect the repo, set `apps/web` as base directory (see `apps/web/netli
 - [ ] Log in with a seeded test user (see TESTING.md §6)
 - [ ] Upload a seeded sample invoice → reaches `matched` or `exception`
 - [ ] `make test-api` passes
-- [ ] Works with `LLM_PROVIDER=none` (the only mode)
+- [ ] Works with `LLM_PROVIDER=none` and no provider key
 
 ## 8. Common errors & fixes
 | Symptom | Fix |
@@ -140,7 +137,7 @@ Netlify: connect the repo, set `apps/web` as base directory (see `apps/web/netli
 - **SQL:** `psql $DATABASE_URL` (or the admin URL for seed/migration work); use `EXPLAIN ANALYZE` for slow queries; check RLS with `set role` tests.
 - **Build/dependency errors:** `rm -rf node_modules .next && pnpm install`; `uv sync --reinstall`.
 - **Crash reporting:** none configured. Structured logs + the monitoring workflow are the only observability; Langfuse/Sentry are not integrated.
-- **Performance:** Python `py-spy`/`cProfile` for extraction; Lighthouse for web; `llm_calls` is empty (no LLM calls are made).
+- **Performance** · Use Python `py-spy` or `cProfile` for extraction and Lighthouse for web. Review the explanation source in audit events. The `llm_calls` table does not meter provider use.
 - **Reproducing production bugs:** copy the `request_id`, fetch related `audit_events` and `extraction_runs`, replay the stored document hash against the same `engine_version` and `rules_version` locally, add a regression test.
 - **Backups/restore drill:** local drill only (`scripts/backup-drill.sh`, passed 2026-11-15 on dev data). One hosted backup exists (created 2026-11-25) and is already **stale** (9 migrations captured vs 13 live); the daily schedule was never installed and no hosted restore has ever been performed — hosted recovery is **NOT VERIFIED**. Do not run a hosted backup, export, or restore without explicit approval.
 ## 10. Coding-agent skills and MCP setup

@@ -46,6 +46,36 @@ def _audit_changes(invoice_id: str) -> list[dict]:
         return [row[0] for row in cur.fetchall()]
 
 
+def test_rematch_preserves_uncertainty_until_actual_fields_are_reviewed(
+    client, tokens, monkeypatch
+):
+    make_master_data(price="1000", qty="100")
+    data = extraction_dict(qty="10")
+    data["field_confidence"] = {"tax_total": 0.5, "lines.1.qty": 0.3}
+    monkeypatch.setattr(invoice_service, "_extract_file", lambda path, ext: data)
+    uploaded = upload_invoice(client, tokens["clerk@demo.test"])
+    url = f"/api/v1/invoices/{uploaded.json()['id']}"
+    headers = auth_headers(tokens["clerk@demo.test"])
+
+    def review_fields(detail):
+        return {
+            e["evidence"]["field"]
+            for e in detail["exceptions"]
+            if e["reason_code"] == "LOW_CONFIDENCE_FIELD"
+        }
+
+    assert review_fields(client.get(url, headers=headers).json()) == {"tax_total", "lines.1.qty"}
+    assert review_fields(client.post(url + "/rematch", headers=headers).json()) == {
+        "tax_total",
+        "lines.1.qty",
+    }
+    header = client.patch(url + "/fields", headers=headers, json={"tax_total": data["tax_total"]})
+    assert review_fields(header.json()) == {"lines.1.qty"}
+    checked = client.patch(url + "/fields", headers=headers, json={"lines": data["lines"]})
+    assert checked.json()["status"] == "matched"
+    assert client.post(url + "/rematch", headers=headers).json()["status"] == "matched"
+
+
 def _approve_and_post(client, tokens, invoice_id: str) -> None:
     exc_list = client.get(
         "/api/v1/exceptions",

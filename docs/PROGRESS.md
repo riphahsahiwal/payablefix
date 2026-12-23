@@ -250,7 +250,7 @@ The two remaining web checks (protected routes for an
 authenticated clerk; expired-session handling) were
 attempted twice and **not performed**. The browser's
 credential service filled the login form with the
-**approver** account (abdullahshafique2019@gmail.com) both
+**approver** account (approver@example.invalid) both
 times, not the clerk. The browser correctly refused to
 sign in as the approver and stopped with no session
 created. No data was viewed, nothing was changed. The
@@ -438,8 +438,8 @@ drill. **Pilot still NOT OPEN.**
 ## 2026-11-16 ~12:20 PKT — Memberships applied; hosted API smoke test PASSES; free plans re-verified
 
 **Memberships applied (founder-confirmed PKR 500,000 limit).**
-clerk abdullahshafique9d16363@gmail.com → `ap_clerk`, limit NULL;
-approver abdullahshafique2019@gmail.com → `approver`, limit
+clerk clerk@example.invalid → `ap_clerk`, limit NULL;
+approver approver@example.invalid → `approver`, limit
 500000.0000. Verified in the DB: exactly 2 memberships, no demo
 accounts. The prepared SQL (`_bootstrap-logs/tmp/pilot-users-filled.sql`)
 was applied through the Management API SQL endpoint.
@@ -538,8 +538,8 @@ the wrong password. Fix given to the founder (reset the
 app-role password in the SQL editor, re-paste DATABASE_URL,
 redeploy). PAT revocation CONFIRMED by the founder
 (11:26). Users labelled: clerk
-abdullahshafique9d16363@gmail.com, approver
-abdullahshafique2019@gmail.com; filled membership SQL
+clerk@example.invalid, approver
+approver@example.invalid; filled membership SQL
 prepared and pre-checked (admin block removed — no admin
 user exists), NOT applied — PKR 500,000 limit confirmation
 still owed. Supabase re-verified ALL PASS + chain PASS +
