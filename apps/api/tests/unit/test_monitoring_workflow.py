@@ -62,6 +62,7 @@ from __future__ import annotations
 
 import json
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -71,6 +72,7 @@ from pathlib import Path
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
+_BASH = "C:/Program Files/Git/bin/bash.exe" if sys.platform == "win32" else "bash"
 WORKFLOW = REPO_ROOT / ".github" / "workflows" / "monitoring.yml"
 
 # Floor (B-05 fix): the newest migration on this tree (Gate 4 corrective).
@@ -150,7 +152,7 @@ def _run_snippet(payload: dict) -> subprocess.CompletedProcess[str]:
     with tempfile.TemporaryDirectory() as tmp:
         health_file = Path(tmp) / "health.json"
         health_file.write_text(json.dumps(payload), encoding="utf-8")
-        patched = snippet.replace("/tmp/health.json", str(health_file))
+        patched = snippet.replace("'/tmp/health.json'", json.dumps(health_file.as_posix()))
         return subprocess.run(
             [sys.executable, "-c", patched],
             check=False,
@@ -173,9 +175,12 @@ def _run_step_through_shell(payload: dict) -> subprocess.CompletedProcess[str]:
     with tempfile.TemporaryDirectory() as tmp:
         health_file = Path(tmp) / "health.json"
         health_file.write_text(json.dumps(payload), encoding="utf-8")
-        patched = step.replace("/tmp/health.json", str(health_file))
+        patched = step.replace("'/tmp/health.json'", json.dumps(health_file.as_posix()))
+        if sys.platform == "win32":
+            python = shlex.quote(Path(sys.executable).as_posix())
+            patched = f'python3() {{ {python} "$@"; }}\n' + patched
         return subprocess.run(
-            ["bash", "-c", patched],
+            [_BASH, "-c", patched],
             check=False,
             capture_output=True,
             text=True,
@@ -201,9 +206,9 @@ def _run_login_grep(html: str) -> subprocess.CompletedProcess[str]:
     with tempfile.TemporaryDirectory() as tmp:
         page = Path(tmp) / "login.html"
         page.write_text(html, encoding="utf-8")
-        patched = step.replace("/tmp/login.html", str(page))
+        patched = step.replace("/tmp/login.html", shlex.quote(page.as_posix()))
         return subprocess.run(
-            ["bash", "-c", patched],
+            [_BASH, "-c", patched],
             check=False,
             capture_output=True,
             text=True,
@@ -229,7 +234,11 @@ def test_workflow_yaml_parses_and_has_expected_schedule():
     data = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
     # PyYAML (YAML 1.1) reads the `on:` key as boolean True.
     triggers = data.get("on", data.get(True))
-    assert triggers["schedule"] == [{"cron": "17 */6 * * *"}]
+    assert triggers["schedule"] == [
+        {"cron": "17 */6 * * *"},
+        {"cron": "43 1,7,13,19 * * *"},
+        {"cron": "37 2,8,14,20 * * *"},
+    ]
     assert data["jobs"]["probe"]["runs-on"] == "ubuntu-latest"
 
 

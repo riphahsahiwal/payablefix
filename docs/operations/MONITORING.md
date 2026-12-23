@@ -1,5 +1,51 @@
 # PayableFix — Monitoring
 
+## Check a missing run
+
+**23 December 2026 · Owner demo**. Keep the app release separate from this
+monitoring change. Use synthetic samples only.
+
+1. Start with the silent Windows page. It checks public GitHub metadata every
+   30 minutes while the PC is awake and signed in. If GitHub is unreachable,
+   the page reports a reason without storing URLs, response bodies or errors.
+   An unverified check leaves site health unknown.
+2. Compare the [scheduled runs](https://github.com/riphahsahiwal/payablefix/actions/workflows/monitoring.yml)
+   with `make monitor-public`. Each six-hour UTC window opens at 00:17,
+   06:17, 12:17 or 18:17. Extra starts follow 86 and 140 minutes later.
+   Only the earliest scheduled run in the window can probe. The selector
+   checks again after a short delay if GitHub has yet to index that run.
+   It refuses ambiguous history, an expired window and repeat attempts.
+3. Windows can make one optional public login-page and API health check
+   when a verified window still has no start after three hours. This requires
+   owner approval and confirmed billing limits. Put `{"public_gets":true}` in
+   the local `fallback.json` to enable it. Set the value to `false` to stop.
+   A reservation prevents repeats. No sign-in, notifications or response
+   bodies leave the local monitor. Review rate limits before any further check.
+4. Use `make monitor-evidence` to inspect the actual probe jobs and three
+   required steps. Count 28 consecutive successful closed windows. Local
+   reads, duplicate workflow starts and manual dispatches cannot fill gaps.
+   The command returns 1 for gaps and 2 for unusable input. Test with
+   `make test-monitor` before updating the Windows installation. The tests
+   use fake responses and never contact the live application.
+
+## Temporary audit decision for PR 19
+
+On 23 December 2026 the owner accepted [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)
+in Pillow 13.0.0 for the monitoring pull request and its immediate merge
+only. This exception expires on **25 December 2026 at 00:00 UTC**.
+No fixed release was available at review. The scheduler and Windows
+monitor use only the Python standard library. They process no invoices.
+The application stays on its existing deployment.
+
+CI checks the repository, event, branch, merge parents, app tree and
+expiry before applying the one advisory identifier. It issues a warning.
+Any mismatch, later change to the application, manual dispatch or later
+merge restores the unfiltered audit. Other findings still fail the job.
+Before an app release, update Pillow when a fixed version is available
+and require a clean, unfiltered audit.
+
+## Historical baseline
+
 **Scope:** the restricted, synthetic-data-only demo. **Status:** 2026-11-23
 (reconciled Phase 13 — see
 `docs/compliance/FIRST_CUSTOMER_COMPLIANCE_ADDENDUM.md` §21).
@@ -301,7 +347,7 @@ enabled by founder approval on 2026-11-18 (PR #2, merge commit
 `docs/operations/proposed-monitoring-workflow.yml`; it was moved,
 not copied, so there is only one copy.
 
-- **Schedule:** every 6 hours, off the hour (`17 */6 * * *` UTC —
+- **Original schedule:** every 6 hours, off the hour (`17 */6 * * *` UTC —
   00:17, 06:17, 12:17, 18:17 UTC; 05:17, 11:17, 17:17, 23:17 PKT),
   plus manual dispatch. GitHub runs the schedule best-effort —
   scheduled runs fire late or not at all. Measured adherence is

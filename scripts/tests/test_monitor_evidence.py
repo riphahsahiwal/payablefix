@@ -1,0 +1,186 @@
+"""Check release evidence offline, including green runs with no actual probe."""
+
+import sys
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import monitor_evidence as evidence
+import monitor_windows as windows
+
+START = datetime(2026, 12, 19, 6, 17, tzinfo=UTC)
+END = START + windows.INTERVAL
+PROBE = yaml.safe_load(
+    (ROOT / ".github/workflows/monitoring.yml").read_text(encoding="utf8")
+)["jobs"]["probe"]
+
+
+def sample():
+    run = {
+        "id": 31,
+        "created_at": START.isoformat(),
+        "head_sha": "a" * 40,
+        "event": "schedule",
+        "run_attempt": 1,
+        "updated_at": (START + timedelta(minutes=5)).isoformat(),
+        "display_title": windows.GUARDED,
+        "conclusion": "success",
+    }
+    finished = {
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": (START + timedelta(minutes=1)).isoformat(),
+        "completed_at": (START + timedelta(minutes=3)).isoformat(),
+    }
+    job = dict(
+        run_id=31,
+        run_attempt=1,
+        name=PROBE["name"],
+        head_sha=run["head_sha"],
+        head_branch="main",
+        **finished,
+        steps=[
+            dict(
+                finished,
+                name=s["name"],
+                number=i,
+                started_at=(START + timedelta(seconds=60 + i * 10)).isoformat(),
+                completed_at=(START + timedelta(seconds=65 + i * 10)).isoformat(),
+            )
+            for i, s in enumerate(PROBE["steps"], 1)
+        ],
+    )
+    return run, job
+
+
+def check(run, jobs):
+    history = {"total_count": 1, "workflow_runs": [run]}
+    result = evidence.verify_week(
+        history, END, lambda _: {"total_count": len(jobs), "jobs": jobs}
+    )
+    assert len(result) == 28
+    assert all(r["status"] == "missed" for r in result[:-1])
+    return result[-1]["status"]
+
+
+def test_probe_matches_current_workflow_on_first_attempt():
+    run, job = sample()
+    assert check(run, [{"name": "window"}, job]) == "success"
+    run.pop("display_title")
+    assert check(run, [job]) == "success"
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"run_id": 32},
+        {"run_attempt": 2},
+        {"head_branch": "feature"},
+        {"head_sha": "b" * 40},
+        {"status": "queued"},
+        {"conclusion": "skipped"},
+        {"started_at": (START - timedelta(seconds=1)).isoformat()},
+        {"completed_at": END.isoformat()},
+        {"steps": []},
+    ],
+)
+def test_green_wrapper_cannot_stand_in_for_a_probe(change):
+    run, job = sample()
+    assert check(run, [job | change]) == "unverified"
+
+
+@pytest.mark.parametrize("step", range(3))
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"name": "missing"},
+        {"conclusion": "skipped"},
+        {"status": "in_progress"},
+        {"started_at": START.isoformat()},
+        {"completed_at": END.isoformat()},
+    ],
+)
+def test_each_required_step_must_pass_inside_job(step, change):
+    run, job = sample()
+    job["steps"][step].update(change)
+    assert check(run, [job]) == "unverified"
+
+
+def test_missing_or_ambiguous_evidence_is_never_success():
+    run, job = sample()
+    assert check(run, []) == check(run, [job, job]) == "unverified"
+    job["steps"].append(job["steps"][0])
+    assert check(run, [job]) == "unverified"
+
+
+def test_no_extra_lookups_for_guarded_duplicates_or_red_windows():
+    run, job = sample()
+    second = dict(run, id=32)
+    history = {"total_count": 2, "workflow_runs": [second, run]}
+    calls = []
+
+    def fetch(run_id):
+        calls.append(run_id)
+        return {"total_count": 2, "jobs": [job]}  # incomplete
+
+    assert evidence.verify_week(history, END, fetch)[-1]["status"] == "unverified"
+    run["conclusion"] = "failure"
+    assert evidence.verify_week(history, END, fetch)[-1]["status"] == "failed"
+    assert calls == [31]
+
+
+def test_rolling_target_uses_last_gap_and_closed_windows_only():
+    slots = [
+        {"start": (END - (28 - i) * windows.INTERVAL).isoformat(), "status": "success"}
+        for i in range(28)
+    ]
+    assert evidence.progress(slots)["remaining"] == 0
+    slots[21]["status"] = "unverified"
+    slots[0]["status"] = "missed"
+    p = evidence.progress(slots)
+    assert p["consecutive"] == 6 and p["remaining"] == 22
+    assert p["earliest_clean_utc"] == (END + 22 * windows.INTERVAL).isoformat()
+    assert p["by_status"] == {"unverified": 1, "missed": 1, "success": 26}
+    with pytest.raises(ValueError):
+        evidence.progress(slots[:-1])
+
+
+def test_impossible_probe_step_order_never_receives_credit():
+    run, job = sample()
+    names = {s["name"]: s for s in job["steps"]}
+    names[evidence.STEPS[1]]["number"] = 1
+    assert check(run, [job]) == "unverified"
+
+
+def test_interrupted_history_keeps_verified_windows_and_stops_requests():
+    run, job = sample()
+    runs = [run]
+    for delta in (1, 2):
+        runs.append(
+            dict(
+                run,
+                id=31 - delta,
+                created_at=(START - delta * windows.INTERVAL).isoformat(),
+                updated_at=(
+                    START - delta * windows.INTERVAL + timedelta(minutes=4)
+                ).isoformat(),
+            )
+        )
+    calls = []
+
+    def fetch(identity):
+        calls.append(identity)
+        if identity != 31:
+            raise TimeoutError("private network details")
+        return {"total_count": 1, "jobs": [job]}
+
+    slots = evidence.verify_week({"total_count": 3, "workflow_runs": runs}, END, fetch)
+    assert calls == [31, 30]
+    assert [s["status"] for s in slots[-3:]] == ["unverified", "unverified", "success"]
+    assert evidence.progress(slots)["consecutive"] == 1
+    assert "private" not in str(slots)

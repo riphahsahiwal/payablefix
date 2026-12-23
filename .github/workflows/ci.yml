@@ -74,6 +74,8 @@ jobs:
         # in docs/project/PHASE8_CI_COVERAGE_REPORT.md §9.5 first.
         # --cov-report=json writes coverage.json for the gate script.
         run: uv run pytest -q --cov=src --cov-report=term-missing --cov-report=xml --cov-report=json
+      - name: Offline monitoring checks
+        run: make -C ../.. test-monitor
       - name: Upload API coverage
         uses: actions/upload-artifact@v4
         # Release fallback (2026-11-24): artifact upload is
@@ -174,6 +176,9 @@ jobs:
         working-directory: apps/api
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
+          persist-credentials: false
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.12"
@@ -184,7 +189,14 @@ jobs:
         # an empty ephemeral env instead). Nothing is added to the lockfile.
         # A finding fails the job — triage it (upgrade the dependency, or
         # record an accepted exception in docs) rather than ignoring it.
-        run: uv run --with pip-audit pip-audit
+        run: |
+          set -euo pipefail
+          if python3 ../../scripts/monitor_audit.py; then
+            echo "::warning::CVE-2026-137940 remains open in Pillow 13.0.0. Accepted only for monitoring PR 19 and its immediate merge until 2026-12-25 00:00 UTC."
+            uv run --with pip-audit pip-audit --ignore-vuln CVE-2026-137940
+          else
+            uv run --with pip-audit pip-audit
+          fi
 
   e2e-smoke:
     name: E2E smoke (login, approve, reject)

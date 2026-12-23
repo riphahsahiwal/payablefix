@@ -8,6 +8,9 @@ import RedeemPage from "../app/evaluation/redeem/page";
 import { TrialBanner } from "../components/TrialBanner";
 import type { Me } from "../lib/types";
 
+// Keep both sides of the expiry boundary valid whenever CI runs.
+const tomorrow = new Date(Date.now() + 86_400_000).toISOString();
+const yesterday = new Date(Date.now() - 86_400_000).toISOString();
 const TRIAL_USER: Me = {
   id: "user-trial",
   email: "eval@acme.example",
@@ -17,7 +20,7 @@ const TRIAL_USER: Me = {
       role: "ap_clerk",
       approval_limit: null,
       is_trial: true,
-      trial_expires_at: "2026-12-13T00:00:00.000Z",
+      trial_expires_at: tomorrow,
     },
   ],
 };
@@ -30,7 +33,7 @@ const EXPIRED_TRIAL_USER: Me = {
       role: "ap_clerk",
       approval_limit: null,
       is_trial: true,
-      trial_expires_at: "2026-11-01T00:00:00.000Z",
+      trial_expires_at: yesterday,
     },
   ],
 };
@@ -96,7 +99,7 @@ describe("Redeem page", () => {
         tenant_id: "trial-tenant",
         email: "eval@acme.example",
         role: "ap_clerk",
-        trial_expires_at: "2026-12-13T00:00:00.000Z",
+        trial_expires_at: tomorrow,
       },
     });
     render(<RedeemPage />);

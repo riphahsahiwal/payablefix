@@ -9,16 +9,21 @@
 # no financial action. Never add a pilot user's real email or password
 # here. Never log response bodies. See docs/operations/MONITORING.md §3.
 name: Monitoring (6-hourly probe)
+run-name: PayableFix scheduled check v2
 
 on:
   schedule:
     # Off the hour: 00:17, 06:17, 12:17, 18:17 UTC (05:17, 11:17,
     # 17:17, 23:17 PKT).
     - cron: "17 */6 * * *"
+    # Two more opportunities in case GitHub drops earlier triggers.
+    # Only the earliest start in a UTC window can probe the site.
+    - cron: "43 1,7,13,19 * * *"
+    # Leave 40 minutes before the optional local fallback is eligible.
+    - cron: "37 2,8,14,20 * * *"
   workflow_dispatch:
 
-# Minimal permissions: the workflow reads nothing from the repo
-# (no checkout step) and writes nothing anywhere.
+# Read only the public scorer. Do not retain checkout credentials.
 permissions:
   contents: read
 
@@ -29,16 +34,52 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  window:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    outputs:
+      probe: ${{ steps.select.outputs.probe }}
+      deadline: ${{ steps.select.outputs.deadline }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/monitor_windows.py
+          sparse-checkout-cone-mode: false
+      - id: select
+        run: |
+          set -euo pipefail
+          python3 scripts/monitor_windows.py --select-run "$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
   probe:
+    needs: window
+    if: >-
+      !cancelled() && (github.event_name == 'workflow_dispatch' ||
+      (github.run_attempt == 1 && needs.window.result == 'success' && needs.window.outputs.probe == 'yes'))
     name: Probe site and API
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      PROBE_DEADLINE: ${{ needs.window.outputs.deadline }}
     steps:
       - name: Check Netlify site and login page
         run: |
           set -euo pipefail
-          curl -fsS -m 60 -o /tmp/site.html https://payablefix.netlify.app/
-          curl -fsS -m 60 -o /tmp/login.html https://payablefix.netlify.app/login
+          check_window() {
+            if [[ "$GITHUB_EVENT_NAME" = schedule ]]; then
+              [[ "$PROBE_DEADLINE" =~ ^[0-9]{10}$ ]] && (( $(date +%s) + 60 < 10#$PROBE_DEADLINE )) || {
+                echo "::error::The scheduled window is closed or unverified."
+                exit 1
+              }
+            fi
+          }
+          check_window
+          home=$(curl -fsS -m 60 -w "%{http_code}" -o /tmp/site.html https://payablefix.netlify.app/)
+          # The root may route anonymous visitors to the sign-in page.
+          case "$home" in 200|301|302|303|307|308) ;; *) exit 1 ;; esac
+          check_window
+          login=$(curl -fsS -m 60 -w "%{http_code}" -o /tmp/login.html https://payablefix.netlify.app/login)
+          test "$login" = 200
           # 2026-11-29: the old assertion grepped for the pre-design-system
           # tagline "AI reads and explains. Deterministic code decides.
           # Humans approve." — the design-system publish changed the login
@@ -54,19 +95,68 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in 1 2 3; do
-            if curl -fsS -m 60 -o /tmp/health.json https://payablefix.onrender.com/health; then
+            if [[ "$GITHUB_EVENT_NAME" = schedule ]]; then
+              [[ "$PROBE_DEADLINE" =~ ^[0-9]{10}$ ]] && (( $(date +%s) + 60 < 10#$PROBE_DEADLINE )) || {
+                echo "::error::No time left for another API check."
+                exit 1
+              }
+            fi
+            : > /tmp/health.headers
+            if code=$(curl -fsS -m 60 -D /tmp/health.headers -w "%{http_code}" -o /tmp/health.json https://payablefix.onrender.com/health) && test "$code" = 200; then
               break
             fi
-            echo "health attempt $attempt failed; waiting 90s"
-            sleep 90
+            # Only transport failures and transient statuses may be cold starts.
+            case "$code" in
+              429) echo "::error::API health rate limited (HTTP 429). No further attempts."; exit 1 ;;
+              ""|000|200|408|500|502|503|504) ;;
+              *) echo "::error::Unexpected health response. No further attempts."; exit 1 ;;
+            esac
+            if test "$attempt" = 3; then
+              echo "::error::API health unavailable after three attempts"
+              exit 1
+            fi
+            # Respect a longer service backoff. Ambiguous values and
+            # waits beyond our time budget stop the probe without retry.
+            wait_for=$(python3 - <<'BACKOFF'
+          import re
+          from email.parser import BytesHeaderParser
+          with open('/tmp/health.headers', 'rb') as stream:
+              headers = stream.read(65537)
+          if len(headers) > 65536:
+              raise SystemExit("Health headers too large")
+          values = []
+          for block in re.split(rb'\r?\n\r?\n', headers):
+              if block.startswith(b'HTTP/'):
+                  parsed = BytesHeaderParser().parsebytes(block.partition(b'\n')[2])
+                  values.extend(parsed.get_all('Retry-After', []))
+          if len(values) > 1 or (values and not re.fullmatch(r'[0-9]{1,3}', values[0].strip())):
+              raise SystemExit("Unverified retry delay")
+          delay = max(90, int(values[0]) if values else 0)
+          if delay > 180:
+              raise SystemExit("Retry delay exceeds probe budget")
+          print(delay)
+          BACKOFF
+            )
+            if [[ "$GITHUB_EVENT_NAME" = schedule ]] && (( $(date +%s) + wait_for + 60 >= 10#$PROBE_DEADLINE )); then
+              echo "::error::Insufficient time for a retry in this window."
+              exit 1
+            fi
+            echo "health attempt $attempt failed; waiting ${wait_for}s"
+            sleep "$wait_for"
           done
           test -s /tmp/health.json
           python3 - <<'PY'
           import json
           import re
-          h = json.load(open('/tmp/health.json'))
-          assert h['status'] == 'ok', h
-          assert h['db'] == 'up', h
+          try:
+              with open('/tmp/health.json', encoding="utf8") as response:
+                  h = json.load(response)
+          except (OSError, ValueError):
+              raise SystemExit("Invalid health response") from None
+          if not isinstance(h, dict) or h.get("service") != "ap-invoice-api":
+              raise SystemExit("Unexpected health service")
+          if h.get("status") != "ok" or h.get("db") != "up":
+              raise SystemExit("API or database unavailable")
           # B-05 fix (2026-11-28): FLOOR, not exact filename. The N-15
           # exact-filename assertion went stale twice (Gate 2 migration
           # 20261125120001, Gate 4 migration 20261125120002) and failed
@@ -96,18 +186,32 @@ jobs:
           # fails the suite instead of the schedule.
           MIN_SCHEMA_VERSION = "20261125120002_set_approval_limit_revoke_anon.sql"
           sv = h.get("schema_version")
-          assert isinstance(sv, str) and re.fullmatch(r"\d{14}_[a-z0-9_]+\.sql", sv), h
-          assert sv >= MIN_SCHEMA_VERSION, h
-          assert h['llm_provider'] == 'none', h
-          assert h['erp_adapter'] == 'mock', h
-          print('health OK:', h)
+          if not isinstance(sv, str) or not re.fullmatch(r"[0-9]{14}_[a-z0-9_]+\.sql", sv) or sv < MIN_SCHEMA_VERSION:
+              raise SystemExit("Missing, malformed or outdated schema marker")
+          if h.get("llm_provider") != "none" or h.get("erp_adapter") != "mock":
+              raise SystemExit("Unexpected integration settings")
+          print("health OK")
           PY
       - name: Probe auth path (bogus login must be refused, 403)
         run: |
           set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" = schedule ]]; then
+            [[ "$PROBE_DEADLINE" =~ ^[0-9]{10}$ ]] && (( $(date +%s) + 60 < 10#$PROBE_DEADLINE )) || {
+              echo "::error::The scheduled window ended before the auth check."
+              exit 1
+            }
+          fi
           curl -s -m 60 -o /tmp/login.json -w "%{http_code}" -X POST https://payablefix.onrender.com/api/v1/auth/login -H "Content-Type: application/json" -d '{"email":"monitoring-probe@invalid.test","password":"not-a-real-password"}' > /tmp/login.code
           code=$(cat /tmp/login.code)
           test "$code" = "403" || { echo "expected 403, got $code"; exit 1; }
-          grep -q "FORBIDDEN" /tmp/login.json
-          grep -q "Password login is disabled" /tmp/login.json
+          python3 - <<'PY'
+          import json
+          try:
+              with open('/tmp/login.json', encoding="utf8") as response:
+                  error = json.load(response)["error"]
+              if error["code"] != "FORBIDDEN" or not error["message"].startswith("Password login is disabled"):
+                  raise ValueError
+          except (OSError, ValueError, KeyError, TypeError, AttributeError):
+              raise SystemExit("Unexpected login refusal") from None
+          PY
           echo "auth path OK (403 FORBIDDEN, password login disabled, as configured)"

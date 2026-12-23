@@ -1,5 +1,12 @@
 # MEMORY: Decisions, Lessons, Gotchas
 
+## 23 December 2026 · Monitoring
+
+A scheduled workflow can finish successfully with a skipped probe. Only
+a completed probe and its three required checks count for release review.
+The Windows reader rejects partial responses and retries a short transfer
+once. Keep public fallback samples separate from scheduled coverage.
+
 _Append-only. Newest first within each section. Date every entry._
 
 ## Decisions
