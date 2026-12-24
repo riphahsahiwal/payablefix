@@ -23,7 +23,7 @@ on:
     - cron: "37 2,8,14,20 * * *"
   workflow_dispatch:
 
-# Read only the public scorer. Do not retain checkout credentials.
+# The selector alone can read Actions history. Do not retain checkout credentials.
 permissions:
   contents: read
 
@@ -35,6 +35,9 @@ concurrency:
 
 jobs:
   window:
+    permissions:
+      contents: read
+      actions: read
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 4
@@ -48,6 +51,8 @@ jobs:
           sparse-checkout: scripts/monitor_windows.py
           sparse-checkout-cone-mode: false
       - id: select
+        env:
+          PF_SCHEDULE_READ: ${{ github.token }}
         run: |
           set -euo pipefail
           python3 scripts/monitor_windows.py --select-run "$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"

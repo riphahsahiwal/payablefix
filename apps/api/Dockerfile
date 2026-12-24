@@ -23,7 +23,7 @@
 #   docker build -f apps/api/Dockerfile -t ap-invoice-api .
 # Run (local dev values only — production values come from the host):
 #   docker run -p 8000:8000 -e DATABASE_URL=... -e JWT_SECRET=... ap-invoice-api
-FROM python:3.12-slim
+FROM python:3.12-slim AS dependencies
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -31,7 +31,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# uv for a reproducible install from the lockfile-free pyproject.
+# Build the pinned upstream Pillow source outside the runtime image.
 COPY --from=ghcr.io/astral-sh/uv:0.13.0 /uv /usr/local/bin/uv
 
 COPY apps/api/pyproject.toml apps/api/uv.lock ./
@@ -41,7 +41,23 @@ COPY apps/api/pyproject.toml apps/api/uv.lock ./
 ARG HTTP_PROXY
 ARG HTTPS_PROXY
 ARG NO_PROXY
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential libjpeg62-turbo-dev zlib1g-dev libfreetype6-dev \
+    libwebp-dev liblcms2-dev libopenjp2-7-dev libtiff-dev \
+    && rm -rf /var/lib/apt/lists/*
 RUN uv sync --frozen --no-dev
+
+FROM python:3.12-slim AS runtime
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libjpeg62-turbo zlib1g libfreetype6 libwebp7 libwebpmux3 libwebpdemux2 \
+    liblcms2-2 libopenjp2-7 libtiff6 \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=dependencies /app/.venv ./.venv
+COPY apps/api/pyproject.toml apps/api/uv.lock ./
+RUN .venv/bin/python -c "from PIL import Image, _imagingmath, features; assert features.check('jpg') and features.check('zlib')"
 
 COPY apps/api/src ./src
 ENV PYTHONPATH=/app/src

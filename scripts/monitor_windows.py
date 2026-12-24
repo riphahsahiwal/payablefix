@@ -6,6 +6,7 @@ import argparse
 import gzip
 import io
 import json
+import os
 import sys
 import time
 import zlib
@@ -37,26 +38,26 @@ def _utc(value: str) -> datetime:
     return when.astimezone(UTC)
 
 
-def _read_history(response: Any) -> bytes:
+def read_history(response: Any, limit: int = MAX_RESPONSE) -> bytes:
     """Read one complete, bounded response before considering any window."""
     if getattr(response, "status", 200) != 200 or "Content-Range" in response.headers:
-        raise ValueError("Partial schedule response")
+        raise ValueError("Partial history response")
     length = response.headers.get("Content-Length")
-    if length is not None and (not length.isdecimal() or int(length) > MAX_RESPONSE):
-        raise ValueError("Invalid schedule size")
-    body = response.read(MAX_RESPONSE + 1)
-    if len(body) > MAX_RESPONSE:
+    if length is not None and (not length.isdecimal() or int(length) > limit):
+        raise ValueError("Invalid history size")
+    body = response.read(limit + 1)
+    if len(body) > limit:
         raise ValueError("Response too large")
     if length is not None and len(body) != int(length):
-        raise EOFError("Short schedule response")
+        raise EOFError("Short history response")
     encoding = response.headers.get("Content-Encoding", "identity").lower()
     if encoding == "gzip":
         try:
             with gzip.GzipFile(fileobj=io.BytesIO(body)) as stream:
-                body = stream.read(MAX_RESPONSE + 1)
+                body = stream.read(limit + 1)
         except (OSError, zlib.error) as exc:
-            raise ValueError("Invalid compressed schedule history") from exc
-        if len(body) > MAX_RESPONSE:
+            raise ValueError("Invalid compressed history") from exc
+        if len(body) > limit:
             raise ValueError("Expanded response too large")
     elif encoding != "identity":
         raise ValueError("Unexpected response encoding")
@@ -64,14 +65,18 @@ def _read_history(response: Any) -> bytes:
 
 
 def fetch_schedule(
-    now: datetime, request: Callable[..., Any] | None = None
+    now: datetime,
+    request: Callable[..., Any] | None = None,
+    *,
+    selector_token: str | None = None,
 ) -> dict[str, Any]:
-    """Read a bounded public history. Reject truncation rather than credit partial data."""
+    """Fetch the full audit week or just the election window for a scheduled job."""
     if now.tzinfo is None:
         raise ValueError("Timestamp requires timezone")
     # Three starts per window would exceed a 100-row response over nine
     # days. Include the entire UTC day containing the oldest required slot.
-    since = (window_start(now) - 28 * INTERVAL).date()
+    start = window_start(now)
+    since = (start if selector_token else start - 28 * INTERVAL).date()
     params = urlencode(
         {
             "created": f">={since}",
@@ -89,6 +94,9 @@ def fetch_schedule(
             "Cache-Control": "no-cache",
         },
     )
+    if selector_token:
+        # Never forward this job-scoped credential, including on a redirect.
+        req.add_unredirected_header("Authorization", "Bearer " + selector_token)
     request = request or build_opener(_NoRedirect()).open
     for attempt in range(2):
         try:
@@ -96,7 +104,7 @@ def fetch_schedule(
                 stamp = parsedate_to_datetime(response.headers.get("Date", ""))
                 if stamp.tzinfo is None or abs(stamp - now) > timedelta(minutes=10):
                     raise ValueError("Unverified response time")
-                body = _read_history(response)
+                body = read_history(response)
             break
         except EOFError as exc:
             if attempt:
@@ -259,6 +267,11 @@ def select_run(run_id: int, clock: Callable[[], datetime]) -> tuple[bool, dateti
     Retry only a complete history missing this identity. Re-evaluate all
     candidates on each read. Never carry a decision into another UTC slot.
     """
+    token = os.environ.get("PF_SCHEDULE_READ")
+    if token is not None and (
+        not token or not token.isascii() or not token.isprintable() or " " in token
+    ):
+        raise ValueError("Invalid selection credential")
     now = clock()
     deadline = window_start(now) + INTERVAL
     for delay in (0, 5, 15):
@@ -269,7 +282,9 @@ def select_run(run_id: int, clock: Callable[[], datetime]) -> tuple[bool, dateti
             now = clock()
             if now >= deadline:
                 break
-        data = fetch_schedule(now)
+        data = (
+            fetch_schedule(now, selector_token=token) if token else fetch_schedule(now)
+        )
         now = clock()
         if window_start(now) + INTERVAL != deadline:
             break
@@ -311,9 +326,13 @@ def main() -> int:
             KeyError,
             AttributeError,
             OverflowError,
-        ):
+        ) as failure:
+            reason = type(failure).__name__
+            if isinstance(failure, HTTPError) and type(failure.code) is int:
+                reason = f"HTTP {failure.code}"
             print(
-                "Cannot verify the scheduled probe. No site requests.", file=sys.stderr
+                f"Cannot verify the scheduled probe. No site requests. History check ({reason}).",
+                file=sys.stderr,
             )
             return 2
     if args.github == bool(args.export) or (args.github and args.start is not None):
