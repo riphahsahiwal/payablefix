@@ -13,6 +13,14 @@ network latency. Neither measurement covers live authenticated load.
 
 ## Release authorization
 
+The Linux scan job uses two glibc arenas, a fixed 128 KiB mapping and trim
+threshold and one OpenBLAS thread for both evaluation steps. These
+[allocator settings](https://sourceware.org/glibc/manual/latest/html_node/Memory-Allocation-Tunables.html)
+must be present before the Python worker starts. They limit retention of
+temporary buffers. Peak RSS still includes the whole worker. Keep the
+448 MiB ceiling, existing seeds, accuracy checks and recapture tests.
+The demo continues to use manual handling for scans.
+
 Keep this review separate from authorization. Do not send invitations, capture
 a hosted backup, change a database or publish either service from this checklist.
 Use the [participant and support guide](../validation/TRIAL_HELP.md) for practice.

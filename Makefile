@@ -81,7 +81,7 @@ help: ## Show available targets
 
 .PHONY: test-monitor
 test-monitor: ## Exercise the scheduler, silent fallback and probe without contacting hosts
-	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_monitor_*.py scripts/tests/test_probe_safety.py
+	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_monitor_*.py scripts/tests/test_probe_safety.py scripts/tests/test_ocr_worker_budget.py
 
 check-env: ## Print verified toolchain versions
 	@echo "git:      $$(git --version)"

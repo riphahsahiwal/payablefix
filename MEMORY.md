@@ -2,6 +2,10 @@
 
 ## 24 December 2026 · Distinguish scheduling from site health
 
+An unchanged detector exceeded the 448 MiB worker budget on repeat runs.
+Measure the original and repeat scan with the same native memory settings.
+Record the runner image and the peak, including failures.
+
 The window selection job can fail before the site probe runs. Check the
 individual job steps. A later green workflow with a skipped probe cannot
 fill that gap. Weekly audits need the full history and completed job evidence.

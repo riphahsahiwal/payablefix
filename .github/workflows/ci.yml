@@ -484,6 +484,12 @@ jobs:
         working-directory: apps/api
         run: .venv/bin/python -m pytest -qs tests/unit/test_extraction_ocr.py::test_real_tesseract_on_rendered_scan
       - name: Measure synthetic scans and failure probes
+        # Bound retained native scratch memory before Python loads the OCR libraries.
+        env:
+          MALLOC_MMAP_THRESHOLD_: "131072"
+          MALLOC_TRIM_THRESHOLD_: "131072"
+          MALLOC_ARENA_MAX: "2"
+          OPENBLAS_NUM_THREADS: "1"
         run: |
           mkdir -p _tmp
           apps/api/.venv/bin/python eval/generator_27pct.py --seed "${{ matrix.seed }}"
@@ -492,6 +498,10 @@ jobs:
         if: matrix.engine == 'rapidocr'
         env:
           OCR_ENGINE: rapidocr
+          MALLOC_MMAP_THRESHOLD_: "131072"
+          MALLOC_TRIM_THRESHOLD_: "131072"
+          MALLOC_ARENA_MAX: "2"
+          OPENBLAS_NUM_THREADS: "1"
         run: apps/api/.venv/bin/python eval/check_rescans.py
       - name: Report measured accuracy even if a target failed
         if: always()
