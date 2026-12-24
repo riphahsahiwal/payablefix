@@ -83,6 +83,7 @@ def test_workflow_only_runs_probe_if_elected():
 
 def test_selection_emits_only_a_decision_and_fixed_utc_deadline(monkeypatch, capsys):
     monkeypatch.setattr(windows.time, "sleep", lambda seconds: None)
+
     class Clock(datetime):
         @classmethod
         def now(cls, tz=None):
@@ -105,9 +106,13 @@ def test_selection_emits_only_a_decision_and_fixed_utc_deadline(monkeypatch, cap
 
 
 @pytest.mark.parametrize("earlier,expected", [(False, True), (True, False)])
-def test_selection_waits_for_github_index_and_rechecks_all_starts(monkeypatch, earlier, expected):
+def test_selection_waits_for_github_index_and_rechecks_all_starts(
+    monkeypatch, earlier, expected
+):
     first = [candidate(3)] if earlier else []
-    responses = iter([history(*first), history(*first), history(*first, candidate(4, 180))])
+    responses = iter(
+        [history(*first), history(*first), history(*first, candidate(4, 180))]
+    )
     sleeps = []
     monkeypatch.setattr(windows, "fetch_schedule", lambda now: next(responses))
     monkeypatch.setattr(windows.time, "sleep", sleeps.append)
@@ -124,14 +129,18 @@ def test_selection_never_retries_rate_limit_or_partial_history(monkeypatch):
     monkeypatch.setattr(windows, "fetch_schedule", limited)
     with pytest.raises(windows.HTTPError):
         windows.select_run(4, lambda: NOW)
-    monkeypatch.setattr(windows, "fetch_schedule", lambda now: dict(history(), total_count=1))
+    monkeypatch.setattr(
+        windows, "fetch_schedule", lambda now: dict(history(), total_count=1)
+    )
     with pytest.raises(ValueError):
         windows.select_run(4, lambda: NOW)
 
 
 def test_wait_cannot_authorize_a_different_window(monkeypatch):
     deadline = START + windows.INTERVAL
-    times = iter([deadline - timedelta(seconds=7), deadline - timedelta(seconds=6), deadline])
+    times = iter(
+        [deadline - timedelta(seconds=7), deadline - timedelta(seconds=6), deadline]
+    )
     monkeypatch.setattr(windows, "fetch_schedule", lambda now: history())
     monkeypatch.setattr(windows.time, "sleep", lambda _: None)
     with pytest.raises(ValueError):
@@ -223,7 +232,7 @@ def test_backup_trigger_leaves_time_before_local_fallback():
 
 @pytest.mark.parametrize("mask", range(8))
 def test_three_opportunities_still_authorize_at_most_one_probe(mask):
-    rows = [candidate(11+i, t) for i, t in enumerate((0, 86, 140)) if mask & (1 << i)]
+    rows = [candidate(11 + i, t) for i, t in enumerate((0, 86, 140)) if mask & (1 << i)]
     snapshot = history(*reversed(rows))
     winners = [r for r in rows if windows.should_probe(snapshot, r["id"], NOW)]
     assert winners == rows[:1]
@@ -304,3 +313,45 @@ def test_invalid_diagnostic_file_does_not_change_the_incident(tmp_path):
     state, page = check(tmp_path, NOW, [])
     assert state["kind"] == "fallback_failed"
     assert "API health is unknown" in page
+
+
+def test_window_uses_actions_read_only_for_its_selection_step():
+    workflow = yaml.safe_load(
+        (ROOT / ".github/workflows/monitoring.yml").read_text(encoding="utf8")
+    )
+    window = workflow["jobs"]["window"]
+    assert window["permissions"] == {"contents": "read", "actions": "read"}
+    selector = next(s for s in window["steps"] if s.get("id") == "select")
+    assert selector["env"] == {"PF_SCHEDULE_READ": "$" + "{{ github.token }}"}
+    assert "PF_SCHEDULE_READ" not in str(workflow["jobs"]["probe"])
+    assert "github.token" not in selector["run"]
+    assert window["steps"][0]["with"]["persist-credentials"] is False
+
+
+def test_failed_selection_reports_only_safe_diagnostics(monkeypatch, capsys):
+    def unavailable(now):
+        raise windows.HTTPError("https://example.invalid", 403, "SENSITIVE", {}, None)
+
+    monkeypatch.setattr(windows, "fetch_schedule", unavailable)
+    monkeypatch.setattr(sys, "argv", ["monitor_windows.py", "--select-run", "3"])
+    assert windows.main() == 2
+    output = capsys.readouterr()
+    assert not output.out and "HTTP 403" in output.err
+    assert "SENSITIVE" not in output.err and "https:" not in output.err
+
+
+def test_private_read_passes_only_through_selection(monkeypatch):
+    calls = []
+
+    def fetch(now, *, selector_token=None):
+        calls.append(selector_token)
+        return history(candidate(4, 180))
+
+    monkeypatch.setattr(windows, "fetch_schedule", fetch)
+    monkeypatch.setenv("PF_SCHEDULE_READ", "synthetic")
+    assert windows.select_run(4, lambda: NOW)[0]
+    assert calls == ["synthetic"]
+    monkeypatch.setenv("PF_SCHEDULE_READ", "")
+    with pytest.raises(ValueError):
+        windows.select_run(4, lambda: NOW)
+    assert calls == ["synthetic"]

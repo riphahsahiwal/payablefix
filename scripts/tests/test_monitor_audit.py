@@ -1,73 +1,43 @@
-"""The temporary risk decision may follow only PR 19 and its immediate merge."""
+"""The monitoring-only waiver must never apply to the application."""
 
 import sys
-from datetime import UTC, datetime
+import tomllib
 from pathlib import Path
 
 import pytest
-import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "scripts"))
-import monitor_audit as audit
-
-NOW = datetime(2026, 12, 23, tzinfo=UTC)
-PR = {
-    "GITHUB_EVENT_NAME": "pull_request",
-    "GITHUB_REPOSITORY": "riphahsahiwal/payablefix",
-    "GITHUB_REF": "refs/pull/19/merge",
-    "GITHUB_HEAD_REF": "codex/monitoring-continuity",
-    "GITHUB_BASE_REF": "main",
-}
-PUSH = {**PR, "GITHUB_EVENT_NAME": "push", "GITHUB_REF": "refs/heads/main"}
+sys.path.insert(0, str(ROOT / "scripts/ci"))
+from check_audit import complete
 
 
-def allowed(env, now=NOW, *, base=None, parent=None, apps=None):
-    return audit.permitted(
-        env,
-        now,
-        [base or audit.BASE, "b" * 40],
-        [parent or audit.REVIEWED],
-        apps or audit.APPS,
+def test_lock_excludes_the_affected_pillow_build():
+    lock = tomllib.loads((ROOT / "apps/api/uv.lock").read_text(encoding="utf8"))
+    (pillow,) = (p for p in lock["package"] if p["name"] == "pillow")
+    assert pillow["version"] == "13.1.0.dev0"
+    assert "f1d7ae17507a9131ee5f7599dd045a6ef4d40e08" in pillow["source"]["url"]
+    assert (
+        pillow["sdist"]["hash"]
+        == "sha256:df52016021bf423b62e56a09d5feb303d3ff429c320df4b2dbe7dff6bff25e05"
     )
-
-
-@pytest.mark.parametrize("env", [PR, PUSH])
-def test_scope_and_expiry(env):
-    assert allowed(env)
-    assert not allowed(env, datetime(2026, 12, 25, tzinfo=UTC))
-    assert not allowed(env, base="d" * 40)
-    assert not allowed(env, apps="c" * 40)
-    assert not allowed(env, parent="a" * 40)
-    assert not allowed({**env, "GITHUB_REPOSITORY": "fork/payablefix"})
-    for parents in ([], [audit.BASE], [audit.BASE, "x", "y"]):
-        assert not audit.permitted(env, NOW, parents, [audit.REVIEWED], audit.APPS)
 
 
 @pytest.mark.parametrize(
-    "env",
-    [
-        {},
-        {**PR, "GITHUB_REF": "refs/pull/20/merge"},
-        {**PR, "GITHUB_HEAD_REF": "different"},
-        {**PR, "GITHUB_BASE_REF": "another"},
-        {**PUSH, "GITHUB_REF": "refs/heads/feature"},
-        {**PUSH, "GITHUB_EVENT_NAME": "workflow_dispatch"},
-    ],
+    "case", ["skipped", "missing", "old", "finding", "wrong-version", "complete"]
 )
-def test_unrelated_runs_still_require_full_audit(env):
-    assert not allowed(env)
-
-
-def test_only_one_advisory_can_be_accepted_and_ordinary_scans_still_run():
-    workflow = yaml.safe_load(
-        (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf8")
-    )
-    job = workflow["jobs"]["pip-audit"]
-    assert job["steps"][0]["with"]["fetch-depth"] == 3
-    scan = job["steps"][-1]
-    assert not scan.get("continue-on-error")
-    assert "if python3 ../../scripts/monitor_audit.py" in scan["run"]
-    assert scan["run"].count("--ignore-vuln") == 1
-    assert "--ignore-vuln CVE-2026-137940" in scan["run"]
-    assert "uv run --with pip-audit pip-audit\n" in scan["run"]
+def test_source_build_cannot_disappear_from_audit(case):
+    installed = [("Web_Lib", "2.0"), ("Pillow", "13.1.0.dev0")]
+    row = {"name": "pillow", "version": "13.1.0.dev0", "vulns": []}
+    rows = [{"name": "web-lib", "version": "2.0", "vulns": []}, row]
+    if case == "skipped":
+        row["skip_reason"] = "unknown package"
+    elif case == "missing":
+        rows.remove(row)
+    elif case == "old":
+        installed[1] = ("pillow", "13.0.0")
+        row["version"] = "13.0.0"
+    elif case == "finding":
+        rows[0]["vulns"] = [{"id": "test"}]
+    elif case == "wrong-version":
+        rows[0]["version"] = "0.0.0"
+    assert complete({"dependencies": rows}, installed) == (case == "complete")

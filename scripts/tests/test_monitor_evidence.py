@@ -1,6 +1,9 @@
 """Check release evidence offline, including green runs with no actual probe."""
 
+import gzip
+import json
 import sys
+from io import BytesIO
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -184,3 +187,36 @@ def test_interrupted_history_keeps_verified_windows_and_stops_requests():
     assert [s["status"] for s in slots[-3:]] == ["unverified", "unverified", "success"]
     assert evidence.progress(slots)["consecutive"] == 1
     assert "private" not in str(slots)
+
+
+@pytest.mark.parametrize(
+    "fault", ["range", "length", "status", "cut-gzip", "oversized-gzip", None]
+)
+def test_job_transfer_requires_whole_bounded_response(monkeypatch, fault):
+    """A partial HTTP body can still contain well-formed JSON."""
+    run, job = sample()
+    doc = json.dumps({"total_count": 1, "jobs": [job]}).encode()
+    if fault == "oversized-gzip":
+        doc += b" " * evidence.LIMIT
+    compressed = fault in ("oversized-gzip", "cut-gzip", None)
+    body = gzip.compress(doc) if compressed else doc
+    if fault == "cut-gzip":
+        body = body[:-4]
+    calls = []
+
+    class Transport:
+        def open(self, request, timeout):
+            calls.append(request.full_url)
+            res = BytesIO(body)
+            res.status = 206 if fault == "status" else 200
+            res.headers = {"Content-Length": str(len(body) + int(fault == "length"))}
+            if compressed:
+                res.headers["Content-Encoding"] = "gzip"
+            if fault == "range":
+                res.headers["Content-Range"] = "bytes 0-10/40"
+            return res
+
+    monkeypatch.setattr(evidence, "build_opener", lambda *_: Transport())
+    week = evidence.verify_week({"total_count": 1, "workflow_runs": [run]}, END)
+    assert week[-1]["status"] == ("success" if fault is None else "unverified")
+    assert calls == [f"{evidence.JOBS}/31/attempts/1/jobs?per_page=10"]

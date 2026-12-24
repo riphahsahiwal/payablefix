@@ -108,3 +108,45 @@ def test_respect_github_retry_after_without_polling_again(monkeypatch, code):
     with pytest.raises(mw.HTTPError):
         mw.fetch_schedule(NOW, fail)
     assert calls == [1]
+
+
+def test_selection_needs_only_today_and_desktop_stays_anonymous(monkeypatch):
+    from urllib.parse import parse_qs, urlsplit
+
+    seen = []
+
+    def fetch(req, timeout):
+        assert req.full_url.startswith(mw.RUNS_URL + "?")
+        assert req.get_method() == "GET"
+        query = parse_qs(urlsplit(req.full_url).query)
+        seen.append((query["created"], req.get_header("Authorization")))
+        assert (
+            req.get_header("Authorization") is None
+            or "Authorization" in req.unredirected_hdrs
+        )
+        return respond(gzip.compress(json.dumps(DATA).encode()))
+
+    monkeypatch.setenv("PF_SCHEDULE_READ", "ignored")
+    assert mw.fetch_schedule(NOW, fetch) == DATA
+    assert mw.fetch_schedule(NOW, fetch, selector_token="synthetic") == DATA
+    assert seen == [([">=2026-12-12"], None), ([">=2026-12-19"], "Bearer synthetic")]
+    assert (
+        mw._NoRedirect().redirect_request(
+            None, None, 302, "", {}, "https://example.invalid"
+        )
+        is None
+    )
+
+
+def test_first_minutes_after_midnight_include_preceding_day():
+    from datetime import timedelta
+
+    stamp = NOW.replace(hour=0, minute=8)
+
+    def fetch(req, timeout):
+        assert "created=%3E%3D2026-12-18" in req.full_url
+        r = respond(gzip.compress(json.dumps(DATA).encode()))
+        r.headers["Date"] = format_datetime(stamp + timedelta(seconds=2), usegmt=True)
+        return r
+
+    assert mw.fetch_schedule(stamp, fetch, selector_token="synthetic") == DATA
