@@ -1,5 +1,8 @@
 # Private pilot review
 
+After the synthetic review, use the [first-client checklist](CLIENT_REVIEW.md)
+to separate observed demand, signed terms and later trial outcomes.
+
 Keep this file, the timing sheets and the facilitator answers out of the participant folder.
 The exercise uses five practice invoices and makes no financial decision. No invitations
 or provider actions are part of this packet. Record only observed outcomes after approval.

@@ -1,0 +1,63 @@
+{
+  "discovery": {
+    "completed": 0,
+    "roles": 0,
+    "costly_incidents": 0,
+    "recurring": 0,
+    "demo_or_pilot_requests": 0,
+    "buyer_identified": 0,
+    "erp_required": 0,
+    "auto_approval_required": 0
+  },
+  "checks": {
+    "operations": {
+      "current_build_verified": false,
+      "hosted_session_expiry": false,
+      "isolated_restore_verified": false,
+      "synthetic_pilot_reviewed": false,
+      "trial_access_closed": false,
+      "hosted_financial_hold_tested": false,
+      "zero_cost_rechecked": false
+    },
+    "commercial": {
+      "buyer_and_budget_verified": false,
+      "scope_and_exit_agreed": false,
+      "price_agreed": false,
+      "currency_and_credit_policy": false,
+      "erp_scope_agreed": false,
+      "accountant_review": false,
+      "qualified_terms_review": false,
+      "signed_terms": false
+    },
+    "protection": {
+      "signed_processing_terms": false,
+      "written_consent": false,
+      "permitted_fields_defined": false,
+      "providers_and_locations_reviewed": false,
+      "retention_and_backup_expiry_agreed": false,
+      "withdrawal_and_incident_plan": false,
+      "fresh_tenant_isolation_tested": false,
+      "individual_access_and_mfa": false,
+      "private_files_verified": false,
+      "external_models_off": false
+    },
+    "validation": {
+      "protocol_reviewed": false,
+      "approver_and_labels_agreed": false,
+      "sensitive_exclusions_agreed": false,
+      "stop_rules_acknowledged": false,
+      "secure_closeout_plan": false,
+      "owner_protocol_approved": false
+    },
+    "outcomes": {
+      "customer_authorization_recorded": false,
+      "independent_labels_checked": false,
+      "aggregate_results_reviewed": false,
+      "safety_incidents_resolved": false,
+      "withdrawals_reconciled": false,
+      "access_revocation_verified": false,
+      "retention_or_deletion_verified": false,
+      "customer_decision_recorded": false
+    }
+  }
+}

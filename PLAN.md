@@ -1,5 +1,12 @@
 # PLAN: AP Invoice Exception Agent
 
+## First-client preparation · 24 December 2026
+
+Use the [offline review](docs/validation/CLIENT_REVIEW.md) to check interview
+counts, commercial and protection evidence, and trial outcomes separately.
+Test the 20-invoice stop rules with synthetic counts only. Customer evidence,
+live recovery, a hosted release and real-data authorization remain open.
+
 ## Monitoring and pilot performance review · 24 December 2026
 
 Check schedule eligibility using the smallest complete UTC date range.

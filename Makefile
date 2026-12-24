@@ -16,7 +16,16 @@ PNPM := pnpm
 .PHONY: help setup check-env dev lint format test-api test-web e2e eval \
 	db-migrate db-reset seed ci clean
 
-.PHONY: pilot-kit pilot-score test-pilot
+.PHONY: client-review client-rehearsal client-score pilot-kit pilot-score test-pilot
+client-score: ## Check one synthetic batch of anonymous counts
+	@$(API)/.venv/bin/python scripts/client_review.py score-synthetic "$(SAMPLE)"
+
+client-review: ## Read local aggregate evidence, optionally cross-check five launch files
+	@$(API)/.venv/bin/python scripts/client_review.py review "$(EVIDENCE)" $(if $(INPUTS),--launch "$(INPUTS)")
+
+client-rehearsal: ## Score invented 20-invoice scenarios with no hosted access
+	@$(API)/.venv/bin/python scripts/client_review.py rehearse
+
 pilot-kit: ## Build five synthetic exercises in a new private OUT folder
 	$(API)/.venv/bin/python scripts/pilot_kit.py prepare "$(OUT)"
 
@@ -43,7 +52,7 @@ pilot-summary: ## Aggregate all anonymous session CSVs in a private folder
 	@$(API)/.venv/bin/python scripts/pilot_kit.py summary "$(SESSIONS)"
 
 test-pilot: ## Test offline case packets and anonymous scoring
-	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_pilot_kit.py
+	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_pilot_kit.py scripts/tests/test_client_review.py
 
 .PHONY: monitor-check monitor-public backup-readiness test-readiness trial-browser recovery-build test-backup-set test-backup-encryption
 test-backup-encryption: ## Test synthetic recovery with age 1.4.0 in PAYABLEFIX_AGE_DIR

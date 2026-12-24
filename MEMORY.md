@@ -1,5 +1,11 @@
 # MEMORY: Decisions, Lessons, Gotchas
 
+## 24 December 2026 · Separate recall from unsafe clearances
+
+With 19 of 20 overbillings flagged, recall reaches 95 percent. The remaining
+wrong clearance still stops the exercise. With no positive cases, recall is
+undefined. Keep practice counts separate from interview and customer records.
+
 ## 24 December 2026 · Distinguish scheduling from site health
 
 An unchanged detector exceeded the 448 MiB worker budget on repeat runs.
