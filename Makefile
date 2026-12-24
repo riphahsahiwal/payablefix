@@ -116,6 +116,11 @@ format: ## ruff format (API) and prettier (web)
 	cd $(API) && $(UV) run ruff format src tests
 	cd $(WEB) && $(PNPM) exec prettier --write .
 
+.PHONY: trial-performance
+trial-performance: ## Measure three concurrent trials on a disposable CI database only
+	@test "$(GITHUB_ACTIONS)" = true
+	cd $(API) && $(UV) run pytest -qs tests/integration/test_evaluation.py::test_concurrent_trial_reviews_keep_files_feedback_and_revocation_separate
+
 test-api: ## Backend unit + integration tests (pytest)
 	cd $(API) && $(UV) run pytest -q
 

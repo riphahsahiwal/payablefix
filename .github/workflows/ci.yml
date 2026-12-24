@@ -105,6 +105,9 @@ jobs:
       - name: Offline monitoring checks
         if: matrix.pg == 16
         run: make -C ../.. test-monitor
+      - name: Measure three simultaneous synthetic reviewers
+        if: github.event_name == 'workflow_dispatch'
+        run: make -C ../.. trial-performance
       - name: Record synthetic text invoice performance and matching results
         if: github.event_name == 'workflow_dispatch'
         run: uv run pytest -qs tests/unit/test_eval_runner.py -k synthetic_invoice_decisions

@@ -1,5 +1,18 @@
 # Review a synthetic pilot release
 
+## Measure the three-person trial
+
+On a manual CI run, both disposable database jobs repeat the concurrent
+review test. Each of the three synthetic reviewers reads five PDFs, attempts
+cross-workspace access and submits feedback. The log records the median
+and slowest elapsed times in milliseconds for 15 authorized reads and three
+submissions. Timings exclude account setup and include the in-process HTTP
+client, application and database. Test assertions still check isolation,
+feedback and logout. A separate public login and health sample measures
+network latency. Neither measurement covers live authenticated load.
+
+## Release authorization
+
 Keep this review separate from authorization. Do not send invitations, capture
 a hosted backup, change a database or publish either service from this checklist.
 Use the [participant and support guide](../validation/TRIAL_HELP.md) for practice.

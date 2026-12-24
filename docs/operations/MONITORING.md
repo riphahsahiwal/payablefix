@@ -59,7 +59,9 @@ fallback becomes eligible. Only one scheduled run can probe the site. The window
 still open at 00:17, 06:17, 12:17 and 18:17 UTC. Check free runner and hosting capacity
 again before publishing the application. Only CI and Docker run during branch review.
 
-1. Each scheduled start reads the public history. The earliest scheduled
+1. Each scheduled start reads GitHub Actions history from the UTC date
+   containing the start of its window. At 00:08 UTC this includes yesterday.
+   Weekly audits still read the entire period. The earliest scheduled
    creation time in the current window wins. GitHub run ID breaks ties.
    Unknown identity, an incomplete API response, a rerun or a stale window
    cannot authorize site traffic. The runner checks the deadline before
@@ -602,8 +604,13 @@ not copied, so there is only one copy.
   2026-11-22 → 2026-11-29; the final 28-slot verdict is owed after
   the window completes 2026-11-29 17:17 PKT. The remedy is D-11,
   founder-owned.
-- **Permissions:** `contents: read` only. The workflow performs no
-  checkout and writes nothing.
+- **Permissions** are read-only. The selection job checks out the scorer
+  without persisting credentials. It requests Actions read access for
+  the [workflow history API](https://docs.github.com/en/rest/actions/workflow-runs).
+  Only the selection step receives the temporary job token in its environment.
+  It refuses redirects. The public desktop check uses no credential.
+  Review the HTTP status or error type if selection fails. A 403 can have
+  several causes. Leave the window unverified until there is evidence.
 - **Overlap:** `concurrency: group: monitoring-probe,
   cancel-in-progress: false` — a new scheduled run waits for a
   running one instead of overlapping it.

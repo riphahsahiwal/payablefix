@@ -513,6 +513,7 @@ def test_concurrent_trial_reviews_keep_files_feedback_and_revocation_separate(cl
     """Three simultaneous synthetic reviewers on the disposable app-role pool."""
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier
+    from time import perf_counter_ns
 
     from fastapi.testclient import TestClient
 
@@ -531,11 +532,14 @@ def test_concurrent_trial_reviews_keep_files_feedback_and_revocation_separate(cl
         try:
             session.headers.update(headers[i])
             start.wait()
+            durations = []
             neighbor = (i + 1) % len(trials)
             for n, sample in enumerate(samples[i]):
                 own = f"/api/v1/invoices/{sample['id']}/file"
                 foreign = f"/api/v1/invoices/{samples[neighbor][n]['id']}/file"
+                started = perf_counter_ns()
                 result = session.get(own)
+                durations.append((perf_counter_ns() - started) // 1_000_000)
                 assert result.status_code == 200 and result.content.startswith(b"%PDF")
                 assert session.get(foreign).status_code == 404
             path = f"{url}/feedback"
@@ -543,12 +547,14 @@ def test_concurrent_trial_reviews_keep_files_feedback_and_revocation_separate(cl
                 session.get(path, headers={"X-Tenant-ID": trials[neighbor][0]}).status_code == 403
             )
             note = {"usability_notes": f"Practice {i}"}
+            started = perf_counter_ns()
             assert session.post(path, json=note).status_code == 201
+            return durations, (perf_counter_ns() - started) // 1_000_000
         finally:
             session.close()
 
     with ThreadPoolExecutor(max_workers=len(trials)) as pool:
-        list(pool.map(review, range(len(trials))))
+        readings = list(pool.map(review, range(len(trials))))
 
     for i, header in enumerate(headers):
         notes = client.get(f"{url}/feedback", headers=header).json()["items"]
@@ -557,6 +563,13 @@ def test_concurrent_trial_reviews_keep_files_feedback_and_revocation_separate(cl
     assert client.get(f"{url}/samples", headers=headers[0]).status_code == 401
     assert client.get(f"{url}/samples", headers=headers[1]).status_code == 200
     assert client.get(f"{url}/samples").status_code == 401
+    documents = sorted(ms for times, _ in readings for ms in times)
+    feedback = sorted(ms for _, ms in readings)
+    assert len(documents) == 15 and len(feedback) == 3
+    print(
+        f"Trial latency ms (three concurrent sessions): PDF n=15 median={documents[7]} "
+        f"max={documents[-1]}, feedback n=3 median={feedback[1]} max={feedback[-1]}"
+    )
 
 
 # ---------------------------------------------------------------- trials admin

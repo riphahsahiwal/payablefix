@@ -1,5 +1,12 @@
 # PLAN: AP Invoice Exception Agent
 
+## Monitoring and pilot performance review · 24 December 2026
+
+Check schedule eligibility using the smallest complete UTC date range.
+Measure file reads and feedback with three synthetic users on both disposable
+PostgreSQL jobs. Keep production changes on hold until recovery and the
+seven-day monitoring requirements pass.
+
 ## Phase 1 review · 23 December 2026
 
 Review the application with the active monitoring schedule and the complete

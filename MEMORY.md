@@ -1,5 +1,11 @@
 # MEMORY: Decisions, Lessons, Gotchas
 
+## 24 December 2026 · Distinguish scheduling from site health
+
+The window selection job can fail before the site probe runs. Check the
+individual job steps. A later green workflow with a skipped probe cannot
+fill that gap. Weekly audits need the full history and completed job evidence.
+
 ## 23 December 2026 · Application review
 
 Check source-built dependencies against OSV. A package version that has no
