@@ -45,6 +45,10 @@ check-budget: ## Check a private traffic and build estimate without network requ
 pilot-closeout: ## List missing trial cleanup attestations without taking action
 	@$(API)/.venv/bin/python scripts/pilot_kit.py closeout "$(CLOSEOUT)"
 
+.PHONY: test-research
+test-research: ## Verify evidence arithmetic and the disabled-by-default API without a database
+	cd $(API) && .venv/bin/python -m pytest -q tests/unit/test_research.py tests/unit/test_review_contract.py
+
 test-offline: ## Unit tests without the database-backed MCP fixture
 	cd $(API) && .venv/bin/python -m pytest -q tests/unit --ignore=tests/unit/test_mcp_server.py
 

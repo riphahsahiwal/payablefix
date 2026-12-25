@@ -1,5 +1,13 @@
 # MEMORY: Decisions, Lessons, Gotchas
 
+## 25 December 2026 · Disposable evidence tests
+
+Release policies referencing tenant columns before the rollback tests
+exercise the older schema. Remove only the fixture tables created by
+that test module. A comparator fingerprint must use the same sorted,
+compact JSON encoding as the domain helper. The receipt preview returns
+the version checked. Only an applied change advances that version.
+
 ## 25 December 2026 · Early input during hydration
 
 Hold back the first page scripts, type in a server-rendered field and

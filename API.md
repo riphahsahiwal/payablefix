@@ -1,5 +1,32 @@
 # API: PayableFix — AP Invoice Exception Agent
 
+## Synthetic evidence review · 2026-12-25
+
+The [review guide](docs/evidence-review.md) describes the isolated fixture, roles
+and input columns. The OpenAPI paths below share `/api/v1/research`. Send a
+session plus `X-Company-ID` matching the acting tenant. The browser proxy
+checks CSRF on POST and passes this company as `X-Tenant-ID`. The API
+checks membership independently. Commands require an `Idempotency-Key`
+of 1–128 characters scoped to actor and tenant. Previews are read only.
+
+| Method and path | Request and result |
+| --- | --- |
+| POST `/batches/check` | `files` map of CSV text plus boolean `complete` → company, counts, column mapping and canonical case digest |
+| POST `/batches` | Admin command with the same input plus `digest` → 201 with batch and case IDs |
+| GET `/batches/{batch_id}` | Admin receives the publication summary |
+| GET `/cases` | Latest versions, UUID cursor, limit 1–100, optional state `hold` or `no_line_flag`, currency PKR |
+| GET `/cases/{case_id}` | Current sources, line calculations, flags, rule and revision |
+| GET `/cases/{case_id}/history` | Revisions ordered from first to last, including notes and changes in holds |
+| POST `/cases/{case_id}/receipts/check` | Admin preview with `version` and `receipts` CSV → proposed amounts, current version, changed indicator and digest |
+| POST `/cases/{case_id}/refresh` | Admin command with the same input plus `digest` → latest revision |
+| POST `/cases/{case_id}/notes` | Reviewer command with `version`, `kind` and 1–500 character `message` → 201, next revision with the same evidence |
+
+Choose `evidence_requested`, `disputed` or `reviewed` for the note kind.
+Amounts are decimal strings or null. Expect 400 for absent command keys,
+401 for an absent session, 403 for forbidden roles, 404 for disabled or
+inaccessible resources, 409 for a stale version, conflicting identity or
+key reuse with a different payload, and 422 for malformed input.
+
 ## Recovery image · 2026-12-19
 
 The [separate recovery image](docs/operations/RECOVERY_BUILD.md) exposes only `GET /health`, `GET /api/v1/auth/me` and `POST /api/v1/auth/logout`. Health adds `mode=recovery` and `financial_action_hold=true` and returns 503 if the database is down. Session authentication, MFA and logout use the ordinary handlers. Other application requests return 403 with `FINANCIAL_ACTION_HOLD` in the standard error envelope. Browser preflight is handled separately. Interactive docs and OpenAPI are disabled for this target. The normal API contract is unchanged.

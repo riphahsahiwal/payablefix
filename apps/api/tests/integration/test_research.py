@@ -42,6 +42,14 @@ NOTE = {"version": 2, "kind": "reviewed", "message": "Prior reference still requ
 def schema(_db_schema):
     with psycopg.connect(TEST_DSN) as conn:
         conn.execute((ROOT / "apps/api/tests/fixtures/research.sql").read_text())
+    yield
+    # Release the fixture's policy dependencies before the rollback suite runs.
+    with psycopg.connect(TEST_DSN) as conn:
+        assert conn.info.dbname == "ap_invoice_test"
+        conn.execute(
+            "DROP TABLE pf_review.commands, pf_review.revisions, pf_review.sources, pf_review.batches"
+        )
+        conn.execute("DROP SCHEMA pf_review")
 
 
 @pytest.fixture
@@ -171,6 +179,62 @@ def test_scoping_and_atomic_import(request_as):
             conn.execute("DELETE FROM pf_review.revisions WHERE tenant_id=%s", (OTHER_TENANT,))
 
 
+def test_late_conflict_rolls_back_the_entire_batch_and_audit(request_as):
+    send = request_as
+    old = publish(send)
+    original = send(old).json()
+    combined = {
+        **FILES,
+        "orders": FILES["orders"] + "\nPO1-1,S1,EA,PKR,1,50,0",
+        "invoices": FILES["invoices"] + "\nC001,D1,S1,Ref1,PO1-1,EA,PKR,1,50,",
+        "receipts": FILES["receipts"] + "\nR1,PO1-1,EA,1",
+    }
+
+    def submit(files):
+        body = {"files": files, "complete": True}
+        checked = send("/batches/check", body)
+        assert checked.status_code == 200
+        return send("/batches", {**body, "digest": checked.json()["digest"]})
+
+    def counts():
+        with get_conn() as conn:
+            set_rls_context(conn, ADMIN)
+            return [
+                conn.execute(
+                    psycopg.sql.SQL("SELECT count(*) AS n FROM {} WHERE tenant_id=%s").format(
+                        psycopg.sql.Identifier(*name.split("."))
+                    ),
+                    (DEMO_TENANT,),
+                ).fetchone()["n"]
+                for name in (
+                    "pf_review.batches",
+                    "pf_review.sources",
+                    "pf_review.revisions",
+                    "pf_review.commands",
+                    "public.audit_events",
+                )
+            ]
+
+    snapshot = counts()
+    # C001 sorts before C009. Its source claims and audit must roll back on the second case.
+    assert submit(combined).status_code == 409
+    assert counts() == snapshot
+    assert send(old).json() == original
+    assert submit(FILES).json()["cases"] == [original["id"]]
+    fresh = {
+        name: value.splitlines()[0] + "\n" + value.splitlines()[-1]
+        for name, value in combined.items()
+    }
+    added = submit(fresh)
+    assert added.status_code == 201
+    first = send("/cases?limit=1").json()
+    second = send("/cases?limit=1&cursor=" + first["next_cursor"]).json()
+    assert second["next_cursor"] is None
+    assert {r["case_ref"] for r in first["items"] + second["items"]} == {"C001", "C009"}
+    assert send("/cases?state=no_line_flag").json()["items"][0]["case_ref"] == "C001"
+    assert send("/cases?currency=USD").status_code == 422
+
+
 def test_concurrent_notes_do_not_overwrite(request_as):
     path = publish(request_as)
     with ThreadPoolExecutor(2) as pool:
@@ -226,11 +290,13 @@ def test_authenticated_comparator(seed, client, tokens, monkeypatch, request_as)
     assert baseline == (
         {"2": ["QTY_EXCEEDS_GRN"], "3": ["DUPLICATE_INVOICE"]}.get(str(seed % 10), [])
     )
+    vendor = f"SUP-{1 + seed // 10:02d}"
     files = {
-        "orders": f"line,vendor,unit,currency,qty,rate,used\nORD-1,S,EA,PKR,100,{rate},0",
-        "invoices": f"case,document,vendor,number,line,unit,currency,qty,rate,credit\n{ref},IN,S,{ref},ORD-1,EA,PKR,100,{rate},",
-        "receipts": f"event,line,unit,qty\nDEL,ORD-1,EA,{quantity}",
-        "history": "document,vendor,number" + (f"\nPRIOR,S,{ref}" if duplicate else ""),
+        "orders": f"line,vendor,unit,currency,qty,rate,used\nPO-{ref}-1,{vendor},EA,PKR,100,{rate},0",
+        "invoices": f"case,document,vendor,number,line,unit,currency,qty,rate,credit\n{ref},I-{ref},{vendor},B-{ref},PO-{ref}-1,EA,PKR,100,{rate},",
+        "receipts": f"event,line,unit,qty\nG-{ref}-1,PO-{ref}-1,EA,{quantity}",
+        "history": "document,vendor,number"
+        + (f"\nOTHER-{ref},{vendor},B-{ref}" if duplicate else ""),
     }
     case = request_as(publish(request_as, files), who="clerk").json()
     assert case["flags"] == [
@@ -245,5 +311,5 @@ def test_authenticated_comparator(seed, client, tokens, monkeypatch, request_as)
     )
     assert (
         digest(Tolerances().model_dump(mode="json"))
-        == "5b7247b3931a07b0933c5d1a46f9ebccc676ec9087718544e9a0b46504846f02"
+        == "25fbc6356f066eb4232b1ae07cd47bda1d2ec2d489288a489f6659ee598dab4e"
     )

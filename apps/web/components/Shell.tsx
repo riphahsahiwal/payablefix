@@ -5,6 +5,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   Database,
+  Files,
   FileText,
   LayoutDashboard,
   LogOut,
@@ -137,6 +138,15 @@ export function Shell({ children }: { children: ReactNode }) {
               </Link>
             );
           })}
+          {process.env.NEXT_PUBLIC_RESEARCH_ENABLED === "true" &&
+          membership &&
+          !membership.is_trial &&
+          ["admin", "ap_clerk", "approver"].includes(membership.role) ? (
+            <Link href="/research" aria-current={pathname === "/research" ? "page" : undefined}>
+              <Files size={20} aria-hidden="true" />
+              <span>Evidence review</span>
+            </Link>
+          ) : null}
           {/* Task 7 (evaluation): trial tenants get a Feedback link;
               it is never shown for non-trial tenants. */}
           {membership?.is_trial ? (

@@ -10,6 +10,9 @@ const ROLES = {
   clerk: "clerk@demo.test",
   approver: "approver@demo.test",
   viewer: "viewer@demo.test",
+  ...(process.env.NEXT_PUBLIC_RESEARCH_ENABLED === "true"
+    ? { admin: "admin@demo.test" }
+    : {}),
 } as const;
 
 /**

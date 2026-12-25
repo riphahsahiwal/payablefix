@@ -1,5 +1,22 @@
 # DATABASE: AP Invoice Exception Agent
 
+## Synthetic evidence fixture · 2026-12-25
+
+`apps/api/tests/fixtures/research.sql` creates an isolated `pf_review` schema
+only in the disposable `ap_invoice_test` database. It has no production
+migration or ledger entry. The API integration module removes the four
+fixture tables and their policies before the rollback tests. Browser CI
+uses a separate disposable service.
+
+Within each tenant, `batches` identifies canonical publications, `sources`
+reserves external IDs, `revisions` stores immutable source snapshots and
+their explanations, and `commands` records actor-scoped retries. Forced RLS
+requires synthetic non-trial membership. Admins publish, reviewers append
+notes and each actor reads only their own retry records. The app role
+receives SELECT and INSERT only. A transaction lock serializes commands
+per tenant. The command, revisions and audit events commit or roll back
+together. Financial tables receive no commands from the review service.
+
 Trial examples created from 19 December use the reserved `sample:v1` storage marker. The original synthetic PDF is stored as base64 in the tenant-scoped extraction record. Download verifies the SHA-256 recorded on the invoice. The extraction API exposes only the evidence fields. Cleanup removes the snapshot and invoice together. Legacy bucket or local originals still need separate inventory and retention checks. This change adds no schema migration.
 
 ## 1. Database choices

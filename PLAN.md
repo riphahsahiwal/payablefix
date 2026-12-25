@@ -1,5 +1,16 @@
 # PLAN: AP Invoice Exception Agent
 
+## Synthetic evidence review · 25 December 2026
+
+ZIP phases 0–2 have [a baseline and test plan](docs/evidence-review.md).
+T01–03 cover the saved comparator and synthetic examples. T04–05 cover
+CSV validation, atomic publication, grouped receipts and prior use.
+T06–08 cover calculated changes, a versioned queue, source links, stale
+edits and review notes. Run both database suites and the Chromium journey
+on the review commit. Keep the extension disabled outside disposable CI.
+Monitoring history, customer approval and live recovery remain separate
+release requirements.
+
 ## Frontend reliability review · 25 December 2026
 
 Rehearse the invite-only entry flow with host-added markup and mobile

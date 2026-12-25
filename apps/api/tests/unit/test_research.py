@@ -90,6 +90,76 @@ def test_invalid_export_is_rejected(rules, bad):
 
 
 @pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("orders", "bogus"),
+        ("history", "document,vendor,number\nB9,S1,010"),
+        ("history", "document,vendor,number\nZ,S1,\x00"),
+        ("history", 'document,vendor,number\n"broken'),
+        ("receipts", "event,line,unit,qty\n" + "x" * 200_000),
+        ("invoices", "case,document,vendor,number,line,unit,currency,qty,rate,credit"),
+        ("allocations", "allocation,event,qty\nX,R2,1"),
+    ],
+)
+def test_invalid_file_boundaries(rules, name, value):
+    with pytest.raises(rules.Invalid):
+        rules.parse_export({**fixture(), name: value}, True)
+
+
+def test_link_integrity_and_duplicate_scope(rules):
+    f = fixture()
+    for field, before, after in [
+        ("orders", "PKR", "USD"),
+        ("orders", "S1", "S2"),
+        ("orders", ",0", ",5"),
+    ]:
+        bad = {
+            **f,
+            field: f[field].replace(before, after),
+            "allocations": "allocation,event,qty\nK,R1,1",
+        }
+        with pytest.raises(rules.Invalid):
+            rules.parse_export(bad, True)
+    with pytest.raises(rules.Invalid):
+        rules.parse_export({"orders": f["orders"]}, True)
+    f["history"] = "document,vendor,number\nB9,S1,009\nB0,S2,009"
+    src = rules.parse_export(f, True)["C009"]
+    assert not src["history"]
+    with pytest.raises(rules.Invalid):
+        rules.append_receipts(src, "event,line,unit,qty")
+    with pytest.raises(rules.Invalid):
+        rules.append_receipts(
+            src, "event,line,unit,qty\n" + "\n".join(f"GRN{n},A-1,EA,1" for n in range(1000))
+        )
+    f["orders"] += "\nB-2,S1,EA,PKR,1,1,0"
+    with pytest.raises(rules.Invalid):
+        rules.parse_export(f, True)
+    for pair in ["C010,B9", "C009,B9", "C009,B10"]:
+        with pytest.raises(rules.Invalid):
+            rules.parse_export(
+                {**f, "invoices": f["invoices"] + f"\n{pair},S1,009,B-2,EA,PKR,1,1,"}, True
+            )
+    f["invoices"] += "\nC010,B10,S1,009,B-2,EA,PKR,1,1,"
+    sources = rules.parse_export(f, True)
+    for source in sources.values():
+        assert len(source["history"]) == 1
+        assert "DUPLICATE" in rules.evaluate(source)["flags"]
+
+
+def test_rounds_each_line_and_keeps_price_direction(rules):
+    f = fixture()
+    f["orders"] = "line,vendor,unit,currency,qty,rate,used\nA-1,S1,EA,PKR,2,1.01,0"
+    f["invoices"] = (
+        "case,document,vendor,number,line,unit,currency,qty,rate,credit\nC009,B9,S1,009,A-1,EA,PKR,2,1.005,"
+    )
+    f["receipts"] = "event,line,unit,qty\nA,A-1,EA,1"
+    result = rules.evaluate(rules.parse_export(f, True)["C009"])
+    assert result["quantity_gap"] == "1.01"
+    assert result["price_delta"] == "-0.01"
+    assert result["flags"] == ["DUPLICATE", "PRICE", "QUANTITY"]
+
+
+@pytest.mark.parametrize(
     ("file", "row"),
     [
         ("invoices", "X,B9,S1,009,A-1,EA,PKR,3,1,"),
