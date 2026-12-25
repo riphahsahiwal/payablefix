@@ -79,6 +79,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=_ROOT / ".env", extra="ignore")
 
     app_env: str = "dev"
+    research_enabled: bool = False
     financial_action_hold: bool = False
     # Application log level (INFO default; DEBUG for local diagnosis).
     # Logs are single-line JSON on stdout; see ap_invoice/logging.py
