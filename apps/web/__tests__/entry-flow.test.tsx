@@ -103,6 +103,8 @@ describe("Service failures and recovery", () => {
         /try again/i,
       );
       expect(document.querySelector("[aria-invalid=true]")).toBeNull();
+        if (status === 429)
+          expect(screen.getByRole("alert").textContent).toMatch(/wait a minute/i);
       if (status)
         expect(screen.getByRole("alert").textContent).toContain("req_4");
       submit("Sign in");

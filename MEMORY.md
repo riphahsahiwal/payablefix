@@ -1,5 +1,13 @@
 # MEMORY: Decisions, Lessons, Gotchas
 
+## 25 December 2026 · Sign-in throttling in browser tests
+
+The shared sign-in helper used to search for the words “Rate limit”.
+Changing the warning broke three journeys in the full Chromium suite.
+Check the login POST status, require a visible wait instruction on 429
+and allow a single retry after the server window. Keep the success
+status and dashboard assertions. A provider outage must fail immediately.
+
 ## 25 December 2026 · Check the initial HTML as served
 
 In a local production build, inserting a newline and comment after the
