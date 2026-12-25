@@ -1,6 +1,7 @@
 "use client";
 
 import type { Membership } from "../lib/types";
+import { trialRetention } from "./TrialNotice";
 
 /** Trial banner (Task 7 — evaluation experience).
  *
@@ -29,7 +30,7 @@ export function TrialBanner({ membership }: { membership: Membership | undefined
           This evaluation expires on <time dateTime={membership.trial_expires_at ?? undefined}>{expires}</time>.
         </>
       ) : null}{" "}
-      Data is kept for 30 days after expiry, then becomes eligible for administrator cleanup.
+      {trialRetention}
     </div>
   );
 }

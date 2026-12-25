@@ -34,10 +34,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     // design system's default); the inline script may replace it with
     // the stored choice before React hydrates, hence suppressHydrationWarning.
     <html lang="en" data-theme="dark" suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInit }} />
-      </head>
       <body>
+        {/* Hosts may insert whitespace before head scripts. Keep the
+            first-paint theme ahead of the UI, outside the modified head. */}
+        <script dangerouslySetInnerHTML={{ __html: themeInit }} />
         <QueryProvider>
           <AuthProvider>
             <ThemeProvider>

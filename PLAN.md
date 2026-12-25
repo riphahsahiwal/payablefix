@@ -1,5 +1,13 @@
 # PLAN: AP Invoice Exception Agent
 
+## Frontend reliability review · 25 December 2026
+
+Rehearse the invite-only entry flow with host-added markup and mobile
+viewports. Check the evaluation notice, administrator cleanup wording,
+form corrections, reset validation and service outages. Run the full
+synthetic browser suite on the review commit. Confirm hosted behavior
+only after a separately authorized release. Keep customer data on hold.
+
 ## First-client preparation · 24 December 2026
 
 Use the [offline review](docs/validation/CLIENT_REVIEW.md) to check interview

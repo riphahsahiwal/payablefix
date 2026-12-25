@@ -77,8 +77,16 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!supabase) {
     return authError(502, "UNKNOWN", "Supabase Auth is not configured.");
   }
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error || !data.session) {
+  const { data, error } = await supabase.auth
+    .signInWithPassword({ email, password })
+    .catch(() => ({ data: null, error: { status: 0, message: "" } }));
+  if (error?.status === 429) {
+    return authError(429, "RATE_LIMITED", "Too many sign-in attempts. Wait a minute and try again.");
+  }
+  if (error && (!error.status || error.status >= 500)) {
+    return authError(502, "UNKNOWN", "Sign-in is temporarily unavailable. Please try again.");
+  }
+  if (error || !data?.session) {
     return authError(401, "UNAUTHENTICATED", error?.message ?? "Sign-in failed.");
   }
   const token = data.session.access_token;

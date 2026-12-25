@@ -30,7 +30,7 @@ function SessionEndedNotice() {
  *  submit, label above field, errors say what happened and what to
  *  do. Keyboard order is pinned by e2e/screen-reader.spec.ts:
  *  email → password → show password → Sign in → Forgot password →
- *  Create one.
+ *  Redeem invite.
  *
  *  Stub mode (local dev / E2E) — demo accounts (seeded locally,
  *  contract §1): clerk@demo.test, approver@demo.test,
@@ -51,13 +51,18 @@ export default function LoginPage() {
   const submitting = useRef(false);
   const emailInput = useRef<HTMLInputElement>(null);
   const passwordInput = useRef<HTMLInputElement>(null);
-  const [invalid, setInvalid] = useState<"email" | "password" | "both">("both");
+  const [invalid, setInvalid] = useState<"email" | "password" | null>(null);
+
+  function clearError() {
+    setError(null);
+    setRequestId(null);
+    setInvalid(null);
+  }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (submitting.current) return;
-    setError(null);
-    setRequestId(null);
+    clearError();
     if (!email.trim() || emailInput.current?.validity.typeMismatch) {
       setInvalid("email");
       setError("Enter a valid email address.");
@@ -71,7 +76,6 @@ export default function LoginPage() {
       return;
     }
     submitting.current = true;
-    setInvalid("both");
     setBusy(true);
     try {
       const result = await login(email.trim(), password);
@@ -84,16 +88,13 @@ export default function LoginPage() {
       showToast("Signed in.");
       router.push("/");
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message);
-        setRequestId(err.requestId);
-      } else if (err instanceof Error && err.message) {
-        // Supabase sign-in errors carry a user-safe message
-        // ("Invalid login credentials"); network failures surface as
-        // "Failed to fetch". Either is honest to show.
+      if (err instanceof ApiError) setRequestId(err.requestId);
+      if (err instanceof ApiError && err.status === 429) {
+        setError("Too many sign-in attempts. Wait a minute and try again.");
+      } else if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
         setError(err.message);
       } else {
-        setError("Sign-in failed. Check the API is running and try again.");
+        setError("We couldn’t reach the sign-in service. Check your connection and try again.");
       }
     } finally {
       submitting.current = false;
@@ -123,11 +124,15 @@ export default function LoginPage() {
               spellCheck={false}
               autoComplete="username"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              readOnly={busy}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (invalid !== "password") clearError();
+              }}
               required
-              aria-invalid={error && invalid !== "password" ? true : undefined}
+              aria-invalid={invalid === "email" || undefined}
               aria-describedby={
-                error && invalid !== "password" ? "login-error" : undefined
+                invalid === "email" ? "login-error" : undefined
               }
             />
           </div>
@@ -137,14 +142,18 @@ export default function LoginPage() {
               <input
                 ref={passwordInput}
                 id="password"
-                aria-invalid={error && invalid !== "email" ? true : undefined}
+                aria-invalid={invalid === "password" || undefined}
                 aria-describedby={
-                  error && invalid !== "email" ? "login-error" : undefined
+                  invalid === "password" ? "login-error" : undefined
                 }
                 type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                readOnly={busy}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (invalid !== "email") clearError();
+                }}
                 required
               />
               <button
@@ -178,7 +187,7 @@ export default function LoginPage() {
         <p style={{ margin: 0 }}>
           <small className="muted">
             Have an evaluation invite?{" "}
-            <Link href="/evaluation/redeem">Redeem invite</Link>
+            <Link className="invite-link" href="/evaluation/redeem">Redeem invite</Link>
           </small>
         </p>
         <p style={{ margin: 0 }}>

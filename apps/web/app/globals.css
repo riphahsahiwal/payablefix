@@ -1450,8 +1450,60 @@ input[type="radio"] {
     min-height: auto;
   }
 
-  .auth-brand {
+  .auth .auth-brand {
     display: none;
+  }
+}
+
+.auth .invite-link,
+.entry-notices a,
+.trial-notice a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+.entry-notices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  font-size: 14px;
+  margin: 0;
+}
+
+.trial-notice {
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.trial-notice h2 {
+  font-size: 17px;
+  margin-top: 20px;
+}
+
+.trial-notice section,
+.auth input {
+  scroll-margin-block: 16px;
+}
+
+/* A fixed host badge can arrive after hydration. Keep the entire scroll
+   area above it, including when the keyboard changes the viewport. */
+@media (max-width: 768px) {
+  html:has(#nl-badge-frame) main:has(> .auth) {
+    max-height: calc(100dvh - 72px - env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    scroll-padding-block: 12px;
+  }
+
+  .auth .ap {
+    padding: 24px 20px;
+    min-width: 0;
+  }
+
+  .auth .ap > div {
+    min-width: 0;
   }
 }
 

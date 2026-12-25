@@ -1,5 +1,13 @@
 # MEMORY: Decisions, Lessons, Gotchas
 
+## 25 December 2026 · Check the initial HTML as served
+
+In a local production build, inserting a newline and comment after the
+charset meta tag reproduced React error 418. The clean page and an
+isolated host badge did not. Keep the first-paint theme initializer ahead
+of the application inside the body. Test the fixed badge separately by
+focusing controls below the fold. Horizontal overflow checks alone miss it.
+
 ## 24 December 2026 · Separate recall from unsafe clearances
 
 With 19 of 20 overbillings flagged, recall reaches 95 percent. The remaining

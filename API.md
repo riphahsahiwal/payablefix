@@ -51,6 +51,11 @@ There is no staging environment.
 
 **Phase 4a auth additions (merged to `main`).** `POST /auth/logout` revokes the presented token (see §5). A revoked token answers **401 `TOKEN_REVOKED`** on every later request, including requests from a user whose membership has since been removed (revocation is checked before membership). In Supabase mode, an approver or admin whose session is at AAL1 answers **403 `MFA_REQUIRED`** on every authenticated request until the second factor is completed.
 
+The web reset-request route returns 400 `VALIDATION_ERROR` for malformed
+email addresses before contacting the provider. The hosted web sign-in
+route distinguishes rate limits (429) and unavailable authentication (502)
+from rejected credentials (401). Neither failure creates a session.
+
 ## 3. Versioning
 
 URL major version (`/v1`). Additive changes allowed within a version; breaking changes require `/v2` and a 90-day overlap. (No `/v2` exists.)
