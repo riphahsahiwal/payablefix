@@ -58,6 +58,8 @@ def _rows(kind: str, text: str) -> list[Row]:
     seen: dict[tuple[str, ...], Row] = {}
     try:
         header = next(reader, [])
+        if kind == "receipts" and "cancels" in header:
+            fields.append("cancels")
         if sorted(header) != sorted(fields):
             raise Invalid(f"{kind}: expected columns {HEADERS[kind]}.")
         for pos, cells in enumerate(reader, 2):
@@ -75,15 +77,40 @@ def _rows(kind: str, text: str) -> list[Row]:
                     row[col] = canonical(n)
                 elif col == "currency" and value != "PKR":
                     raise Invalid(f"{where}: only PKR is supported.")
-                elif value == "" and col in ("credit", "unit"):
+                elif value == "" and col in ("credit", "unit", "cancels"):
                     continue
                 elif not ID.fullmatch(value):
                     raise Invalid(f"{where}: check identifier in {col}.")
+            if row.get("cancels") == "":
+                del row["cancels"]
             if seen.setdefault(_key(kind, row), row) != row:
                 raise Invalid(f"{where}: a source identifier has conflicting values.")
     except csv.Error as exc:
         raise Invalid(f"{kind}: malformed CSV near line {reader.line_num}.") from exc
     return [seen[key] for key in sorted(seen)]
+
+
+def _check_cancellations(events: dict[str, Row]) -> None:
+    # Resolve only after indexing all rows, so a reversal may precede its source.
+    reversed_ids: set[str] = set()
+    for entry in events.values():
+        original = entry.get("cancels")
+        if not original:
+            continue
+        target = events.get(original)
+        if (
+            not target
+            or original in reversed_ids
+            or target["line"] != entry["line"]
+            or not entry["unit"]
+            or target["unit"] != entry["unit"]
+            or Decimal(target["qty"]) <= 0
+            or Decimal(entry["qty"]) != -Decimal(target["qty"])
+        ):
+            raise Invalid(
+                "receipts: cancellation must reverse one matching positive receipt exactly once."
+            )
+        reversed_ids.add(original)
 
 
 def parse_export(files: dict[str, str], complete: bool) -> dict[str, Source]:
@@ -135,6 +162,7 @@ def parse_export(files: dict[str, str], complete: bool) -> dict[str, Source]:
             raise Invalid("receipts: unknown order line.")
         events[r["event"]] = r
         cases[lines[r["line"]]]["receipts"].append(r)
+    _check_cancellations(events)
     for a in rows.get("allocations", []):
         event = events.get(a["event"])
         if not event or Decimal(event["qty"]) <= 0 or Decimal(orders[event["line"]]["used"]):
@@ -172,6 +200,7 @@ def append_receipts(source: Source, text: str) -> Source:
             raise Invalid("receipts: unknown line or conflicting event replay.")
     if len(events) > 1000:
         raise Invalid("receipts: case exceeds 1,000 events.")
+    _check_cancellations(events)
     return {**source, "receipts": [events[k] for k in sorted(events)]}
 
 
@@ -196,7 +225,8 @@ def _line(inv: Row, po: Row, source: Source) -> dict[str, Any]:
     ):
         flags.add("UNIT")
     if (
-        received > ordered
+        any(r.get("cancels") in allocated for r in receipts)
+        or received > ordered
         or received < used
         or any(
             r["event"] in allocated and allocated[r["event"]] > Decimal(r["qty"]) for r in receipts

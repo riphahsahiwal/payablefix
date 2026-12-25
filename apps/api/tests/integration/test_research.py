@@ -35,6 +35,8 @@ FILES = {
     "history": "document,vendor,number\nOLD9,S9,Ref9",
 }
 DELTA = "event,line,unit,qty\nR10,PO9-1,EA,20"
+START = "2026-12-11T02:00:00+00:00"
+LATER = "2026-12-12T03:00:00+00:00"
 NOTE = {"version": 2, "kind": "reviewed", "message": "Prior reference still requires review."}
 
 
@@ -72,7 +74,7 @@ def request_as(client, tokens, monkeypatch):
 
 
 def publish(send, files=FILES):
-    body = {"files": files, "complete": True}
+    body = {"files": files, "complete": True, "as_of": START}
     checked = send("/batches/check", body)
     assert checked.status_code == 200, checked.text
     command = {**body, "digest": checked.json()["digest"]}
@@ -90,7 +92,9 @@ def test_replay_and_separate_holds(request_as):
     initial = send(path).json()
     assert initial["version"] == 1 and initial["quantity_gap"] == "20000.00"
     assert initial["flags"] == ["DUPLICATE", "QUANTITY"]
-    change = {"version": 1, "receipts": DELTA}
+    assert initial["source"]["as_of"] == START
+    change = {"version": 1, "receipts": DELTA, "as_of": LATER}
+    assert send(path + "/receipts/check", {**change, "as_of": START}).status_code == 422
     check = send(path + "/receipts/check", change)
     assert check.status_code == 200 and check.json()["flags"] == ["DUPLICATE"]
     assert send(path).json() == initial
@@ -108,7 +112,8 @@ def test_replay_and_separate_holds(request_as):
     )
     assert (
         send(
-            path + "/receipts/check", {"version": 2, "receipts": DELTA.replace("20", "21")}
+            path + "/receipts/check",
+            {**change, "version": 2, "receipts": DELTA.replace("20", "21")},
         ).status_code
         == 422
     )
@@ -126,6 +131,7 @@ def test_replay_and_separate_holds(request_as):
     timeline = send(path + "/history", who="approver").json()["items"]
     assert [e["version"] for e in timeline] == [1, 2, 3]
     assert timeline[1]["snapshot"] == timeline[2]["snapshot"]
+    assert [i["source"]["as_of"] for i in timeline] == [START, LATER, LATER]
     assert timeline[2]["note"]["kind"] == "reviewed"
     assert timeline[1]["removed"] == ["QUANTITY"]
     assert send(path).json()["flags"] == ["DUPLICATE"]
@@ -144,7 +150,7 @@ def test_replay_and_separate_holds(request_as):
 
 def test_scoping_and_atomic_import(request_as):
     send = request_as
-    body = {"files": FILES, "complete": True}
+    body = {"files": FILES, "complete": True, "as_of": START}
     assert send("/batches/check", body, who="viewer").status_code == 403
     assert send("/batches/check", body, who="clerk").status_code == 200
     assert send("/batches", {**body, "digest": "a" * 64}, who="clerk").status_code == 403
@@ -158,7 +164,9 @@ def test_scoping_and_atomic_import(request_as):
     assert send(path, who="other").status_code == 403
     assert (
         send(
-            path + "/refresh", {"version": 1, "receipts": DELTA, "digest": "b" * 64}, who="approver"
+            path + "/refresh",
+            {"version": 1, "as_of": LATER, "receipts": DELTA, "digest": "b" * 64},
+            who="approver",
         ).status_code
         == 403
     )
@@ -191,7 +199,7 @@ def test_late_conflict_rolls_back_the_entire_batch_and_audit(request_as):
     }
 
     def submit(files):
-        body = {"files": files, "complete": True}
+        body = {"files": files, "complete": True, "as_of": START}
         checked = send("/batches/check", body)
         assert checked.status_code == 200
         return send("/batches", {**body, "digest": checked.json()["digest"]})
@@ -233,6 +241,24 @@ def test_late_conflict_rolls_back_the_entire_batch_and_audit(request_as):
     assert {r["case_ref"] for r in first["items"] + second["items"]} == {"C001", "C009"}
     assert send("/cases?state=no_line_flag").json()["items"][0]["case_ref"] == "C001"
     assert send("/cases?currency=USD").status_code == 422
+
+
+def test_two_receipt_attempts_cannot_double_count(request_as):
+    path = publish(request_as)
+    body = {"version": 1, "receipts": DELTA, "as_of": LATER}
+    check = request_as(path + "/receipts/check", body).json()
+    cmd = {**body, "digest": check["digest"]}
+    with ThreadPoolExecutor(2) as pool:
+        codes = list(pool.map(lambda _: request_as(path + "/refresh", cmd).status_code, range(2)))
+    assert sorted(codes) == [200, 409]
+    assert len(request_as(path + "/history").json()["items"]) == 2
+    item = request_as(path).json()
+    assert item["lines"][0]["received"] == "100"
+    assert item["flags"] == ["DUPLICATE"]
+    assert (
+        request_as(path + "/receipts/check", {**body, "version": 2, "as_of": START}).status_code
+        == 422
+    )
 
 
 def test_concurrent_notes_do_not_overwrite(request_as):

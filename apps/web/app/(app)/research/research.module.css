@@ -20,6 +20,10 @@
   width: 100%;
   resize: vertical;
 }
+.workspace input[type="datetime-local"] {
+  width: 100%;
+  min-height: 44px;
+}
 .workspace :is(code, small, time) {
   font-size: 0.875rem;
   color: var(--muted);

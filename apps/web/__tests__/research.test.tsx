@@ -31,6 +31,7 @@ const sample = {
     },
   ],
   source: {
+    as_of: "2026-12-01T05:00:00+00:00",
     complete: true,
     orders: [{ line: "Q-1", qty: "100", rate: "1000", unit: "EA", used: "0" }],
     invoices: [
@@ -100,11 +101,51 @@ function setup() {
     mock.routes.push({ match: (url) => url.endsWith(end), response, status });
   const list = { items: [sample], next_cursor: null };
   add("/cases", list);
-  const history = { items: [sample] };
+  const history: { items: unknown[] } = { items: [sample] };
   add("/case-id/history", history);
   return { mock, add, list, history };
 }
 describe("evidence inbox", () => {
+  it("retains all four decimal places in unit rates and displays the original cutoff", async () => {
+    const { history } = setup();
+    const invoice = { ...sample.source.invoices[0], rate: "1000.0125" };
+    const order = { ...sample.source.orders[0], rate: "1000.004" };
+    history.items[0] = {
+      ...sample,
+      source: { ...sample.source, invoices: [invoice], orders: [order] },
+    };
+    renderPage(<Research />);
+    fireEvent.click(await button("Review C009"));
+    await screen.findByText("Case C009");
+    const details = screen.getByRole("region", { name: "Evidence details" });
+    expect(details.textContent).toContain("PKR 1,000.0125");
+    expect(details.textContent).toContain("PKR 1,000.004");
+    expect(details.textContent).toContain("2026-12-01 05:00:00 UTC");
+  });
+  it("keeps an incomplete receipt set on hold and hides calculated amounts", async () => {
+    const { history } = setup();
+    history.items[0] = {
+      ...sample,
+      quantity_gap: null,
+      price_delta: null,
+      flags: ["INCOMPLETE", "DUPLICATE"],
+      source: { ...sample.source, complete: false },
+      lines: [
+        {
+          ...sample.lines[0],
+          covered: null,
+          short: null,
+          price_delta: null,
+          quantity_gap: null,
+        },
+      ],
+    };
+    renderPage(<Research />);
+    fireEvent.click(await button("Review C009"));
+    await screen.findByText(/Calculation paused/);
+    expect(screen.getAllByText("Unknown").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("Duplicate invoice")).toBeTruthy();
+  });
   it("keeps disabled, trial and viewer screens out of the API", () => {
     const { mock } = setup();
     for (const membership of [
@@ -190,6 +231,9 @@ describe("evidence inbox", () => {
     });
     renderPage(<Research />);
     click("Import CSV");
+    fireEvent.change(screen.getByLabelText("Export cutoff (UTC)"), {
+      target: { value: "2026-12-01T05:00" },
+    });
     click("Check export");
     expect((await screen.findByRole("alert")).textContent).toMatch(
       /purchase orders/i,
@@ -221,6 +265,9 @@ describe("evidence inbox", () => {
     expect(screen.queryByText("Review import")).toBeNull();
     const last = mock.calls.at(-1);
     expect(JSON.parse(String(last?.init?.body)).complete).toBe(true);
+    expect(JSON.parse(String(last?.init?.body)).as_of).toBe(
+      "2026-12-01T05:00:00Z",
+    );
   });
   it("shows a failed publish and reuses its request key after a lost reply", async () => {
     const { add, mock } = setup();
@@ -273,6 +320,9 @@ describe("evidence inbox", () => {
     expect(screen.queryByLabelText("Review note")).toBeNull();
     expect(screen.getByText(/Historical version/)).toBeTruthy();
     click("View version 2");
+    fireEvent.change(screen.getByLabelText("Receipt cutoff (UTC)"), {
+      target: { value: "2026-12-02T05:00" },
+    });
     fireEvent.change(screen.getByLabelText("Receipt CSV"), {
       target: { value: "headers" },
     });

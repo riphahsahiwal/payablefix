@@ -4,6 +4,21 @@ from ap_invoice.config import settings
 from ap_invoice.main import app
 
 
+def test_explicit_cutoff_and_time_zone():
+    import pytest
+    from pydantic import ValidationError
+
+    from ap_invoice.api.research import Receipts
+
+    body = {"version": 1, "receipts": "synthetic"}
+    for value in (None, "12/31/2020", "2026-12-01T10:00", 1234, "2026-11-31T10:00:00Z"):
+        with pytest.raises(ValidationError):
+            Receipts.model_validate({**body, "as_of": value})
+    local = Receipts.model_validate({**body, "as_of": "2026-12-01T10:00:00+05:00"})
+    utc = Receipts.model_validate({**body, "as_of": "2026-12-01T05:00:00Z"})
+    assert local.as_of == utc.as_of == "2026-12-01T05:00:00+00:00"
+
+
 def test_synthetic_review_api_contract():
     routes = {p.split("/research/")[1] for p in app.openapi()["paths"] if "/research/" in p}
     assert routes == {

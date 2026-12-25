@@ -146,6 +146,31 @@ def test_link_integrity_and_duplicate_scope(rules):
         assert "DUPLICATE" in rules.evaluate(source)["flags"]
 
 
+def test_reversal_must_identify_one_exact_receipt(rules):
+    source = rules.parse_export(fixture(), True)["C009"]
+    header = "event,line,unit,qty,cancels\n"
+    reversal = header + "REV,A-1,EA,-80,R1"
+    later = rules.append_receipts(source, reversal)
+    assert rules.evaluate(later)["quantity_gap"] == "100000.00"
+    assert rules.append_receipts(later, reversal) == later
+    for row in ("Z,A-1,EA,-80,R1", "Z,A-1,EA,80,REV", "Z,A-1,EA,-1,NO"):
+        with pytest.raises(rules.Invalid):
+            rules.append_receipts(later, header + row)
+    for row in ("Z,A-1,BOX,-80,R1", "Z,A-1,EA,-79,R1", "Z,A-1,EA,80,R1"):
+        with pytest.raises(rules.Invalid):
+            rules.append_receipts(source, header + row)
+    f = fixture()
+    f["receipts"] = reversal + "\nR1,A-1,EA,80,"
+    assert rules.parse_export(f, True)["C009"] == later
+
+
+def test_no_duplicate_evidence_from_the_same_document(rules):
+    data = {**fixture(), "history": "document,vendor,number\nB9,S1,009"}
+    case = rules.evaluate(rules.parse_export(data, True)["C009"])
+    assert case["flags"] == ["QUANTITY"]
+    assert rules.digest({"a": 1, "b": 2}) == rules.digest({"b": 2, "a": 1})
+
+
 def test_rounds_each_line_and_keeps_price_direction(rules):
     f = fixture()
     f["orders"] = "line,vendor,unit,currency,qty,rate,used\nA-1,S1,EA,PKR,2,1.01,0"
@@ -157,6 +182,72 @@ def test_rounds_each_line_and_keeps_price_direction(rules):
     assert result["quantity_gap"] == "1.01"
     assert result["price_delta"] == "-0.01"
     assert result["flags"] == ["DUPLICATE", "PRICE", "QUANTITY"]
+
+
+def test_offline_reference_matrix(rules):
+    """Regenerate ten synthetic scenarios at ten rates without private files."""
+    from decimal import Decimal
+
+    scenarios = (
+        ("clean", "", 0),
+        ("partial", "QUANTITY", 20),
+        ("repeat", "DUPLICATE", 0),
+        ("price", "PRICE", 0),
+        ("credit", "OPEN_CREDIT", 0),
+        ("units", "UNIT", None),
+        ("return", "QUANTITY", 7),
+        ("allocated", "QUANTITY", 12),
+        ("mixed", "DUPLICATE+QUANTITY", 20),
+        ("split", "", 0),
+    )
+    rows = {k: [v] for k, v in rules.HEADERS.items() if k != "allocations"}
+    answers = []
+    for index in range(100):
+        group, kind = divmod(index, 10)
+        case = f"C{index + 1:03d}"
+        line = f"PO-{case}-1"
+        vendor = f"SUP-{group + 1:02d}"
+        rate = 1000 + 15 * group
+        scenario, flags, units = scenarios[kind]
+        used = 12 if scenario == "allocated" else 0
+        billed = rate + 5 if scenario == "price" else rate
+        unit = "BOX" if scenario == "units" else "EA"
+        credit = f"CN-{case}" if scenario == "credit" else ""
+        rows["orders"].append(f"{line},{vendor},EA,PKR,100,{rate},{used}")
+        rows["invoices"].append(
+            f"{case},I-{case},{vendor},B-{case},{line},{unit},PKR,100,{billed},{credit}"
+        )
+        if scenario in ("repeat", "mixed"):
+            rows["history"].append(f"OTHER-{case},{vendor},B-{case}")
+        amounts = {"return": [100, -7], "split": [35, 65], "mixed": [80], "partial": [80]}
+        for number, qty in enumerate(amounts.get(scenario, [100]), 1):
+            rows["receipts"].append(f"G-{case}-{number},{line},EA,{qty}")
+        answers.append(
+            {
+                "case": case,
+                "scenario": scenario,
+                "flags": flags,
+                "quantity_gap": "" if units is None else str(units * rate),
+                "price_delta": "" if units is None else str((billed - rate) * 100),
+            }
+        )
+    sources = rules.parse_export({k: "\n".join(v) for k, v in rows.items()}, True)
+    # Independent fingerprints of the supplied canonical inputs and expected rows.
+    assert (
+        rules.digest(sources) == "a9c3e5c2fe72ef080aaff440d1a6d34b0d75fe2393144bb491506ab22408891b"
+    )
+    assert (
+        rules.digest(answers) == "7531a89e4ca3c5cecf9c95aa2d663c75283d579aafacdde1879a38129ef05093"
+    )
+    for expected in answers:
+        result = rules.evaluate(sources[expected["case"]])
+        assert "+".join(result["flags"]) == expected["flags"]
+        for field in ("quantity_gap", "price_delta"):
+            if expected[field]:
+                assert Decimal(result[field]) == Decimal(expected[field])
+            else:
+                assert result[field] is None
+        assert not result["payment_authorized"]
 
 
 @pytest.mark.parametrize(

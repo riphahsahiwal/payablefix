@@ -11,15 +11,20 @@ of 1–128 characters scoped to actor and tenant. Previews are read only.
 
 | Method and path | Request and result |
 | --- | --- |
-| POST `/batches/check` | `files` map of CSV text plus boolean `complete` → company, counts, column mapping and canonical case digest |
+| POST `/batches/check` | `files` map of CSV text, `as_of` and boolean `complete` → company, cutoff, counts, column mapping and canonical case digest |
 | POST `/batches` | Admin command with the same input plus `digest` → 201 with batch and case IDs |
 | GET `/batches/{batch_id}` | Admin receives the publication summary |
 | GET `/cases` | Latest versions, UUID cursor, limit 1–100, optional state `hold` or `no_line_flag`, currency PKR |
 | GET `/cases/{case_id}` | Current sources, line calculations, flags, rule and revision |
 | GET `/cases/{case_id}/history` | Revisions ordered from first to last, including notes and changes in holds |
-| POST `/cases/{case_id}/receipts/check` | Admin preview with `version` and `receipts` CSV → proposed amounts, current version, changed indicator and digest |
+| POST `/cases/{case_id}/receipts/check` | Admin preview with `version`, `as_of` and `receipts` CSV → proposed amounts, current version, changed indicator and digest |
 | POST `/cases/{case_id}/refresh` | Admin command with the same input plus `digest` → latest revision |
 | POST `/cases/{case_id}/notes` | Reviewer command with `version`, `kind` and 1–500 character `message` → 201, next revision with the same evidence |
+
+Use ISO timestamps with seconds and explicit offsets for `as_of`, such as
+`2026-12-11T02:00:00Z`. Each new receipt event requires a later cutoff.
+A replay leaves the original cutoff intact. The API stores source time
+in UTC separately from the timestamp of each action.
 
 Choose `evidence_requested`, `disputed` or `reviewed` for the note kind.
 Amounts are decimal strings or null. Expect 400 for absent command keys,

@@ -50,6 +50,7 @@ const noteKinds: Record<string, string> = {
 type Row = Record<string, string>;
 type Check = {
   digest: string;
+  as_of: string;
   company: string;
   cases: number;
   complete: boolean;
@@ -62,7 +63,13 @@ type Amounts = {
   price_delta: string | null;
   flags: string[];
 };
-type Entry = Amounts & { id: string; version: number; case_ref: string };
+type Entry = Amounts & {
+  id: string;
+  version: number;
+  case_ref: string;
+  as_of?: string;
+  complete?: boolean;
+};
 type Line = Amounts & {
   line: string;
   received: string;
@@ -71,7 +78,10 @@ type Line = Amounts & {
   short: string | null;
 };
 type Revision = Entry & {
-  source: { complete: boolean } & Record<keyof typeof headers, Row[]>;
+  source: { complete: boolean; as_of: string } & Record<
+    keyof typeof headers,
+    Row[]
+  >;
   rule: string;
   snapshot: string;
   at: string;
@@ -81,7 +91,12 @@ type Revision = Entry & {
   removed: string[];
   note: { kind: string; message: string } | null;
 };
-type Receipt = Amounts & { digest: string; changed: boolean; version: number };
+type Receipt = Amounts & {
+  digest: string;
+  changed: boolean;
+  version: number;
+  as_of: string;
+};
 type Access = { company: string; admin: boolean };
 
 function request<T>(
@@ -107,7 +122,39 @@ function failure(error: unknown) {
 function money(n: string | null) {
   return n === null ? "Unknown" : formatMoney(n, "PKR");
 }
+function unitRate(value: string) {
+  // Derived amounts use two decimal places. Preserve the original rate in each formula.
+  const [whole, fraction = ""] = value.split(".");
+  return fraction.length > 2
+    ? "PKR " + whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "." + fraction
+    : money(value);
+}
 const label = (v: string) => reasons[v] ?? v;
+const utc = (minute: string) =>
+  minute.length === 16 ? minute + ":00Z" : minute + "Z";
+const cutoff = (iso: string) =>
+  iso?.replace("T", " ").replace(/(?:Z|\+00:00)$/, " UTC");
+function CutoffField({
+  name,
+  value,
+  onChange,
+}: {
+  name: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="field">
+      {name} cutoff (UTC)
+      <input
+        type="datetime-local"
+        required
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </label>
+  );
+}
 
 function Claims({ item }: { item: Amounts }) {
   return (
@@ -163,9 +210,10 @@ function ImportPanel({
   >({});
   const [example, setExample] = useState(false);
   const [complete, setComplete] = useState(false);
+  const [asOf, setAsOf] = useState("");
   const [preview, setPreview] = useState<{
     check: Check;
-    body: { files: Row; complete: boolean };
+    body: { files: Row; complete: boolean; as_of: string };
   }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -187,7 +235,11 @@ function ImportPanel({
           }
           exportFiles[name] = await file.text();
         }
-      const body = { files: exportFiles, complete };
+      if (!asOf) {
+        setError("Enter the UTC cutoff from this export.");
+        return;
+      }
+      const body = { files: exportFiles, complete, as_of: utc(asOf) };
       const check = await request<Check>(
         access.company,
         "/batches/check",
@@ -230,6 +282,7 @@ function ImportPanel({
           onClick={() => {
             setExample(!example);
             setComplete(!example);
+            setAsOf(example ? "" : "2026-12-11T02:00");
             setPreview(undefined);
             setSelected({});
             setError("");
@@ -263,6 +316,14 @@ function ImportPanel({
             </div>
           ))
         )}
+        <CutoffField
+          name="Export"
+          value={asOf}
+          onChange={(value) => {
+            setAsOf(value);
+            setPreview(undefined);
+          }}
+        />
         <label>
           <input
             type="checkbox"
@@ -289,6 +350,7 @@ function ImportPanel({
           <p>
             {preview.check.cases} cases · PKR · Company {preview.check.company}
           </p>
+          <p>Evidence through {cutoff(preview.check.as_of)}</p>
           {Object.entries(preview.check.mapping).map(([name, columns]) => (
             <div key={name}>
               <strong>
@@ -384,6 +446,10 @@ function Queue({
             <div>
               <strong>{item.case_ref}</strong>
               <span className="muted"> · Version {item.version}</span>
+              <p>
+                Through {cutoff(item.as_of ?? "")} ·{" "}
+                {item.complete ? "Complete" : "Incomplete"}
+              </p>
               <Claims item={item} />
             </div>
             <div>
@@ -423,6 +489,7 @@ function Evidence({ item }: { item: Revision }) {
         <span>
           Version {item.version} · {item.rule}
         </span>
+        <span>Evidence through {cutoff(item.source.as_of)}</span>
         <a href="#source-evidence">View source rows</a>
       </div>
       <Claims item={item} />
@@ -442,7 +509,7 @@ function Evidence({ item }: { item: Revision }) {
             </p>
             <p>
               Billed {inv.qty} {inv.unit || "unknown units"} at{" "}
-              {money(inv.rate)} each.
+              {unitRate(inv.rate)} each.
             </p>
             {line.covered === null ? (
               <p>
@@ -452,12 +519,12 @@ function Evidence({ item }: { item: Revision }) {
             ) : (
               <>
                 <p>
-                  {line.short} unsupported × {money(inv.rate)} ={" "}
+                  {line.short} unsupported × {unitRate(inv.rate)} ={" "}
                   <strong>{money(line.quantity_gap)}</strong> quantity gap
                 </p>
                 <p>
-                  {line.covered} supported × ({money(inv.rate)} −{" "}
-                  {money(order.rate)}) ={" "}
+                  {line.covered} supported × ({unitRate(inv.rate)} −{" "}
+                  {unitRate(order.rate)}) ={" "}
                   <strong>{money(line.price_delta)}</strong> price difference
                 </p>
               </>
@@ -509,6 +576,7 @@ function CasePanel({ access, id }: { access: Access; id: string }) {
   const [note, setNote] = useState("");
   const [kind, setKind] = useState("evidence_requested");
   const [csv, setCsv] = useState("");
+  const [asOf, setAsOf] = useState("");
   const [checked, setChecked] = useState<Receipt>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -550,6 +618,7 @@ function CasePanel({ access, id }: { access: Access; id: string }) {
           {
             version,
             receipts: csv,
+            as_of: utc(asOf),
           },
         );
         if (comparison.version !== version) {
@@ -565,9 +634,11 @@ function CasePanel({ access, id }: { access: Access; id: string }) {
         await write(path + "/refresh", {
           version,
           receipts: csv,
+          as_of: utc(asOf),
           digest: checked.digest,
         });
         setCsv("");
+        setAsOf("");
       }
       await reload();
     } catch (err) {
@@ -652,6 +723,19 @@ function CasePanel({ access, id }: { access: Access; id: string }) {
           <section className="card stack" aria-label="New evidence">
             <h2>New receipt</h2>
             <fieldset className={styles.form} disabled={busy || stale}>
+              <CutoffField
+                name="Receipt"
+                value={asOf}
+                onChange={(value) => {
+                  setAsOf(value);
+                  setChecked(undefined);
+                }}
+              />
+              <small>
+                Use a later cutoff for new rows. To reverse a receipt, add a
+                cancels column with its event ID and enter the exact negative
+                quantity.
+              </small>
               <label className="field">
                 Receipt CSV
                 <textarea
@@ -669,6 +753,11 @@ function CasePanel({ access, id }: { access: Access; id: string }) {
                 <button
                   className="button button-secondary"
                   onClick={() => {
+                    setAsOf(
+                      new Date(Date.parse(item.source.as_of) + 86400000)
+                        .toISOString()
+                        .slice(0, 16),
+                    );
                     setCsv(
                       headers.receipts +
                         "\nLATE9," +
@@ -683,7 +772,7 @@ function CasePanel({ access, id }: { access: Access; id: string }) {
               ) : null}
               <button
                 className="button"
-                disabled={!csv.trim()}
+                disabled={!csv.trim() || !asOf}
                 onClick={() => change("check")}
               >
                 Check receipt
@@ -696,6 +785,7 @@ function CasePanel({ access, id }: { access: Access; id: string }) {
                       : "Already counted. No change."}
                   </strong>
                   <p>Current quantity gap {money(item.quantity_gap)}</p>
+                  <p>Evidence through {cutoff(checked.as_of)}</p>
                   <Totals item={checked} />
                   <Claims item={checked} />
                   {checked.changed ? (
@@ -726,6 +816,7 @@ function CasePanel({ access, id }: { access: Access; id: string }) {
                   <time dateTime={v.at}>{new Date(v.at).toLocaleString()}</time>
                 </p>
                 <p>Quantity gap {money(v.quantity_gap)}</p>
+                <p>Source cutoff {cutoff(v.source.as_of)}</p>
                 {v.added.length ? (
                   <p>Added {v.added.map(label).join(", ")}</p>
                 ) : null}

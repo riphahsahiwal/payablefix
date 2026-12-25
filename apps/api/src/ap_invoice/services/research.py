@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 import psycopg
 
 from ap_invoice.db import jsonb, set_rls_context
-from ap_invoice.domain.research import Source, append_receipts, digest, evaluate
+from ap_invoice.domain.research import Invalid, Source, append_receipts, digest, evaluate
 from ap_invoice.services.audit_log import write_audit
 
 type Data = dict[str, Any]
@@ -191,6 +191,7 @@ class Review:
     def queue(self, cursor: UUID | None, limit: int, state: str | None) -> Data:
         rows = self.db.execute(
             "SELECT case_id,version,body->>'case_ref' AS case_ref,body->>'state' AS state,"
+            "body->'source'->>'as_of' AS as_of, body->'source'->'complete' AS complete, "
             "body->'flags' AS flags,body->>'quantity_gap' AS quantity_gap,body->>'price_delta' AS price_delta "
             "FROM (SELECT DISTINCT ON (case_id) case_id,version,body FROM pf_review.revisions "
             "WHERE tenant_id=%s AND (%s::uuid IS NULL OR case_id>%s) ORDER BY case_id,version DESC) latest "
@@ -243,13 +244,18 @@ class Review:
         )
 
     def receipts(
-        self, case_id: UUID, version: int, csv_text: str, confirm: str | None = None
+        self, case_id: UUID, version: int, csv_text: str, as_of: str, confirm: str | None = None
     ) -> Data:
         self.admin()
         current = self.case(case_id, version)
         source = append_receipts(current["source"], csv_text)
-        fingerprint = digest([str(case_id), version, source])
         changed = source != current["source"]
+        # Both values are canonical UTC instants with seconds precision.
+        if as_of < source["as_of"] or (changed and as_of == source["as_of"]):
+            raise Invalid("Use a later receipt cutoff for new evidence.")
+        if changed:
+            source["as_of"] = as_of
+        fingerprint = digest([str(case_id), version, source])
         if confirm is None:
             return {
                 **evaluate(source),
@@ -257,6 +263,7 @@ class Review:
                 "changed": changed,
                 "version": version,
                 "reference_only": True,
+                "as_of": source["as_of"],
             }
         if confirm != fingerprint:
             raise conflict("Receipt file changed. Preview it again.")

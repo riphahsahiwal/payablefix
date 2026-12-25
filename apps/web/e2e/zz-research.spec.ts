@@ -25,6 +25,7 @@ if (process.env.NEXT_PUBLIC_RESEARCH_ENABLED === "true") {
     await press(page, "Publish batch");
     const panel = page.getByRole("region", { name: "Evidence details" });
     await expect(panel).toContainText("Case C009");
+    await expect(panel).toContainText("2026-12-11 02:00:00 UTC");
     await expect(panel).toContainText("PKR 20,000");
     await expect(panel).toContainText("Duplicate invoice");
     await panel.getByRole("link", { name: "View source rows" }).press("Enter");
@@ -62,6 +63,7 @@ if (process.env.NEXT_PUBLIC_RESEARCH_ENABLED === "true") {
     await expect(page.getByText("Removed Quantity gap")).toBeVisible();
     await expect(panel).toContainText("Duplicate invoice");
     await expect(panel).toContainText("Received 100");
+    await expect(panel).toContainText("2026-12-12 02:00:00 UTC");
     await expect(panel).not.toContainText("PKR 20,000");
     await second.bringToFront();
     await press(second, "Save note");

@@ -1,17 +1,19 @@
 """Synthetic review behind a server switch. No posting or approval endpoints."""
 
+import re
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query
-from pydantic import BaseModel, ConfigDict, Field, StrictBool
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 
 from ap_invoice.api.deps import ApiError, RequestContext, get_context
 from ap_invoice.config import settings
 from ap_invoice.db import get_conn
-from ap_invoice.domain.research import HEADERS, Invalid, digest, parse_export
+from ap_invoice.domain.research import Invalid, digest, parse_export
 from ap_invoice.services.research import Data, Problem, Review
 
 
@@ -66,9 +68,30 @@ class Payload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class Export(Payload):
+class Cutoff(Payload):
+    as_of: str
+
+    @field_validator("as_of")
+    @classmethod
+    def normalize_cutoff(cls, value: str) -> str:
+        if not re.fullmatch(
+            r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])",
+            value,
+        ):
+            raise ValueError("Supply a timestamp with an explicit offset.")
+        try:
+            return datetime.fromisoformat(value).astimezone(UTC).isoformat()
+        except (OverflowError, ValueError) as err:
+            raise ValueError("Invalid cutoff.") from err
+
+
+class Export(Cutoff):
     files: dict[str, str] = Field(min_length=4, max_length=5)
     complete: StrictBool
+
+    def sources(self) -> dict[str, Data]:
+        cases = parse_export(self.files, self.complete)
+        return {ref: {**src, "as_of": self.as_of} for ref, src in cases.items()}
 
 
 class Publish(Export):
@@ -84,7 +107,7 @@ class Note(Revision):
     message: str = Field(min_length=1, max_length=500)
 
 
-class Receipts(Revision):
+class Receipts(Revision, Cutoff):
     receipts: str = Field(min_length=1, max_length=200000)
 
 
@@ -94,14 +117,15 @@ class Refresh(Receipts):
 
 @router.post("/batches/check")
 def check(body: Export, session: Session) -> Data:
-    cases = parse_export(body.files, body.complete)
+    cases = body.sources()
     return {
         "company": str(session.tenant),
         "currency": "PKR",
         "complete": body.complete,
+        "as_of": body.as_of,
         "digest": digest(cases),
         "cases": len(cases),
-        "mapping": {k: HEADERS[k] for k in body.files},
+        "mapping": {k: csv.splitlines()[0].removeprefix("\ufeff") for k, csv in body.files.items()},
         "rows": {k: sum(len(v[k]) for v in cases.values()) for k in body.files if k != "history"},
         "history_rows": len(body.files["history"].splitlines()) - 1,
     }
@@ -113,7 +137,7 @@ def publish(body: Publish, session: Session, request_key: Key) -> Data:
     return session.command(
         request_key,
         {"action": "publish", **body.model_dump()},
-        lambda: session.publish(parse_export(body.files, body.complete), body.digest),
+        lambda: session.publish(body.sources(), body.digest),
     )
 
 
@@ -145,7 +169,7 @@ def history(case_id: UUID, session: Session) -> Data:
 
 @router.post("/cases/{case_id}/receipts/check")
 def compare(case_id: UUID, body: Receipts, session: Session) -> Data:
-    return session.receipts(case_id, body.version, body.receipts)
+    return session.receipts(case_id, body.version, body.receipts, body.as_of)
 
 
 @router.post("/cases/{case_id}/refresh")
@@ -154,7 +178,7 @@ def refresh(case_id: UUID, body: Refresh, session: Session, request_key: Key) ->
     return session.command(
         request_key,
         {"action": "refresh", "case": str(case_id), **body.model_dump()},
-        lambda: session.receipts(case_id, body.version, body.receipts, body.digest),
+        lambda: session.receipts(case_id, body.version, body.receipts, body.as_of, body.digest),
     )
 
 

@@ -34,7 +34,9 @@ Choose **Evidence review** and then **Import CSV**. Select one PKR company and s
 
 Use the same order prefix before the last hyphen for multiple lines in a case. Each line belongs to one case. Use signed receipt events for returns. Either record earlier use in `used` or link positive allocations to accepted receipt events for that line. Duplicate checks cover other documents in this export and the supplied prior bills. Include relevant prior bills from previous batches. Only linked history is retained in the case snapshot.
 
-Confirm the receipt cutoff only when the export is complete. **Check export** shows the field mapping and counts. Correct invalid IDs, values or links before continuing. **Publish batch** commits the complete batch together. Reordering equivalent rows does not create a new case. Conflicting IDs cause rejection. The original sources stay immutable.
+Enter the export cutoff in UTC and confirm completeness only when every receipt through that time is present. **Check export** shows the field mapping and counts. Correct invalid IDs, values or links before continuing. **Publish batch** commits the complete batch together. Reordering equivalent rows does not create a new case. Conflicting IDs cause rejection. The original sources stay immutable.
+
+Use a later source cutoff to record new receipts. To cancel a positive receipt in full, supply `event,line,unit,qty,cancels` and a new event such as `VOID9,LOT9-1,EA,-80,IN9`. The targeted ID, line, unit and absolute quantity must match. A second independent reversal is invalid. Cancelling an allocated event requires review. ERP synchronization and remote cancellations are outside this CSV workflow.
 
 The supported amount uses net receipts less prior use, capped at the billed quantity. The quantity gap is the unsupported quantity times the billed rate. The signed price difference applies only to supported units. Lines round half up to the nearest paisa before summing. An incomplete export, incompatible unit or inconsistent receipt balance makes the affected totals unknown.
 
@@ -48,6 +50,6 @@ The supported amount uses net receipts less prior use, capped at the billed quan
 
 ## Verification
 
-`make test-research` runs the offline tests. The manual CI workflow exercises the real API, PostgreSQL transactions, forced row-level security, role boundaries, replay, simultaneous edits, rollback compatibility, a 320 px keyboard journey and an automated accessibility scan. See [API](../API.md) and [database fixture](../DATABASE.md).
+`make test-research` runs the offline tests. It regenerates the full 100-case matrix and checks the canonical input and expected-output fingerprints against the supplied fixtures. It checks flags, both amounts and the absence of payment authority for every case. The manual CI workflow exercises the 15-case comparison through the real API, PostgreSQL transactions, forced row-level security, role boundaries, replay, simultaneous edits, rollback compatibility, a 320 px keyboard journey and an automated accessibility scan. See [API](../API.md) and [database fixture](../DATABASE.md).
 
 Ranking evaluation, ERPNext integration, human trials and production activation require separate work. Keep invoice data synthetic throughout this review.
