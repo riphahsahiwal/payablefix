@@ -14,9 +14,9 @@ Engines (``OCR_ENGINE``):
   (``tesseract-ocr`` package, no Python dependency). Measured 2026-11-15
   on the same 9 frozen scans as RapidOCR: lines 16/16 vs 15/16, fields
   27/36 both, ~2.6 s/page vs ~10.2 s/page, peak RSS 148 MB vs 652-693 MB.
-  The lightest engine and the only one that fits the Render free tier
-  (512 MB) alongside the API worker — but like RapidOCR it is only
-  verified on synthetic scans, never on diverse real-world documents.
+  Historical measurements predate the strip detector. Both engines
+  have only been evaluated on synthetic scans. Neither has been
+  qualified alongside the hosted API worker.
 - ``paddleocr``: the real PaddleOCR package (PP-OCRv5 via PaddleX).
   Installed but NOT runnable on this VM: PaddlePaddle 3.3.1 fails at
   inference with ``NotImplementedError ... onednn ... PIR`` (tried
@@ -36,12 +36,25 @@ never produce a confident auto-match.
 from __future__ import annotations
 
 import re
+import sys
+from math import ceil
 from pathlib import Path
+from threading import Lock
 from typing import Any
 
 from ap_invoice.config import settings
-from ap_invoice.extraction._parse import parse_invoice_text
+from ap_invoice.extraction._parse import _money, parse_invoice_text
 from ap_invoice.extraction.errors import ExtractionError
+from ap_invoice.extraction.scan_grid import (
+    Block,
+    number_evidence,
+    recover_grid,
+    tax_evidence,
+    total_evidence,
+)
+from ap_invoice.extraction.scan_quality import faint_body, prepare_scan, restore_boxes
+from ap_invoice.extraction.scan_rows import recover_separators
+from ap_invoice.extraction.scan_sku import confirm_skus, read_code
 from ap_invoice.extraction.schemas import InvoiceExtraction
 
 # PaddleOCR detection quads are [[x, y], ...] in image pixels; rendered
@@ -73,10 +86,131 @@ _TESSERACT_TIMEOUT_SECONDS = 300
 _ORPHAN_TAX = re.compile(r"^[^\da-zA-Z]{0,2}\d+(?:\.\d+)?\s*%\s*$")
 
 _PADDLE_OCR = None  # lazy singleton: model load is slow (~seconds)
-_RAPID_OCR = None  # lazy singleton
+_RAPID_OCR: Any = None
+_RAPID_LOCK = Lock()
+_RAPID_WAIT_SECONDS = 5
 
 
-def _render_page_images(path: Path, tmpdir: Path, rotate_180: bool = False) -> list[Path]:
+def _check_rapid_size(width: int, height: int) -> None:
+    # Bound full-page allocations before either rasterisation or image decode.
+    # RapidOCR also upscales the shorter side of a very narrow page.
+    if (
+        min(width, height) <= 0
+        or width * height > 9_000_000
+        or max(width, height) > 3 * min(width, height)
+    ):
+        raise ExtractionError("Scan dimensions exceed the OCR limit. Use manual entry.")
+
+
+def _bound_rapid_detector(detector: Any) -> None:
+    """Keep resized pages in bytes until a strip enters the pinned 1.4.4 detector."""
+    import numpy as np
+
+    get_preprocess, infer = detector.get_preprocess, detector.infer
+    # RapidOCR normalizes each channel independently with a fixed mean and
+    # deviation. Use its own arithmetic on every possible byte once. This
+    # avoids page-sized float64 intermediates and a full float32 input copy.
+    levels = np.arange(256, dtype=np.uint8).reshape(1, 256, 1).repeat(3, axis=2)
+    table = get_preprocess(256).normalize(levels)[0].astype(np.float32).T.copy()
+
+    def preprocess(max_wh: int) -> Any:
+        op = get_preprocess(max_wh)
+
+        def pack(image: Any) -> Any:
+            resized = op.resize(image)
+            if resized is None:
+                return None
+            return np.expand_dims(op.permute(resized), axis=0)
+
+        return pack
+
+    detector.get_preprocess = preprocess
+    detector.infer = lambda image: _detect_strips(infer, image, table=table)
+
+
+def _normalize_band(band: Any, table: Any) -> Any:
+    """Expand a single interleaved byte strip directly into the model's planes."""
+    import cv2
+    import numpy as np
+
+    result = np.empty(band.shape, dtype=np.float32)
+    for channel, plane in enumerate(cv2.split(band[0].transpose(1, 2, 0))):
+        cv2.LUT(plane, table[channel], dst=result[0, channel])
+    return result
+
+
+def _release_rapid_scratch() -> None:
+    """Return freed native scratch pages before the next large inference.
+
+    ONNX Runtime has its CPU arena disabled, but glibc may retain the space
+    released by the PDF renderer, image decoder and previous inference.
+    Other allocators and non-Linux platforms need no glibc call.
+    """
+    if sys.platform != "linux":
+        return
+    import ctypes
+
+    trim = getattr(ctypes.CDLL(None), "malloc_trim", None)
+    if trim is not None:
+        trim.argtypes = [ctypes.c_size_t]
+        trim.restype = ctypes.c_int
+        trim(0)
+
+
+def _detect_strips(infer: Any, image: Any, *, table: Any = None) -> list[Any]:
+    """Run the pinned PP-OCR detector on overlapping bands of its NCHW tensor.
+
+    Keep the detector stride (32 px) and full recognition resolution. Discard
+    redundant context before RapidOCR finds contours on the single score map.
+    Cutting the final boxes instead would duplicate or truncate invoice rows.
+    """
+    import numpy as np
+
+    if table is not None and (
+        image.dtype != np.uint8
+        or image.ndim != 4
+        or image.shape[:2] != (1, 3)
+        or table.shape != (3, 256)
+        or table.dtype != np.float32
+    ):
+        raise ExtractionError("Unexpected OCR detector pixels. Use manual entry.")
+    white_is_one = table is not None and bool((table[:, 255] == 1.0).all())
+    # Keep more consecutive table rows together with one stride of overlap
+    # on either edge, still limiting each inference to 448 rows.
+    rows, context = 384, 32
+    height, width = image.shape[2:]
+    scores = np.empty((1, 1, height, width), dtype=np.float32)
+    step = height if height <= rows + 2 * context else rows
+    for start in range(0, height, step):
+        end = min(start + step, height)
+        top = max(0, start - context)
+        bottom = min(height, end + context)
+        band = image[:, :, top:bottom, :]
+        # Include the overlap. Even one faint pixel keeps the model pass.
+        blank = (
+            white_is_one and band.min() == 255
+            if table is not None
+            else band.min() == 1.0 and band.max() == 1.0
+        )
+        if blank:
+            scores[:, :, start:end] = 0
+            continue
+        if table is not None:
+            _release_rapid_scratch()
+            band = _normalize_band(band, table)
+        outputs = infer(np.ascontiguousarray(band))
+        if len(outputs) != 1 or outputs[0].shape != (1, 1, bottom - top, width):
+            raise ExtractionError("Unexpected OCR detector geometry. Use manual entry.")
+        scores[:, :, start:end] = outputs[0][:, :, start - top : end - top]
+        # Assignment to outputs in the next iteration keeps the previous
+        # tensor alive during that inference unless we release it here.
+        del outputs, band
+    return [scores]
+
+
+def _render_page_images(
+    path: Path, tmpdir: Path, rotate_180: bool = False, *, rapid: bool = False
+) -> list[Path]:
     """Rasterise a PDF (one PNG per page) or return [path] for images.
 
     With ``rotate_180`` the renders are turned upside-down-corrected:
@@ -101,10 +235,24 @@ def _render_page_images(path: Path, tmpdir: Path, rotate_180: bool = False) -> l
         with pymupdf.open(path) as doc:  # type: ignore[no-untyped-call]
             for i, page in enumerate(doc):
                 img = tmpdir / f"p{i + 1}.png"
-                pix = page.get_pixmap(dpi=RENDER_DPI)
-                _maybe_rotate(pix.tobytes("png"), img)
+                if rapid:
+                    _check_rapid_size(
+                        ceil(page.rect.width * RENDER_DPI / 72),
+                        ceil(page.rect.height * RENDER_DPI / 72),
+                    )
+                try:
+                    pix = page.get_pixmap(dpi=RENDER_DPI)
+                    _maybe_rotate(pix.tobytes("png"), img)
+                    del pix
+                finally:
+                    if rapid:
+                        # Release cached decoded PDF images between pages and invoices.
+                        pymupdf.TOOLS.store_shrink(100)  # type: ignore[no-untyped-call]
                 images.append(img)
         return images
+    if rapid:
+        with Image.open(path) as source:
+            _check_rapid_size(*source.size)
     if rotate_180:
         out = tmpdir / f"rotated{path.suffix.lower()}"
         with Image.open(path) as im:
@@ -116,36 +264,111 @@ def _render_page_images(path: Path, tmpdir: Path, rotate_180: bool = False) -> l
 def _rapidocr_pages(
     path: Path, rotate_180: bool = False
 ) -> tuple[list[str], list[list[dict[str, Any]]]]:
-    """Run RapidOCR (PP-OCR models via ONNX Runtime) over a PDF/image."""
+    """Only one model load, page render and inference at a time per process."""
+    if not _RAPID_LOCK.acquire(timeout=_RAPID_WAIT_SECONDS):
+        raise ExtractionError("Scan reader is busy. Retry later or use manual entry.")
     try:
-        from rapidocr_onnxruntime import RapidOCR  # type: ignore[import-untyped]
+        return _read_rapid_pages(path, rotate_180)
+    finally:
+        _RAPID_LOCK.release()
+
+
+def _rapid_engine() -> Any:
+    from importlib import import_module
+
+    global _RAPID_OCR
+    if _RAPID_OCR is not None:
+        return _RAPID_OCR
+    try:
+        rapid = import_module("rapidocr_onnxruntime")
     except ImportError as exc:
         raise ExtractionError(
             "OCR engine 'rapidocr' is configured but the "
             "rapidocr-onnxruntime package is not installed"
         ) from exc
 
-    global _RAPID_OCR
-    if _RAPID_OCR is None:
-        _RAPID_OCR = RapidOCR()
-    ocr = _RAPID_OCR
+    engine = rapid.RapidOCR(intra_op_num_threads=2, inter_op_num_threads=1)
+    _bound_rapid_detector(engine.text_det)
+    _RAPID_OCR = engine
+    return _RAPID_OCR
+
+
+def _read_rapid_pages(path: Path, rotate_180: bool) -> tuple[list[str], list[list[dict[str, Any]]]]:
+
+    def recognize_cells(cells: list[Any]) -> list[tuple[str, float]]:
+        # RapidOCR already provides a batched recognizer. Reuse its loaded
+        # model on grayscale cells without another detection pass.
+        import numpy as np
+
+        results, _ = ocr.text_rec([np.asarray(cell.convert("RGB")) for cell in cells])
+        return [(_normalize_ocr_text(str(row[0])), float(row[1])) for row in results]
 
     import tempfile
 
     with tempfile.TemporaryDirectory(prefix="ap-ocr-") as tmp:
-        page_images = _render_page_images(path, Path(tmp), rotate_180)
+        page_images = _render_page_images(path, Path(tmp), rotate_180, rapid=True)
+        ocr = _rapid_engine()
         pages: list[str] = []
         words_by_page: list[list[dict[str, Any]]] = []
-        for img in page_images:
+        checked_number = False
+        checked_total = False
+        checked_tax = False
+        for source in page_images:
+            img, angle, size = prepare_scan(source, Path(tmp) / "aligned.png")
+            _release_rapid_scratch()
             result, _elapse = ocr(str(img))
-            texts: list[str] = []
-            words: list[dict[str, Any]] = []
+            blocks: list[Block] = []
             for box, line_text, score in result or []:
                 line_text = _normalize_ocr_text(str(line_text))
-                texts.append(line_text)
                 quad = [[float(x), float(y)] for x, y in box]
-                words.extend(_split_line_to_words(line_text, quad, float(score)))
-            pages.append("\n".join(texts))
+                blocks.append((line_text, _split_line_to_words(line_text, quad, float(score))))
+                if (
+                    not checked_tax
+                    and hasattr(ocr, "text_rec")
+                    and re.match(r"Tax\s*\([0-9]{3}\)", line_text, re.IGNORECASE)
+                ):
+                    checked_tax = True
+                    token = tax_evidence(img, line_text, quad, float(score), recognize_cells)
+                    if token:
+                        blocks[-1][1].append(token)
+                if (
+                    not checked_number
+                    and hasattr(ocr, "text_rec")
+                    and re.match(r"Invoice\s*(?:Number|No\.?)\s*:", line_text, re.IGNORECASE)
+                ):
+                    checked_number = True
+                    token = number_evidence(img, line_text, quad, float(score), recognize_cells)
+                    if token:
+                        blocks[-1][1].append(token)
+                if (
+                    not checked_total
+                    and hasattr(ocr, "text_rec")
+                    and re.match(r"Total\s*:\s*\.", line_text, re.IGNORECASE)
+                ):
+                    checked_total = True
+                    token = total_evidence(img, line_text, quad, float(score), recognize_cells)
+                    if token:
+                        blocks[-1][1].append(token)
+            if blocks and hasattr(ocr, "text_rec"):
+                blocks = recover_grid(
+                    img,
+                    blocks,
+                    recognize_cells,
+                    _join_split_rows,
+                    previous_page=pages[-1] if pages else "",
+                    page_number=len(pages) + 1,
+                )
+            words = [word for _, items in blocks for word in items]
+            if (
+                not rotate_180
+                and len(page_images) == 1
+                and not angle
+                and sum(ch.isdigit() for w in words for ch in w["text"]) <= 2
+                and faint_body(source, words)
+            ):
+                words[0]["faint_body"] = True
+            pages.append("\n".join(text for text, _ in blocks))
+            restore_boxes(words, angle, size)
             words_by_page.append(words)
         return pages, words_by_page
 
@@ -169,9 +392,74 @@ def _tesseract_words_to_text(words: list[dict[str, Any]]) -> str:
                 last.append(word)
                 continue
         lines.append([word])
-    return "\n".join(
-        " ".join(w["text"] for w in sorted(line, key=lambda w: w["x0"])) for line in lines
-    )
+    result = []
+    ordered_words = []
+    for line in lines:
+        row = sorted(line, key=lambda w: w["x0"])
+        row = _printed_total(row)
+        ordered_words.extend(row)
+        result.append(_column_text(row))
+    # Keep bbox lookup in the same reading order as the reconstructed text.
+    words[:] = ordered_words
+    return "\n".join(result)
+
+
+def _printed_total(row: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Join an isolated thousands group on one baseline. Always require review."""
+    if len(row) not in (3, 4):
+        return row
+    label = " ".join(str(w["text"]) for w in row[:-2])
+    left, right = row[-2:]
+    if not (
+        re.fullmatch(r"(?:Grand\s+)?Total\s*:", label, re.IGNORECASE)
+        and re.fullmatch(r"-?[0-9]{1,9}", left["text"])
+        and re.fullmatch(r"[0-9]{3}\.[0-9]{2}", right["text"])
+    ):
+        return row
+    height = min(left["y1"] - left["y0"], right["y1"] - right["y0"])
+    if (
+        height <= 0
+        or not 0 <= right["x0"] - left["x1"] <= height / 2
+        or abs(left["y1"] - right["y1"]) > height / 4
+    ):
+        return row
+    return [
+        *row[:-2],
+        {
+            "text": left["text"] + right["text"],
+            "x0": left["x0"],
+            "x1": right["x1"],
+            "y0": min(left["y0"], right["y0"]),
+            "y1": max(left["y1"], right["y1"]),
+            "score": min(0.5, left.get("score", 0), right.get("score", 0)),
+            "split_total": True,
+        },
+    ]
+
+
+_PARTY = re.compile(r"^(?:Vendor|Supplier|Seller|From)\s*:\s*\S", re.IGNORECASE)
+_NEXT_FIELD = re.compile(
+    r"^(?:(?:Invoice\s+)?Date\s*:\s*(?:\d{4}-\d{2}-\d{2}|\d{2}/\d{2}/\d{4})"
+    r"|(?:Invoice|PO)\s+(?:No\.?|Number)\s*:\s*\S+|Currency\s*:\s*[A-Z]{3})$",
+    re.IGNORECASE,
+)
+
+
+def _column_text(line: list[dict[str, Any]]) -> str:
+    """Separate horizontally aligned fields only at a clear printed gutter."""
+    tokens = [str(word["text"]) for word in line]
+    text = " ".join(tokens)
+    if "|" in text or not _PARTY.match(text):
+        return text
+    for i in range(1, len(line)):
+        left, right = line[i - 1], line[i]
+        height = max(1, left["y1"] - left["y0"], right["y1"] - right["y0"])
+        if right["x0"] - left["x1"] < 2 * height:
+            continue
+        party, field = " ".join(tokens[:i]), " ".join(tokens[i:])
+        if _PARTY.match(party) and _NEXT_FIELD.fullmatch(field):
+            return party + "\n" + field
+    return text
 
 
 def _tesseract_pages(
@@ -200,8 +488,12 @@ def _tesseract_pages(
         )
     texts: list[str] = []
     words_by_page: list[list[dict[str, Any]]] = []
+    # Shared document budget, including both scales. Never multiply by pages.
+    reads_left = 16
+
     with tempfile.TemporaryDirectory(prefix="ap-tess-") as tmp:
         for image in _render_page_images(path, Path(tmp), rotate_180):
+            image, angle, size = prepare_scan(image, Path(tmp) / "aligned.png")
             try:
                 proc = subprocess.run(
                     [
@@ -235,6 +527,11 @@ def _tesseract_pages(
                 words.append(
                     {
                         "text": _normalize_ocr_text(text),
+                        "source_row": (
+                            row.get("block_num"),
+                            row.get("par_num"),
+                            row.get("line_num"),
+                        ),
                         "x0": float(row["left"]),
                         "y0": float(row["top"]),
                         "x1": float(row["left"]) + float(row["width"]),
@@ -242,8 +539,10 @@ def _tesseract_pages(
                         "score": max(0.0, min(1.0, conf)),
                     }
                 )
-            words_by_page.append(words)
+            reads_left = confirm_skus(image, words, read_code, reads_left)
             texts.append(_tesseract_words_to_text(words))
+            restore_boxes(words, angle, size)
+            words_by_page.append(words)
     return texts, words_by_page
 
 
@@ -349,7 +648,7 @@ def _join_split_rows(pages: list[str]) -> list[str]:
             lines = merged
             if not changed:
                 break
-        out.append("\n".join(lines))
+        out.append("\n".join(recover_separators(row) for row in lines))
     return out
 
 
@@ -530,6 +829,57 @@ def apply_ocr_confidence(
     for line in extraction.lines or []:
         for field in ("sku", "description", "qty", "unit_price", "amount"):
             cap(f"lines.{line.line_no}.{field}", getattr(line, field, None))
+    if any(word.get("cell_read") for word in all_words):
+        # A second reading is evidence for an operator. Even very confident
+        # glyphs cannot automatically clear a previously incomplete table.
+        for key, value in extraction.field_confidence.items():
+            if key.startswith("lines."):
+                extraction.field_confidence[key] = min(value, 0.5)
+    for page_no, page in enumerate(words_by_page):
+        for word in page:
+            if "source_tax" in word and extraction.tax_total is None:
+                labels = [
+                    line.strip()
+                    for line in extraction.raw_text.splitlines()
+                    if re.match(
+                        r"^\s*(?:Tax|GST|Sales\s+Tax|WHT|Withholding)\b", line, re.IGNORECASE
+                    )
+                    and not re.fullmatch(r"\s*Tax\s+Invoice\s*", line, re.IGNORECASE)
+                ]
+                if labels == [word["source_tax"]]:
+                    extraction.tax_total = _money(word["text"])
+                    extraction.field_confidence["tax_total"] = 0.5
+                    extraction.field_bbox["tax_total"] = {
+                        "page": page_no,
+                        **{key: word[key] for key in ("x0", "x1", "y0", "y1")},
+                    }
+            if "source_total" in word and extraction.total is None:
+                totals = [
+                    line.strip()
+                    for line in extraction.raw_text.splitlines()
+                    if re.match(r"^\s*(?:Grand\s*)?Tota[l1]\b", line, re.IGNORECASE)
+                ]
+                if totals == [word["source_total"]]:
+                    extraction.total = _money(word["text"])
+                    extraction.field_confidence["total"] = 0.5
+                    extraction.field_bbox["total"] = {
+                        "page": page_no,
+                        **{key: word[key] for key in ("x0", "x1", "y0", "y1")},
+                    }
+            if "source_number" in word and word["source_number"] == extraction.invoice_number:
+                extraction.invoice_number = word["text"]
+                extraction.field_bbox["invoice_number"] = {
+                    "page": page_no,
+                    **{key: word[key] for key in ("x0", "x1", "y0", "y1")},
+                }
+                extraction.field_confidence["invoice_number"] = min(
+                    extraction.field_confidence.get("invoice_number", 0.0), 0.5
+                )
+    for word in all_words:
+        if word.get("split_total") and "total" in extraction.field_confidence:
+            extraction.field_confidence["total"] = min(
+                extraction.field_confidence["total"], float(word["score"])
+            )
     return extraction
 
 
@@ -547,8 +897,23 @@ def _ocr_pass(pdf_path: Path, rotate_180: bool) -> InvoiceExtraction:
     """One OCR pass: recognise, join split rows, parse, cap confidence."""
     pages, words_by_page = ocr_pages(pdf_path, rotate_180=rotate_180)
     if not any(page.strip() for page in pages):
-        raise ExtractionError("OCR found no readable text in the document")
-    return _parse_ocr_pages(pages, words_by_page)
+        raise ExtractionError(
+            "OCR found no readable text in the document. "
+            "Please rescan the original at 200 DPI or higher."
+        )
+    result = _parse_ocr_pages(pages, words_by_page)
+    if (
+        any(word.get("faint_body") for page in words_by_page for word in page)
+        and not result.lines
+        and result.invoice_number is None
+        and result.total is None
+        and result.vendor_name is None
+    ):
+        raise ExtractionError(
+            "Faint invoice body. Please rescan the original at 200 DPI or higher."
+        )
+    result.rotated_180 = rotate_180
+    return result
 
 
 def extract_invoice_ocr(path: Path | str) -> InvoiceExtraction:
@@ -579,8 +944,16 @@ def extract_invoice_ocr(path: Path | str) -> InvoiceExtraction:
     try:
         assert_invoice_like(extraction)
     except ExtractionError:
+        # A failed engine call must keep its original error. Only a completed
+        # orientation retry with no core fields warrants this guidance.
         retry = _ocr_pass(pdf_path, rotate_180=True)
-        assert_invoice_like(retry)
+        try:
+            assert_invoice_like(retry)
+        except ExtractionError as exc:
+            raise ExtractionError(
+                "No invoice fields were readable in either orientation. "
+                "Please rescan the original at 200 DPI or higher."
+            ) from exc
         return retry
     if not extraction.lines:
         try:

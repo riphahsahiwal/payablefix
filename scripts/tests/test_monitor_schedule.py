@@ -355,3 +355,19 @@ def test_private_read_passes_only_through_selection(monkeypatch):
     with pytest.raises(ValueError):
         windows.select_run(4, lambda: NOW)
     assert calls == ["synthetic"]
+
+
+def test_dispatch_records_three_reviewer_timings_on_both_schemas():
+    workflow = yaml.safe_load(
+        (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf8")
+    )
+    timings = next(
+        s
+        for s in workflow["jobs"]["api"]["steps"]
+        if "trial-performance" in s.get("run", "")
+    )
+    assert timings["if"] == "github.event_name == 'workflow_dispatch'"
+    assert (
+        "test_concurrent_trial_reviews_keep_files_feedback_and_revocation_separate"
+        in (ROOT / "Makefile").read_text(encoding="utf8")
+    )

@@ -1,13 +1,86 @@
 # PLAN: AP Invoice Exception Agent
 
+## Frontend reliability review · 25 December 2026
+
+Rehearse the invite-only entry flow with host-added markup and mobile
+viewports. Check the evaluation notice, administrator cleanup wording,
+form corrections, reset validation and service outages. Run the full
+synthetic browser suite on the review commit. Delay the client scripts
+and confirm that early input survives the first update. Confirm hosted behavior
+only after a separately authorized release. Keep customer data on hold.
+
+## First-client preparation · 24 December 2026
+
+Use the [offline review](docs/validation/CLIENT_REVIEW.md) to check interview
+counts, commercial and protection evidence, and trial outcomes separately.
+Test the 20-invoice stop rules with synthetic counts only. Customer evidence,
+live recovery, a hosted release and real-data authorization remain open.
+
+## Monitoring and pilot performance review · 24 December 2026
+
+Check schedule eligibility using the smallest complete UTC date range.
+Measure file reads and feedback with three synthetic users on both disposable
+PostgreSQL jobs. Keep production changes on hold until recovery and the
+seven-day monitoring requirements pass.
+
+## Phase 1 review · 23 December 2026
+
+Review the application with the active monitoring schedule and the complete
+browser and database checks. Retire the PR 19 audit exception. Keep the
+release on hold until recovery, hosting capacity and a full week of checks
+are verified. Do not migrate, deploy or invite participants in this phase.
+
 ## Monitoring update · 23 December 2026
 
 Run up to three scheduled starts per six-hour window. Verify the selected
 job with `make monitor-evidence` and keep historical gaps visible. App rollout,
 database changes and invitations remain deferred.
 
-**Current phase:** Phase 0 · Discovery & shared core
-**Phase goal:** validated problem + working skeleton (ingest → audit → eval harness) before any agent work.
+**20 December 2026 · Prepare the invite-only pilot.** Check [launch requirements](docs/operations/PILOT_HANDOFF.md) and [trial help](docs/validation/TRIAL_HELP.md). Verify bounded scan conversion, three concurrent reviewers, trial guidance, feedback safety and partial monitoring evidence. Keep hosted actions and invitations on hold.
+
+**20 December 2026 · Multipage memory.** Bound RapidOCR normalization to one detector band and verify exact pixel parity. Recheck all scan sets and probes against the existing worker limit. Keep hosted scans on manual review.
+
+**20 December 2026 · Five-phase independent review.** Check the [offline tasks and release requirements](docs/testing/INDEPENDENT_REVIEW.md). Include the alternate supplier layout, decimal tax rates, busy OCR worker, accessible sign-in, monitoring deadlines, capacity checks, retention inventory and multi-session pilot outcomes. Use disposable CI for database tests. Keep real backups, hosted changes, financial actions and invitations on hold.
+
+**20 December 2026 · Faint scans and monitoring evidence.** Keep damaged originals in the benchmark. Test the rescan request and a fresh image of the same synthetic invoice separately. Require human review for tax suggestions. Check all three probe steps before counting a successful window. Keep hosted OCR, monitoring changes and release on hold. See [scan checks](docs/ocr-safety.md) and [monitoring evidence](docs/operations/MONITORING.md).
+
+**20 December 2026 · Noisy totals and speed.** Require exact amounts on the noisy scan fixtures, retain human review on confirmed re-reads and compare latency on the same five RapidOCR sets. Test three opportunities for each scheduled probe with one winner. Keep the live schedule and manual scan handling unchanged. See [OCR safety](docs/ocr-safety.md) and [monitoring](docs/operations/MONITORING.md).
+
+**20 December 2026 · Scan memory and monitoring.** Check the [RapidOCR memory limit](docs/ocr-safety.md) on every seed, including model reuse and a 600 DPI scan. Keep hosted scans on manual entry until the full API fits under load. Exercise [delayed schedule indexing](docs/operations/MONITORING.md) offline. Require 28 successful closed windows before release review. No change to hosting or backup status.
+
+**20 December 2026 · Monitoring reliability.** Show the Windows mode, flag delayed GitHub starts halfway through each open window and keep unverified weekly results unknown. Check individual job steps and confirm bandwidth billing independently of build limits. Continue measuring the 28 closed windows before release review.
+
+**20 December 2026 · Independent verification.** Compare Windows polling gaps with closed GitHub windows. Exercise rate limits, stricter scan scoring, the local financial hold and recovery evidence checks. Keep hosted recovery, release, invitations and financial actions on hold. Review the [monitor](docs/operations/MONITORING.md), [scan targets](docs/ocr-safety.md) and [restore criteria](docs/recovery/RESTORE_VERIFICATION.md) before activation.
+
+**19 December 2026 · API monitoring.** Review the [rate-limit response](docs/operations/MONITORING.md#investigate-a-rate-limit) and earlier backup trigger. Check the deadline before each scheduled request. Verify future closed windows independently. Activation and release remain on hold.
+
+**19 December 2026 · Pilot accessibility.** Wait for rendered headings before inspecting the screen-reader tree. Check the complete Chromium run and repeated pilot journeys before release review.
+
+**19 December 2026 · Pilot rehearsal and monitoring.** The [offline packet](docs/validation/SYNTHETIC_PILOT.md) has five sample invoices, a private answer key and a blank worksheet. No interviews or pilot results are recorded. The [monitor proposal](docs/operations/MONITORING.md) uses a second scheduling opportunity and one eligible scheduled probe per window. Keep live activation, invitations and financial actions on hold.
+
+**19 December 2026 · Multipage scans.** An extra synthetic set exposed dropped rows on pages without repeated headings. Require explicit continuation evidence and review. Include the full set in RapidOCR regression checks.
+
+**19 December 2026 · Additional OCR check.** Include a third synthetic RapidOCR set after an invoice identifier failed on a skewed scan. Recheck isolated letter case against the original and require human review. This set is now a regression test.
+
+**19 December 2026 · Scan accuracy and monitoring.** Require both OCR engines to meet field, line, safety and overbilling targets on both synthetic sets. Use the [scan review rules](docs/ocr-safety.md) and [silent desktop monitor](docs/operations/MONITORING.md). A scheduled check passed after the API warning. Historical gaps remain open. Keep hosted scans on manual review and all release actions on hold.
+
+**19 December 2026 · API health investigation.** The [watcher](docs/operations/MONITORING.md) distinguishes transport errors, HTTP responses and invalid health data. Report local measurements separately from scheduled coverage and alert on stuck probes. Earlier ambiguous results remain unresolved without independent evidence.
+
+**19 December 2026 · Monitoring.** The [Windows watcher](docs/operations/MONITORING.md) can check two public endpoints once when a scheduled probe is absent halfway through its window. The weekly score remains independent. Verify desktop receipt and [external device recovery](docs/operations/ENCRYPTED_RECOVERY.md) separately before any release decision.
+
+**19 December 2026 · Encryption rehearsal.** Both disposable PostgreSQL 17 fixtures now exercise encryption and independent decryption before restore. See the [owner recovery check](docs/operations/ENCRYPTED_RECOVERY.md). A disposable key cannot verify actual custody, encrypted storage, off-device protection or a hosted backup. Live changes stay on hold.
+
+**19 December 2026 · Readiness.** Review the [independent monitoring check](docs/operations/MONITORING.md) and [offline recovery evidence](docs/operations/RECOVERY_BUILD.md). The review branch adds probe regression tests and checks both PostgreSQL 17 archives before restoring. Hosting, private backup capture, permissions and release remain on hold.
+
+**19 December 2026 · Recovery inventory.** The [runbook](docs/operations/BACKUP_RESTORE_RUNBOOK.md) separates the historical JSON rehearsal from a future protected capture. Review checks cover identity pairing, inventory failure and cleanup ownership. Published history and hosted recovery still need owner review.
+
+**19 December 2026 · Backup preparation.** The review branch adds an [offline copy check and PostgreSQL 17 restore rehearsal](docs/operations/RECOVERY_BUILD.md#prepare-a-protected-copy) for the 14-file and 21-file schemas. A permission commit now requires the approved ledger size as well as the database name. Hosted export, restore and permission changes remain on hold.
+
+**19 December 2026 · Release preparation.** The review branch adds a [permissions-only repair and recovery API](docs/operations/RECOVERY_BUILD.md). PostgreSQL 17 checks cover both hosted-style schema versions on disposable runners. Hosted permissions, artifact retention, recovery rehearsal and approval remain separate. Release stays paused.
+
+**19 December 2026** · Stages A and B are under review. Stage C is preparation only. See [operator checks](docs/testing/STAGES_ABC.md) for the sample kit, cleanup, monitoring and release boundaries.
+
+**Current work** · 2026-12-18 · Phase 6 release preparation on `fix/invoice-matching-release` covers database permissions, restore checks and the server financial hold. Release stays paused. Review the [test requirements and deployment boundaries](docs/testing/REVIEW_PHASES_1_5.md) before any rollout. The historical milestone schedule follows.
 **Timeline:** 2026-11-16 → 2027-02-07 (12 weeks, solo). Dates are targets, adjust honestly.
 
 ## Milestones

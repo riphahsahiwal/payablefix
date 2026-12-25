@@ -167,25 +167,26 @@ def test_redeem_valid_invite_end_to_end(client, tokens):
     assert m["role"] == "ap_clerk"
     assert m["is_trial"] is True
     assert m["trial_expires_at"]
-    # The trial dataset is seeded: 3 invoices; the match engine
-    # emits TWO exception rows per bad invoice (price-above-PO AND
-    # price-above-contract; vendor-unknown AND PO-not-found), so 4
-    # rows across 2 invoices.
+    # Five examples exercise six independently computed exceptions.
     invoices = client.get("/api/v1/invoices", headers=headers)
     assert invoices.status_code == 200, invoices.text
-    assert len(invoices.json()["items"]) == 3
+    assert len(invoices.json()["items"]) == 5
     exceptions = client.get("/api/v1/exceptions", headers=headers)
     assert exceptions.status_code == 200, exceptions.text
-    assert len(exceptions.json()["items"]) == 4
+    assert len(exceptions.json()["items"]) == 6
     assert {e["reason_code"] for e in exceptions.json()["items"]} == {
         "PRICE_ABOVE_PO",
         "PRICE_ABOVE_CONTRACT",
         "VENDOR_UNKNOWN",
         "PO_NOT_FOUND",
+        "DUPLICATE_INVOICE",
+        "QTY_EXCEEDS_GRN",
     }
     assert {e["invoice_number"] for e in exceptions.json()["items"]} == {
         "TRIAL-INV-002",
         "TRIAL-INV-003",
+        "TRIAL-INV-001",
+        "TRIAL-INV-005",
     }
 
 
@@ -508,6 +509,69 @@ def test_feedback_is_tenant_scoped(client, tokens):
     assert listed_b.json()["items"] == []
 
 
+def test_concurrent_trial_reviews_keep_files_feedback_and_revocation_separate(client, tokens):
+    """Three simultaneous synthetic reviewers on the disposable app-role pool."""
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from time import perf_counter_ns
+
+    from fastapi.testclient import TestClient
+
+    url = "/api/v1/evaluation"
+    admin = tokens["admin@demo.test"]
+    trials = [_make_trial(client, admin, f"review-{i}@trial.test") for i in range(3)]
+    headers = [auth_headers(token) for _, token in trials]
+    samples = [client.get(f"{url}/samples", headers=h).json()["items"] for h in headers]
+    assert all(len(items) == 5 for items in samples)
+    assert len({s["id"] for items in samples for s in items}) == 15
+    start = Barrier(len(trials), timeout=15)
+
+    def review(i):
+        # Independent sessions share the same application, never a cookie jar.
+        session = TestClient(client.app, raise_server_exceptions=False)
+        try:
+            session.headers.update(headers[i])
+            start.wait()
+            durations = []
+            neighbor = (i + 1) % len(trials)
+            for n, sample in enumerate(samples[i]):
+                own = f"/api/v1/invoices/{sample['id']}/file"
+                foreign = f"/api/v1/invoices/{samples[neighbor][n]['id']}/file"
+                started = perf_counter_ns()
+                result = session.get(own)
+                durations.append((perf_counter_ns() - started) // 1_000_000)
+                assert result.status_code == 200 and result.content.startswith(b"%PDF")
+                assert session.get(foreign).status_code == 404
+            path = f"{url}/feedback"
+            assert (
+                session.get(path, headers={"X-Tenant-ID": trials[neighbor][0]}).status_code == 403
+            )
+            note = {"usability_notes": f"Practice {i}"}
+            started = perf_counter_ns()
+            assert session.post(path, json=note).status_code == 201
+            return durations, (perf_counter_ns() - started) // 1_000_000
+        finally:
+            session.close()
+
+    with ThreadPoolExecutor(max_workers=len(trials)) as pool:
+        readings = list(pool.map(review, range(len(trials))))
+
+    for i, header in enumerate(headers):
+        notes = client.get(f"{url}/feedback", headers=header).json()["items"]
+        assert [note["usability_notes"] for note in notes] == [f"Practice {i}"]
+    assert client.post("/api/v1/auth/logout", headers=headers[0]).status_code == 200
+    assert client.get(f"{url}/samples", headers=headers[0]).status_code == 401
+    assert client.get(f"{url}/samples", headers=headers[1]).status_code == 200
+    assert client.get(f"{url}/samples").status_code == 401
+    documents = sorted(ms for times, _ in readings for ms in times)
+    feedback = sorted(ms for _, ms in readings)
+    assert len(documents) == 15 and len(feedback) == 3
+    print(
+        f"Trial latency ms (three concurrent sessions): PDF n=15 median={documents[7]} "
+        f"max={documents[-1]}, feedback n=3 median={feedback[1]} max={feedback[-1]}"
+    )
+
+
 # ---------------------------------------------------------------- trials admin
 
 
@@ -544,12 +608,30 @@ def test_delete_trial_removes_data_and_is_audited(client, tokens):
         f"/api/v1/evaluation/trials/{DEMO_TENANT}", headers=auth_headers(tokens["admin@demo.test"])
     )
     assert resp.status_code in (400, 403), resp.text
-    # The admin deletes the trial.
+    url = f"/api/v1/evaluation/trials/{tenant_id}"
+    admin = auth_headers(tokens["admin@demo.test"])
+    receipt = url + "/receipt"
+    assert client.get(receipt, headers=admin).status_code == 404
+    assert client.get(receipt, headers=trial_h).status_code == 403
+    assert client.delete(url, headers=admin).status_code == 409
+    _expire_trial(tenant_id)
+    assert client.delete(url, headers=admin).status_code == 409
+    with super_conn() as conn:
+        conn.execute(
+            "UPDATE public.tenants SET trial_expires_at = now() - interval '31 days' WHERE id = %s",
+            (tenant_id,),
+        )
+    # The admin deletes the due trial.
     resp = client.delete(
         f"/api/v1/evaluation/trials/{tenant_id}", headers=auth_headers(tokens["admin@demo.test"])
     )
     assert resp.status_code == 200, resp.text
     assert resp.json()["tenant_id"] == tenant_id
+    recovered = client.get(receipt, headers=admin)
+    assert recovered.status_code == 200
+    assert recovered.json()["deleted_counts"] == resp.json()["deleted_counts"]
+    assert recovered.json()["tenant_id"] == tenant_id
+    assert client.get(receipt, headers=auth_headers(tokens["clerk@demo.test"])).status_code == 403
     # The trial user can no longer sign in (no membership remains).
     rate_limiter._hits.clear()
     assert (
@@ -573,10 +655,53 @@ def test_delete_trial_removes_data_and_is_audited(client, tokens):
         assert cur.fetchone()["n"] == 1
 
 
-def test_trial_seed_file_download_404_not_500(client, tokens):
-    """Seeded trial invoices have no uploaded file: the download
-    endpoint must 404, never 500."""
+def test_trial_samples_are_private_immutable_and_only_input(client, tokens):
+    import hashlib
+    import runpy
+    from pathlib import Path
+
+    kit = Path(__file__).resolve().parents[4] / "scripts" / "pilot_kit.py"
+    offline = runpy.run_path(str(kit))["originals"]()
+
     _, token = _make_trial(client, tokens["admin@demo.test"], "dl@trial.test")
     headers = auth_headers(token)
-    inv_id = client.get("/api/v1/invoices", headers=headers).json()["items"][0]["id"]
-    assert client.get(f"/api/v1/invoices/{inv_id}/file", headers=headers).status_code == 404
+    assert upload_invoice(client, token).status_code == 403
+    for name in ("TRIAL-INV-001.pdf", "sample.txt", "renamed.jpg"):
+        denied = client.post(
+            "/api/v1/invoices", files={"file": (name, b"unapproved")}, headers=headers
+        )
+        assert denied.status_code == 403, denied.text
+        assert denied.json()["error"]["code"] == "TRIAL_SAMPLES_ONLY"
+    url = "/api/v1/evaluation/samples"
+    other = auth_headers(tokens["clerk@demo.test"])
+    assert client.get(url, headers=other).status_code == 403
+    samples = client.get(url, headers=headers).json()["items"]
+    assert [s["label"] for s in samples] == [
+        "Correct invoice",
+        "Contract overcharge",
+        "Duplicate invoice",
+        "Split quantity",
+        "Unknown vendor",
+    ]
+    hashes = set()
+    for s in samples:
+        path = f"/api/v1/invoices/{s['id']}"
+        invoice = client.get(path, headers=headers).json()
+        assert "sample_pdf" not in invoice["extraction"]
+        pdf = client.get(path + "/file", headers=headers)
+        assert pdf.content.startswith(b"%PDF")
+        assert pdf.content == offline[s["label"]]
+        digest = hashlib.sha256(pdf.content).hexdigest()
+        assert digest == invoice["file_sha256"]
+        hashes.add(digest)
+        assert client.get(path + "/preview?field=total", headers=headers).content.startswith(
+            b"\x89PNG"
+        )
+        for suffix in ["/file", "/preview?field=total"]:
+            assert client.get(path + suffix, headers=other).status_code == 404
+    assert len(hashes) == 5
+    assert len(client.get("/api/v1/invoices", headers=headers).json()["items"]) == 5
+    missing = client.get(
+        "/api/v1/invoices/00000000-0000-0000-0000-000000000000/file", headers=headers
+    )
+    assert missing.status_code == 404

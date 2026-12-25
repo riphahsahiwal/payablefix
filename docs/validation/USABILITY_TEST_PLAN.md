@@ -31,9 +31,9 @@ roles or limits, ERP integration, anything that costs money.
 The only two authorized accounts are the pilot accounts, and both
 belong to the founder:
 
-- **AP Clerk** — `abdullahshafique9d16363@gmail.com`, role `ap_clerk`.
+- **AP Clerk** — `clerk@example.invalid`, role `ap_clerk`.
   No approval authority.
-- **Approver** — `abdullahshafique2019@gmail.com`, role `approver`.
+- **Approver** — `approver@example.invalid`, role `approver`.
   Approval limit PKR 500,000.
 
 For this first round, the founder plays both roles himself, one at a

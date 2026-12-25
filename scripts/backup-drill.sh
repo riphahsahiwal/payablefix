@@ -149,6 +149,9 @@ if [ "$fail" != 0 ]; then
     exit 1
 fi
 echo "row counts: all match"
+TMPDIR="$ROOT/_bootstrap-logs/tmp" PYTHONPATH="$ROOT/apps/api/src" \
+    "$ROOT/apps/api/.venv/bin/python" "$ROOT/scripts/verify_restored_documents.py" \
+    --check-manifest "$WORK/MANIFEST.txt" "$DRILL_DB"
 
 echo "=== 5. verify stored documents (fixture guarantees >= 1 in-scope check)"
 insert_drill_fixture "$PGURL/$DRILL_DB" "$DRILL_STORAGE" "$STORAGE_SOURCE" "$STAMP"

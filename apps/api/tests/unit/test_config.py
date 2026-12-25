@@ -1,5 +1,6 @@
 """Unit tests for the production safety guards in config."""
 
+import os
 from pathlib import Path
 
 import pytest
@@ -26,15 +27,19 @@ def test_find_root_returns_app_home_for_docker_layout():
     could not start at all (RC-2 deploy failure, 2026-11-20). The
     finder must return /app for that layout. RED: the function does
     not exist yet, and the old code has no path that yields /app."""
-    assert config_module._find_project_root(Path("/app/src/ap_invoice/config.py")) == Path("/app")
+    assert (
+        config_module._find_project_root(Path("/app/src/ap_invoice/config.py"))
+        == Path("/app").resolve()
+    )
 
 
 def test_find_root_returns_app_home_for_arbitrary_installed_layout():
     """Any installed layout <home>/src/ap_invoice/config.py must
     resolve to <home> — the layout, not a fixed depth, decides."""
-    assert config_module._find_project_root(
-        Path("/opt/payablefix/src/ap_invoice/config.py")
-    ) == Path("/opt/payablefix")
+    assert (
+        config_module._find_project_root(Path("/opt/payablefix/src/ap_invoice/config.py"))
+        == Path("/opt/payablefix").resolve()
+    )
 
 
 def test_find_root_never_returns_an_unrelated_parent():
@@ -50,7 +55,7 @@ def test_find_root_never_returns_an_unrelated_parent():
     import shutil
     import tempfile
 
-    base = Path(tempfile.mkdtemp(dir="/tmp"))
+    base = Path(tempfile.mkdtemp(dir=None if os.name == "nt" else "/tmp")).resolve()
     try:
         stray = base / ".env"
         stray.write_text("DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/x\n")

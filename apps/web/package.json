@@ -9,7 +9,7 @@
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
-  "description": "AP Invoice Exception Agent — Next.js frontend (scaffold, Phase 0)",
+  "description": "AP Invoice Exception Agent \u2014 Next.js frontend (scaffold, Phase 0)",
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
     "@eslint/eslintrc": "^3.3.7",
@@ -23,7 +23,7 @@
     "@vitest/coverage-v8": "4.1.12",
     "eslint": "^9.28.0",
     "eslint-config-next": "^15.5.0",
-    "jsdom": "^26.1.0",
+    "jsdom": "31.3.0",
     "prettier": "^3.6.0",
     "typescript": "^5.9.0",
     "vitest": "^4.1.12"
@@ -31,7 +31,8 @@
   "name": "ap-invoice-web",
   "pnpm": {
     "overrides": {
-      "minimatch@10.2.6": "11.0.9",
+      "cross-spawn@7.0.6": "7.1.1",
+      "minimatch@10.2.6": "11.0.22",
       "postcss@8.4.31": "8.5.33"
     }
   },

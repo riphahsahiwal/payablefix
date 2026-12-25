@@ -3,10 +3,11 @@
 import { Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState, type FormEvent } from "react";
+import { Suspense, useRef, useState, type FormEvent } from "react";
 
 import { ApiError } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
+import { useEntryField } from "../../lib/use-entry-field";
 import { isSupabaseAuthEnabled } from "../../lib/session-cookies";
 import { AuthLayout } from "../../components/AuthLayout";
 import { useToast } from "../../components/Toast";
@@ -30,7 +31,7 @@ function SessionEndedNotice() {
  *  submit, label above field, errors say what happened and what to
  *  do. Keyboard order is pinned by e2e/screen-reader.spec.ts:
  *  email → password → show password → Sign in → Forgot password →
- *  Create one.
+ *  Redeem invite.
  *
  *  Stub mode (local dev / E2E) — demo accounts (seeded locally,
  *  contract §1): clerk@demo.test, approver@demo.test,
@@ -42,20 +43,41 @@ export default function LoginPage() {
   const { login } = useAuth();
   const { showToast } = useToast();
   const supabaseMode = isSupabaseAuthEnabled();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail, emailInput] = useEntryField();
+  const [password, setPassword, passwordInput] = useEntryField();
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [requestId, setRequestId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
+  const [invalid, setInvalid] = useState<"email" | "password" | null>(null);
+
+  function clearError() {
+    setError(null);
+    setRequestId(null);
+    setInvalid(null);
+  }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    setError(null);
-    setRequestId(null);
+    if (submitting.current) return;
+    clearError();
+    if (!email.trim() || emailInput.current?.validity.typeMismatch) {
+      setInvalid("email");
+      setError("Enter a valid email address.");
+      emailInput.current?.focus();
+      return;
+    }
+    if (!password) {
+      setInvalid("password");
+      setError("Enter your password.");
+      passwordInput.current?.focus();
+      return;
+    }
+    submitting.current = true;
     setBusy(true);
     try {
-      const result = await login(email, password);
+      const result = await login(email.trim(), password);
       if (result?.mfa_required) {
         // Approver/admin at AAL1: the second factor is still owed.
         showToast("Enter your authenticator code to finish signing in.");
@@ -65,18 +87,16 @@ export default function LoginPage() {
       showToast("Signed in.");
       router.push("/");
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message);
-        setRequestId(err.requestId);
-      } else if (err instanceof Error && err.message) {
-        // Supabase sign-in errors carry a user-safe message
-        // ("Invalid login credentials"); network failures surface as
-        // "Failed to fetch". Either is honest to show.
+      if (err instanceof ApiError) setRequestId(err.requestId);
+      if (err instanceof ApiError && err.status === 429) {
+        setError("Too many sign-in attempts. Wait a minute and try again.");
+      } else if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
         setError(err.message);
       } else {
-        setError("Sign-in failed. Check the API is running and try again.");
+        setError("We couldn’t reach the sign-in service. Check your connection and try again.");
       }
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
@@ -95,25 +115,44 @@ export default function LoginPage() {
           <div className="field">
             <label htmlFor="email">Email</label>
             <input
+              ref={emailInput}
               id="email"
               type="email"
+              inputMode="email"
+              autoCapitalize="none"
+              spellCheck={false}
               autoComplete="username"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              readOnly={busy}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (invalid !== "password") clearError();
+              }}
               required
-              aria-invalid={error ? true : undefined}
-              aria-describedby={error ? "login-error" : undefined}
+              aria-invalid={invalid === "email" || undefined}
+              aria-describedby={
+                invalid === "email" ? "login-error" : undefined
+              }
             />
           </div>
           <div className="field">
             <label htmlFor="password">Password</label>
             <div className="pw">
               <input
+                ref={passwordInput}
                 id="password"
+                aria-invalid={invalid === "password" || undefined}
+                aria-describedby={
+                  invalid === "password" ? "login-error" : undefined
+                }
                 type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                readOnly={busy}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (invalid !== "email") clearError();
+                }}
                 required
               />
               <button
@@ -146,9 +185,8 @@ export default function LoginPage() {
         </p>
         <p style={{ margin: 0 }}>
           <small className="muted">
-            No account? <Link href="/register">Create one</Link>
-            {" · "}
-            Have an invite? <Link href="/evaluation/redeem">Redeem it</Link>
+            Have an evaluation invite?{" "}
+            <Link className="invite-link" href="/evaluation/redeem">Redeem invite</Link>
           </small>
         </p>
         <p style={{ margin: 0 }}>

@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 from eval.generator import generate_dataset
+from eval.generator_a3 import generate_coverage_dataset, generate_gaps_dataset
 from eval.runner import (
     _build_match_inputs,
     false_auto_approval_rate,
@@ -214,3 +215,88 @@ def test_run_eval_no_duplicate_or_overbilling_cases_is_not_a_crash(
     assert report["gates"]["duplicate_recall>=0.98"].startswith("n/a")
     assert report["gates"]["overbilling_recall>=0.95"].startswith("n/a")
     assert report["gates"]["false_auto_approval==0"] is True
+
+
+@pytest.mark.parametrize("suite", ["standard", "extra", "review"])
+def test_synthetic_invoice_decisions(tmp_path: Path, suite: str) -> None:
+    """Require the actual PDF extractor and matcher to route the generated cases correctly."""
+    if suite == "standard":
+        generate_dataset(tmp_path, total=200, seed=42)
+    elif suite == "extra":
+        generate_coverage_dataset(tmp_path)
+    else:
+        generate_gaps_dataset(tmp_path)
+    report = run_eval(tmp_path, extraction_only=False, limit=None)
+    assert report["timing_ms"]["measured"] == report["total_cases"]
+    assert report["timing_ms"]["warm_p95"] < 30000
+    print(
+        "Synthetic evaluation",
+        suite,
+        report["timing_ms"],
+        report["line_item_accuracy"],
+        report["duplicate_recall"],
+        report["overbilling_recall"],
+        report["false_auto_approval_rate"],
+    )
+    if suite == "standard":
+        assert all(value is True for value in report["gates"].values()), report["gates"]
+    assert report["extraction_failures"] == 0
+    assert report["false_auto_approval_rate"] == 0, report["failures"]
+    if suite == "review":
+        assert report["field_metrics"]["tax"]["f1"] == 1.0
+        assert report["gates"]["reason_checks_pass"] is True
+        assert sum(row["exception"] for row in report["variant_stats"].values()) == 6
+    else:
+        assert report["all_failures"] == []
+        assert report["clean_wrongly_flagged"] == 0
+
+
+def test_a3_coverage_generator_counts_and_labels(tmp_path: Path) -> None:
+    """A3: the coverage set is 22 cases (12 tax formats, 10 repeated
+    lines) with the designed expected reasons, and its labels.json is
+    deterministic across regenerations (same seed → same bytes)."""
+    dataset = tmp_path / "a3_coverage"
+    cases = generate_coverage_dataset(dataset)
+    assert len(cases) == 22
+    labels = json.loads((dataset / "labels.json").read_text(encoding="utf-8"))
+    assert labels["dataset_version"] == "a3-coverage-v1"
+    assert labels["categories"] == {"tax-formats": 12, "repeated-lines": 10}
+    by_id = {c["case_id"]: c for c in labels["cases"]}
+    for case_id in (
+        "rep-overbill-split-015",
+        "rep-overbill-exact-016",
+        "rep-overbill-triple-018",
+        "rep-overbill-just-over-022",
+    ):
+        assert by_id[case_id]["expected_reasons"] == ["QTY_EXCEEDS_GRN"], case_id
+    assert by_id["rep-price-above-019"]["expected_reasons"] == [
+        "PRICE_ABOVE_CONTRACT",
+        "PRICE_ABOVE_PO",
+    ]
+    assert sum(1 for c in labels["cases"] if c["expected_reasons"] == []) == 12
+    second = tmp_path / "a3_coverage_again"
+    generate_coverage_dataset(second)
+    assert (second / "labels.json").read_bytes() == (dataset / "labels.json").read_bytes()
+
+
+def test_a3_gaps_generator_records_known_limits(tmp_path: Path) -> None:
+    """A3: the known-gaps set is 6 cases — 4 unrecognised tax labels
+    (fail-safe review) + 2 tax-inclusive presentations (flagged tax
+    mismatch) — each labelled with the engine's actual behaviour,
+    never with a clear."""
+    dataset = tmp_path / "a3_known_gaps"
+    cases = generate_gaps_dataset(dataset)
+    assert len(cases) == 6
+    labels = json.loads((dataset / "labels.json").read_text(encoding="utf-8"))
+    assert labels["dataset_version"] == "a3-known-gaps-v1"
+    by_id = {c["case_id"]: c for c in labels["cases"]}
+    for case_id in (
+        "gap-gst-label-001",
+        "gap-gst-label-002",
+        "gap-sales-tax-label-003",
+        "gap-tax-at-label-004",
+    ):
+        assert by_id[case_id]["expected_reasons"] == ["LOW_CONFIDENCE_FIELD"], case_id
+    for case_id in ("gap-tax-inclusive-005", "gap-tax-inclusive-006"):
+        assert by_id[case_id]["expected_reasons"] == ["TAX_MISMATCH"], case_id
+    assert all(c["expected_reasons"] for c in labels["cases"])

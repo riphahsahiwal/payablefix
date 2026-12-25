@@ -66,6 +66,12 @@ export interface Invoice {
   total?: string | null;
   lines?: InvoiceLine[];
   match?: MatchInfo | null;
+  extraction?: {
+    method: string;
+    raw_text?: string;
+    field_confidence?: Invoice["field_confidence"];
+    field_bbox?: Invoice["field_bbox"];
+  } | null;
   field_confidence?: Record<string, number>;
   field_bbox?: Record<
     string,
@@ -216,6 +222,7 @@ export interface Membership {
  *  `role` field. See lib/membership.ts for how the displayed role is
  *  derived from this. */
 export interface Me {
+  financial_action_hold?: boolean;
   id: string;
   email: string;
   memberships: Membership[];

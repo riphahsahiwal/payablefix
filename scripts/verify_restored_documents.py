@@ -42,6 +42,7 @@ out-of-scope rows).
 from __future__ import annotations
 
 import hashlib
+import re
 import sys
 from pathlib import Path
 
@@ -77,13 +78,24 @@ def check_documents(rows, storage_root: Path, source_root: Path) -> dict:
             continue
         checked += 1
         path = storage_root / key
-        if not path.exists():
-            details.append(f"MISSING {row['id']} {key}")
+        try:
+            if (
+                ".." in key.parts
+                or not key.parts
+                or not path.resolve(strict=True).is_relative_to(
+                    storage_root.resolve(strict=True)
+                )
+                or not path.is_file()
+            ):
+                raise ValueError
+            with path.open("rb") as copied:
+                digest = hashlib.file_digest(copied, "sha256").hexdigest()
+        except (OSError, RuntimeError, ValueError):
+            details.append(f"MISSING or invalid document at row {checked}")
             missing += 1
             continue
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
         if digest != row["file_sha256"]:
-            details.append(f"HASH MISMATCH {row['id']} {key}")
+            details.append(f"HASH MISMATCH at row {checked}")
             mismatched += 1
     return {
         "checked": checked,
@@ -97,30 +109,40 @@ def check_documents(rows, storage_root: Path, source_root: Path) -> dict:
 def parse_manifest_counts(manifest_text: str) -> tuple[dict[str, int], list[str]]:
     """Parse the ``[tables]`` / ``[migrations]`` sections of a backup
     MANIFEST.txt. Manifests written before those sections existed
-    return empty counts / migrations (the caller skips the check and
-    says so, instead of failing a valid old backup)."""
+    return empty counts / migrations for legacy inspection only."""
     counts: dict[str, int] = {}
     migrations: list[str] = []
     section = None
     for line in manifest_text.splitlines():
         line = line.strip()
+        if not line:
+            continue
         if line == "[tables]":
+            if section:
+                raise ValueError("Repeated table section")
             section = "tables"
             continue
         if line == "[migrations]":
+            if section != "tables" or not counts:
+                raise ValueError("Missing table counts or repeated migration section")
             section = "migrations"
             continue
-        if not line:
-            section = None
-            continue
-        if section == "tables" and ": " in line:
-            name, _, value = line.partition(": ")
-            try:
-                counts[name] = int(value)
-            except ValueError:
-                continue
+        if section == "tables":
+            match = re.fullmatch(r"([a-z_][a-z_0-9]*): ([0-9]{1,19})", line)
+            if not match or match[1] in counts:
+                raise ValueError("Invalid or repeated table count")
+            counts[match[1]] = int(match[2])
         elif section == "migrations":
+            if (
+                not re.fullmatch(r"[0-9]{14}_[a-zA-Z0-9_]+\.sql", line)
+                or line in migrations
+            ):
+                raise ValueError("Invalid or repeated migration filename")
             migrations.append(line)
+        elif line.startswith("["):
+            raise ValueError("Unexpected manifest section")
+    if not manifest_text.strip() or (section and not migrations):
+        raise ValueError("Incomplete manifest")
     return counts, migrations
 
 
@@ -142,19 +164,19 @@ def check_manifest(manifest_path: Path, db: str) -> int:
 
     Compares per-table counts in ``db`` with the manifest's ``[tables]``
     section and the restored ``schema_migrations`` with the manifest's
-    ``[migrations]`` section. A manifest written before those sections
-    existed prints a skip note and returns 0 — it is an old backup,
-    not a failed restore. Returns 0 only when every comparison agrees.
+    ``[migrations]`` section. Both sections are mandatory for verification.
     """
     import psycopg
 
-    counts, migrations = parse_manifest_counts(manifest_path.read_text())
-    if not counts and not migrations:
-        print(
-            "manifest has no [tables]/[migrations] sections —"
-            " skipping manifest check (backup predates the sections)"
+    try:
+        counts, migrations = parse_manifest_counts(
+            manifest_path.read_text(encoding="utf8")
         )
-        return 0
+        if not counts or not migrations:
+            raise ValueError
+    except (OSError, ValueError):
+        print("FAIL: manifest needs valid table counts and migration filenames")
+        return 1
     with (
         psycopg.connect(f"{PGURL}/{db}", row_factory=psycopg.rows.dict_row) as conn,
         conn.cursor() as cur,
@@ -176,15 +198,11 @@ def check_manifest(manifest_path: Path, db: str) -> int:
         print(line)
     if not diffs:
         print(f"row counts: all {len(actual)} tables match the manifest")
-    migration_ok = True
-    if migrations:
-        if migrations != restored_migrations:
-            print("MISMATCH schema_migrations: manifest vs restored DB differ")
-            print(f"manifest: {migrations}")
-            print(f"restored: {restored_migrations}")
-            migration_ok = False
-        else:
-            print(f"schema_migrations matches the manifest ({len(migrations)} files)")
+    migration_ok = migrations == restored_migrations
+    if migration_ok:
+        print(f"schema_migrations matches the manifest ({len(migrations)} files)")
+    else:
+        print("MISMATCH schema_migrations: manifest vs restored DB differ")
     return 0 if (not diffs and migration_ok) else 1
 
 
@@ -237,12 +255,12 @@ def main(argv: list[str]) -> int:
         result["missing"] == 0
         and result["mismatched"] == 0
         and result["checked"] > 0
-        and (not strict or result["out_of_scope"] == 0)
+        and (not strict or (no_path == 0 and result["out_of_scope"] == 0))
     )
     if result["checked"] == 0:
         print("FAIL: 0 documents checked — the document check proved nothing")
-    if strict and result["out_of_scope"] > 0:
-        print("FAIL: out-of-scope rows present in strict mode")
+    if strict and (no_path or result["out_of_scope"]):
+        print("FAIL: unrecorded or out-of-scope document paths in strict mode")
     return 0 if ok else 1
 
 

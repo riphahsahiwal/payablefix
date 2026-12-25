@@ -27,7 +27,7 @@ from ap_invoice.config import settings
 
 def test_stub_token_lifetime_is_one_hour(monkeypatch):
     """A stub access token lives 1 h, not 8 h (matches Supabase)."""
-    monkeypatch.setattr(settings, "jwt_expiry_hours", settings.jwt_expiry_hours)
+    monkeypatch.setattr(settings, "jwt_secret", "synthetic-stub-signing-fixture-" * 2)
     token = create_token(UUID("33333333-3333-4333-8333-333333333331"), "clerk@demo.test")
     claims = jwt.decode(token, options={"verify_signature": False})
     assert claims["exp"] - claims["iat"] == 3600, claims

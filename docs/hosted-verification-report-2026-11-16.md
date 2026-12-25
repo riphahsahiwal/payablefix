@@ -133,11 +133,11 @@ is no longer blocked on rotation.
 
 ## 4. Pilot accounts — prepared, not applied
 
-- **Clerk:** abdullahshafique9d16363@gmail.com
-  (Auth user `fec72fec-...`, created 06:00 UTC,
+- **Clerk:** clerk@example.invalid
+  (Account created 06:00 UTC,
   confirmed and signed in 06:04 UTC).
-- **Approver:** abdullahshafique2019@gmail.com
-  (Auth user `6df25251-...`, created 05:59 UTC,
+- **Approver:** approver@example.invalid
+  (Account created 05:59 UTC,
   confirmed and signed in 06:03 UTC).
 - Both users exist in `auth.users`, the tenant
   "PayableFix Pilot" (`11111111-...`) exists, and

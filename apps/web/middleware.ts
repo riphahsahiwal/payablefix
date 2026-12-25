@@ -19,8 +19,8 @@
  *    exactly as before.
  *
  * Public pages (no redirect): /login, /forgot-password,
- * /reset-password, /register (static UI only — the backend has no
- * sign-up yet), /mfa/* — the MFA pages need an AAL1 session to
+ * /reset-password, /register, /evaluation/redeem and /mfa/*.
+ * The MFA pages need an AAL1 session to
  * run, and the login page must be reachable without one.
  */
 

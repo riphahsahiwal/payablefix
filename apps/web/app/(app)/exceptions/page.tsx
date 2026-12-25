@@ -35,6 +35,7 @@ export default function ExceptionsPage() {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const { user } = useAuth();
+  const held = user?.financial_action_hold;
   const searchRef = useRef<HTMLInputElement>(null);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
   const [status, setStatus] = useState("open");
@@ -102,6 +103,8 @@ export default function ExceptionsPage() {
       } else if (event.key === "k" || event.key === "K") {
         event.preventDefault();
         setSelected((s) => Math.max(s - 1, 0));
+      } else if (held) {
+        return;
       } else if (event.key === "a" || event.key === "A") {
         event.preventDefault();
         setDecision("approve");
@@ -114,7 +117,7 @@ export default function ExceptionsPage() {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [items.length]);
+  }, [items.length, held]);
 
   const decide = useMutation({
     mutationFn: () => {
@@ -166,7 +169,9 @@ export default function ExceptionsPage() {
     <div>
       <PageHeader
         title="Exceptions"
-        subtitle="Keyboard: J/K move · A approve · R reject · / search. Every decision needs a reason and is written to the audit log."
+        subtitle={held
+          ? "Use J and K to move through the queue, and / to search."
+          : "Keyboard: J/K move · A approve · R reject · / search. Every decision needs a reason and is written to the audit log."}
       />
 
       <section className="card" aria-label="Filters">
@@ -292,7 +297,13 @@ export default function ExceptionsPage() {
           </table></div>
 
           {selectedExc ? (
-            !canDecide(role) ? (
+            held ? (
+              <div className="card" style={{ marginTop: 16 }}>
+                <h2>{reasonLabel(selectedExc.reason_code)}</h2>
+                <p role="status">Decisions are on hold. You can still review the evidence.</p>
+                <Link href={`/exceptions/${selectedExc.id}`}>Full detail</Link>
+              </div>
+            ) : !canDecide(role) ? (
               <div
                 className="card"
                 aria-label="Decide selected exception"

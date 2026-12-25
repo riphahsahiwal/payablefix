@@ -18,10 +18,10 @@ approves this GO decision. Nothing is opened or announced by this report.
 - Netlify production deploy `6afb534d90896e485e34b2f8`, **Published**,
   built 2026-11-17 00:02–00:03 PKT (59 s). It is the currently published
   production deploy.
-- Approver (abdullahshafique2019@gmail.com), live browser check 00:08 PKT:
+- Approver (approver@example.invalid), live browser check 00:08 PKT:
   the dashboard sidebar shows **"Role: Approver"** and
   **"Approval limit: 500000.0000"**. Sign-out returned to the login page.
-- Clerk (abdullahshafique9d16363@gmail.com), live browser check 00:37 PKT:
+- Clerk (clerk@example.invalid), live browser check 00:37 PKT:
   the dashboard sidebar shows **"Role: AP Clerk"** and **no
   approval-limit line** anywhere in the sidebar footer. Sign-out returned
   to the login page. (He first typed a wrong address and corrected it

@@ -77,7 +77,8 @@ def test_check_documents_missing_file_is_reported_not_silent(tmp_path):
     assert result["missing"] == 1
     assert result["mismatched"] == 0
     assert result["out_of_scope"] == 0
-    assert "gone.pdf" in result["details"][0]
+    assert "MISSING" in result["details"][0]
+    assert "gone.pdf" not in result["details"][0]
 
 
 def test_check_documents_hash_mismatch_is_reported(tmp_path):
@@ -160,3 +161,105 @@ def test_compare_counts_reports_every_mismatch():
 
 def test_compare_counts_empty_when_identical():
     assert compare_counts({"a": 1}, {"a": 1}) == []
+
+
+def test_incomplete_or_ambiguous_manifests_fail_closed():
+    import pytest
+
+    first = "20261125120000_p5_financial_policy.sql"
+    second = "20261125120000_session_revocation.sql"
+    tables = "[tables]\ninvoices: 1\n"
+    migrations = f"[migrations]\n{first}\n"
+    assert parse_manifest_counts(tables + migrations + second) == (
+        {"invoices": 1},
+        [first, second],
+    )
+    for text in (
+        "",
+        tables,
+        migrations,
+        "[tables]\n" + migrations,
+        tables + "[migrations]\n",
+        tables * 2 + migrations,
+        tables + migrations * 2,
+        tables + migrations + first,
+        tables + migrations + "../private.sql",
+        migrations + tables,
+        tables + "invoices: 0\n" + migrations,
+        tables + "vendors: -1\n" + migrations,
+        tables + "vendors: unknown\n" + migrations,
+        tables + "bad line\n" + migrations,
+        "[table]\n" + migrations,
+    ):
+        with pytest.raises(ValueError):
+            parse_manifest_counts(text)
+
+
+def test_document_copy_rejects_parent_paths_and_directories(tmp_path):
+    root = tmp_path / "copy"
+    root.mkdir()
+    outside = tmp_path / "outside.pdf"
+    outside.write_bytes(b"test")
+    digest = hashlib.sha256(b"test").hexdigest()
+    for path in (root / ".." / "outside.pdf", root):
+        result = check_documents([_row("private", digest, str(path))], root, root)
+        assert result["missing"] == 1
+        assert "private" not in str(result["details"])
+
+
+def test_document_copy_rejects_linked_folders(tmp_path):
+    import pytest
+
+    root = tmp_path / "copy"
+    root.mkdir()
+    outside = tmp_path / "separate"
+    outside.mkdir()
+    (outside / "doc.pdf").write_bytes(b"test")
+    try:
+        (root / "folder").symlink_to(outside, target_is_directory=True)
+    except OSError:
+        pytest.skip("directory symlinks unavailable on this host")
+    row = _row(
+        "private", hashlib.sha256(b"test").hexdigest(), str(root / "folder/doc.pdf")
+    )
+    assert check_documents([row], root, root)["missing"] == 1
+
+
+def test_unverifiable_manifest_stops_before_database_access(
+    tmp_path, monkeypatch, capsys
+):
+    from unittest.mock import Mock
+
+    from verify_restored_documents import check_manifest
+
+    driver = Mock()
+    monkeypatch.setitem(sys.modules, "psycopg", driver)
+    manifest = tmp_path / "MANIFEST.txt"
+    for body in ("backup: old", "[tables]\nprivate: 1\n", "[migrations]\nprivate"):
+        manifest.write_text(body)
+        assert check_manifest(manifest, "unused") == 1
+        driver.connect.assert_not_called()
+        assert "private" not in capsys.readouterr().out
+
+
+def test_strict_mode_rejects_one_unrecorded_path_alongside_good_copy(
+    tmp_path, monkeypatch
+):
+    from unittest.mock import MagicMock
+
+    from verify_restored_documents import main
+
+    driver = MagicMock()
+    monkeypatch.setitem(sys.modules, "psycopg", driver)
+    cur = driver.connect.return_value.__enter__.return_value.cursor.return_value.__enter__.return_value
+    cur.fetchone.return_value = {"n": 1}
+    stored = tmp_path / "sample.pdf"
+    stored.write_bytes(b"dummy")
+    cur.fetchall.return_value = [
+        _row("id", hashlib.sha256(b"dummy").hexdigest(), str(stored))
+    ]
+    args = ["unused", str(tmp_path), str(tmp_path)]
+    assert main(args) == 0
+    assert main([*args, "--strict"]) == 1
+    cur.fetchone.return_value = {"n": 0}
+    assert main([*args, "--strict"]) == 0

@@ -103,3 +103,12 @@ def test_warn_mode_exits_zero_when_reports_missing(capsys, tmp_path):
     # build on its own (the pytest/vitest step already fails those).
     assert main(["--api", str(tmp_path / "nope.json"), "--warn"]) == 0
     assert "GATE WARN" in capsys.readouterr().out
+
+
+def test_invalid_percentages_and_non_numeric_web_hits_are_never_a_pass(tmp_path):
+    for value in [float("nan"), float("inf"), 101, True, -1]:
+        report = _write(tmp_path / "api.json", {"totals": {"percent_covered": value}})
+        assert check_reports(report, None)
+    for hits in ["0", True, -1, None]:
+        report = _write(tmp_path / "web.json", {"f": {"s": {"0": hits}}})
+        assert check_reports(None, report)

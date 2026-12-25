@@ -41,6 +41,7 @@ from uuid import UUID
 
 import psycopg
 
+from ap_invoice.config import FINANCIAL_HOLD_MESSAGE, settings
 from ap_invoice.services import audit_log, repo
 
 # The only currency an approver may decide in. The platform performs
@@ -236,6 +237,8 @@ def decide_exception(
     open pending the admin (see the chain in the module docstring);
     replaying that same approver decision returns it as replayed.
     """
+    if settings.financial_actions_held:
+        raise DecisionError("FINANCIAL_ACTION_HOLD", FINANCIAL_HOLD_MESSAGE, status=403)
     with conn.cursor() as cur:
         cur.execute(
             "SELECT e.*, i.invoice_number, i.total AS invoice_total,"

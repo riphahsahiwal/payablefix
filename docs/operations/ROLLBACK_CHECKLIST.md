@@ -1,5 +1,7 @@
 # PayableFix — Release Rollback Checklist
 
+> **Historical reference only.** The [recovery build checklist](RECOVERY_BUILD.md) supersedes these November targets and counts. Never reopen a pilot using an old build without the server financial hold. Check current provider settings, budget and artifacts before any separately approved action.
+
 **Scope:** the restricted, synthetic-data-only internal demo (production `main` @
 `db3fd9a`). **Status:** 2026-11-28 (deploy refs updated from RC-3; the pre-F1
 rollback warning below is unchanged).

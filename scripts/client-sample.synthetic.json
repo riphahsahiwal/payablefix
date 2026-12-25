@@ -1,0 +1,27 @@
+{
+  "synthetic_only": true,
+  "counts": {
+    "overbilled_flagged": 6,
+    "overbilled_cleared": 0,
+    "other_wrong_flagged": 1,
+    "other_wrong_cleared": 0,
+    "clean_flagged": 3,
+    "clean_cleared": 10,
+    "sensitive_excluded": 2,
+    "withdrawn": 1,
+    "label_disagreements": 1,
+    "unresolved_labels": 0,
+    "text_pdfs": 20,
+    "manual_scans": 0,
+    "reasons": {
+      "PRICE_ABOVE_PO": [
+        6,
+        5
+      ],
+      "DUPLICATE_INVOICE": [
+        1,
+        1
+      ]
+    }
+  }
+}

@@ -229,6 +229,17 @@ def test_operator_can_use_program_admin_surface(client, operator_setup, tokens):
     assert str(PROGRAM_TENANT) not in listed
     resp = client.get("/api/v1/evaluation/feedback/all", headers=auth_headers(operator_token))
     assert resp.status_code == 200, resp.text
+    assert (
+        client.delete(
+            f"/api/v1/evaluation/trials/{trial_id}", headers=auth_headers(operator_token)
+        ).status_code
+        == 409
+    )
+    with super_conn() as conn:
+        conn.execute(
+            "UPDATE tenants SET trial_expires_at = now() - interval '31 days' WHERE id = %s",
+            (trial_id,),
+        )
     resp = client.delete(
         f"/api/v1/evaluation/trials/{trial_id}", headers=auth_headers(operator_token)
     )

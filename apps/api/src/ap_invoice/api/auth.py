@@ -178,6 +178,7 @@ def me(user: Annotated[AuthUser, Depends(get_current_user)]) -> dict[str, object
     return {
         "id": str(user.id),
         "email": user.email,
+        "financial_action_hold": settings.financial_actions_held,
         "memberships": [
             {
                 "tenant_id": str(m["tenant_id"]),

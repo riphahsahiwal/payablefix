@@ -61,14 +61,14 @@ One small real polish issue was found: the exception page briefly shows
 |---|-------|--------|----------|
 | 1 | Protected routes (`/`, `/invoices`, `/exceptions` signed out) | **PASS** | Each redirected to `/login`, no app data shown. (`/invoices` briefly showed a blank loading page first.) |
 | 2 | New login UI | **PASS** | Wordmark, tagline, show/hide password toggle, "Pilot sign-in" text. |
-| 3 | Approver sign-in + role | **PASS** | `abdullahshafique2019@gmail.com`, "Role: Approver", "Approval limit: PKR 500,000.00", "Restricted demo". |
+| 3 | Approver sign-in + role | **PASS** | `approver@example.invalid`, "Role: Approver", "Approval limit: PKR 500,000.00", "Restricted demo". |
 | 4 | Approver dashboard | **PASS** | Total invoices 24; Open exceptions 9; exception rate 33.3% (8 of 24); Flagged overcharge PKR 0.00; by status: Exception 8, Matched 12, Posted 3, Rejected 1. |
 | 5 | Invoices list + invoice detail | **PASS** | 24 invoices. E2E-1002 (Alpha Steel): Total PKR 12,000.00, Total mismatch, High, Variance PKR 200.00, PO expected PKR 11,800.00, PO-2026-011. |
 | 6 | Exceptions + segregation of duties | **PASS** | 9 open. E2E-1002 cannot be decided by its uploader: "You uploaded this invoice, so another approver must decide this exception." |
 | 7 | Approval dialog shows invoice total + limit, closed without submitting | **PASS** | On decidable exception INV-2026-204 (Vendor unknown): dialog showed **Invoice total PKR 11,800.00** and **"Your approval limit PKR 500,000.00"**, with Confirm approval / Back. Closed with Back. Exception stayed Open. Nothing submitted. |
 | 8 | Approvals page | **PASS** | `/approvals` opens and lists the 9 open exceptions as a queue. (It is a queue, not a history page — see §C.5.) |
 | 9 | Approver session persistence + sign-out | **PASS** | Reload kept the same user signed in. Sign out landed on `/login`; `/invoices` afterwards redirected to `/login`. |
-| 10 | Clerk sign-in + role | **PASS** | `abdullahshafique9d16363@gmail.com` (founder typed the credentials directly in the browser), "Role: AP Clerk", **no** approval-limit line. |
+| 10 | Clerk sign-in + role | **PASS** | `clerk@example.invalid` (founder typed the credentials directly in the browser), "Role: AP Clerk", **no** approval-limit line. |
 | 11 | Clerk dashboard + invoices | **PASS** | Same metrics as approver (24 invoices, 9 open exceptions, Flagged overcharge PKR 0.00). |
 | 12 | Clerk exception detail | **PASS** | Role banner: "Your role (AP Clerk) cannot decide exceptions — an approver must decide this exception." No Review/decision button, no Approve/Reject buttons, no reason field. |
 | 13 | Clerk session persistence + sign-out | **PASS** | Reload kept the clerk signed in. Sign out landed on `/login`; `/invoices` afterwards redirected to `/login`. |

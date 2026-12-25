@@ -6,6 +6,7 @@ master-data set. No mocks of the database (TESTING.md §5).
 """
 
 from pathlib import Path
+from secrets import token_hex
 from uuid import UUID, uuid4
 
 import psycopg
@@ -133,6 +134,8 @@ def _apply_migrations() -> None:
             "20261129120003_evaluation_trial_seat_ambiguity_fix.sql",
             "20261129120004_evaluation_trial_seat_ambiguity_fix2.sql",
             "20261130120000_evaluation_operator_role.sql",
+            "20261218120000_serialize_trial_seats.sql",
+            "20261218130000_trial_permissions.sql",
         ):
             cur.execute((MIGRATIONS / name).read_text())
         # Record the same tracking db-migrate.sh uses, so a later
@@ -164,6 +167,8 @@ def _apply_migrations() -> None:
             "20261129120003_evaluation_trial_seat_ambiguity_fix.sql",
             "20261129120004_evaluation_trial_seat_ambiguity_fix2.sql",
             "20261130120000_evaluation_operator_role.sql",
+            "20261218120000_serialize_trial_seats.sql",
+            "20261218130000_trial_permissions.sql",
         ):
             cur.execute(
                 "INSERT INTO public.schema_migrations (filename) VALUES (%s)"
@@ -305,7 +310,9 @@ def _db_schema():
 
 
 @pytest.fixture(autouse=True)
-def _reset_db():
+def _reset_db(monkeypatch):
+    # Exercise the stub with a fresh HS256 signing key in every isolated test.
+    monkeypatch.setattr(settings, "jwt_secret", token_hex(32))
     # The previous test's app may have left app-role connections in the
     # pool; drop them so this reset runs as the superuser DSN.
     close_pool()

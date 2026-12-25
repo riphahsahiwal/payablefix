@@ -3,6 +3,8 @@
 import { useState, type FormEvent } from "react";
 
 import { ApiError, requestPasswordReset } from "../../lib/api";
+import { useEntryField } from "../../lib/use-entry-field";
+import { isWorkEmail } from "../../lib/work-email";
 import { AuthLayout } from "../../components/AuthLayout";
 
 /** Forgot-password screen (Phase 4a, FR-18). Sends a Supabase-native
@@ -11,21 +13,28 @@ import { AuthLayout } from "../../components/AuthLayout";
  *  accounts. In local stub mode the route answers 501 and the page
  *  shows that honestly. */
 export default function ForgotPasswordPage() {
-  const [email, setEmail] = useState("");
+  const [email, setEmail, emailInput] = useEntryField();
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const invalid = Boolean(error && !isWorkEmail(email));
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (busy) return;
+    if (!isWorkEmail(email)) {
+      setError("Enter a valid email address.");
+      emailInput.current?.focus();
+      return;
+    }
     setError(null);
     setBusy(true);
     try {
-      await requestPasswordReset(email);
+      await requestPasswordReset(email.trim());
       setSent(true);
     } catch (err) {
       setError(
-        err instanceof ApiError
+        err instanceof ApiError && err.status === 501
           ? err.message
           : "Could not send the reset email. Try again.",
       );
@@ -57,14 +66,19 @@ export default function ForgotPasswordPage() {
             <div className="field">
               <label htmlFor="email">Email</label>
               <input
+                ref={emailInput}
                 id="email"
                 type="email"
                 autoComplete="username"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                readOnly={busy}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setError(null);
+                }}
                 required
-                aria-invalid={error ? true : undefined}
-                aria-describedby={error ? "reset-error" : undefined}
+                aria-invalid={invalid || undefined}
+                aria-describedby={invalid ? "reset-error" : undefined}
               />
             </div>
             {error ? (

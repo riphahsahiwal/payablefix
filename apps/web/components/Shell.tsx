@@ -152,7 +152,7 @@ export function Shell({ children }: { children: ReactNode }) {
               dashboard — admins of non-trial tenants only; trial
               tenants never see it (they have no admin, and the API
               403s them on the dashboard endpoint). */}
-          {membership?.role === "admin" && !membership?.is_trial ? (
+          {(membership?.role === "admin" || membership?.role === "evaluation_operator") && !membership.is_trial ? (
             <Link
               href="/admin/feedback"
               aria-current={

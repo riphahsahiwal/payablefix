@@ -101,6 +101,8 @@ function isErrorEnvelope(
     typeof body === "object" &&
     body !== null &&
     "error" in body &&
+    body.error !== null &&
+    !Array.isArray(body.error) &&
     typeof (body as { error: unknown }).error === "object"
   );
 }
@@ -345,13 +347,28 @@ export async function listInvoices(
 }
 
 export async function getInvoice(id: string): Promise<Invoice> {
-  return apiFetch<Invoice>(`/invoices/${encodeURIComponent(id)}`);
+  const invoice = await apiFetch<Invoice>(`/invoices/${encodeURIComponent(id)}`);
+  const extraction = invoice.extraction;
+  return {
+    ...invoice,
+    raw_text: extraction?.raw_text ?? invoice.raw_text,
+    field_confidence: extraction?.field_confidence ?? invoice.field_confidence,
+    field_bbox: extraction?.field_bbox ?? invoice.field_bbox,
+  };
+}
+
+export function invoicePreviewUrl(id: string, field: string): string {
+  return `${BFF_BASE}/invoices/${encodeURIComponent(id)}/preview?field=${encodeURIComponent(field)}`;
 }
 
 export async function uploadInvoice(file: File): Promise<Invoice> {
   const form = new FormData();
   form.append("file", file);
-  return apiFetch<Invoice>("/invoices", { method: "POST", body: form });
+  const created = await apiFetch<Invoice>("/invoices", { method: "POST", body: form });
+  if (typeof created?.id !== "string" || !created.id.trim()) {
+    throw new ApiError(502, "UPLOAD_UNCONFIRMED", "Upload could not be confirmed. Check the invoice list before retrying.", null);
+  }
+  return created;
 }
 
 export async function patchInvoiceFields(

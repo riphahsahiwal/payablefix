@@ -12,6 +12,14 @@ pilot users' credentials and is never automated.
 
 ## The seven criteria
 
+Both drill paths require valid table counts and full migration filenames.
+The two files sharing a timestamp are separate entries. A legacy manifest
+without either section needs additional evidence before a restore can pass.
+The document check rejects paths outside the restored copy, even through
+links. Strict mode also rejects a recorded hash without a stored path.
+The disposable CI drill covers synthetic records only. Hosted recovery still
+requires a protected copy, independent key recovery and an authorized drill.
+
 | # | Criterion | How it is checked | Tool |
 |---|---|---|---|
 | 1 | Row counts match the backup manifest, table by table | Compare per-table counts in the restored DB against the manifest's `[tables]` section (`scripts/restore-drill.sh` step 3b, `--check-manifest`); `scripts/backup-drill.sh` §4 compares against the live source DB as well | `scripts/restore-drill.sh` / `scripts/backup-drill.sh` |

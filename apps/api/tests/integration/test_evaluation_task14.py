@@ -21,6 +21,7 @@ decision (D-3) and a hosted check.
 
 import json
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from uuid import UUID, uuid4
@@ -32,17 +33,19 @@ from psycopg.rows import dict_row
 
 from ap_invoice import supabase_auth
 from ap_invoice.api.deps import rate_limiter
+from ap_invoice.api.evaluation import _hash_code
 from ap_invoice.config import settings
 
 from .conftest import (
     ADMIN,
+    APP_TEST_DSN,
     DEMO_TENANT,
     TEST_DSN,
     auth_headers,
 )
 
 TRIAL_PASSWORD = "TrialPass123!x"
-HS_SECRET = "test-supabase-jwt-secret"
+HS_SECRET = "test-supabase-jwt-secret-for-evaluation-fixtures"
 SERVICE_KEY = "test-service-role-key"
 
 
@@ -256,12 +259,12 @@ def test_two_seats_clerk_first_approver_can_decide(client, tokens, super_conn):
     approver_token = _redeem(client, code2, "t14-approver@trial.test")  # already used
     assert approver_token.status_code == 400  # single-use still holds
 
-    # No re-seed: still 3 invoices, 4 exception rows.
+    # No re-seed: still 5 invoices, 6 exception rows.
     clerk_token = _trial_login(client, "t14-clerk@trial.test")
     invoices = client.get("/api/v1/invoices", headers=auth_headers(clerk_token)).json()
-    assert len(invoices["items"]) == 3
+    assert len(invoices["items"]) == 5
     exceptions = client.get("/api/v1/exceptions", headers=auth_headers(clerk_token)).json()
-    assert len(exceptions["items"]) == 4
+    assert len(exceptions["items"]) == 6
 
     approver_token = _trial_login(client, "t14-approver@trial.test")
     exc_id = exceptions["items"][0]["id"]
@@ -371,6 +374,56 @@ def test_issue_second_seat_validations(client, tokens):
     assert resp.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
+@pytest.mark.parametrize("same_code", [True, False])
+def test_simultaneous_seat_redemption(client, tokens, super_conn, same_code):
+    """Two outstanding codes for one role must serialize just like two uses of one code."""
+    admin = tokens["admin@demo.test"]
+    first = _issue(client, admin, "Overlap").json()["code"]
+    trial = UUID(_redeem(client, first, "owner@trial.test").json()["tenant_id"])
+
+    def issue():
+        return _issue(
+            client, admin, "Overlap", role="approver", limit="10000", tenant_id=trial
+        ).json()["code"]
+
+    left = issue()
+    right = left if same_code else issue()
+    sql = "SELECT * FROM public.redeem_evaluation_invite(%s,%s,%s,%s)"
+    # Force overlap. The second transaction must wait until the first ends.
+    # Roll both back before exercising the public route with the same codes.
+    with psycopg.connect(APP_TEST_DSN) as a, psycopg.connect(APP_TEST_DSN) as b:
+        a.execute(sql, (_hash_code(left), "left@trial.test", "fixture", "Left"))
+        b.execute("SET LOCAL lock_timeout = '250ms'")
+        with pytest.raises(psycopg.errors.LockNotAvailable):
+            b.execute(sql, (_hash_code(right), "right@trial.test", "fixture", "Right"))
+        b.rollback()
+        a.rollback()
+
+    barrier = threading.Barrier(2)
+
+    def join(code, email):
+        barrier.wait(timeout=10)
+        return _redeem(client, code, email)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [
+            pool.submit(join, left, "left@trial.test"),
+            pool.submit(join, right, "right@trial.test"),
+        ]
+        responses = [f.result(timeout=20) for f in futures]
+    assert sorted(r.status_code for r in responses) == [200, 400]
+    assert (
+        sum(
+            _user_id(super_conn, email) is not None
+            for email in ("left@trial.test", "right@trial.test")
+        )
+        == 1
+    )
+    assert super_conn.execute(
+        "SELECT count(*) FROM public.memberships WHERE tenant_id=%s AND role='approver'", (trial,)
+    ).fetchone() == (1,)
+
+
 def test_trial_length_is_fourteen_days(client, tokens):
     """The proposed 14-day period, measured from redemption (R-2):
     a default invite buys ~14 days, not 14 days from issuance."""
@@ -433,6 +486,10 @@ def test_retention_delete_removes_trial_completely(client, tokens, super_conn):
     )
     assert fb.status_code == 201, fb.text
 
+    super_conn.execute(
+        "UPDATE tenants SET trial_expires_at = now() - interval '31 days' WHERE id = %s",
+        (tenant_id,),
+    )
     resp = client.delete(f"/api/v1/evaluation/trials/{tenant_id}", headers=auth_headers(admin))
     assert resp.status_code == 200, resp.text
     counts = resp.json()["deleted_counts"]
@@ -526,12 +583,12 @@ def test_supabase_redeem_end_to_end(client, supabase_mode, fake_gotrue, super_co
     assert me.status_code == 200, me.text
     assert me.json()["memberships"][0]["role"] == "ap_clerk"
     invoices = client.get("/api/v1/invoices", headers=auth_headers(token)).json()
-    assert len(invoices["items"]) == 3
+    assert len(invoices["items"]) == 5
 
 
 def test_supabase_redeem_second_seat_joins(client, supabase_mode, fake_gotrue, super_conn):
-    """Second seat in Supabase mode: same tenant, same expiry, no
-    re-seed, and the approver (AAL2 token) can decide."""
+    """Both seats share one trial. FR-05 permits review and feedback
+    while holding decisions even for a verified AAL2 approver."""
     base_url = fake_gotrue["base_url"]
     admin_token = _sb_token(base_url, ADMIN, "admin@demo.test", aal="aal2")
     code1 = _issue(client, admin_token, "SB Two Co", role="ap_clerk").json()["code"]
@@ -554,13 +611,29 @@ def test_supabase_redeem_second_seat_joins(client, supabase_mode, fake_gotrue, s
 
     approver_id = _user_id(super_conn, "t14-sb2-appr@trial.test")
     token = _sb_token(base_url, approver_id, "t14-sb2-appr@trial.test", aal="aal2")
-    exc_id = client.get("/api/v1/exceptions", headers=auth_headers(token)).json()["items"][0]["id"]
-    resp = client.post(
-        f"/api/v1/exceptions/{exc_id}/decision",
-        json={"decision": "approve", "reason": "verified"},
-        headers={**auth_headers(token), "Idempotency-Key": "t14-sb2-1"},
+    headers = auth_headers(token)
+    me = client.get("/api/v1/auth/me", headers=headers).json()
+    assert me["memberships"][0]["role"] == "approver"
+    assert me["financial_action_hold"] is True
+    assert len(client.get("/api/v1/invoices", headers=headers).json()["items"]) == 5
+    exceptions = client.get("/api/v1/exceptions", headers=headers).json()["items"]
+    assert len(exceptions) == 6
+    detail = f"/api/v1/exceptions/{exceptions[0]['id']}"
+    for decision in ("approve", "reject"):
+        resp = client.post(
+            f"{detail}/decision",
+            json={"decision": decision, "reason": "verified"},
+            headers={**headers, "Idempotency-Key": f"t14-sb2-{decision}"},
+        )
+        assert resp.status_code == 403, resp.text
+        assert resp.json()["error"]["code"] == "FINANCIAL_ACTION_HOLD"
+    assert client.get(detail, headers=headers).json()["status"] == "open"
+    feedback = client.post(
+        "/api/v1/evaluation/feedback",
+        json={"usability_notes": "Reviewed the synthetic invoice evidence."},
+        headers=headers,
     )
-    assert resp.status_code == 200, resp.text
+    assert feedback.status_code == 201, feedback.text
 
 
 def test_supabase_redeem_invalid_code_creates_no_gotrue_user(client, supabase_mode, fake_gotrue):

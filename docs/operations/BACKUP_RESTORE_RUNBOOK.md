@@ -1,13 +1,11 @@
 # PayableFix — Backup + Restore Runbook ($0)
 
-**Status:** procedure document, 2026-11-28 (Stream F, master completion
-mission, branch `work/master-f-backup`). **No hosted backup, restore, or
-drill has been executed under this runbook.** The only hosted backup in
-existence is `backup-20261125` (see §2), and the only restores run
-against it are local rehearsals (see §9). The hosted restore drill
-itself is a separate procedure:
-`docs/operations/FR01_DRILL_PROCEDURE.md` — **do not execute any hosted
-step in this runbook without the founder approvals listed there.**
+**19 December 2026 · Preparation only.** The November copy is historical
+evidence. The owner has no verified newer recovery set. Keep all hosted
+actions on hold. Use the [reviewed recovery checks](RECOVERY_BUILD.md)
+for the copy format and disposable CI evidence. This runbook records
+the November procedure where explicitly dated. Do not reuse its grants,
+account information, row counts or local restore scripts for the hosted pilot.
 
 **Standing rules (non-negotiable):** $0 additional spend. Synthetic
 data only. No hosted SQL / migration / ACL / DB / Auth / Storage
@@ -47,12 +45,12 @@ sessions / password history, any membership or role change since
 seeding. Re-seeding recreates the *seed* data only — never confuse it
 with restoring the pilot's work.
 
-**Provisional targets (founder-unconfirmed — not guarantees):**
-RPO 24 h, RTO 48 h, retention 7 daily + 4 weekly. The founder sets
-the targets; a drill replaces the provisional RTO with a measured
-time. The daily 02:00 schedule is **not installed** and the RPO is
-already breached in practice (one backup exists, 2026-11-25, now
-stale — see §2).
+**Planning objectives.** The owner chose a 24-hour loss window, restoration
+within 48 hours and seven daily plus four weekly protected copies.
+The owner controls encrypted storage outside Git and cloud sync and keeps
+the decryption key separately. Verify the destination and recovery method
+before use. Scheduling and pruning remain unapproved. No measurement
+establishes that either objective is met.
 
 ## 1. Version rule — read this before touching pg_dump
 
@@ -169,67 +167,36 @@ live production re-checked after backup, counts unchanged.
 
 ### 3.1 Hosted backup — the target procedure (founder steps marked)
 
-**Prerequisite — the backup-role DSN does not exist yet.** The
-dedicated read-only backup role named in `RECOVERY_SPEC.md` §4
-("founder-named holder + password manager") has not been created.
-Until it exists, a true `pg_dump -Fc` backup cannot be taken (see
-§6). Creating it is a **founder action**: the founder names the
-holder, creates the role with `SELECT` on all public tables (never
-the app role — `ap_invoice_app` has no backup privilege — never the
-superuser, never the service-role key), and stores the DSN in the
-password manager. No agent creates or handles the credential.
+**Stop until the owner approves a protected capture.** Confirm the operator,
+project, source inventory, capacity, safe access path, consistent window
+and zero additional cost. Do not supply a password, connection string,
+key, object path or identity to an assistant, log or ticket.
 
-Once the DSN exists, the fresh backup for a drill is taken in one
-window — DB + Storage + Auth together, paired by timestamp:
-
-```sh
-# 1. Database: pg_dump 17.x -Fc against the hosted project.
-#    PGURL is the backup-role DSN from the password manager.
-#    NEVER type the DSN in chat or a log; pass it via the environment
-#    only. The VM egress proxy blocks direct TCP 5432: use the same
-#    localhost CONNECT tunnel the Nov 25 backup used, or run the dump
-#    from a host with direct access. Record the tunnel in the log.
-pg_dump -Fc -d "$PGURL" -f "backup-<STAMP>/ap_invoice_pilot.dump"
-sha256sum "backup-<STAMP>/ap_invoice_pilot.dump"   # record in MANIFEST.txt
-
-# 2. Storage: download every object in bucket 'invoice-originals'
-#    via the Storage API with the service-role key (founder-supplied,
-#    per-step, never stored in the repo). Preserve the
-#    <tenant>/<invoice>/<filename> path layout.
-#    Then: (cd backup-<STAMP>/storage && find . -type f -exec sha256sum {} + | sort -k2) > backup-<STAMP>/storage.sha256
-
-# 3. Auth: export auth.users (id, email, created_at,
-#    email_confirmed_at, last_sign_in_at) + auth.identities via the
-#    Management API SQL endpoint (read-only) or the dashboard export.
-#    Record: NO password hashes are exported — that is expected (§7).
-
-# 4. Manifest: write MANIFEST.txt in the backup dir — created_utc,
-#    source project/ref/org/region, Postgres version, pg_dump version,
-#    per-table counts ([tables]), schema_migrations ([migrations]),
-#    storage object count + bytes, auth user count, dump SHA-256,
-#    storage SHA-256 list, and the L1–L4-style limitations actually
-#    observed. Verify immediately: dump exists, size plausible
-#    (not empty, not orders of magnitude off), opens as a valid dump.
-```
-
-**Verify the backup immediately after taking it** (a zero-byte or
-truncated dump is a failed backup — say so and retake it):
-
-```sh
-sha256sum -c <(grep -E '^[0-9a-f]{64}  ' MANIFEST.txt)  # every listed file
-(cd storage && sha256sum -c ../storage.sha256)          # 0 missing, 0 mismatched
-# Row counts: re-query the live inventory and assert equality with [tables].
-# No credential values in any artifact: grep the manifest + dump
-# listing for key/DSN names before the backup leaves the host.
-```
-
-**Retention:** keep the latest backup plus at least one earlier
-generation; keep at least one copy off-site / outside the primary
-project (a backup stored only inside the thing it backs up is not a
-backup). The script enforces 7 daily + 4 weekly (see §3.3); the
-founder confirms the retention policy — pruning deletes
-irreversibly, so it is a founder decision, not an operator
-preference.
+1. Agree on a full read mechanism with the owner. Table SELECT alone
+   cannot establish full coverage through forced row-level security.
+   [PostgreSQL 17 documents the failure mode](https://www.postgresql.org/docs/17/app-pgdump.html).
+   Reject filtered exports. Never disable protections, change roles or
+   substitute the app, superuser or a service key as a dump account.
+   If completeness cannot be proven, stop.
+2. Account for every application table, routine, policy, sequence and
+   external dependency. Capture a PostgreSQL 17 custom-format archive
+   of the reviewed application schema. Keep provider-managed Auth and
+   Storage separate. Record exact filenames and timestamps, counts,
+   audit heads, server and client versions, archive size and digest.
+   Validate the archive listing and require a complete isolated restore.
+3. Capture the identity mappings under an approved provider procedure
+   within the same window. Exclude password hashes, factors, tokens and
+   recovery links. Preserve the links between identities and memberships.
+   Keep configuration names and the approved key recovery process separate.
+4. Copy the private originals and reconcile every key, size and digest
+   with an independent inventory. A [Supabase database backup](https://supabase.com/docs/guides/platform/backups)
+   omits the object bytes. Investigate missing links or extra objects.
+   A long export or active writer can invalidate a cross-service snapshot.
+   Stop on drift. A write freeze requires a separate decision.
+5. Follow [Prepare a protected copy](RECOVERY_BUILD.md#prepare-a-protected-copy).
+   Check the independent copy against the first protected fingerprint.
+   Test decryption separately and retain the previous verified generation.
+   No schedule, deletion or restoration follows automatically.
 
 ### 3.2 What the Nov 25 backup actually did (for the record)
 
@@ -247,51 +214,17 @@ That failure is the reason the backup is JSON, not `-Fc` — see §6.
 
 ### 3.3 Local / scheduled backup (tooling that exists today)
 
-`scripts/backup-scheduled.sh` + `scripts/backup-cron.txt` implement
-the daily schedule; **the cron is not installed** (installing it is
-a founder step, ~30 min once — see `FR01_DRILL_PROCEDURE.md` §2).
-Locally (dev DB) it runs as:
-
-```sh
-PGURL=postgresql://postgres:postgres@127.0.0.1:5432 SRC_DB=ap_invoice_dev \
-  STORAGE_SOURCE=apps/storage BACKUP_ROOT=backups \
-  bash scripts/backup-scheduled.sh
-# Produces backups/backup-YYYYMMDD-HHMMSS/ with <db>.dump (-Fc),
-# storage copy, MANIFEST.txt (dump SHA-256, sizes, [tables],
-# [migrations]), storage.sha256, and the LATEST symlink; then prunes
-# to 7 daily + 4 weekly.
-```
-
-The hosted cron line (from `scripts/backup-cron.txt` — founder
-installs it on the pilot host; the agent never installs a cron on a
-host it does not own):
-
-```
-0 2 * * * PGURL='postgresql://BACKUP_ROLE:PASSWORD@HOST:5432' SRC_DB=ap_invoice_pilot \
-  STORAGE_SOURCE=/path/to/storage BACKUP_ROOT=/path/to/backups \
-  /bin/bash /path/to/ap-invoice-exception-agent/scripts/backup-scheduled.sh \
-  >> /var/log/ap-invoice-backup.log 2>&1
-```
-
-After the first cron run, restore the produced backup into a scratch
-database with `scripts/backup-drill.sh` and record the restore time
-— that time is the measured RTO. A failed run alerts the founder
-the same day; a missed day doubles the RPO window — never silently
-skipped. **Do not treat this file as proof a backup runs: no cron
-is installed until the founder authorises it.**
+The local scheduler reads a filesystem and a database. It cannot capture
+all hosted Auth and private objects. Do not install the historical cron
+example on the pilot. A future schedule requires a complete capture,
+a tested recovery path, independent failure and missed-run alerts,
+capacity evidence, retention tests and explicit approval for pruning.
 
 ## 4. Matching backup time window
 
-DB dump + Storage copy + Auth export must come from **the same
-window, paired by one timestamp** in a single backup directory. A
-database from Tuesday with storage from Friday is a mismatch, not a
-restore. The manifest records one `created_utc` for the whole
-directory; the drill refuses a backup whose three halves do not
-share it. The Auth export ages faster than the DB backup (users can
-be added / roles changed between backups), so it is refreshed on the
-same schedule as the drill — a week-old Auth export is usable only
-if the pilot user IDs are unchanged since seeding, and the drill
-record must say so.
+Use the same capture window for the database, private objects and
+identity export. Record start and end times and the consistency checks.
+A common timestamp alone cannot prove consistency. Refuse stale exports.
 
 ## 5. Restoring — order, commands, verification
 
@@ -317,9 +250,8 @@ failure; do not skip verification to save time.**
   around it.
 - If a restore fails part-way: stop. Do not retry blindly against
   the same target — a half-restored database is worse than no
-  database. Drop the scratch target, re-create it, and restore again
-  from the same backup. **Two failures → escalate to the founder
-  with the log.**
+  database. Keep the target isolated. Preserve redacted evidence and
+  obtain explicit approval before any cleanup or retry.
 - If verification fails (counts / hashes / chain / RLS): the restore
   is **not** complete. Do not re-point the app at it. Record which
   criterion failed and stop.
@@ -341,18 +273,14 @@ sed -n '/^\[files\]/,/^$/p' MANIFEST.txt \
 
 ### 5.2 Step 2 — Restore the database
 
-**Target path (once a true `-Fc` backup exists):**
-
-```sh
-# pg_restore 17.x against the scratch target (session pooler, 5432).
-# Use --no-owner --no-privileges for a hosted target (the dump was
-# taken --no-owner --no-privileges); grants are re-applied in §5.3.
-# pg_restore_checked (scripts/pg-tools.sh) preserves the exit code
-# and also fails on a "pg_restore: error" line even if the exit
-# code is 0 — never pipe pg_restore through grep -v warning.
-pg_restore -d "$TARGET_DSN" --no-owner --no-privileges backup-<STAMP>/ap_invoice_pilot.dump
-# Record wall-clock time per phase; this is the RTO measurement (§8).
-```
+**PostgreSQL 17 target.** On a separately approved empty, isolated target,
+verify provider prerequisites and the identity mappings first. A
+public-schema archive can depend on objects outside that schema.
+The [CI drill](../../scripts/ci/release_backup.py) restores only objects
+inside the existing public schema, in one transaction. It omits the source
+owners and privileges. Verify the actual target dependencies before using
+any equivalent hosted procedure. Stop on any error. Record phase times.
+The local stub cannot stand in for hosted Auth.
 
 **Deviation path (the Nov 25 backup — JSON, no `-Fc`):** see §6.
 Locally the JSON load is:
@@ -370,31 +298,17 @@ recorded as one.**
 
 ### 5.3 Step 2b — Re-apply the app-role grants AFTER pg_restore
 
-Provisioning the target before the restore does **not** survive it:
-`pg_restore --no-owner --no-privileges` does not restore the dump's
-GRANTs, so a restored database has zero table ACLs and the app role
-gets `permission denied` on every query — while every superuser-only
-check (counts, chain, FORCE RLS, policy count) still passes. The
-local drill proved this (source dev DB app-role SELECT = true,
-restored DB = false, 0 tables with ACLs).
+A restore that omits source grants can still inherit dangerous target
+defaults. Keep the target isolated. Compare effective table, column,
+routine and sequence privileges, including inherited rights and grant
+options. Never replay the November grants or use a local bootstrap
+script on the hosted target.
 
-```sh
-# Hosted / scratch target: re-apply from the repo after pg_restore.
-psql "$TARGET_DSN" -f scripts/db-apply-app-role-grants.sql
-# Local JSON rehearsal: grants are re-applied from the backup's
-# data/grants.json onto the scratch app role (see §9).
-```
-
-The hosted grant baseline (from `data/grants.json`, Nov 25) for the
-app role `ap_invoice_app`: `arw` (SELECT, INSERT, UPDATE) on 18
-tables, `arwd` (+ DELETE) on `exceptions`, `invoice_lines`,
-`match_results`, `rU` (SELECT, USAGE) on `audit_events_id_seq`.
-Verify the restored ACL matches it object by object (§5.5). Note
-also that hosted `anon` / `authenticated` / `service_role` hold
-`arwdDxtm` on the tables in `grants.json` (Supabase defaults) — a
-local restore does **not** recreate those roles, and the hosted
-grant check must cover the SECURITY DEFINER function EXECUTE revokes
-separately (see §5.5).
+Review the [permissions-only transaction](RECOVERY_BUILD.md#permissions-review)
+separately. Even the rollback path takes locks and changes grants
+temporarily. Require a separate approval before its use. Confirm the
+target independently and compare the entire migration ledger to the
+approved source. Never insert ledger entries to make the check pass.
 
 ### 5.4 Step 3 — Restore Storage, verify every file
 
@@ -409,49 +323,22 @@ separately (see §5.5).
 # A missing file or hash mismatch FAILS the restore.
 ```
 
-### 5.5 Step 4 — RLS + grants verification (as the app role)
+### 5.5 Step 4 — Verify the restored controls
 
-Run every check below in a session authenticated as the app role
-(`ap_invoice_app` hosted; `pf_restore_f_app` locally). A superuser
-session proves nothing here.
+Compare all rows and audit heads to the protected source inventory under
+the approved verification identity. Use the restricted app identity for
+tenant checks. Check all policies, forced RLS flags, owners, sequence
+rights, routine definitions, trigger protection and the full ordered
+filename inventory. Preserve source ledger timestamps. A later release
+may contain additional migrations. Never apply them as part of a restore.
 
-```sql
--- FORCE RLS on every public app table (21 tables; 20 forced —
--- schema_migrations is bookkeeping and is NOT forced, by design).
-SELECT relname, relforcerowsecurity FROM pg_class
-  JOIN pg_namespace ON pg_namespace.oid = pg_class.relnamespace
-  WHERE nspname = 'public' AND relkind = 'r' ORDER BY 1;
--- Expect: 20 true, schema_migrations false.
-
--- Policy count matches the source (Nov 25: 21 policies).
-SELECT count(*) FROM pg_policies WHERE schemaname = 'public';
-
--- Schema version matches the repo exactly (three-way check).
-SELECT filename FROM public.schema_migrations ORDER BY 1;
--- Must equal BOTH the manifest's [migrations] list AND
--- supabase/migrations/ (minus the local-only auth stub
--- 20261114130000_auth_stub.sql, which hosted never has).
--- A mismatch is a reason to STOP, not to proceed.
-
--- Per-table row counts match the manifest's [tables] section.
-SELECT 'invoices', count(*) FROM public.invoices;  -- ... all 21 tables
--- Nov 25 expectation: 714 rows total (see §2 table).
-
--- App-role grants: the restored relacl for the app role matches the
--- hosted baseline object by object (18× arw, 3× arwd, 1× rU sequence).
-SELECT relname, relacl FROM pg_class WHERE relnamespace = 'public'::regnamespace
-  AND relkind IN ('r','S') ORDER BY 1;
-
--- SECURITY DEFINER functions: check EXECUTE per role BY NAME.
--- REVOKE FROM PUBLIC does not remove the per-role grants Supabase
--- sets by default; revoke EXECUTE from anon and authenticated by
--- name, grant only to service_role and the app role. Check pg_proc
--- proacl / the routine grant view and record which roles hold
--- EXECUTE before calling any function closed. Call the RPC with
--- only the anon key after the revoke and require a DENIAL.
--- Repeat after every migration that touches a function or a table:
--- a later migration can restore a default grant.
-```
+For the 14-file fixture expect 22 application tables including the ledger,
+21 with forced RLS and four application functions. The 21-file fixture
+adds two tables and eight functions. The ledger is readable only by
+the app among the four reviewed roles. No reviewed role can write it.
+Verify no application table or routine rights for anon, authenticated or
+service_role. Verify only the approved application grants. Recheck
+after every restore or schema change.
 
 ### 5.6 Step 5 — Audit-chain integrity
 
@@ -480,8 +367,8 @@ real sign-in, §7; locally: the repo auth stub reads
 
 | Probe | Expected |
 |---|---|
-| Approver (`6df25251-…`, tenant A) lists invoices | 24/24, audit_events 81/81 (Nov 25 counts) |
-| Clerk (`fec72fec-…`, same tenant A) lists invoices | 24/24 |
+| Approver (tenant A) lists invoices | 24/24, audit_events 81/81 (Nov 25 counts) |
+| Clerk (same tenant A) lists invoices | 24/24 |
 | Unknown user (no membership) lists invoices | 0 |
 | No JWT claim set | 0 |
 | Approver inserts an invoice in tenant B (other tenant) | Rejected `42501` (RLS violation) |
@@ -547,13 +434,11 @@ it does not, and cannot, satisfy criterion 2 as written.
 
 **The exact decision needed (founder, before any drill):**
 
-- **Option (i) — create the backup-role DSN, then take a true
-  `-Fc` backup.** The founder names the holder, creates a
-  dedicated read-only role with `SELECT` on all public tables,
-  stores the DSN in the password manager, and the fresh backup is
-  taken with `pg_dump -Fc` as that role. Criterion 2 is then
-  executable literally. This is the recommended path: it removes
-  the deviation instead of recording it.
+- **Option (i) — verified custom archive.** Require complete coverage
+  through the approved access path in §3.1. A dedicated account with
+  table grants alone may still receive an RLS error. Treat any filtered
+  or partial dump as failed.
+
 - **Option (ii) — record a formal JSON-load deviation.** The drill
   record states, in writing, that the JSON-load path (proven locally
   9/9) replaces `pg_restore` for this drill, with the reason (no
@@ -567,79 +452,36 @@ it does not, and cannot, satisfy criterion 2 as written.
 **Do not propose weakening the criterion silently.** Counting the
 JSON load as `pg_restore`, renaming the check, or passing criterion
 2 on the strength of the local rehearsal would be a silent
-weakening, not a pass. Either the DSN is created (option i) or the
+weakening, not a pass. Either the full export is verified (option i) or the
 deviation is recorded and accepted by name (option ii) — there is
 no third option, and the decision is the founder's, before the
 drill starts, not the operator's during it.
 
 ## 7. Auth restoration without password hashes
 
-The backup carries **no password hashes** (manifest L2 — by design:
+The identity export carries **no password hashes** (manifest L2 — by design:
 Auth password hashes are never exported). Identities are restored
 with the **same user IDs and emails**; password sign-in is then
 re-established by the procedure below. A restore that restores data
 rows alone is **not** a complete recovery — memberships and audit
 rows would point at nobody, and nobody could sign in.
 
-**Pilot identities (Nov 25 backup — the same two users a fresh
-backup will carry unless the pilot changes):**
+Keep the mapping of account IDs, email addresses, provider identities and
+roles in the protected recovery inventory. The historical two-seat check
+requires one approver and one AP clerk. Verify each ID against its own
+address and membership, including the tenant and approval limit. Do not
+copy identity values to this document or any test log.
 
-| User ID | Email | Role (membership) | Approval limit |
-|---|---|---|---|
-| `6df25251-636e-4c9e-8671-d836b3e3d454` | abdullahshafique2019@gmail.com | approver | 500000.0000 |
-| `fec72fec-b393-4bfe-b06f-9f33e3de0825` | abdullahshafique9d16363@gmail.com | ap_clerk | — (null) |
-
-Both in tenant `11111111-1111-4111-8111-111111111111`; both identities
-provider `email`, `email_verified: true`.
-
-**Procedure (hosted drill / real recovery):**
-
-1. **[FOUNDER]** In the Supabase dashboard of the **scratch**
-   target (never the live project), create the two users with the
-   Management API (`POST /auth/v1/admin/users`) or the dashboard,
-   specifying the **same UUIDs** from the Auth export. The API
-   accepts an explicit user ID on admin creation; verify the
-   returned IDs equal the backup's IDs before proceeding — if they
-   do not match, stop: memberships (`user_id`) and audit rows
-   (`actor_id`) will point at nobody.
-2. **[FOUNDER]** Set a **drill-time password** for each user (chosen
-   by the founder, held by the founder, never written in a log or
-   chat). Alternatively use the Management API password-reset /
-   invite flow: generate a reset link per user and have the founder
-   set the password from it. Record only that the reset was done,
-   never the password or the link.
-3. Re-create the `auth.identities` rows (provider `email`,
-   `identity_data` with `sub` = user ID, `email`, `email_verified:
-   true`) from `data/auth_identities.json`. Verify: 2 identities,
-   both resolving to the restored users.
-4. **[FOUNDER]** Verify the memberships resolve: each restored
-   `memberships.user_id` must equal a restored `auth.users.id`
-   (clerk + approver, same tenant, same roles, same approval limit).
-5. **Sign-in check (criterion 8):** each pilot user signs in to the
-   scratch target with the drill-time password and lists invoices /
-   exceptions — they must see **only their own tenant's data**
-   (§5.7). **[FOUNDER]** The approver sign-in is the MFA check (see
-   below) — the clerk sign-in has no MFA step.
-6. **MFA / approver check — decide in advance, not at drill time.**
-   The app enforces MFA (TOTP, AAL2) at sign-in for the approver
-   role. MFA factors, sessions, and refresh tokens are **not** in
-   the backup and cannot be restored. The drill must state in
-   advance which of these applies, and the founder must approve it:
-   - **(a) Drill-time MFA enrollment [FOUNDER]:** the founder
-     enrolls a TOTP factor for the drill approver identity on the
-     scratch target (authenticator app, founder-held), signs in
-     with password + TOTP, and the AAL2 check is verified for real.
-     The factor is destroyed with the scratch target.
-   - **(b) Auth-level sign-in verification with the MFA limitation
-     recorded honestly:** password sign-in is verified at the Auth
-     level, and the drill record states plainly that the app-level
-     AAL2 step was **not** verified on the restored target and why.
-     This is a recorded limitation, not a pass of the MFA check.
-   Do not silently treat (b) as (a).
-7. After the drill, the drill-time passwords and any enrolled MFA
-   factor are destroyed with the scratch target. No drill-time
-   credential is ever reused on the live project, and no live
-   password is ever changed by the drill.
+**Future hosted rehearsal.** Use a provider-supported recovery method
+approved for the isolated target. Verify every identity ID and provider
+link before loading dependent records. Stop on remapping or unexpected
+external notifications. Never insert directly into provider-managed Auth
+tables or send email as part of preparation. Confirm membership, tenant,
+role and approval limits for each restored participant. Test login and
+tenant isolation with isolated synthetic users and verify approver MFA
+at the application layer. Record any untested factor as an open check.
+Keep recovery credentials separate from live accounts. Cleanup requires
+the owner's approved scope and retention controls.
 
 **Local rehearsal note:** locally there is no GoTrue. The rehearsal
 applies the repo auth stub (`auth.users` + `auth.uid()` reading
@@ -652,14 +494,13 @@ emails, identities resolve) only.
 
 ## 8. RTO measurement (and RPO)
 
-- **RTO** is measured, not targeted: start the clock at loss
+- **RTO** is 48 hours. Start the clock at loss
   confirmation (Phase 1.1 of the drill procedure) and stop it when
   the hosted smoke test passes on the re-pointed scratch target
   (Phase 4.2). Record wall-clock time **per phase** (provision,
   DB restore, storage, Auth, verification, smoke test,
   destroy/unpause) — the per-phase times are the evidence, not a
-  single total. The provisional RTO (48 h) is replaced by the
-  measured time; if the measured time exceeds the founder-set RTO,
+  single total. If the measured time exceeds the owner-approved RTO,
   the plan fails — say so and propose options (more frequent
   backups, a faster restore path) for the founder to decide.
 - **RPO** is measured as the loss window: time between the newest
@@ -730,7 +571,7 @@ stale-artifact caveat. Nothing else is kept.
 |---|---|
 | Backup job fails / does not run | Alert the founder the same day; do NOT silently skip a day. Investigate from the cron log; never "fix" it by taking a backup from the live project by hand without recording it. |
 | Dump is corrupt / SHA mismatch | Do not attempt a restore from it. Fall back to the previous day's backup (within retention) and record the corrupt one; investigate before the next scheduled run. |
-| Restore fails part-way | Stop. Drop the scratch target, re-create it, restore again from the same backup. Two failures → escalate to the founder with the log. |
+| Restore fails part-way | Isolate the target, preserve evidence and escalate to the owner before cleanup or retry. |
 | Verification fails (counts / hashes / chain / RLS) | The restore is NOT complete. Do not re-point the app. Record which criterion failed and stop. |
 | Data is lost and no backup exists | Tell the founder immediately. Do not attempt a restore, a re-seed, or a "fix" on your own. Preserve what remains: pause the API, keep the logs, do not delete the project. The founder decides: re-seed (pilot work lost — say so plainly) or wait. Record the loss and the decision. |
 | Backup credentials are exposed / lost | Treat as a security incident: tell the founder immediately, rotate the credentials, assume any backup taken with them is compromised until proven otherwise. |
@@ -752,7 +593,7 @@ on a founder-approved scratch target, the correct status is
 | File | Purpose |
 |---|---|
 | `scripts/backup-scheduled.sh` | Daily backup (pg_dump -Fc + storage + manifest + 7+4 pruning) |
-| `scripts/backup-cron.txt` | Cron line + env for the pilot host (founder installs) |
+| `scripts/backup-cron.txt` | Historical local example. Unsuitable for hosted recovery. |
 | `scripts/backup-drill.sh` | Local backup + restore drill from the dev DB |
 | `scripts/restore-drill.sh` | Restore a backup dir into a local scratch DB + verify |
 | `scripts/rehearse-json-backup.py` | **New (Stream F):** restore the Nov 25 JSON backup into `pf_restore_f` + runbook verification, local only, guarded |
