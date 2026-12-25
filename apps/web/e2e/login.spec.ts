@@ -1,6 +1,33 @@
 import { expect, test } from '@playwright/test';
 import { APPROVER, CLERK, VIEWER, login, logout } from './helpers';
 
+test('early typing survives the first interactive render', async ({ page }) => {
+  let resume!: () => void;
+  const paused = new Promise<void>(resolve => { resume = resolve; });
+  let scripts = 0;
+  await page.route('**/_next/static/**/*.js*', async route => {
+    scripts += 1;
+    await paused;
+    await route.continue();
+  });
+  const email = page.getByLabel('Email', { exact: true });
+  const password = page.getByLabel('Password', { exact: true });
+  try {
+    await page.goto('/login', { waitUntil: 'commit' });
+    await expect(email).toBeVisible();
+    await expect.poll(() => scripts).toBeGreaterThan(0);
+    await email.fill('member@demo.test');
+    await password.fill('synthetic');
+  } finally {
+    resume();
+  }
+  await page.waitForLoadState('load');
+  await page.getByRole('button', { name: 'Show password' }).click();
+  await expect(page.getByRole('button', { name: 'Hide password' })).toBeVisible();
+  await expect(email).toHaveValue('member@demo.test');
+  await expect(password).toHaveValue('synthetic');
+});
+
 test('host markup does not break hydration or cover mobile entry controls', async ({ page }) => {
   const errors: string[] = [];
   const record = (message: string) => {

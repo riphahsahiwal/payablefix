@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 
 import { ApiError, requestPasswordReset } from "../../lib/api";
+import { useEntryField } from "../../lib/use-entry-field";
 import { isWorkEmail } from "../../lib/work-email";
 import { AuthLayout } from "../../components/AuthLayout";
 
@@ -12,11 +13,10 @@ import { AuthLayout } from "../../components/AuthLayout";
  *  accounts. In local stub mode the route answers 501 and the page
  *  shows that honestly. */
 export default function ForgotPasswordPage() {
-  const [email, setEmail] = useState("");
+  const [email, setEmail, emailInput] = useEntryField();
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const emailInput = useRef<HTMLInputElement>(null);
   const invalid = Boolean(error && !isWorkEmail(email));
 
   async function handleSubmit(event: FormEvent) {

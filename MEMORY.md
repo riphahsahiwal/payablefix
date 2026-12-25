@@ -1,5 +1,13 @@
 # MEMORY: Decisions, Lessons, Gotchas
 
+## 25 December 2026 · Early input during hydration
+
+Hold back the first page scripts, type in a server-rendered field and
+then release the scripts. Check the value again after a state change
+such as showing the password. The DOM can retain the first edit until
+that update silently replaces it with empty React state. Entry fields
+adopt existing input once at mount.
+
 ## 25 December 2026 · Sign-in throttling in browser tests
 
 The shared sign-in helper used to search for the words “Rate limit”.

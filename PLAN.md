@@ -5,7 +5,8 @@
 Rehearse the invite-only entry flow with host-added markup and mobile
 viewports. Check the evaluation notice, administrator cleanup wording,
 form corrections, reset validation and service outages. Run the full
-synthetic browser suite on the review commit. Confirm hosted behavior
+synthetic browser suite on the review commit. Delay the client scripts
+and confirm that early input survives the first update. Confirm hosted behavior
 only after a separately authorized release. Keep customer data on hold.
 
 ## First-client preparation · 24 December 2026

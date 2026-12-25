@@ -7,6 +7,7 @@ import { Suspense, useRef, useState, type FormEvent } from "react";
 
 import { ApiError } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
+import { useEntryField } from "../../lib/use-entry-field";
 import { isSupabaseAuthEnabled } from "../../lib/session-cookies";
 import { AuthLayout } from "../../components/AuthLayout";
 import { useToast } from "../../components/Toast";
@@ -42,15 +43,13 @@ export default function LoginPage() {
   const { login } = useAuth();
   const { showToast } = useToast();
   const supabaseMode = isSupabaseAuthEnabled();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail, emailInput] = useEntryField();
+  const [password, setPassword, passwordInput] = useEntryField();
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [requestId, setRequestId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
-  const emailInput = useRef<HTMLInputElement>(null);
-  const passwordInput = useRef<HTMLInputElement>(null);
   const [invalid, setInvalid] = useState<"email" | "password" | null>(null);
 
   function clearError() {

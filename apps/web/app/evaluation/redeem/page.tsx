@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import { AuthLayout } from "../../../components/AuthLayout";
 import { TrialNotice, trialRetention } from "../../../components/TrialNotice";
+import { useEntryField } from "../../../lib/use-entry-field";
 import { isWorkEmail } from "../../../lib/work-email";
 
 /** Redeem an evaluation invite (Task 7 — evaluation experience).
@@ -42,11 +43,11 @@ function strengthOf(password: string) {
 }
 
 export default function RedeemPage() {
-  const [code, setCode] = useState("");
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
+  const [code, setCode, codeInput] = useEntryField();
+  const [name, setName, nameInput] = useEntryField();
+  const [email, setEmail, emailInput] = useEntryField();
+  const [password, setPassword, passwordInput] = useEntryField();
+  const [confirm, setConfirm, confirmInput] = useEntryField();
   const [attempted, setAttempted] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -185,6 +186,7 @@ export default function RedeemPage() {
                 <label htmlFor="redeem-code">Invite code</label>
                 <input
                   id="redeem-code"
+                  ref={codeInput}
                   required
                   readOnly={submitting}
                   type="text"
@@ -210,6 +212,7 @@ export default function RedeemPage() {
                 <label htmlFor="redeem-name">Your name</label>
                 <input
                   id="redeem-name"
+                  ref={nameInput}
                   readOnly={submitting}
                   type="text"
                   autoComplete="name"
@@ -221,6 +224,7 @@ export default function RedeemPage() {
                 <label htmlFor="redeem-email">Work email</label>
                 <input
                   id="redeem-email"
+                  ref={emailInput}
                   required
                   readOnly={submitting}
                   type="email"
@@ -246,6 +250,7 @@ export default function RedeemPage() {
                 <label htmlFor="redeem-password">Password</label>
                 <input
                   id="redeem-password"
+                  ref={passwordInput}
                   required
                   readOnly={submitting}
                   type="password"
@@ -282,6 +287,7 @@ export default function RedeemPage() {
                 <label htmlFor="redeem-confirm">Confirm password</label>
                 <input
                   id="redeem-confirm"
+                  ref={confirmInput}
                   required
                   readOnly={submitting}
                   type="password"
