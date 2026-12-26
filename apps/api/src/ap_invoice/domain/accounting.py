@@ -336,6 +336,7 @@ def settlements(rows: list[Row], bank: list[Row]) -> list[Row]:
         )
         linked = [d for d in bank if d["batch"] == r["batch"]]
         problem = ""
+        chosen: tuple[str, ...] = ()
         paid: Decimal | None = None
         if not linked:
             problem = "Missing deposit"
@@ -348,15 +349,18 @@ def settlements(rows: list[Row], bank: list[Row]) -> list[Row]:
         else:
             values = [amount(d, "amount") for d in linked]
             paid = sum(values, ZERO)
-            matches = sum(
-                1
-                for n in range(1, len(values) + 1)
-                for group in combinations(values, n)
-                if sum(group, ZERO) == expected
-            )
-            if matches > 1:
-                problem = "Ambiguous combinations"
-            elif paid != expected:
+            for n in range(1, len(values) + 1):
+                for indexes in combinations(range(len(values)), n):
+                    if sum((values[i] for i in indexes), ZERO) != expected:
+                        continue
+                    if chosen:
+                        chosen = ()
+                        problem = "Ambiguous combinations"
+                        break
+                    chosen = tuple(sorted(linked[i]["deposit"] for i in indexes))
+                if problem:
+                    break
+            if not problem and paid != expected:
                 problem = "Unexplained difference"
         out.append(
             {
@@ -366,6 +370,11 @@ def settlements(rows: list[Row], bank: list[Row]) -> list[Row]:
                 "Bank total": fmt(paid, c) if paid is not None else NA,
                 "Residual": fmt(expected - paid, c) if paid is not None else NA,
                 "Deposits": ", ".join(d["deposit"] for d in linked[:10]) or NA,
+                "Candidate links": " + ".join(chosen) or NA,
+                "Unlinked": ", ".join(
+                    sorted(d["deposit"] for d in linked if d["deposit"] not in chosen)[:10]
+                )
+                or NA,
                 "Fees": r["fees"],
                 "Withheld": r["withheld"],
                 "Reserve": r["reserve"],
@@ -385,6 +394,8 @@ def settlements(rows: list[Row], bank: list[Row]) -> list[Row]:
                     "Bank total": d["amount"],
                     "Residual": NA,
                     "Deposits": d["deposit"],
+                    "Candidate links": NA,
+                    "Unlinked": d["deposit"],
                     "Fees": NA,
                     "Withheld": NA,
                     "Reserve": NA,

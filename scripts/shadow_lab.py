@@ -123,6 +123,40 @@ def archive(root):
     }
 
 
+def frappe(payload):
+    """Run the disconnected resource connector against an exported synthetic packet."""
+    import httpx
+    from ap_invoice.integrations.erpnext import Reader
+
+    require(set(payload) == {"documents", "inventory"})
+    require(all(isinstance(v, list) and 0 < len(v) <= 300 for v in payload.values()))
+    docs = {(d["doctype"], d["name"]): d for d in payload["documents"]}
+    manifest = {(d["doctype"], d["name"]): d["modified"] for d in payload["inventory"]}
+    require(
+        len(docs) == len(payload["documents"])
+        and len(manifest) == len(payload["inventory"])
+        and docs.keys() == manifest.keys()
+    )
+
+    def respond(request):
+        require(request.method == "GET" and request.url.host == "sandbox.invalid")
+        parts = request.url.path.split("/")[3:]
+        if len(parts) == 2:
+            return httpx.Response(200, json={"data": docs[tuple(parts)]})
+        require(len(parts) == 1)
+        start = int(request.url.params["limit_start"])
+        size = int(request.url.params["limit_page_length"])
+        records = [
+            {"name": name, "modified": doc["modified"]}
+            for (dt, name), doc in sorted(docs.items())
+            if dt == parts[0]
+        ]
+        return httpx.Response(200, json={"data": records[start : start + size]})
+
+    events = Reader(httpx.MockTransport(respond)).read(manifest)
+    return ingest({"pages": [events], "count": len(events), "complete": True})
+
+
 def ingest(payload):
     require(
         set(payload) == {"pages", "count", "complete"} and payload["complete"] is True
@@ -165,6 +199,7 @@ if __name__ == "__main__":
     options = parser.add_mutually_exclusive_group()
     options.add_argument("--fixtures", type=Path)
     options.add_argument("--study", type=Path)
+    options.add_argument("--frappe", type=Path)
     options.add_argument("--erp", type=Path)
     options.add_argument("--scan", type=Path)
     args = parser.parse_args()
@@ -173,6 +208,10 @@ if __name__ == "__main__":
             report = archive(args.fixtures)
         elif args.study:
             report = study(**json.loads(args.study.read_text(encoding="utf8")))
+        elif args.frappe:
+            if args.frappe.stat().st_size > 2000000:
+                raise ValueError
+            report = frappe(json.loads(args.frappe.read_text(encoding="utf-8-sig")))
         elif args.erp:
             report = ingest(json.loads(args.erp.read_text(encoding="utf8")))
         elif args.scan:

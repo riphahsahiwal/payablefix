@@ -61,3 +61,21 @@ it("retries a failed load and renders untrusted evidence as text", async () => {
     }),
   ).toBeNull();
 });
+
+it("displays a recoverable export failure without exposing exception text", async () => {
+  const load = vi.fn().mockResolvedValue(packet);
+  const download = vi.fn().mockRejectedValue(new Error("PRIVATE"));
+  render(<Accounting load={load} download={download} />);
+  await screen.findByText("15000.00");
+  fireEvent.click(screen.getByRole("button", { name: "Billing" }));
+  fireEvent.click(screen.getByRole("button", { name: "Download Excel" }));
+  expect((await screen.findByRole("alert")).textContent).not.toContain(
+    "PRIVATE",
+  );
+  expect(download).toHaveBeenCalledWith(
+    { as_of: packet.as_of, files: packet.files },
+    "billing",
+    "xlsx",
+  );
+  expect(screen.getByText("S2")).toBeTruthy();
+});

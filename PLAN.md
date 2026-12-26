@@ -1,5 +1,10 @@
 # PLAN: AP Invoice Exception Agent
 
+## Phases 14–19 · review only
+
+Bilingual parsing, mock ERPNext reads, settlement suggestions, report downloads, browser checks, offline candidate checks and [training](docs/synthetic-training.md) are ready for review. Live OCR validation, ERP integration, recovery evidence, deployment and customer acceptance remain open.
+
+
 ## 26 December 2026 · Accounting review
 
 [Phases 8–13](docs/accounting-review.md) cover delivery billing, receivables, bank discrepancies, ledger checks, bilingual numbers and per-currency reporting in the gated synthetic workspace. Real ERP links, customer validation and rollout remain separate.

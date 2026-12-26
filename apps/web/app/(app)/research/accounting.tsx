@@ -53,7 +53,92 @@ const descriptions: Sheet = {
     "Original Urdu and English amounts appear beside normalized values. PKR equivalents use only the supplied rate.",
 };
 
-function Report({ reports }: { reports: Packet["reports"] }) {
+type Download = (
+  input: Input,
+  report: string,
+  kind: "pdf" | "xlsx",
+) => Promise<void>;
+const advice: Sheet = {
+  sales:
+    "Use D1:40+D2:20 for two deliveries. Net quantities already include returns.",
+  invoices:
+    "Use a dash when there is no dispute. Enter gross, credits and settlements separately.",
+  payments:
+    "Use D+E to reference two invoices. Use a dash for an unreferenced payment.",
+  batches: "Enter positive deductions in the batch currency.",
+  deposits:
+    "Each bank deposit needs a unique ID and processor batch reference.",
+  accounts: "Use signed balances and yes or no for active status.",
+  entries: "Use one positive side per journal line, within the review month.",
+  examples: "Cite a prior reference and an approved account.",
+  requests:
+    "Enter the original memo and currency. A suggestion needs three supported accounts.",
+  amounts:
+    "Use PKR per currency unit or a dash if unknown. Quote values containing commas.",
+  scans: "Use a confidence from 0 to 100. Corrections need a reviewer alias.",
+};
+function Downloads({
+  source,
+  tab,
+  download,
+}: {
+  source: Input;
+  tab: string;
+  download: Download;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function start(kind: "pdf" | "xlsx") {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await download(source, tab, kind);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="stack">
+      <div className={styles.claims}>
+        <button
+          className="button button-secondary"
+          disabled={busy}
+          onClick={() => start("pdf")}
+        >
+          Download PDF
+        </button>
+        <button
+          className="button button-secondary"
+          disabled={busy}
+          onClick={() => start("xlsx")}
+        >
+          Download Excel
+        </button>
+      </div>
+      <small>
+        Downloads include all rows in {labels[tab]}, even when filtered.
+      </small>
+      {busy ? <p role="status">Preparing report…</p> : null}
+      {failed ? (
+        <p role="alert" className="field-error">
+          Report unavailable. Check your access or try again.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function Report({
+  reports,
+  source,
+  download,
+}: {
+  reports: Packet["reports"];
+  source: Input;
+  download?: Download;
+}) {
   const [tab, setTab] = useState("summary");
   const [held, setHeld] = useState(false);
   const [currency, setCurrency] = useState("");
@@ -91,6 +176,21 @@ function Report({ reports }: { reports: Packet["reports"] }) {
       </div>
       <h3>{labels[tab]}</h3>
       <p>{descriptions[tab]}</p>
+      {download ? (
+        <Downloads key={tab} tab={tab} source={source} download={download} />
+      ) : null}
+      {tab === "summary" ? (
+        <div className={styles.metrics}>
+          {rows.map((row) => (
+            <article key={row.Currency} className={styles.line}>
+              <h4>{row.Currency}</h4>
+              <strong>{row["Held rows"] ?? "0"} held rows</strong>
+              <span>Overdue · {row.Overdue ?? "—"}</span>
+              <span>Unapplied · {row.Unapplied ?? "—"}</span>
+            </article>
+          ))}
+        </div>
+      ) : null}
       <div className={styles.claims}>
         <label className="field">
           Find a row
@@ -168,7 +268,13 @@ function Report({ reports }: { reports: Packet["reports"] }) {
   );
 }
 
-export default function Accounting({ load }: { load: Load }) {
+export default function Accounting({
+  load,
+  download,
+}: {
+  load: Load;
+  download?: Download;
+}) {
   const [data, setData] = useState<Input>();
   const [reports, setReports] = useState<Packet["reports"]>();
   const [error, setError] = useState("");
@@ -271,6 +377,7 @@ export default function Accounting({ load }: { load: Load }) {
                   }
                 />
               </label>
+              <p>{advice[sheet]}</p>
               <small>
                 Paste UTF-8 CSV text. Up to 200 rows per source. Use fictional
                 references and amounts.
@@ -310,7 +417,9 @@ export default function Accounting({ load }: { load: Load }) {
           Retry sample
         </button>
       ) : null}
-      {reports ? <Report reports={reports} /> : null}
+      {reports && data ? (
+        <Report source={data} download={download} reports={reports} />
+      ) : null}
     </section>
   );
 }

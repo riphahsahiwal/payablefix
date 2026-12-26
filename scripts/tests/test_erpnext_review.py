@@ -1,0 +1,150 @@
+import httpx
+import pytest
+from ap_invoice.domain.research import evaluate, parse_export
+from ap_invoice.integrations.erpnext import Reader, Stopped
+from shadow import Replay, erp_events, sample
+
+
+def fixture():
+    docs = {}
+    for i in range(1, 16):
+        ref = f"PO{i}-1"
+        for dt, name, row, more in [
+            (
+                "Purchase Order",
+                f"O{i}",
+                {"name": ref, "rate": "15", "custom_prior_qty": "0"},
+                {},
+            ),
+            (
+                "Purchase Receipt",
+                f"G{i}",
+                {"name": f"REC{i}", "purchase_order_item": ref},
+                {},
+            ),
+            (
+                "Purchase Invoice",
+                f"D{i}",
+                {"name": f"I{i}", "po_detail": ref, "rate": "15"},
+                {"custom_case": f"C{i}", "bill_no": f"N{i}", "update_stock": 0},
+            ),
+        ]:
+            docs[dt, name] = {
+                "doctype": dt,
+                "name": name,
+                "company": "DEMO",
+                "currency": "PKR",
+                "supplier": "S1",
+                "docstatus": 1,
+                "modified": "2026-12-01 11:00:00",
+                "items": [{"qty": "10", "uom": "EA", **row}],
+                **more,
+            }
+    return docs
+
+
+def server(docs, requests):
+    def reply(request):
+        requests.append(request)
+        path = request.url.path.split("/")[3:]
+        if len(path) == 1:
+            assert "DEMO" in request.url.params["filters"]
+            start = int(request.url.params["limit_start"])
+            rows = [
+                {"name": k, "modified": v["modified"]}
+                for (dt, k), v in sorted(docs.items())
+                if dt == path[0]
+            ]
+            return httpx.Response(
+                200,
+                json={
+                    "data": rows[
+                        start : start + int(request.url.params["limit_page_length"])
+                    ]
+                },
+            )
+        return httpx.Response(200, json={"data": docs[tuple(path)]})
+
+    return reply
+
+
+def test_scoped_paging():
+    docs = fixture()
+    requests = []
+    reader = Reader(httpx.MockTransport(server(docs, requests)))
+    rows = reader.read({key: d["modified"] for key, d in docs.items()})
+    assert (
+        len(rows) == 45
+        and len(requests) > 48
+        and {r.method for r in requests} == {"GET"}
+    )
+    engine = Replay("DEMO")
+    engine.page(erp_events(rows, "DEMO"), final=True)
+    assert engine.results() == {
+        k: evaluate(v) for k, v in parse_export(sample(15)[1], True).items()
+    }
+    assert rows == reader.read({key: d["modified"] for key, d in docs.items()})
+
+
+@pytest.mark.parametrize("status", [403, 429, 302, 503])
+def test_errors(status):
+    calls = []
+
+    def fail(req):
+        calls.append(req)
+        return httpx.Response(status)
+
+    reader = Reader(httpx.MockTransport(fail))
+    with pytest.raises(Stopped):
+        reader.read({("Purchase Order", "O1"): "t"})
+    assert len(calls) == (2 if status == 503 else 1)
+    with pytest.raises(Stopped):
+        reader.read({("Purchase Order", "O1"): "t"})
+    assert len(calls) == (2 if status == 503 else 1)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"supplier": "S2"},
+        {"company": "other"},
+        {"docstatus": 0},
+        {"docstatus": 2},
+        {"update_stock": 1},
+        {"items": []},
+        {"currency": "USD"},
+    ],
+)
+def test_erp_rejects_unsafe_records(bad):
+    docs = fixture()
+    docs["Purchase Invoice", "D1"].update(bad)
+    with pytest.raises(Stopped):
+        Reader(httpx.MockTransport(server(docs, []))).read(
+            {key: d["modified"] for key, d in docs.items()}
+        )
+
+
+def test_expired_inventory():
+    docs = fixture()
+    with pytest.raises(Stopped):
+        Reader(httpx.MockTransport(server(docs, []))).read({key: "old" for key in docs})
+
+
+def test_import_from_local_packet():
+    from shadow_lab import frappe
+
+    docs = fixture()
+    packet = {
+        "documents": list(docs.values()),
+        "inventory": [
+            {"doctype": k, "name": name, "modified": row["modified"]}
+            for (k, name), row in docs.items()
+        ],
+    }
+    assert frappe(packet) == {"cases": 15, "held": 0}
+    with pytest.raises(ValueError):
+        frappe({**packet, "credentials": "forbidden"})
+    with pytest.raises(ValueError):
+        frappe({**packet, "documents": packet["documents"][:-1]})
+    packet["documents"][0]["items"][0]["custom_prior_qty"] = "3"
+    assert frappe(packet) == {"cases": 15, "held": 1}

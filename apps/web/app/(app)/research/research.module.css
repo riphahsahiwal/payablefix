@@ -184,3 +184,19 @@
   outline: 3px solid currentColor;
   outline-offset: 2px;
 }
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.metrics h4 {
+  margin: 0;
+}
+.metrics strong {
+  font-size: 1.1rem;
+}
+.metrics span {
+  font-size: 0.875rem;
+}

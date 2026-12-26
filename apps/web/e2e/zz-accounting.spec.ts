@@ -33,6 +33,18 @@ if (process.env.NEXT_PUBLIC_RESEARCH_ENABLED === "true") {
         ),
       ).toBeTruthy();
     }
+    for (const [label, extension] of [
+      ["Download Excel", "xlsx"],
+      ["Download PDF", "pdf"],
+    ]) {
+      const downloaded = page.waitForEvent("download", { timeout: 15000 });
+      await press(label);
+      const file = await downloaded;
+      expect(file.suggestedFilename()).toBe(
+        "PayableFix-synthetic-language-2026-12-21." + extension,
+      );
+      expect(await file.failure()).toBeNull();
+    }
     await page.getByLabel("Holds only").check();
     await expect(grid).toContainText("Missing FX");
     await expect(grid).not.toContainText("12345.67");

@@ -416,3 +416,21 @@ def test_accounting_permissions_and_no_state(request_as, client, tokens, monkeyp
     assert send(path, payload, who="clerk").status_code == 401
     monkeypatch.setattr(settings, "research_enabled", False)
     assert send(path, payload).status_code == 404
+
+
+def test_financial_downloads_are_scoped(request_as):
+    from base64 import b64decode
+
+    send = request_as
+    packet = send("/accounting").json()
+    payload = {k: packet[k] for k in ("as_of", "files")}
+    path = "/accounting/export"
+    for kind, signature in (("pdf", b"%PDF"), ("xlsx", b"PK")):
+        body = {**payload, "report": "billing", "kind": kind}
+        response = send(path, body, who="clerk", key=False)
+        assert response.status_code == 200 and "no-store" in response.headers["cache-control"]
+        assert b64decode(response.json()["content"], validate=True).startswith(signature)
+        for who in ("other", "viewer"):
+            assert send(path, body, who=who).status_code == 403
+        assert send(path, {**body, "report": "../../secret"}).status_code == 422
+        assert send(path, {**body, "reports": {}}).status_code == 422

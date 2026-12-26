@@ -298,3 +298,7 @@ The web app polls, nothing pushes. The invoice-detail page refetches every 2 s w
 | `get_exception_evidence` | `exception_id` | evidence bundle |
 
 No write tools. Every call is audited with the same hash-chain formula as API writes, and tenant-scoped. The MCP server runs over stdio (`apps/api/src/ap_invoice/mcp_server/`); it is a product component, not a developer tool — see [ARCHITECTURE.md](ARCHITECTURE.md) §19.
+
+## Synthetic accounting downloads
+
+POST `/api/v1/research/accounting/export` uses the accounting preview session restrictions. Supply the same as_of and files plus report (table key) and kind (pdf or xlsx). The server recomputes the complete selected table and returns JSON with base64 content and private, no-store caching. UI filters are excluded. Invalid report selections fail validation.

@@ -1,6 +1,7 @@
 """Synthetic review behind a server switch. No posting or approval endpoints."""
 
 import re
+from base64 import b64encode
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import Annotated, Literal
@@ -15,6 +16,7 @@ from ap_invoice.config import settings
 from ap_invoice.db import get_conn
 from ap_invoice.domain import accounting
 from ap_invoice.domain.research import Invalid, digest, hypothetical, parse_export
+from ap_invoice.services.report_files import export
 from ap_invoice.services.research import Data, Problem, Review
 
 
@@ -225,3 +227,20 @@ def accounting_preview(
     return AccountingPreview(
         as_of=body.as_of, files=body.files, reports=accounting.review(body.as_of, body.files)
     )
+
+
+class DownloadRequest(AccountingInput):
+    kind: Literal["pdf", "xlsx"]
+    report: str = Field(pattern=r"^[a-z]{1,16}$")
+
+
+class Download(BaseModel):
+    content: str
+
+
+@router.post("/accounting/export")
+def download_report(body: DownloadRequest, session: Session, response: Response) -> Download:
+    """Recompute one full report under the same research-only access checks."""
+    response.headers["Cache-Control"] = "private, no-store"
+    payload = export(body.kind, body.report, body.as_of, accounting.review(body.as_of, body.files))
+    return Download(content=b64encode(payload).decode("ascii"))

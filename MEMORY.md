@@ -1,5 +1,10 @@
 # MEMORY: Decisions, Lessons, Gotchas
 
+## Review lessons
+
+A recent claimed capture time can mask an older protected archive. Compare it with the latest verified generation. Recompute reports from source files at download time and preserve spreadsheet identifiers as literal text.
+
+
 ## 26 December 2026 · Accounting review
 
 The approved chart and settlement exports are synthetic inputs. Keep aggregate balances per currency. Never subtract allocations from the net ERP field a second time. A disputed invoice, tied proposal or unknown rate must remain unresolved.

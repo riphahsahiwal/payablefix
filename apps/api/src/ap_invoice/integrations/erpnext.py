@@ -1,0 +1,163 @@
+"""Read-only Frappe resource contract for a disconnected synthetic sandbox."""
+
+import json
+import re
+from typing import Any
+from urllib.parse import quote
+
+import httpx
+
+KINDS = ("Purchase Order", "Purchase Receipt", "Purchase Invoice")
+type Inventory = dict[tuple[str, str], str]
+type Data = dict[str, Any]
+
+
+class Stopped(ValueError):
+    """Stop before publishing an incomplete or changed export."""
+
+
+def require(condition: object) -> None:
+    if not condition:
+        raise Stopped("Check the sandbox permission, inventory and mapping.")
+
+
+def identifier(value: object) -> str:
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", value):
+        raise Stopped("Invalid record ID.")
+    return value
+
+
+class Reader:
+    """GET only. No live transport, credentials, automatic redirects or writes."""
+
+    def __init__(self, transport: httpx.MockTransport):
+        require(isinstance(transport, httpx.MockTransport))
+        self.transport = transport
+        self.stopped = False
+
+    def _get(self, client: httpx.Client, kind: str, name: str = "", offset: int = 0) -> Any:
+        path = "/api/resource/" + quote(kind, safe="")
+        params = {}
+        if name:
+            path += "/" + identifier(name)
+        else:
+            params = {
+                "filters": json.dumps([["company", "=", "DEMO"], ["supplier", "=", "S1"]]),
+                "fields": '["name","modified"]',
+                "limit_start": str(offset),
+                "limit_page_length": "10",
+                "order_by": "name asc",
+            }
+        for attempt in range(2):
+            try:
+                response = client.get(path, params=params)
+            except httpx.TransportError:
+                if attempt == 0:
+                    continue
+                raise Stopped("Sandbox transport unavailable.") from None
+            if response.status_code in (502, 503, 504) and not attempt:
+                continue
+            require(response.status_code == 200 and len(response.content) <= 256000)
+            body = response.json()
+            require(isinstance(body, dict) and set(body) == {"data"})
+            return body["data"]
+        raise Stopped("Sandbox request failed.")
+
+    def read(self, manifest: Inventory) -> list[Data]:
+        """Require the exact pre-approved name/revision inventory for every page."""
+        require(not self.stopped)
+        self.stopped = True
+        result: list[Data] = []
+        seen: set[tuple[str, str]] = set()
+        require(0 < len(manifest) <= 300)
+        try:
+            with httpx.Client(
+                base_url="https://sandbox.invalid",
+                transport=self.transport,
+                timeout=5,
+                follow_redirects=False,
+                trust_env=False,
+            ) as client:
+                for kind in KINDS:
+                    offset = 0
+                    while True:
+                        page = self._get(client, kind, offset=offset)
+                        require(isinstance(page, list) and len(page) <= 10)
+                        for summary in page:
+                            require(
+                                isinstance(summary, dict) and set(summary) == {"name", "modified"}
+                            )
+                            name = identifier(summary["name"])
+                            key = (kind, name)
+                            require(
+                                key not in seen
+                                and key in manifest
+                                and manifest[key]
+                                and summary["modified"] == manifest[key]
+                            )
+                            seen.add(key)
+                            doc = self._get(client, kind, name)
+                            require(
+                                isinstance(doc, dict)
+                                and doc["doctype"] == kind
+                                and doc["name"] == name
+                                and doc["modified"] == manifest[key]
+                            )
+                            self._convert(doc, result)
+                        if len(page) < 10:
+                            break
+                        offset += len(page)
+            require(seen == manifest.keys())
+        except (KeyError, TypeError, ValueError, OverflowError):
+            raise Stopped(
+                "Incomplete or unsupported sandbox snapshot. Restart from the last verified export."
+            ) from None
+        self.stopped = False
+        return result
+
+    @staticmethod
+    def _convert(d: Data, out: list[Data]) -> None:
+        require(d["company"] == "DEMO" and d["supplier"] == "S1" and d["currency"] == "PKR")
+        require(
+            type(d["docstatus"]) is int
+            and d["docstatus"] == 1
+            and not d.get("is_return")
+            and not d.get("amended_from")
+        )
+        kind = d["doctype"]
+        items = d["items"]
+        require(isinstance(items, list) and 0 < len(items) <= 100)
+        if kind == "Purchase Invoice":
+            require(type(d["update_stock"]) is int and d["update_stock"] == 0 and len(items) == 1)
+        for item in items:
+            row = {
+                "seq": len(out) + 1,
+                "doctype": kind,
+                "company": "DEMO",
+                "supplier": "S1",
+                "currency": "PKR",
+                "permissions": ["read"],
+                "docstatus": 1,
+                "name": identifier(item["name"]),
+                "qty": item["qty"],
+                "uom": identifier(item["uom"]),
+            }
+            require(
+                len(out) < 1000
+                and isinstance(item["qty"], str)
+                and re.fullmatch(r"[0-9]{1,9}(?:\.[0-9]{1,4})?", item["qty"])
+            )
+            if kind == "Purchase Order":
+                row.update(rate=item["rate"], used=item["custom_prior_qty"])
+            elif kind == "Purchase Receipt":
+                row.update(purchase_order_item=identifier(item["purchase_order_item"]))
+            else:
+                row.update(
+                    name=d["name"],
+                    po_detail=identifier(item["po_detail"]),
+                    rate=item["rate"],
+                    bill_no=identifier(d["bill_no"]),
+                    case=identifier(d["custom_case"]),
+                    update_stock=0,
+                )
+            out.append(row)

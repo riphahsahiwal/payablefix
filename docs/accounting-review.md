@@ -21,3 +21,9 @@ Use one authorized synthetic company per request. Use the supplied headers uncha
 ## Rehearsal
 
 Run the unit and integration suites with the project test commands in disposable CI. The browser journey opens all ten reports at 320 CSS pixels, checks keyboard navigation and accessibility, rejects a bad header, then changes D1:60 to D1:61. The correct billing preview changes to PKR 4,000. Verify that fixtures stay synthetic, no financial buttons appear and the prior report disappears on edit. Recheck classifications, source completeness, tax rules and exchange-rate provenance with an authorized reviewer before using real data.
+
+## Phases 14–19
+
+See the [operator exercise and release checklist](synthetic-training.md). Exact Urdu labels and localized digits are parsed on a low-confidence copy. Retain original evidence. Bank subset suggestions stop at ambiguity and bound the search to ten candidates. PDF and Excel contain the complete selected table.
+
+Run `make shadow-lab FRAPPE=/private/synthetic.json` for offline ERPNext replay. The packet pairs documents with an independently checked inventory of doctype, name and modified values. See scripts/tests/test_erpnext_review.py for the exact single-line fixture and custom fields. The mock models [Frappe list requests](https://docs.frappe.io/framework/user/en/guides/integration/rest_api/listing_documents). Hold drafts, cancellations and amendments for a fresh review. No live credentials or synchronization.

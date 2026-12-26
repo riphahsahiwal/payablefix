@@ -883,13 +883,50 @@ def apply_ocr_confidence(
     return extraction
 
 
+_URDU_LABELS = {
+    "انوائس نمبر": "Invoice Number",
+    "بل نمبر": "Invoice Number",
+    "تاریخ": "Date",
+    "انوائس کی تاریخ": "Invoice Date",
+    "کرنسی": "Currency",
+    "ٹیکس": "Tax",
+    "کل رقم": "Total",
+    "میزان": "Total",
+    "سپلائر": "Vendor",
+    "آرڈر نمبر": "PO Number",
+}
+_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩٫٬", "01234567890123456789.,")
+_LOCAL_TEXT = re.compile(r"[\u0600-\u06ff]")
+
+
+def _bilingual_copy(pages: list[str]) -> tuple[list[str], bool]:
+    """Translate only whole field labels. Keep the original OCR word boxes intact."""
+    if not any(_LOCAL_TEXT.search(page) for page in pages):
+        return pages, False
+    output = []
+    for page in pages:
+        lines = []
+        for original in page.split("\n"):
+            key, sep, value = original.partition(":")
+            label = " ".join(key.split())
+            if sep and label in _URDU_LABELS:
+                original = _URDU_LABELS[label] + ":" + value
+            lines.append(original.translate(_DIGITS))
+        output.append("\n".join(lines))
+    return output, output != pages
+
+
 def _parse_ocr_pages(
     pages: list[str], words_by_page: list[list[dict[str, Any]]]
 ) -> InvoiceExtraction:
     """Join split rows, parse, and cap confidence for one OCR pass."""
+    pages, translated = _bilingual_copy(pages)
     pages = _join_split_rows(pages)
     extraction = parse_invoice_text(pages, words_by_page, method="ocr")
     apply_ocr_confidence(extraction, words_by_page)
+    if translated:
+        for field, confidence in extraction.field_confidence.items():
+            extraction.field_confidence[field] = min(confidence, 0.5)
     return extraction
 
 

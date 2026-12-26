@@ -11,7 +11,7 @@ monitoring change. Use synthetic samples only.
    An unverified check leaves site health unknown.
 2. Compare the [scheduled runs](https://github.com/riphahsahiwal/payablefix/actions/workflows/monitoring.yml)
    with `make monitor-public`. Each six-hour UTC window opens at 00:17,
-   06:17, 12:17 or 18:17. This branch requests extra starts 34 and 82 minutes later.
+   06:17, 12:17 or 18:17. The main workflow requests extra starts 34 and 82 minutes later.
    Only the earliest scheduled run in the window can probe. The selector
    checks again after a short delay if GitHub has yet to index that run.
    It refuses ambiguous history, an expired window and repeat attempts.
@@ -50,7 +50,7 @@ a transient failure. It honors a longer numeric `Retry-After` through
 or out-of-window delays stop the check. HTTP 429 still stops immediately.
 No response headers or bodies go into the report.
 
-## Proposed schedule · 26 December 2026
+## Active schedule · 26 December 2026
 
 The schedule gives GitHub three opportunities per six-hour window. The
 second starts at 00:51, 06:51, 12:51 and 18:51 UTC. The third starts at
@@ -59,8 +59,7 @@ fallback becomes eligible. Only one scheduled run can probe the site. The window
 still open at 00:17, 06:17, 12:17 and 18:17 UTC. Check free runner and hosting capacity
 again before publishing the application. Only CI and Docker run during branch review.
 
-The previous schedule on main requests the backup starts after 86 and
-140 minutes. A branch push cannot activate this change. When enabled,
+The previous schedule requested backup starts after 86 and 140 minutes. Today,
 `--handoff` gives GitHub the first three hours. Every request must fit
 before the Windows fallback becomes eligible. A late elected job fails
 without sending traffic. A GitHub start already visible to Windows also

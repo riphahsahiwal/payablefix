@@ -862,6 +862,31 @@ function CasePanel({ access, id }: { access: Access; id: string }) {
   );
 }
 
+async function downloadReport(
+  company: string,
+  body: Pick<Packet, "as_of" | "files">,
+  report: string,
+  kind: "pdf" | "xlsx",
+) {
+  const result = await request<{ content: string }>(
+    company,
+    "/accounting/export",
+    { ...body, report, kind },
+  );
+  const bytes = Uint8Array.from(atob(result.content), (ch) => ch.charCodeAt(0));
+  const type =
+    kind === "pdf"
+      ? "application/pdf"
+      : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  const url = URL.createObjectURL(new Blob([bytes], { type }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download =
+    "PayableFix-synthetic-" + report + "-" + body.as_of + "." + kind;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
 function Workspace({ access }: { access: Access }) {
   const [view, setView] = useState("queue");
   const loadAccounting = useCallback(
@@ -907,7 +932,12 @@ function Workspace({ access }: { access: Access }) {
       {view === "queue" ? (
         <Queue access={access} open={open} />
       ) : view === "accounting" ? (
-        <Accounting load={loadAccounting} />
+        <Accounting
+          load={loadAccounting}
+          download={(input, report, kind) =>
+            downloadReport(access.company, input, report, kind)
+          }
+        />
       ) : view === "import" ? (
         <ImportPanel access={access} open={open} />
       ) : (
