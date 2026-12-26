@@ -218,21 +218,38 @@ def test_earliest_possible_recovery_requires_28_closed_windows(tmp_path):
     assert "No gaps recorded" not in page
 
 
+def test_scheduled_requests_end_before_the_first_possible_desktop_sample(
+    monkeypatch, capsys
+):
+    workflow = yaml.safe_load(
+        (ROOT / ".github/workflows/monitoring.yml").read_text(encoding="utf8")
+    )
+    assert "--handoff" in str(workflow["jobs"]["window"])
+    monkeypatch.setattr(
+        sys, "argv", ["monitor_windows.py", "--select-run", "3", "--handoff"]
+    )
+    end = START + timedelta(hours=6)
+    monkeypatch.setattr(windows, "select_run", lambda *_: (True, end))
+    assert windows.main() == 0
+    cutoff = int((START + timedelta(hours=3)).timestamp())
+    assert capsys.readouterr().out.splitlines() == ["probe=yes", f"deadline={cutoff}"]
+
+
 def test_backup_trigger_leaves_time_before_local_fallback():
     workflow = yaml.safe_load(
         (ROOT / ".github/workflows/monitoring.yml").read_text(encoding="utf8")
     )
     assert workflow[True]["schedule"] == [
         {"cron": "17 */6 * * *"},
-        {"cron": "43 1,7,13,19 * * *"},
-        {"cron": "37 2,8,14,20 * * *"},
+        {"cron": "51 0,6,12,18 * * *"},
+        {"cron": "39 1,7,13,19 * * *"},
     ]
     assert "PROBE_DEADLINE" in workflow["jobs"]["probe"]["env"]
 
 
 @pytest.mark.parametrize("mask", range(8))
 def test_three_opportunities_still_authorize_at_most_one_probe(mask):
-    rows = [candidate(11 + i, t) for i, t in enumerate((0, 86, 140)) if mask & (1 << i)]
+    rows = [candidate(11 + i, t) for i, t in enumerate((0, 34, 82)) if mask & (1 << i)]
     snapshot = history(*reversed(rows))
     winners = [r for r in rows if windows.should_probe(snapshot, r["id"], NOW)]
     assert winners == rows[:1]
