@@ -28,6 +28,14 @@ if (process.env.NEXT_PUBLIC_RESEARCH_ENABLED === "true") {
     await expect(panel).toContainText("2026-12-11 02:00:00 UTC");
     await expect(panel).toContainText("PKR 20,000");
     await expect(panel).toContainText("Duplicate invoice");
+    await press(page, "Preview receipt reference");
+    await expect(panel).toContainText("No amounts change");
+    await expect(panel).toContainText("Duplicate review");
+    await press(page, "Helpful for Duplicate review");
+    await expect(page.getByLabel("Review note")).toHaveValue(
+      "v1 DUPLICATE · helpful",
+    );
+    await page.getByLabel("Review note").fill("");
     await panel.getByRole("link", { name: "View source rows" }).press("Enter");
     await expect(
       page.getByRole("region", { name: "Source rows" }),

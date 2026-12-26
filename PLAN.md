@@ -1,5 +1,9 @@
 # PLAN: AP Invoice Exception Agent
 
+## 26 December 2026 · Synthetic shadow review
+
+[Phases 3–7](docs/shadow-review.md) add synthetic evaluation, feedback, offline ERP replay, source verification and two-batch rehearsal. Keep actual ERP access and participant outcomes open.
+
 ## 26 December 2026 · Monitoring review
 
 Review the [proposed schedule](docs/operations/MONITORING.md) with

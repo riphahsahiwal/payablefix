@@ -1,5 +1,9 @@
 # MEMORY: Decisions, Lessons, Gotchas
 
+## 26 December 2026 · Synthetic shadow review
+
+Group test queries by supplier before fitting. A tied score yields no recommendation. A receipt reference cannot clear a hold. Keep generated timing examples separate from reviewer evidence.
+
 ## 26 December 2026 · Rate-limited health checks
 
 The 25 December GitHub health step returned 429 before the local fallback

@@ -339,3 +339,35 @@ def test_authenticated_comparator(seed, client, tokens, monkeypatch, request_as)
         digest(Tolerances().model_dump(mode="json"))
         == "25fbc6356f066eb4232b1ae07cd47bda1d2ec2d489288a489f6659ee598dab4e"
     )
+
+
+def test_shadow_queue_and_feedback_permissions(request_as, monkeypatch):
+    from time import perf_counter_ns
+
+    send = request_as
+    files = {k: text.splitlines()[0] for k, text in FILES.items()}
+    for i in range(51):
+        files["orders"] += f"\nPO{i}-1,S9,EA,PKR,100,1000,0"
+        files["invoices"] += f"\nC{i},D{i},S9,Ref{i},PO{i}-1,EA,PKR,100,1000,"
+        files["receipts"] += f"\nG{i},PO{i}-1,EA,80"
+    path = publish(send, files)
+    times = []
+    for _ in range(20):
+        start = perf_counter_ns()
+        result = send("/cases?limit=50", who="clerk")
+        times.append(perf_counter_ns() - start)
+        assert result.status_code == 200
+        assert len(result.json()["items"]) == 50
+    assert sorted(times)[18] < 2_000_000_000
+    last = send("/cases?cursor=" + result.json()["next_cursor"], who="clerk").json()["items"]
+    assert len(last) == 1 and last[0]["id"] not in {i["id"] for i in result.json()["items"]}
+    note = {"version": 1, "kind": "reviewed", "message": "v1 QUANTITY · helpful"}
+    assert send(path + "/notes", note, who="other", tenant=str(OTHER_TENANT)).status_code == 404
+    assert send(path + "/notes", note, who="viewer").status_code == 403
+    assert send(path + "/notes", note, who="clerk").status_code == 201
+    assert send(path + "/notes", note, who="approver").status_code == 409
+    current = send(path, who="approver").json()
+    assert current["flags"] == ["QUANTITY"] and current["payment_authorized"] is False
+    monkeypatch.setattr(settings, "research_enabled", False)
+    assert send(path + "/history", who="clerk").status_code == 404
+    assert send(path + "/notes", {**note, "version": 2}, who="clerk").status_code == 404

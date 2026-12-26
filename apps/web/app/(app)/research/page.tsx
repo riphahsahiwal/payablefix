@@ -10,6 +10,7 @@ import {
 } from "../../../lib/api";
 import { useAuth } from "../../../lib/auth";
 import { activeMembership } from "../../../lib/membership";
+import Suggestions from "./suggestions";
 import styles from "./research.module.css";
 
 const headers = {
@@ -686,6 +687,19 @@ function CasePanel({ access, id }: { access: Access; id: string }) {
         {past ? null : (
           <fieldset className={styles.form} disabled={busy || stale}>
             <legend>Review only</legend>
+            <Suggestions
+              key={item.version}
+              flags={item.flags}
+              version={item.version}
+              draft={(message) => {
+                if ((note + "\n" + message).trim().length > 500) {
+                  setError("Shorten your note before adding feedback.");
+                  return;
+                }
+                setNote(note ? note + "\n" + message : message);
+                setKind("reviewed");
+              }}
+            />
             <label className="field">
               Note type
               <select value={kind} onChange={(e) => setKind(e.target.value)}>

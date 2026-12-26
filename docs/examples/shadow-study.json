@@ -1,0 +1,52 @@
+{
+  "rows": [
+    {
+      "batch": 1,
+      "case": "B1C0",
+      "reviewer": "R1",
+      "arm": "manual",
+      "seconds": 100,
+      "delay": 7,
+      "outcome": "correct",
+      "unsafe": false
+    },
+    {
+      "batch": 1,
+      "case": "B1C1",
+      "reviewer": "R1",
+      "arm": "assisted",
+      "seconds": 70,
+      "delay": 7,
+      "outcome": "correct",
+      "unsafe": false
+    },
+    {
+      "batch": 2,
+      "case": "B2C0",
+      "reviewer": "R2",
+      "arm": "manual",
+      "seconds": 100,
+      "delay": 7,
+      "outcome": "correct",
+      "unsafe": false
+    },
+    {
+      "batch": 2,
+      "case": "B2C1",
+      "reviewer": "R2",
+      "arm": "assisted",
+      "seconds": 70,
+      "delay": 7,
+      "outcome": "correct",
+      "unsafe": false
+    }
+  ],
+  "attempts": [
+    true,
+    true,
+    true,
+    true,
+    false
+  ],
+  "buyer": "interested"
+}

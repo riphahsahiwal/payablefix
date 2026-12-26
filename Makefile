@@ -176,3 +176,11 @@ ci: lint test-api test-web ## Lint + backend + frontend tests (the implemented g
 clean: ## Remove build artefacts (never deletes source, .env, or data)
 	rm -rf $(WEB)/.next $(WEB)/node_modules $(API)/.venv
 	find . -name __pycache__ -type d -prune -exec rm -rf {} +
+
+.PHONY: test-shadow shadow-lab
+SHADOW_ENV = PYTHONPATH=apps/api/src:scripts DATABASE_URL=postgresql://localhost:46801/ap_invoice_test
+test-shadow: ## Exercise synthetic ranking, ERP replay and reviewer controls offline
+	$(SHADOW_ENV) $(API)/.venv/bin/python -m pytest -q scripts/tests/test_shadow.py
+
+shadow-lab: ## Synthetic performance rehearsal or a pinned fixture comparison
+	$(SHADOW_ENV) $(API)/.venv/bin/python scripts/shadow_lab.py $(if $(FIXTURES),--fixtures "$(FIXTURES)") $(if $(STUDY),--study "$(STUDY)") $(if $(ERP),--erp "$(ERP)") $(if $(SCAN),--scan "$(SCAN)")
