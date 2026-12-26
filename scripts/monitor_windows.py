@@ -309,12 +309,21 @@ def main() -> int:
     parser.add_argument(
         "--select-run", type=int, help="Check the current GitHub schedule opportunity"
     )
+    parser.add_argument(
+        "--handoff",
+        action="store_true",
+        help="End scheduled requests at the desktop fallback boundary",
+    )
     args = parser.parse_args()
+    if args.handoff and args.select_run is None:
+        parser.error("Handoff requires scheduled selection")
     if args.select_run is not None:
         if args.github or args.export or args.start:
             parser.error("Run selection always uses current public metadata")
         try:
             allowed, deadline = select_run(args.select_run, lambda: datetime.now(UTC))
+            if args.handoff:
+                deadline -= INTERVAL / 2
             print("probe=yes" if allowed else "probe=no")
             print(f"deadline={int(deadline.timestamp())}")
             return 0

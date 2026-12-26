@@ -1,5 +1,14 @@
 # MEMORY: Decisions, Lessons, Gotchas
 
+## 26 December 2026 · Rate-limited health checks
+
+The 25 December GitHub health step returned 429 before the local fallback
+was eligible. Two subsequent closed windows passed. No matching Render
+request record identified the cause. Distinguish the six-hour scoring
+window from the three-hour scheduled traffic deadline. A truncated 200
+is a failed transfer and must never authorize additional requests or
+count as a healthy response.
+
 ## 25 December 2026 · Disposable evidence tests
 
 Release policies referencing tenant columns before the rollback tests

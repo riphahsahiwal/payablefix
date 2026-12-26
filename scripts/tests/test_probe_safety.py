@@ -30,6 +30,9 @@ def shell(tmp_path, body, scenario, step=1):
       echo attempt >> counts
       while [[ $# -gt 0 ]]; do
         if [[ "$1" == "-o" ]]; then cp fixture "$2"; fi
+        if [[ "$1" == "-D" && "$MODE" = limited ]]; then
+          printf 'HTTP/2 429\r\nX-Render-Origin-Server: PRIVATE-SENTINEL\r\nRetry-After: %s\r\n\r\n' "${BACKOFF:-}" > "$2"
+        fi
         if [[ "$1" == "-D" && "$MODE" = unavailable ]]; then
           printf 'HTTP/2 503\r\nrEtRy-AfTeR: %s\r\n\r\n' "$BACKOFF" > "$2"
         fi
@@ -37,6 +40,7 @@ def shell(tmp_path, body, scenario, step=1):
       done
       case "$MODE" in
         transport) return 28 ;;
+        partial) printf 200; return 18 ;;
         redirected) printf 302 ;;
         cold) if [[ $(wc -l < counts) -lt 3 ]]; then return 28; else printf 200; fi ;;
         denied) printf 403 ;;
@@ -68,6 +72,7 @@ def shell(tmp_path, body, scenario, step=1):
         env={
             **os.environ,
             "MODE": scenario,
+            "GITHUB_RUN_ID": os.getenv("GITHUB_RUN_ID", "51752202265"),
             "GITHUB_EVENT_NAME": os.getenv("GITHUB_EVENT_NAME", "workflow_dispatch"),
         },
         timeout=15,
@@ -76,6 +81,7 @@ def shell(tmp_path, body, scenario, step=1):
         check=False,
     )
     assert "PRIVATE-SENTINEL" not in result.stdout + result.stderr
+    (tmp_path / "output").write_text(result.stdout + result.stderr, encoding="utf8")
     return result.returncode
 
 
@@ -88,6 +94,38 @@ def test_rate_limit_is_not_a_cold_start(tmp_path):
     assert shell(tmp_path, HEALTH, "limited") != 0
     assert (tmp_path / "counts").read_text().splitlines() == ["attempt"]
     assert not (tmp_path / "waits").exists()
+
+
+@pytest.mark.parametrize(
+    "advice,expected",
+    [
+        ("137", "137s"),
+        ("2\r\nRetry-After: 3", "unknown"),
+        ("PRIVATE-SENTINEL", "unknown"),
+    ],
+)
+def test_429_reports_only_safe_metadata(tmp_path, monkeypatch, advice, expected):
+    monkeypatch.setenv("BACKOFF", advice)
+    assert shell(tmp_path, HEALTH, "limited") != 0
+    output = (tmp_path / "output").read_text()
+    assert "origin_header=present" in output and f"retry_after={expected}" in output
+    assert (tmp_path / "counts").read_text().splitlines() == ["attempt"]
+    assert not (tmp_path / "waits").exists()
+
+
+def test_200_with_interrupted_transfer_is_not_a_cold_start(tmp_path):
+    assert shell(tmp_path, HEALTH, "partial") != 0
+    assert (tmp_path / "counts").read_text().splitlines() == ["attempt"]
+
+
+def test_spread_scheduled_checks_without_extra_requests(tmp_path, monkeypatch):
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "schedule")
+    monkeypatch.setenv("PROBE_DEADLINE", "2000000000")
+    monkeypatch.setenv("GITHUB_RUN_ID", "51752202265")
+    monkeypatch.setenv("FAKE_BOUNDARY", "1")
+    assert shell(tmp_path, HEALTH, "ok") == 0
+    assert (tmp_path / "counts").read_text().splitlines() == ["attempt"]
+    assert 15 <= int((tmp_path / "waits").read_text()) <= 45
 
 
 @pytest.mark.parametrize("delay,wait", [("30", "90"), ("117", "117"), ("180", "180")])
