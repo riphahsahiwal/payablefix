@@ -21,7 +21,9 @@ def test_explicit_cutoff_and_time_zone():
 
 def test_synthetic_review_api_contract():
     routes = {p.split("/research/")[1] for p in app.openapi()["paths"] if "/research/" in p}
+    assert set(app.openapi()["paths"]["/api/v1/research/accounting"]) == {"get", "post"}
     assert routes == {
+        "accounting",
         "batches/check",
         "batches",
         "batches/{batch_id}",
@@ -36,6 +38,9 @@ def test_synthetic_review_api_contract():
 
 def test_research_defaults_off_and_denies_hosted(monkeypatch):
     client = TestClient(app)
+    path = "/api/v1/research/accounting"
+    assert client.get(path).status_code == 404
+    assert client.post(path, json={}).status_code == 404
     assert client.get("/api/v1/research/cases").status_code == 404
     monkeypatch.setattr(settings, "research_enabled", True)
     monkeypatch.setattr(settings, "database_url", "postgresql://localhost/ap_invoice_test")
@@ -48,4 +53,6 @@ def test_research_defaults_off_and_denies_hosted(monkeypatch):
     ):
         with monkeypatch.context() as m:
             m.setattr(settings, key, value)
+            assert client.get(path).status_code == 404
+            assert client.post(path, json={}).status_code == 404
             assert client.get("/api/v1/research/cases").status_code == 404
