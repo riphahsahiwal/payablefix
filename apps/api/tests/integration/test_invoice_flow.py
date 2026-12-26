@@ -12,11 +12,13 @@ import pytest
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
+from ap_invoice.config import settings
 from ap_invoice.db import get_conn, set_rls_context
 from ap_invoice.services import invoices as invoice_service
 
 from .conftest import (
     ADMIN,
+    APPROVER,
     DEMO_TENANT,
     ROOT,
     TEST_DSN,
@@ -33,6 +35,7 @@ def test_login_success_and_me(client, tokens):
     assert resp.status_code == 200
     body = resp.json()
     assert body["email"] == "clerk@demo.test"
+    assert body["financial_action_hold"] is False
     assert body["memberships"][0]["role"] == "ap_clerk"
 
 
@@ -199,6 +202,55 @@ def _upload_exception_invoice(client, tokens, monkeypatch, **kwargs):
     return invoice_id, exc
 
 
+@pytest.mark.parametrize(("synthetic", "trial"), [(True, True), (True, False), (False, True)])
+def test_groq_scope_comes_from_tenant_and_preserves_decision(
+    client, tokens, monkeypatch, synthetic, trial
+):
+    import httpx
+    from pydantic import SecretStr
+
+    from ap_invoice.config import settings
+    from ap_invoice.integrations import groq
+
+    # Create the fixture before activating trial restrictions. Trials can
+    # re-match existing records but cannot import arbitrary documents.
+    invoice_id, _ = _upload_exception_invoice(client, tokens, monkeypatch)
+    with psycopg.connect(TEST_DSN) as conn:
+        conn.execute(
+            "UPDATE tenants SET is_synthetic=%s, is_trial=%s,"
+            " trial_expires_at=now()+ interval '1 day' WHERE id=%s",
+            (synthetic, trial, DEMO_TENANT),
+        )
+    calls = []
+
+    def provider(request):
+        import json
+
+        payload = json.loads(request.content)
+        code = payload["messages"][1]["content"]
+        assert code in ("PRICE_ABOVE_CONTRACT", "PRICE_ABOVE_PO")
+        assert "1150" not in str(payload) and "Alpha Steel" not in str(payload)
+        calls.append(code)
+        content = json.dumps({"summary": groq.HEADINGS[code][0]})
+        return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
+
+    monkeypatch.setattr(groq, "groq", groq.GroqExplainer(httpx.MockTransport(provider)))
+    monkeypatch.setattr(settings, "llm_provider", "groq")
+    monkeypatch.setattr(settings, "groq_api_key", SecretStr("offline-key"))
+    rematch = client.post(
+        f"/api/v1/invoices/{invoice_id}/rematch", headers=auth_headers(tokens["clerk@demo.test"])
+    )
+    assert rematch.status_code == 200, rematch.text
+    detail = next(
+        e for e in rematch.json()["exceptions"] if e["reason_code"] == "PRICE_ABOVE_CONTRACT"
+    )
+    assert bool(calls) is (synthetic and trial)
+    assert detail["explanation_source"] == ("llm" if synthetic and trial else "template")
+    assert detail["status"] == "open"
+    assert "PKR 1,150.00" in detail["agent_explanation"]
+    assert "credit note" in detail["proposed_action"].lower()
+
+
 def test_exception_detail_has_evidence_and_explanation(client, tokens, monkeypatch):
     """Exceptions carry evidence, a template explanation and an action."""
     _invoice_id, exc = _upload_exception_invoice(client, tokens, monkeypatch)
@@ -249,8 +301,8 @@ def test_download_invoice_file(client, tokens, monkeypatch, tmp_path: Path):
     c = canvas.Canvas(str(pdf), pagesize=A4)
     c.setFont("Courier", 10)
     c.drawString(48, A4[1] - 48, "TAX INVOICE")
-    c.drawString(48, A4[1] - 62, "Invoice number INV-2026-100")
-    c.drawString(48, A4[1] - 76, "Total 12000.00")
+    c.drawString(48, A4[1] - 62, "Invoice No: INV-2026-100")
+    c.drawString(48, A4[1] - 76, "Total: 12000.00")
     c.showPage()
     c.save()
     with pdf.open("rb") as fh:
@@ -268,6 +320,19 @@ def test_download_invoice_file(client, tokens, monkeypatch, tmp_path: Path):
     assert got.status_code == 200
     assert got.headers["content-type"] == "application/pdf"
     assert got.content.startswith(b"%PDF")
+    url = f"/api/v1/invoices/{invoice_id}/preview"
+    headers = auth_headers(tokens["clerk@demo.test"])
+    preview = client.get(url, params={"field": "total"}, headers=headers)
+    assert preview.status_code == 200
+    assert preview.content.startswith(b"\x89PNG")
+    assert "no-store" in preview.headers["cache-control"]
+    assert client.get(url, params={"field": "invalid"}, headers=headers).status_code == 404
+    assert (
+        client.get(
+            url, params={"field": "total"}, headers=auth_headers(tokens["other@demo.test"])
+        ).status_code
+        == 404
+    )
     # Cross-tenant: the other tenant's clerk cannot download it.
     other = client.get(
         f"/api/v1/invoices/{invoice_id}/file",
@@ -313,6 +378,55 @@ def test_patch_po_number_clears_po_not_found(client, tokens, monkeypatch):
     assert patch.json()["po_number"] == "PO-1"
 
 
+def _financial_snapshot():
+    with psycopg.connect(TEST_DSN) as conn:
+        return conn.execute(
+            "SELECT (SELECT count(*) FROM public.approvals),"
+            " (SELECT count(*) FROM public.erp_postings),"
+            " (SELECT count(*) FROM public.audit_events),"
+            " (SELECT array_agg(status ORDER BY id) FROM public.invoices),"
+            " (SELECT array_agg(status ORDER BY id) FROM public.exceptions)"
+        ).fetchone()
+
+
+def _assert_held(response):
+    assert response.status_code == 403, response.text
+    assert response.json()["error"]["code"] == "FINANCIAL_ACTION_HOLD"
+
+
+def test_hosted_hold_for_admin_and_approver(client, tokens, monkeypatch):
+    from .test_auth_supabase import HS_SECRET, SUPABASE_URL, _supabase_token
+
+    invoice_id, exc = _upload_exception_invoice(client, tokens, monkeypatch)
+    monkeypatch.setattr(settings, "auth_provider", "supabase")
+    monkeypatch.setattr(settings, "supabase_url", SUPABASE_URL)
+    monkeypatch.setattr(settings, "supabase_jwt_secret", HS_SECRET)
+    monkeypatch.setattr(settings, "app_env", "pilot")
+    monkeypatch.setattr(settings, "financial_action_hold", False)
+    for actor, name in [(ADMIN, "admin"), (APPROVER, "approver")]:
+        token = _supabase_token(actor, f"{name}@demo.test", aal="aal2")
+        headers = {
+            **auth_headers(token),
+            "Idempotency-Key": "held",
+            "X-Financial-Action-Hold": "false",
+        }
+        assert (
+            client.get("/api/v1/auth/me", headers=headers).json()["financial_action_hold"] is True
+        )
+        assert client.get(f"/api/v1/exceptions/{exc['id']}", headers=headers).status_code == 200
+        before = _financial_snapshot()
+        for decision in ("approve", "reject"):
+            _assert_held(
+                client.post(
+                    f"/api/v1/exceptions/{exc['id']}/decision",
+                    json={"decision": decision, "reason": "Synthetic hold check."},
+                    headers=headers,
+                )
+            )
+        _assert_held(client.post(f"/api/v1/invoices/{invoice_id}/post", headers=headers))
+        assert _financial_snapshot() == before
+
+
 def test_decision_flow_approve_and_post(client, tokens, monkeypatch):
     """Approve all exceptions → invoice approved → post → replay same draft."""
     invoice_id, _exc = _upload_exception_invoice(client, tokens, monkeypatch)
@@ -338,6 +452,29 @@ def test_decision_flow_approve_and_post(client, tokens, monkeypatch):
         headers=auth_headers(tokens["approver@demo.test"]),
     )
     assert invoice.json()["status"] == "approved"
+    # Switch the hold on after approval. Block decision replay and even
+    # a fully eligible post before contacting the adapter or writing history.
+    with monkeypatch.context() as hold:
+        hold.setattr(settings, "financial_action_hold", True)
+        hold.setattr(
+            "ap_invoice.integrations.erp.post_draft", lambda **kw: pytest.fail("ERP invoked")
+        )
+        before = _financial_snapshot()
+        headers = auth_headers(tokens["approver@demo.test"])
+        _assert_held(
+            client.post(
+                f"/api/v1/exceptions/{open_exc[0]['id']}/decision",
+                json={"decision": "approve", "reason": "Credit note agreed."},
+                headers={**headers, "Idempotency-Key": "dec-0"},
+            )
+        )
+        _assert_held(
+            client.post(
+                f"/api/v1/invoices/{invoice_id}/post",
+                headers={**headers, "Idempotency-Key": "post-1"},
+            )
+        )
+        assert _financial_snapshot() == before
     post = client.post(
         f"/api/v1/invoices/{invoice_id}/post",
         headers={
@@ -358,6 +495,13 @@ def test_decision_flow_approve_and_post(client, tokens, monkeypatch):
     assert replay.status_code == 200
     assert replay.json()["replayed"] is True
     assert replay.json()["draft_id"] == draft_id
+    monkeypatch.setattr(settings, "financial_action_hold", True)
+    _assert_held(
+        client.post(
+            f"/api/v1/invoices/{invoice_id}/post",
+            headers={**auth_headers(tokens["approver@demo.test"]), "Idempotency-Key": "post-1"},
+        )
+    )
     with get_conn() as conn, conn.cursor() as cur:
         set_rls_context(conn, ADMIN)
         cur.execute(

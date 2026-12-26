@@ -19,12 +19,27 @@ from ap_invoice.domain.matching import (
     POInput,
     POLineInput,
     Tolerances,
+    duplicate_number,
     match_invoice,
 )
 
 TAX = Decimal("0.18")
 VENDOR = uuid4()
 PO_ID = uuid4()
+
+
+def test_duplicate_identifiers_are_conservative_about_recurring_charges():
+    today = date(2026, 12, 1)
+    earlier = date(2026, 11, 1)
+    assert duplicate_number("A-97", "A-97", today, earlier, "PKR", "PKR")
+    assert duplicate_number(" A. 9_7 ", "a/97", today, today, "PKR", "PKR")
+    assert not duplicate_number("A-97", "a/97", today, earlier, "PKR", "PKR")
+    assert not duplicate_number("A-97", "a/97", today, today, "USD", "PKR")
+    assert not duplicate_number("A-97", "a/97", None, None, "PKR", "PKR")
+    assert not duplicate_number("A-97", "a/79", today, today, "PKR", "PKR")
+    assert not duplicate_number("..", "-", today, today, "PKR", "PKR")
+    assert not duplicate_number("", "", today, today, "PKR", "PKR")
+    assert not duplicate_number("  ", "  ", today, today, "PKR", "PKR")
 
 
 def _po_line(line_no: int, sku: str, qty: str, price: str) -> POLineInput:
@@ -123,6 +138,39 @@ def test_match_exact_clear():
     )
     assert result.outcome == "clear"
     assert result.findings == []
+
+
+def test_repeated_order_sku_uses_the_corresponding_order_line():
+    first = _po_line(1, "A", "100", "1000")
+    second = _po_line(2, "A", "10", "800")
+    receipts = [_grn(first, "100"), _grn(second, "10")]
+    for number, qty, price, expected in [
+        (2, "10", "800", []),
+        (2, "15", "900", ["QTY_EXCEEDS_GRN", "PRICE_ABOVE_PO"]),
+        (3, "10", "800", ["LOW_CONFIDENCE_FIELD"]),
+    ]:
+        result = match_invoice(
+            _invoice([_line(number, "A", qty, price)]),
+            _po([first, second]),
+            receipts,
+            [],
+            [],
+            Tolerances(),
+        )
+        assert _codes(result) == expected
+
+
+def test_conflicting_order_item_cannot_pass_by_position():
+    ordered = _po_line(1, "A", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "UNORDERED", "10", "800")]),
+        _po([ordered]),
+        [_grn(ordered, "100")],
+        [],
+        [],
+        Tolerances(),
+    )
+    assert "LOW_CONFIDENCE_FIELD" in _codes(result)
 
 
 def test_match_no_lines_never_clears():
@@ -261,6 +309,129 @@ def test_match_cumulative_qty_exceeding_received_flags():
     assert evidence["prior_invoiced_qty"] == "60"
     assert evidence["cumulative_qty"] == "120"
     assert evidence["qty_received"] == "100"
+    assert result.findings[0].variance_amount == Decimal(20)
+
+
+def test_match_repeated_lines_within_receipts_clear():
+    """A3: the same SKU on two lines, 60 + 40 = 100 received, clears."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "60", "1000"), _line(2, "RB-100", "40", "1000")]),
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [_contract("RB-100", "1000")],
+        [],
+        Tolerances(),
+    )
+    assert result.outcome == "clear"
+    assert result.findings == []
+
+
+def test_match_repeated_lines_over_receipts_flag_once():
+    """A3: 60 + 60 against 100 received flags QTY_EXCEEDS_GRN exactly
+    once, on the summed quantity — the pre-fix engine cleared this,
+    because each line alone was within receipts."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "60", "1000"), _line(2, "RB-100", "60", "1000")]),
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [_contract("RB-100", "1000")],
+        [],
+        Tolerances(),
+    )
+    assert _codes(result) == ["QTY_EXCEEDS_GRN"]
+    evidence = result.findings[0].evidence
+    assert evidence["invoice_qty"] == "120"
+    assert evidence["invoice_lines"] == [1, 2]
+    assert evidence["cumulative_qty"] == "120"
+    assert evidence["qty_received"] == "100"
+    assert result.findings[0].variance_amount == Decimal(20)
+
+
+def test_match_repeated_lines_exact_receipt_boundary_clears():
+    """A3: 50 + 50 exactly equals 100 received — the boundary clears."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "50", "1000"), _line(2, "RB-100", "50", "1000")]),
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [_contract("RB-100", "1000")],
+        [],
+        Tolerances(),
+    )
+    assert result.outcome == "clear"
+
+
+def test_match_repeated_lines_within_qty_tolerance_clears():
+    """A3: 51 + 51 = 102 against 100 received is within the 2% qty
+    tolerance, so the aggregate still clears."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "51", "1000"), _line(2, "RB-100", "51", "1000")]),
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [_contract("RB-100", "1000")],
+        [],
+        Tolerances(),
+    )
+    assert result.outcome == "clear"
+
+
+def test_match_repeated_lines_aggregate_with_prior_invoiced():
+    """A3: prior invoiced stacks on top of the repeated-line aggregate:
+    30 already invoiced + 40 + 40 now = 110 > 102 tolerated."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "40", "1000"), _line(2, "RB-100", "40", "1000")]),
+        _po([po_line]),
+        [_grn(po_line, "100")],
+        [_contract("RB-100", "1000")],
+        [],
+        Tolerances(),
+        prior_invoiced={str(po_line.id): Decimal(30)},
+    )
+    assert _codes(result) == ["QTY_EXCEEDS_GRN"]
+    assert result.findings[0].evidence["cumulative_qty"] == "110"
+
+
+def test_match_repeated_lines_price_checked_per_line():
+    """A3: a repeated line priced above contract still flags the price
+    reasons, and the within-receipts quantities do not add a qty one."""
+    po_line = _po_line(1, "RB-100", "100", "1000")
+    result = match_invoice(
+        _invoice([_line(1, "RB-100", "10", "1000"), _line(2, "RB-100", "10", "1136")]),
+        _po([po_line]),
+        [_grn(po_line, "25")],
+        [_contract("RB-100", "1000")],
+        [],
+        Tolerances(),
+    )
+    assert sorted(_codes(result)) == ["PRICE_ABOVE_CONTRACT", "PRICE_ABOVE_PO"]
+
+
+def test_receipts_by_line_number_and_interleaved_repeated_items():
+    """Two items on a PO without line IDs still need independent receipt totals."""
+    a = _po_line(1, "RB-100", "120", "1000").model_copy(update={"id": None})
+    b = _po_line(2, "RB-200", "50", "1000").model_copy(update={"id": None})
+    lines = [
+        _line(1, "RB-100", "60", "1000"),
+        _line(2, "RB-200", "50", "1000"),
+        _line(3, "RB-100", "60", "1000"),
+    ]
+    grns = [
+        GRNInput(
+            po_id=PO_ID,
+            lines=[
+                GRNLineInput(po_line_no=1, qty_received=Decimal(70)),
+                GRNLineInput(po_line_no=2, qty_received=Decimal(50)),
+            ],
+        ),
+        GRNInput(po_id=PO_ID, lines=[GRNLineInput(po_line_no=1, qty_received=Decimal(30))]),
+    ]
+    result = match_invoice(_invoice(lines), _po([a, b]), grns, [], [], Tolerances())
+    assert _codes(result) == ["QTY_EXCEEDS_GRN"]
+    assert result.findings[0].evidence["invoice_lines"] == [1, 3]
     assert result.findings[0].variance_amount == Decimal(20)
 
 
@@ -611,8 +782,8 @@ def test_match_engine_and_rules_versions():
         [],
         Tolerances(),
     )
-    assert result.engine_version == "0.5.0"
-    assert result.rules_version == "2026.11.25"
+    assert result.engine_version == "0.6.1"
+    assert result.rules_version == "2026.12.20"
 
 
 @pytest.mark.parametrize("reason", ["DUPLICATE_INVOICE", "TOTAL_MISMATCH", "PRICE_ABOVE_CONTRACT"])
@@ -787,3 +958,34 @@ def test_match_repaired_po_flag_is_surfaced():
         Tolerances(),
     )
     assert result2.po_number_repaired is False
+
+
+def test_low_line_reading_confidence_cannot_auto_clear():
+    item = _po_line(1, "A", "10", "100")
+    for field in ("qty", "unit_price", "amount"):
+        key = f"lines.1.{field}"
+        invoice = _invoice([_line(1, "A", "5", "100")], confidence={key: 0.69})
+        result = match_invoice(invoice, _po([item]), [_grn(item, "10")], [], [], Tolerances())
+        assert _codes(result) == ["LOW_CONFIDENCE_FIELD"]
+        assert result.findings[0].evidence["field"] == key
+
+
+def test_equivalent_tax_rates_do_not_trigger_a_multi_tax_exception():
+    ordered = _po_line(1, "RB-100", "100", "1000")
+    lines = [
+        _line(1, "RB-100", "10", "1000", TAX),
+        _line(2, "RB-100", "5", "1000", TAX.quantize(Decimal("0.000000"))),
+    ]
+    result = match_invoice(
+        _invoice(lines), _po([ordered]), [_grn(ordered, "100")], [], [], Tolerances()
+    )
+    assert _codes(result) == []
+
+
+def test_duplicate_unicode_separator_still_requires_same_date_and_currency():
+    day = date(2026, 12, 20)
+    for separator in ("\u2011", "\u2013", "\u00a0", "\u202f"):
+        variant = f"ab{separator}901"
+        assert duplicate_number("AB-901", variant, day, day, "PKR", "PKR")
+        assert not duplicate_number("AB-901", variant, day, None, "PKR", "PKR")
+        assert not duplicate_number("AB-901", variant, day, day, "PKR", "USD")

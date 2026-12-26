@@ -39,6 +39,19 @@ describe("Exception detail page", () => {
     navMocks.params = { id: "exc-1" };
   });
 
+  it("keeps evidence available during a financial hold without a decision form", async () => {
+    installFetchMock().routes.push(
+      { match: (url) => url.includes("/exceptions/exc-1"), response: EXCEPTION },
+      { match: (url) => url.includes("/invoices/inv-1"), response: INVOICE },
+    );
+    renderPage(<ExceptionDetailPage />, {
+      user: { ...APPROVER_USER, financial_action_hold: true },
+    });
+    expect(await screen.findByText(/decisions are on hold/i)).toBeDefined();
+    expect(screen.getByText(EXCEPTION.agent_explanation)).toBeDefined();
+    expect(screen.queryByRole("button", { name: /approve|reject|submit decision/i })).toBeNull();
+  });
+
   it("shows the template banner, explanation, and contract evidence", async () => {
     const fetchMock = installFetchMock();
     fetchMock.routes.push({

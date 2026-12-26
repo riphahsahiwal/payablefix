@@ -63,6 +63,9 @@ function auditTree(
 }
 
 async function expectReadableTree(page: Page, label: string) {
+  // The app shell can mount its main landmark before the route is ready.
+  // Wait for a visible h1, then audit the complete tree exactly once.
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
   const nodes = (await page.ariaSnapshotJSON()) as AxNode[];
   expect(nodes.length, `${label}: no accessibility tree`).toBeGreaterThan(0);
   const problems: string[] = [];
@@ -141,6 +144,7 @@ test('invoices page accessibility tree is screen-reader readable', async ({ brow
   const { ctx, page } = await pageAs(browser, 'clerk');
   try {
     await page.goto('/invoices');
+    await expect(page.getByRole('heading', { name: 'Invoices', exact: true, level: 1 })).toBeVisible();
     await expectReadableTree(page, 'invoices');
   } finally {
     await ctx.close();
@@ -216,27 +220,19 @@ test('dashboard Tab order announces every stop, nav first', async ({ browser }) 
   }
 });
 
-// Phase 4a (FR-18): the login page gained a "Forgot password?" link
-// (the password-recovery entry point). The design-system redesign
-// (2026-11-29) added a "Create one" register link after it — the
-// backend has no sign-up yet, but the static /register page is
-// reachable. Task 7 (evaluation, 2026-11-29) added a "Redeem it"
-// invite link after that. The tab order is now seven stops, in this
-// order, by design.
-test('login Tab order is email, password, show password, sign in, forgot password, create one, redeem it', async ({ browser }) => {
+test('login tab order ends with recovery and invitation redemption', async ({ browser }) => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   try {
     await page.goto('/login');
     const stops = await tabStops(page);
-    expect(stops.length).toBe(7);
+    expect(stops.length).toBe(6);
     expect(stops[0]).toMatch(/email/i);
     expect(stops[1]).toMatch(/password/i);
     expect(stops[2]).toMatch(/show password/i);
     expect(stops[3]).toMatch(/sign in/i);
     expect(stops[4]).toMatch(/forgot password/i);
-    expect(stops[5]).toMatch(/create one/i);
-    expect(stops[6]).toMatch(/redeem it/i);
+    expect(stops[5]).toMatch(/redeem invite/i);
   } finally {
     await ctx.close();
   }

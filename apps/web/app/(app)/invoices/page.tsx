@@ -16,6 +16,9 @@ import {
   type InvoiceFilters,
 } from "../../../lib/api";
 import { formatDate } from "../../../lib/dates";
+import { useAuth } from "../../../lib/auth";
+import { activeMembership } from "../../../lib/membership";
+import { TrialSamples } from "../../../components/TrialSamples";
 import { EmptyState } from "../../../components/EmptyState";
 import { LoadingSkeleton } from "../../../components/LoadingSkeleton";
 import { PageHeader } from "../../../components/PageHeader";
@@ -41,6 +44,8 @@ function formatFileSize(bytes: number): string {
  *  endpoint returns `vendor_id` but no vendor name, so the page
  *  joins them client-side rather than showing an empty column. */
 export default function InvoicesPage() {
+  const { user } = useAuth();
+  const membership = user && activeMembership(user);
   const router = useRouter();
   const { showToast } = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -205,7 +210,7 @@ export default function InvoicesPage() {
     <div>
       <PageHeader
         title="Invoices"
-        subtitle="Upload, search, and review supplier invoices."
+        subtitle={membership?.is_trial ? "Explore the sample invoices and review the evidence." : "Upload, search, and review supplier invoices."}
         actions={
           <button
             type="button"
@@ -223,6 +228,7 @@ export default function InvoicesPage() {
         </p>
       ) : null}
 
+      {membership?.is_trial ? <TrialSamples tenant={membership.tenant_id} /> : membership ? (
       <section className="card" aria-label="Upload an invoice">
         <h2>Upload an invoice</h2>
         <form onSubmit={handleUpload}>
@@ -285,6 +291,7 @@ export default function InvoicesPage() {
         </form>
       </section>
 
+      ) : null}
       <section className="card" aria-label="Filter invoices">
         <div className="grid-3">
           <div className="field">
@@ -389,7 +396,7 @@ export default function InvoicesPage() {
           {error instanceof ApiError && error.requestId ? ` Request ${error.requestId}.` : ""}
         </div>
       ) : data.items.length === 0 ? (
-        <EmptyState message="No invoices match these filters. Upload an invoice to begin." />
+        <EmptyState message={membership?.is_trial ? "No matching samples. Clear the filters or use the practice links above." : "No invoices match these filters. Upload an invoice to begin."} />
       ) : (
         <section aria-live="polite">
           <p className="muted">Showing {data.items.length} invoice{data.items.length === 1 ? "" : "s"}{data.next_cursor ? " — more invoices match these filters; use Next to see them." : ""}.</p>

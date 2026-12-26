@@ -39,9 +39,10 @@ export default function DashboardPage() {
     enabled: !trialExpired,
   });
 
-  const role = user ? activeMembership(user)?.role : undefined;
-  const subtitle =
-    role === "approver"
+  const role = membership?.role;
+  const subtitle = membership?.is_trial
+    ? "Review the supplied examples. Leave all decisions and payments on hold."
+    : role === "approver"
       ? "Open exceptions, decisions, and what has already been approved."
       : "Review what is waiting, upload new invoices, and prepare exceptions for approval.";
 
@@ -103,6 +104,20 @@ export default function DashboardPage() {
   return (
     <div aria-live="polite">
       <PageHeader title="Dashboard" subtitle={subtitle} />
+      {membership?.is_trial && (
+        <section className="card trial-start" aria-label="Your first invoice review">
+          <div>
+            <h2>Your first invoice review</h2>
+            <ol>
+              <li>Choose a practice invoice. Use only the samples provided.</li>
+              <li>Select “Show Total on page 1” and compare the highlighted amount with the invoice.</li>
+              <li>Check the matching results. What would you ask a colleague to verify?</li>
+            </ol>
+            <p className="muted">Feedback is optional. If a sample is missing, contact your trial organizer.</p>
+          </div>
+          <Link className="button" href="/invoices">Open practice invoices</Link>
+        </section>
+      )}
       <div className="grid-3">
         <MetricCard
           label="Total invoices"
@@ -126,7 +141,7 @@ export default function DashboardPage() {
           {role === "approver" ? "Open exceptions" : "Needs your attention"}
           {openCount > 0 ? ` (${openCount} open)` : ""}
         </h2>
-        {role === "approver" ? (
+        {role === "approver" && !membership?.is_trial ? (
           <p className="muted">
             Segregation of duties: exceptions on invoices you uploaded or last edited
             need another approver — they are not yours to decide.
@@ -141,7 +156,7 @@ export default function DashboardPage() {
           </p>
         ) : attention.data.items.length === 0 ? (
           <EmptyState
-            message="No open exceptions. Upload an invoice to begin."
+            message={membership?.is_trial ? "No open exceptions. You can still review the samples." : "No open exceptions. Upload an invoice to begin."}
             action={
               <Link href="/invoices" className="button">
                 Go to Invoices
@@ -185,7 +200,7 @@ export default function DashboardPage() {
         {attention.data && attention.data.items.length > 0 ? (
           <p style={{ marginTop: 12, marginBottom: 0 }}>
             <Link href="/exceptions">View all open exceptions</Link>
-            {role === "approver" ? (
+            {role === "approver" && !membership?.is_trial ? (
               <>
                 {" · "}
                 <Link href="/approvals">My pending approvals</Link>
@@ -200,7 +215,7 @@ export default function DashboardPage() {
           <h2>Invoices by status</h2>
           {Object.keys(counts).length === 0 ? (
             <EmptyState
-              message="No invoices yet. Upload an invoice to begin."
+              message={membership?.is_trial ? "No samples available. Contact your trial organizer." : "No invoices yet. Upload an invoice to begin."}
               action={
                 <Link href="/invoices" className="button">
                   Go to Invoices

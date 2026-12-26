@@ -35,7 +35,7 @@ credits remaining.
 ### 3. Approver web sign-in — PASS (2026-11-17 ~00:37 PKT)
 
 **Done (founder, in the live browser):** signed in as
-the approver, `abdullahshafique2019@gmail.com`, with the
+the approver, `approver@example.invalid`, with the
 new password. Dashboard loaded (24 invoices, 9 open
 exceptions), refresh kept the session, sign-out returned
 to the login page.
@@ -99,10 +99,10 @@ must be completed before any real-data use.
 
 ## Baselines (recorded 2026-11-16 ~23:22 PKT)
 
-- Approver `abdullahshafique2019@gmail.com`:
+- Approver `approver@example.invalid`:
   `updated_at 2026-11-16 18:08:42.938792+00`,
   `last_sign_in_at 2026-11-16 18:08:42.936942+00`.
-- Clerk `abdullahshafique9d16363@gmail.com`:
+- Clerk `clerk@example.invalid`:
   `updated_at 2026-11-16 18:08:43.936156+00`,
   `last_sign_in_at 2026-11-16 18:08:40.721174+00`.
 - Both timestamps are from the agent's 23:08 PKT

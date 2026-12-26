@@ -68,8 +68,18 @@ def test_retention_delete_leaves_sibling_trial_intact(client, tokens, super_conn
     )
     assert fb.status_code == 201, fb.text
 
+    super_conn.execute(
+        "UPDATE tenants SET trial_expires_at = now() - interval '31 days' WHERE id = %s",
+        (tenant_a,),
+    )
     resp = client.delete(f"/api/v1/evaluation/trials/{tenant_a}", headers=auth_headers(admin))
     assert resp.status_code == 200, resp.text
+    assert (
+        client.delete(
+            f"/api/v1/evaluation/trials/{tenant_a}", headers=auth_headers(admin)
+        ).status_code
+        == 404
+    )
 
     with super_conn.cursor() as cur:
         # A is gone.
@@ -77,13 +87,20 @@ def test_retention_delete_leaves_sibling_trial_intact(client, tokens, super_conn
         assert cur.fetchone() is None
         cur.execute("SELECT count(*) FROM public.invoices WHERE tenant_id = %s", (tenant_a,))
         assert cur.fetchone()[0] == 0
-        # B survives whole: tenant, membership, 3 seeded invoices, 1 feedback row.
+        # B survives whole: tenant, membership, five PDFs and one feedback row.
         cur.execute("SELECT 1 FROM public.tenants WHERE id = %s", (tenant_b,))
         assert cur.fetchone() is not None
         cur.execute("SELECT count(*) FROM public.memberships WHERE tenant_id = %s", (tenant_b,))
         assert cur.fetchone()[0] == 1
         cur.execute("SELECT count(*) FROM public.invoices WHERE tenant_id = %s", (tenant_b,))
-        assert cur.fetchone()[0] == 3
+        assert cur.fetchone()[0] == 5
+        cur.execute(
+            "SELECT count(*) FROM public.extraction_runs WHERE tenant_id=%s AND raw_output ? 'sample_pdf'",
+            (tenant_b,),
+        )
+        assert cur.fetchone()[0] == 5
+        cur.execute("SELECT count(*) FROM public.extraction_runs WHERE tenant_id=%s", (tenant_a,))
+        assert cur.fetchone()[0] == 0
         cur.execute(
             "SELECT count(*) FROM public.evaluation_feedback WHERE tenant_id = %s", (tenant_b,)
         )

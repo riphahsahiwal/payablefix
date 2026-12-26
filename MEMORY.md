@@ -1,5 +1,13 @@
 # MEMORY: Decisions, Lessons, Gotchas
 
+## 26 December 2026 · Accounting review
+
+The approved chart and settlement exports are synthetic inputs. Keep aggregate balances per currency. Never subtract allocations from the net ERP field a second time. A disputed invoice, tied proposal or unknown rate must remain unresolved.
+
+## 26 December 2026 · Synthetic shadow review
+
+Group test queries by supplier before fitting. A tied score yields no recommendation. A receipt reference cannot clear a hold. Keep generated timing examples separate from reviewer evidence.
+
 ## 26 December 2026 · Rate-limited health checks
 
 The 25 December GitHub health step returned 429 before the local fallback
@@ -8,6 +16,62 @@ request record identified the cause. Distinguish the six-hour scoring
 window from the three-hour scheduled traffic deadline. A truncated 200
 is a failed transfer and must never authorize additional requests or
 count as a healthy response.
+
+## 25 December 2026 · Disposable evidence tests
+
+Release policies referencing tenant columns before the rollback tests
+exercise the older schema. Remove only the fixture tables created by
+that test module. A comparator fingerprint must use the same sorted,
+compact JSON encoding as the domain helper. The receipt preview returns
+the version checked. Only an applied change advances that version.
+
+## 25 December 2026 · Early input during hydration
+
+Hold back the first page scripts, type in a server-rendered field and
+then release the scripts. Check the value again after a state change
+such as showing the password. The DOM can retain the first edit until
+that update silently replaces it with empty React state. Entry fields
+adopt existing input once at mount.
+
+## 25 December 2026 · Sign-in throttling in browser tests
+
+The shared sign-in helper used to search for the words “Rate limit”.
+Changing the warning broke three journeys in the full Chromium suite.
+Check the login POST status, require a visible wait instruction on 429
+and allow a single retry after the server window. Keep the success
+status and dashboard assertions. A provider outage must fail immediately.
+
+## 25 December 2026 · Check the initial HTML as served
+
+In a local production build, inserting a newline and comment after the
+charset meta tag reproduced React error 418. The clean page and an
+isolated host badge did not. Keep the first-paint theme initializer ahead
+of the application inside the body. Test the fixed badge separately by
+focusing controls below the fold. Horizontal overflow checks alone miss it.
+
+## 24 December 2026 · Separate recall from unsafe clearances
+
+With 19 of 20 overbillings flagged, recall reaches 95 percent. The remaining
+wrong clearance still stops the exercise. With no positive cases, recall is
+undefined. Keep practice counts separate from interview and customer records.
+
+## 24 December 2026 · Distinguish scheduling from site health
+
+An unchanged detector exceeded the 448 MiB worker budget on repeat runs.
+Measure the original and repeat scan with the same native memory settings.
+Record the runner image and the peak, including failures.
+
+The window selection job can fail before the site probe runs. Check the
+individual job steps. A later green workflow with a skipped probe cannot
+fill that gap. Weekly audits need the full history and completed job evidence.
+
+## 23 December 2026 · Application review
+
+Check source-built dependencies against OSV. A package version that has no
+PyPI release page can disappear from a PyPI-only audit. Compare the complete
+installed inventory with the report before accepting it. Job lists also need
+the same transfer checks as workflow history. A partial response can still
+contain valid JSON.
 
 ## 23 December 2026 · Monitoring
 
@@ -18,9 +82,61 @@ once. Keep public fallback samples separate from scheduled coverage.
 
 _Append-only. Newest first within each section. Date every entry._
 
+**2026-12-20** · The Firefox trial guide crash reproduced with Playwright role lookup and axe in the same document, including an isolated copy without the API. The directly named region retained its visible heading and avoided the crash. Verify the region name and heading together and keep the same live scan in every browser.
+
+**2026-12-20** · A shared backup folder and a free service with possible bandwidth charges both require a hold. Track the archive and protected restore space separately. A failed GitHub metadata lookup must not erase confirmed windows or turn unchecked jobs green. Verify the trial dashboard does not recommend uploads that the server forbids.
+
+**2026-12-20** · One multipage RapidOCR run reached 482.7 MiB on seed 8191 despite passing accuracy checks. Splitting inference still allowed full-page float64 temporaries in normalization. Use the pinned normalizer on all 256 byte values, expand only the current detector band and compare all channels with the original preprocessing. Keep the 448 MiB ceiling.
+
+**2026-12-20** · The unit directory includes a database-backed MCP fixture. Use `make test-offline` for local work under the CI-only database rule. The full CI suite still includes the fixture. Monitor job steps can share a second, so compare their sequence numbers as well as their start and end times. Compare repeated printed tax amounts numerically while preserving the distinction between different tax labels.
+
 ## Decisions
+
+**20 December 2026 · Faded scans.** Clipping erased digits on the 100 DPI synthetic scans. Enlarging the file cannot recover missing marks. Score a fresh capture separately and preserve every original miss. On a legible scan a percent sign can look like a third rate digit. Require agreement on the printed amount and leave rate inference disabled. Verify a scheduled run against its first attempt and the actual site, health and auth steps before release review.
+
+**20 December 2026 · Scan and scheduling limits.** An extra dot after the total label could leave the field empty despite passing F1. Test noisy totals separately. Skip inference only on completely white bands with their overlap. Three scheduled opportunities per window can overflow nine days of history on a single GitHub page. Derive the query from the oldest required window, including just before midnight UTC rolls into a new slot.
+
+**20 December 2026 · OCR working memory.** Smaller page renders lost a field on the first synthetic test. Preserve the recognition scale and combine detector scores before creating boxes. Decoded PDF images also accumulated across requests, so test the same process repeatedly. Record fixture construction separately from the OCR worker. Keep the RSS and accuracy checks independent.
+
+**20 December 2026 · Usage and gaps.** Build-minute limits cover a different resource from bandwidth. Default to GitHub-only polling when the no-overage condition is unverified. A delayed start can still pass before the deadline. Preserve incidents, wait deadlines and historical results while flagging the delay.
+
+**20 December 2026 · Evidence checks.** Windows can clear its missed count after a single resumed poll. Keep the elapsed gap visible and reconcile closed windows separately. Require one-to-one scan line matches and test precision as well as recall. A restore needs both manifest sections and full filenames because two migrations share a timestamp. Keep the server hold active for invalid ports and URL fragments even in local demo mode.
+
+**19 December 2026 · Monitoring.** The proposed second GitHub trigger previously coincided with the earliest Windows fallback. Space them apart and check the deadline after each wait. A subsequent one-time API success can explain the current incident to the operator while the historical failure and scheduled score remain intact. Preserve reservations and server wait deadlines through Windows updates.
+
+- 2026-12-19 — Chromium saw a main landmark before the invoices heading mounted. Wait for the named invoice heading before the accessibility snapshot. Keep the heading order, landmark count and control name assertions.
+
+- 2026-12-19 — A second scheduler event can finish successfully without visiting the site. Match the scorer to the earliest eligible scheduled start. Keep open and closed results separate. A rate-limited API call is inconclusive and cannot establish recovery.
+- 2026-12-19 — The neutral pilot packet uses the trial PDF renderer. Compare every output against a real trial download in disposable CI. Reusing named sample cases biases timing, so use the scores for rehearsal and leave customer evidence blank.
+
+- 2026-12-19 — A table can span pages even though the second page has no header. Use the actual previous heading for validation only when the printed continuation points to this page. Preserve existing rows and page coordinates. Keep the newly discovered set in CI and retain the original line threshold.
+
+- 2026-12-19. Read incomplete OCR tables from visible cell boundaries only when the header, arithmetic and previously parsed rows agree. Send second readings to human review. Record a silent status entry separately from a human acknowledgement. Distinguish a sleeping Windows host, a GitHub history read error and a missed six-hour run.
+
+- 2026-12-19 · Handle HTTP errors before transport failures because Python's HTTPError is also an OSError. Record only a bounded classification, HTTP status and elapsed time. Keep earlier receipts and alerts across interruptions. A fallback failure cannot identify a hosting outage on its own.
+
+- 2026-12-19 · A missing GitHub run leaves availability unknown. Reserve the optional local check before sending either GET and report its result separately. Preserve missed alerts across polls. Invalidate stale test receipts before displaying a new alert. Confirm drive unlock and archive decryption independently.
+
+- 2026-12-19 · A separate decryption process must succeed and the recovered set must match an independent inventory before any restored bytes are used. Discard output on a failed exit, including partial plaintext. Keep real identities outside the repository and CI. A disposable challenge cannot confirm owner recovery.
+
+- 2026-12-19 · A successful scheduled probe cannot establish coverage for a missing window. Check public history from a separate scheduler and preserve gaps after recovery. A failed HTTP transfer can leave a readable body. Require successful transfer and expected status before parsing, and keep payloads out of logs. Verify archive table data and sequence entries before starting a restore.
+
+- 2026-12-19 · Compare each restored identity with its own email, provider and membership. Independent lists can match even after accounts are swapped. Keep identity values out of shared recovery records. Stop on a damaged inventory before creating a scratch target and remove only what the current drill created.
+
+- 2026-12-19 · A PostgreSQL 17 archive scoped to public can include a command to create that schema. An empty target already contains it. Limit the restore to objects inside public and verify the target defaults remain effective before applying the permissions policy.
+
+- 2026-12-19 · Database archives, identities and original files require separate checks. A matching fingerprint only proves copy integrity. On a fresh target, check effective grants again after restore because platform defaults can grant access even when the archive excludes privileges. Pin the reviewed ledger size before changing grants.
+
+- 2026-12-19 · PostgreSQL 17 includes MAINTAIN. Review effective rights after revoking direct grants, including inherited access and column privileges. Keep the repair separate from migration tracking. Test the running recovery image on both sides of the trial upgrade, including transaction rollback.
 | Date | Decision | Reason |
 |---|---|---|
+| 2026-12-19 | Restrict trials to server-created examples and keep the original snapshots with the extraction rows. | A warning alone cannot prevent real document imports. The trial transaction and retention policy now cover the source PDFs. |
+| 2026-12-19 | Use application links in the invitation test and run two fresh trials per additional browser without retries. | Firefox and WebKit interrupted a direct page load during client-side navigation. Let the app finish the sign-in redirect before opening Invoices. |
+| 2026-12-19 | Reconcile ambiguous deletions from the surviving program audit. Test OCR preprocessing against original coordinates and keep hosted scans on manual review. | Avoid repeated deletion and misleading evidence highlights. |
+| 2026-12-18 | Keep FR-05 active in the decision and posting services. Allow only local synthetic dev/test configurations to exercise these actions. | Clients, retries and administrator sessions must all respect the same server policy. |
+| 2026-12-18 | Share explicit table and function permissions across fresh setup, upgrades and restores. Verify effective access after revoking direct grants. | Platform defaults, inherited roles and restores without privileges can expose private routines or invitation records. |
+| 2026-12-18 | Require matching totals by purchase-order line, serialize reservations and preserve unconfirmed extraction warnings on rematch. | Splitting quantities, concurrent uploads and rematching must never bypass review. |
+| 2026-12-18 | Allow Groq to choose a heading only for an active synthetic trial, disabled by default. Keep hosted scans manual. | The owner selected a zero-spend, invitation-only pilot with deterministic financial decisions. |
 | 2026-11-14 | First flagship = AP Invoice Exception Agent | Best mix of income potential, agentic-AI portfolio signal, and feasibility on current hardware |
 | 2026-11-14 | SAD-MPATI not finalised; keep this project independent but reuse audit/eval patterns later | FYP decision pending |
 | 2026-11-14 | Supabase free + Vercel for hosting | User preference; all-free stack |

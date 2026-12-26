@@ -1,5 +1,66 @@
 # API: PayableFix — AP Invoice Exception Agent
 
+## Synthetic evidence review · 2026-12-25
+
+The [review guide](docs/evidence-review.md) describes the isolated fixture, roles
+and input columns. The OpenAPI paths below share `/api/v1/research`. Send a
+session plus `X-Company-ID` matching the acting tenant. The browser proxy
+checks CSRF on POST and passes this company as `X-Tenant-ID`. The API
+checks membership independently. Commands require an `Idempotency-Key`
+of 1–128 characters scoped to actor and tenant. Previews are read only.
+
+| Method and path | Request and result |
+| --- | --- |
+| GET `/accounting` | Synthetic example with date, eleven CSV sources and ten reports. Requires reviewer membership. |
+| POST `/accounting` | Read-only preview with `as_of` (YYYY-MM-DD) and `files` (CSV text keyed by source). Returns the input and recalculated `reports`. Both routes use private, no-store responses. See [input rules](docs/accounting-review.md). |
+| POST `/batches/check` | `files` map of CSV text, `as_of` and boolean `complete` → company, cutoff, counts, column mapping and canonical case digest |
+| POST `/batches` | Admin command with the same input plus `digest` → 201 with batch and case IDs |
+| GET `/batches/{batch_id}` | Admin receives the publication summary |
+| GET `/cases` | Latest versions, UUID cursor, limit 1–100, optional state `hold` or `no_line_flag`, currency PKR |
+| GET `/cases/{case_id}` | Current sources, line calculations, flags, rule and revision |
+| GET `/cases/{case_id}/history` | Revisions ordered from first to last. The latest entry includes a read-only `hypothetical` projection of missing receipt units, removed and remaining flags and PKR amounts. Null when unavailable. No change to the evidence digest. |
+| POST `/cases/{case_id}/receipts/check` | Admin preview with `version`, `as_of` and `receipts` CSV → proposed amounts, current version, changed indicator and digest |
+| POST `/cases/{case_id}/refresh` | Admin command with the same input plus `digest` → latest revision |
+| POST `/cases/{case_id}/notes` | Reviewer command with `version`, `kind` and 1–500 character `message` → 201, next revision with the same evidence |
+
+Use ISO timestamps with seconds and explicit offsets for `as_of`, such as
+`2026-12-11T02:00:00Z`. Each new receipt event requires a later cutoff.
+A replay leaves the original cutoff intact. The API stores source time
+in UTC separately from the timestamp of each action.
+
+Choose `evidence_requested`, `disputed` or `reviewed` for the note kind.
+Amounts are decimal strings or null. Expect 400 for absent command keys,
+401 for an absent session, 403 for forbidden roles, 404 for disabled or
+inaccessible resources, 409 for a stale version, conflicting identity or
+key reuse with a different payload, and 422 for malformed input.
+
+## Recovery image · 2026-12-19
+
+The [separate recovery image](docs/operations/RECOVERY_BUILD.md) exposes only `GET /health`, `GET /api/v1/auth/me` and `POST /api/v1/auth/logout`. Health adds `mode=recovery` and `financial_action_hold=true` and returns 503 if the database is down. Session authentication, MFA and logout use the ordinary handlers. Other application requests return 403 with `FINANCIAL_ACTION_HOLD` in the standard error envelope. Browser preflight is handled separately. Interactive docs and OpenAPI are disabled for this target. The normal API contract is unchanged.
+
+## Review branch changes · 2026-12-18
+
+### Approved examples and cleanup · 2026-12-19
+
+An active trial uses `GET /api/v1/evaluation/samples` to list available practice invoice IDs and labels. Non-trial requests receive 403. The server rejects trial file submissions to `POST /api/v1/invoices` with 403 `TRIAL_SAMPLES_ONLY` before storage or extraction. File and preview routes use the existing membership checks and audit. Earlier trial records without originals remain unavailable.
+
+Program administrators and evaluation operators can use `GET /api/v1/evaluation/trials/{tenant_id}/receipt` to reconcile an ambiguous deletion response. The response contains the trial ID, deletion time and row counts from the caller’s own program audit. HTTP 404 means the workspace has no receipt. Reconcile with the due list before repeating any operation.
+
+The following paths are relative to `/api/v1`. These contracts describe the review build. For release evidence use the exact commit in CI. Earlier deployment notes below are historical.
+
+| Route | Access and behavior |
+|---|---|
+| `GET /auth/me` | Returns the effective boolean `financial_action_hold` alongside the user and memberships. |
+| `POST /exceptions/{id}/decision` and `POST /invoices/{id}/post` | While held, an otherwise valid and authorized request receives HTTP 403 with `error.code = FINANCIAL_ACTION_HOLD`. Applies to approvals, rejections, mock posting and replays. Role, authentication and input checks still apply. |
+| `POST /evaluation/invites` | Non-trial administrator or evaluation operator. The invite code is issued once. Use separate codes for the two seats. |
+| `POST /evaluation/redeem` | One valid unused invitation per redemption. Returns the tenant, email, role and shared trial expiry. |
+| `GET /evaluation/trials` | Program staff only. Includes the server-computed retention date and `retention_due`. |
+| `DELETE /evaluation/trials/{tenant_id}` | Program staff only. A trial still within its retention period returns 409 `RETENTION_PENDING`. A successful purge returns deleted row counts and leaves an audit receipt in the caller's tenant. |
+| `GET` or `POST /evaluation/feedback` | Trial members. Records stay in the submitting company. |
+| `GET /evaluation/feedback/all` | Non-trial administrators and evaluation operators only. |
+
+Database cleanup and provider cleanup have different scopes. Follow the [retention checklist](docs/testing/REVIEW_PHASES_1_5.md) to account for identity, storage and backup copies.
+
 **Status of this document:** rewritten 2026-11-18 (docs overhaul), updated 2026-11-28 for `main` @ `db3fd9a`. **Phase 4a merged to `main` (`1a3a9ee`):** adds `POST /auth/logout` (token revocation), `PUT /memberships/{user_id}` (admin approval-limit management), 403 `MFA_REQUIRED` on every authenticated request for AAL1 approvers/admins in Supabase mode, and 401 `TOKEN_REVOKED` for logged-out tokens; the approval limit now binds admin exactly as approvers. The API half is live on the Render `b95c7c2` build (logout evidenced hosted 2026-11-27); the web BFF/SSR half is not yet on the published frontend `f6487d4`, which predates Phase 4a. Every route below was enumerated from the FastAPI routers in `apps/api/src/ap_invoice/api/` on `main` — 28 routes. OpenAPI is generated by FastAPI and served at `/docs`; it is the source of truth for schemas. This document is the human contract: roles, limits, and behaviour the generated schema does not show.
 
 **No Postman collection exists.** The previous version linked `docs/postman/ap-agent.postman_collection.json` (TBD); that file was never created. Do not link it until someone writes it.
@@ -24,6 +85,11 @@ There is no staging environment.
 
 **Phase 4a auth additions (merged to `main`).** `POST /auth/logout` revokes the presented token (see §5). A revoked token answers **401 `TOKEN_REVOKED`** on every later request, including requests from a user whose membership has since been removed (revocation is checked before membership). In Supabase mode, an approver or admin whose session is at AAL1 answers **403 `MFA_REQUIRED`** on every authenticated request until the second factor is completed.
 
+The web reset-request route returns 400 `VALIDATION_ERROR` for malformed
+email addresses before contacting the provider. The hosted web sign-in
+route distinguishes rate limits (429) and unavailable authentication (502)
+from rejected credentials (401). Neither failure creates a session.
+
 ## 3. Versioning
 
 URL major version (`/v1`). Additive changes allowed within a version; breaking changes require `/v2` and a 90-day overlap. (No `/v2` exists.)
@@ -42,7 +108,8 @@ URL major version (`/v1`). Additive changes allowed within a version; breaking c
 | GET | `/invoices/export` | CSV export of the tenant's invoices (capped at 10,000 rows) | any authenticated user |
 | GET | `/invoices` | List (filter/sort/paginate) | any authenticated user |
 | GET | `/invoices/{id}` | Detail incl. lines, extraction, match | any authenticated user |
-| GET | `/invoices/{id}/file` | Download the stored original | any authenticated user (tenant-scoped; cross-tenant → 404) |
+| GET | `/invoices/{id}/file` | Download the stored original | Authenticated member of this tenant |
+| GET | `/invoices/{id}/preview?field=total` | PNG of the original page with a stored field highlighted | Authenticated member of this tenant |
 | PATCH | `/invoices/{id}/fields` | Correct extracted fields (re-runs match) | clerk, approver, admin |
 | POST | `/invoices/{id}/rematch` | Re-run match | clerk, approver, admin |
 | POST | `/invoices/{id}/post` | Post draft to mock ERP | approver, admin |
@@ -115,7 +182,11 @@ Rate limit: 10 uploads/min per user (429 `RATE_LIMITED` with `Retry-After`).
 ```
 Money is always a decimal string with 4 places, never a JSON float. `document_type` is `invoice` or `credit_note` (negative-total rows). `latest_posting` is the most recent row in `erp_postings` for the invoice, or `null`; the web UI offers a same-key retry only when its `status` is `failed` and `transient` is true — a permanent failure is never re-called. `extraction.po_number_repaired` is true only when the PO number was repaired from an OCR misread; the verbatim value is `po_number_raw` (FR-33). Invoice `status` also admits `disputed` (decisions and posting return 409 `INVOICE_DISPUTED`) and `voided` (terminal; decisions, patch and rematch return 409 `INVOICE_TERMINAL`; voiding a posted invoice returns 409 `INVOICE_STATUS_TRANSITION`). Unknown id, or an id from another tenant → 404 `NOT_FOUND` (the API does not distinguish the two).
 
-**GET /invoices/{id}/file** — returns the stored original bytes. Same-tenant only; cross-tenant → 404.
+**GET /invoices/{id}/file** returns the original bytes to a member of the invoice tenant. Other tenants receive 404.
+
+**GET /invoices/{id}/preview?field=total** takes a key from `extraction.field_bbox`, including keys like `lines.2.sku`. The page index in the stored box is zero-based. The UI labels the first page as page 1. A missing field or file returns 404. Unsupported or oversized previews return 422. Successful previews use the original download audit path and private, no-store caching.
+
+**PATCH /invoices/{id}/fields** records the submitted non-null field names as reviewed in the audit event. Supplying lines replaces the submitted line set. A rematch retains low confidence on unconfirmed values. The original extraction remains available as evidence.
 
 **PATCH /invoices/{id}/fields** — correct extracted fields (clerk+). Re-runs the match and re-explains. The decider for a later decision may not be the last field editor (segregation of duties covers editors, not just the uploader). Posted, rejected, and approved invoices cannot be corrected (409 `INVOICE_TERMINAL`); a genuinely wrong approved invoice has no correction path today — see ADR-0008.
 
@@ -147,7 +218,7 @@ Money is always a decimal string with 4 places, never a JSON float. `document_ty
   "status": "open"
 }
 ```
-`explanation_source` is always `"template"` — no LLM is wired in, and the code never records `"llm"`.
+`explanation_source` is `template` unless an allowed heading was selected for an active synthetic trial. In that case the service records `llm` on the exception and its creation event. The underlying explanation and action still come from the rules.
 
 **POST /exceptions/{id}/decision** (`Idempotency-Key` header required) — approve or reject an open exception. Body:
 ```json

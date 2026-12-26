@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';base-uri 'none';form-action 'none'">
+<title>Invoice practice · PayableFix</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f6;color:#132e3b;font:1rem/1.55 system-ui,sans-serif}
+main{max-width:56rem;margin:auto;padding:clamp(1rem,5vw,3rem)}header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem;border-bottom:1px solid #cad9d9;padding-bottom:1rem}
+b{color:#00675e}header span{background:#ffedc7;color:#713f03;font-size:.88rem;font-weight:600;border-radius:4px;padding:.35rem .7rem}
+h1{font-size:clamp(1.9rem,5vw,2.7rem);letter-spacing:-.04em;line-height:1.14;margin:2rem 0 1rem}
+h2{font-size:1.24rem;margin:0 0 .75rem}p{margin:.65rem 0}
+section{background:white;border:1px solid #cad9d9;border-radius:12px;padding:clamp(.85rem,4vw,1.6rem);margin:1.3rem 0}
+nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(7rem,1fr));gap:.65rem;margin:1rem 0}
+a{display:block;text-decoration:none;background:#00665f;color:white;padding:.75rem;text-align:center;font-weight:600;border-radius:6px}
+a:hover{background:#004741;text-decoration:underline}a:focus-visible{outline:3px solid #b45700;outline-offset:3px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{padding:.7rem .45rem;text-align:right;border-bottom:1px solid #d8e1e3}
+th{font-size:.91rem}td:first-child,th:first-child{text-align:left;padding-left:0}
+footer{font-size:.92rem;color:#425b67}small{display:block;font-weight:400}
+@media(max-width:32rem){td,th{font-size:.85rem;padding:.55rem .16rem;overflow-wrap:anywhere}table{table-layout:fixed}}
+</style>
+</head>
+<body>
+<main>
+<header><b>PayableFix</b><span>Synthetic exercise · Do not pay</span></header>
+<h1>Review five practice invoices</h1>
+<p>Act as the accounts payable clerk. Open each PDF in order. Say whether the invoice matches the records or needs investigation. Point to the evidence and explain what you would ask the reviewer to check.</p>
+<section>
+<h2>Invoice files</h2>
+<nav aria-label="Practice invoices">
+<a href="Case-A.pdf">Case A<small>Open PDF</small></a>
+<a href="Case-B.pdf">Case B<small>Open PDF</small></a>
+<a href="Case-C.pdf">Case C<small>Open PDF</small></a>
+<a href="Case-D.pdf">Case D<small>Open PDF</small></a>
+<a href="Case-E.pdf">Case E<small>Open PDF</small></a>
+</nav>
+<p>Use Back after each PDF. Keep case A in your register when reviewing the later cases. Treat every other invoice as pending.</p>
+</section>
+<section>
+<h2>Purchase order and receipt</h2>
+<p><b>Acme Supplies (Trial)</b> · TRIAL-PO-001 · TRIAL-GRN-001</p>
+<table>
+<thead><tr><th scope="col">Item</th><th scope="col">Ordered</th><th scope="col">Received</th><th scope="col">Unit PKR</th></tr></thead>
+<tbody>
+<tr><td>SKU-TRIAL-1</td><td>30</td><td>30</td><td>1,000</td></tr>
+<tr><td>SKU-TRIAL-2</td><td>15</td><td>15</td><td>500</td></tr>
+<tr><td>SKU-TRIAL-3</td><td>100</td><td>100</td><td>250</td></tr>
+</tbody></table>
+<p>Contract TRIAL-C-001 sets the price of SKU-TRIAL-1 at PKR 1,000 per unit. For the other items use the order price. Tax is zero for this exercise.</p>
+<p>The supplier register contains Acme Supplies (Trial) and Beta Traders (Trial). The receipt covers the entire order. Count repeated lines together.</p>
+</section>
+<footer>Use only these practice documents. Keep real records, names and account details out of the session. Do not upload, approve, reject or pay anything.</footer>
+</main>
+</body>
+</html>

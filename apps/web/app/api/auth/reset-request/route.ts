@@ -18,6 +18,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { authError } from "../../../../lib/auth-server";
+import { isWorkEmail } from "../../../../lib/work-email";
 import { isHttpsRequest, isSupabaseAuthEnabled } from "../../../../lib/session-cookies";
 import { createRouteHandlerClient } from "../../../../lib/supabase-server";
 
@@ -29,8 +30,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return authError(400, "VALIDATION_ERROR", "Request body must be JSON.");
   }
   const email = typeof body.email === "string" ? body.email.trim() : "";
-  if (!email) {
-    return authError(400, "VALIDATION_ERROR", "Email is required.");
+  if (!isWorkEmail(email)) {
+    return authError(400, "VALIDATION_ERROR", "Enter a valid email address.");
   }
   if (!isSupabaseAuthEnabled()) {
     return authError(

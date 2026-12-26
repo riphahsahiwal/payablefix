@@ -13,7 +13,7 @@
 1. Upload an invoice (PDF or image, ≤ 10 MB). The original is hashed (SHA-256) and stored immutably in a private bucket; a second upload of the same file is rejected as a duplicate.
 2. Extract supplier, dates, line items, tax and totals into a strict schema with per-field confidence. Hosted extraction is text-layer only; scanned documents go to manual entry (see "Known limitations").
 3. A **deterministic engine** runs the four-leg match: purchase order, goods receipt, contract price, tax/total rules, plus duplicate detection. The engine is pure code — no LLM, no randomness.
-4. A **template explainer** writes an evidence-based explanation for each exception from the match findings. There is no live LLM in the loop: `LLM_PROVIDER=none` is the default, and the explainer returns template text even if another provider is configured. The LangGraph "human checkpoint" in the explainer is auto-confirmed by the service immediately; the real human gate is step 5.
+4. **Explanations** use rule-based facts and suggested actions. With explicit server configuration, Groq can choose a fixed heading for an active synthetic trial. The default is `LLM_PROVIDER=none`. Only a human can authorize a financial decision.
 5. A human approves or rejects. Approval requires the Approver or Admin role, respects segregation of duties (the uploader — or the last field editor — cannot decide), and respects the approver's PKR limit. Only then is a *draft* posted to the mock ERP with an idempotency key.
 6. Every step is written to an append-only, hash-chained audit log.
 
@@ -27,8 +27,8 @@
 | API | FastAPI + Pydantic (Python 3.12), hosted on **Render Free** as a Docker container |
 | Database, auth, files | Supabase Free (Postgres 17, Auth, private Storage bucket `invoice-originals`) |
 | OCR | PDF text layer first; locally RapidOCR (default) or Tesseract; **hosted runs `text_layer` only** |
-| LLM | None. Explanations are templates (`LLM_PROVIDER=none`); no provider is wired in |
-| Agent flow | LangGraph explainer (template-only) + read-only MCP server (`ap-agent-mcp`) |
+| Explanation provider | Rules by default. Optional Groq heading selection for synthetic trials only |
+| Agent flow | LangGraph templates, validated heading selection and a read-only MCP server |
 | Money | Python `Decimal` / Postgres `numeric(18,4)` — never floats |
 | Testing | pytest, Vitest, Playwright, custom eval harness |
 | Monitoring | 6-hourly GitHub Actions probe (site, API health, auth-path 403) |
@@ -48,7 +48,7 @@ make dev                        # API on :8000, web on :3000
 
 Local development uses a local PostgreSQL 16 cluster (see `scripts/db-start.sh`), not the Supabase CLI/Docker stack. Full instructions, exact versions, and troubleshooting: [SETUP.md](SETUP.md).
 
-**Auth modes.** Locally the API runs a stub password login (`AUTH_PROVIDER=stub`, JWT valid 8 h). Hosted, password login is disabled (the endpoint returns 403) and sign-in goes through Supabase Auth. There is no self-registration and no password-reset flow in the code.
+**Authentication** uses stub accounts locally and Supabase Auth on hosted systems. `/register` and `/evaluation/redeem` require an invitation. Password recovery uses the web server routes. See the [review checklist](docs/testing/REVIEW_PHASES_1_5.md) for the release boundary and test strategy.
 
 **Coding-agent bootstrap:** give [AGENT_BOOTSTRAP.md](AGENT_BOOTSTRAP.md) to a coding agent before asking it to install skills or configure development MCP servers. It distinguishes developer tooling from the product's own read-only MCP server.
 

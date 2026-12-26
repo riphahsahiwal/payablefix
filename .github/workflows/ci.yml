@@ -23,11 +23,15 @@ on:
 
 jobs:
   api:
-    name: API (ruff, mypy, pytest)
+    name: API (ruff, mypy, pytest) / PostgreSQL ${{ matrix.pg }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        pg: [16, 17]
     services:
       postgres:
-        image: postgres:16
+        image: postgres:${{ matrix.pg }}
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -61,24 +65,54 @@ jobs:
         # in uv.lock); pytest skips the RapidOCR test when it is absent,
         # but mypy fails instead.
       - name: Ruff
+        if: matrix.pg == 16
         run: uv run ruff check src tests
       - name: Ruff format
+        if: matrix.pg == 16
         # C-10: formatting is enforced, not just available — `make
         # format` fixes it, this step fails the build if it drifts.
         run: uv run ruff format --check src tests
       - name: Mypy
+        if: matrix.pg == 16
         run: uv run mypy src
+      - uses: pnpm/action-setup@v4
+        if: matrix.pg == 17
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        if: matrix.pg == 17
+        with:
+          node-version: 22
+      - name: Lint project and run API tests with PostgreSQL 17
+        if: matrix.pg == 17
+        working-directory: .
+        run: |
+          pnpm --dir apps/web install --frozen-lockfile
+          make lint && make test-api
+          apps/api/.venv/bin/python eval/generator.py
+          make eval
+        env:
+          PYTEST_ADDOPTS: "-rs --cov=src --cov-report=term-missing --cov-report=xml --cov-report=json"
       - name: Pytest
+        if: matrix.pg == 16
         # C-09 stage 1 (report-only): coverage is measured and uploaded
         # as an artifact. NO --cov-fail-under — the numbers never fail
         # the job. Stage 2 (warn) runs as a separate --warn step after
         # the upload below; stage 3 (block) needs the founder decision
         # in docs/project/PHASE8_CI_COVERAGE_REPORT.md §9.5 first.
         # --cov-report=json writes coverage.json for the gate script.
-        run: uv run pytest -q --cov=src --cov-report=term-missing --cov-report=xml --cov-report=json
+        run: uv run pytest -q -rs --cov=src --cov-report=term-missing --cov-report=xml --cov-report=json
       - name: Offline monitoring checks
-        run: make -C ../.. test-monitor
+        if: matrix.pg == 16
+        run: make -C ../.. test-monitor test-shadow
+      - name: Measure three simultaneous synthetic reviewers
+        if: github.event_name == 'workflow_dispatch'
+        run: make -C ../.. trial-performance
+      - name: Record synthetic text invoice performance and matching results
+        if: github.event_name == 'workflow_dispatch'
+        run: uv run pytest -qs tests/unit/test_eval_runner.py -k synthetic_invoice_decisions
       - name: Upload API coverage
+        if: matrix.pg == 16
         uses: actions/upload-artifact@v4
         # Release fallback (2026-11-24): artifact upload is
         # best-effort. A quota/egress failure here must not fail the
@@ -122,6 +156,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Lint
         run: pnpm lint
+      - name: Audit web dependencies including development tools
+        run: pnpm audit --audit-level low
       - name: Test
         # C-09 stage 1 (report-only): coverage is measured and uploaded
         # as an artifact. Stage 2 (warn) runs as a separate --warn step
@@ -178,9 +214,6 @@ jobs:
         working-directory: apps/api
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 3
-          persist-credentials: false
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.12"
@@ -199,6 +232,63 @@ jobs:
           uv lock --check
           .venv/bin/python -m pip_audit --strict --vulnerability-service osv --format json --output "$RUNNER_TEMP/audit.json"
           .venv/bin/python ../../scripts/ci/check_audit.py "$RUNNER_TEMP/audit.json"
+
+  trial-browsers:
+    if: github.event_name == 'workflow_dispatch'
+    name: Trial and accessibility (${{ matrix.browser }})
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit, msedge]
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ap_invoice_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ap_invoice_test
+      # Tell global.setup.ts the service DB is already up (skip db-start.sh).
+      CI_E2E: "1"
+      TRIAL_BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Prepare Pillow source build
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/pillow-build.sh"
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+      - name: Install API dependencies
+        run: uv sync --frozen --extra dev --extra ocr
+        working-directory: apps/api
+      - name: Install web dependencies
+        run: pnpm install --frozen-lockfile
+        working-directory: apps/web
+      - name: Install requested browser
+        working-directory: apps/web
+        run: pnpm exec playwright install --with-deps "$TRIAL_BROWSER"
+      - name: Prepare disposable trial database
+        run: apps/api/.venv/bin/python scripts/migrate-ci.py
+      - name: Exercise sample review and feedback
+        run: make trial-browser
 
   e2e-smoke:
     name: E2E smoke (login, approve, reject)
@@ -226,6 +316,8 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.12"
+      - name: Prepare Pillow source build
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/pillow-build.sh"
       - uses: pnpm/action-setup@v4
         with:
           version: 9
@@ -234,8 +326,6 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: apps/web/pnpm-lock.yaml
-      - name: Prepare Pillow source build
-        run: bash "$GITHUB_WORKSPACE/scripts/ci/pillow-build.sh"
       - name: Install API dependencies
         run: uv sync --frozen --extra dev --extra ocr
         working-directory: apps/api
@@ -246,12 +336,20 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
         working-directory: apps/web
       - name: Migrate service database
+        id: migrations
         # The service DB starts empty; global.setup.ts only seeds it.
         # migrate-ci.py is the CI counterpart of scripts/db-migrate.sh
         # (which targets the local apt Postgres and needs psql).
-        run: PYTHONPATH=src uv run python ../../scripts/migrate-ci.py
+        run: |
+          uv run python ../../scripts/migrate-ci.py --pre-trial
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "INSERT INTO tenants(name) VALUES ('Upgrade fixture')"
+          uv run python ../../scripts/migrate-ci.py
+          uv run python ../../scripts/migrate-ci.py
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -1 -f tests/fixtures/research.sql
+          test "$(psql "$DATABASE_URL" -Atc "SELECT count(*) FROM tenants WHERE name='Upgrade fixture' AND NOT is_trial")" = 1
         working-directory: apps/api
       - name: Run E2E smoke specs (approve/reject)
+        if: github.event_name != 'workflow_dispatch'
         # The critical financial path only: approve an exception (with
         # the posting step), reject an exception. The full 39-test
         # suite stays a manual release gate (see
@@ -266,8 +364,17 @@ jobs:
         run: pnpm exec playwright test e2e/exception-approve.spec.ts e2e/reject.spec.ts
         working-directory: apps/web
       - name: Run E2E smoke specs (login, no saved session)
+        if: github.event_name != 'workflow_dispatch'
         run: pnpm exec playwright test e2e/login.spec.ts --project=chromium-nosetup
         working-directory: apps/web
+      - name: All Chromium journeys (manual release checks)
+        env:
+          RESEARCH_ENABLED: "true"
+          NEXT_PUBLIC_RESEARCH_ENABLED: "true"
+        if: "!cancelled() && steps.migrations.outcome == 'success' && github.event_name == 'workflow_dispatch'"
+        working-directory: apps/web
+        run: |
+          pnpm exec playwright test --reporter=list
       - name: Upload failure artifacts
         if: failure()
         uses: actions/upload-artifact@v4
@@ -276,4 +383,139 @@ jobs:
           path: |
             apps/web/playwright-report/
             apps/web/test-results/
+          retention-days: 7
+
+  recovery:
+    name: Disposable restore and rollback
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ap_invoice_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ap_invoice_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Prepare Pillow source build
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/pillow-build.sh"
+      - name: Seed two isolated synthetic tenants
+        run: |
+          uv sync --project apps/api --frozen --extra dev
+          apps/api/.venv/bin/python scripts/migrate-ci.py
+          make seed
+      - name: Verify PostgreSQL 16 backup, files, audit integrity and access
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          # Use the service's own PG16 client tools. The runner image
+          # can have a newer client that emits unsupported dump settings.
+          mkdir -p apps/storage _bootstrap-logs/tmp "$RUNNER_TEMP/pg16"
+          cat > "$RUNNER_TEMP/pg16/pg_dump" <<'EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          test "$4" = "-f"
+          docker exec "$PG_CONTAINER" pg_dump "$1" "$2" "$3" > "$5"
+          EOF
+          cat > "$RUNNER_TEMP/pg16/pg_restore" <<'EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" pg_restore "$1" "$2" "$3" "$4" < "$5"
+          EOF
+          chmod +x "$RUNNER_TEMP"/pg16/*
+          export PATH="$RUNNER_TEMP/pg16:$PATH"
+          pw=$(openssl rand -hex 16)
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE ap_invoice_app LOGIN PASSWORD '$pw'"
+          DATABASE_URL="postgresql://ap_invoice_app:$pw@127.0.0.1:5432/ap_invoice_test" bash scripts/backup-drill.sh ap_invoice_test
+          test "$(psql "$DATABASE_URL" -Atc "SELECT count(*) FROM pg_database WHERE datname='ap_invoice_drill'")" = 0
+          apps/api/.venv/bin/python -m pytest -q scripts/tests/test_verify_restored_documents.py scripts/tests/test_monitor_windows.py scripts/tests/test_scan_metrics.py
+          make test-backup-set
+          make test-readiness
+          make test-pilot
+      - name: Verify age 1.4.0 for the synthetic recovery drill
+        run: bash scripts/ci/age-tools.sh
+      - name: Check encryption with disposable keys
+        run: make test-backup-encryption
+
+  scan-evaluation:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [tesseract, rapidocr]
+        seed: [27, 8191]
+        include:
+          - engine: rapidocr
+            seed: 48271
+          - engine: rapidocr
+            seed: 20261219
+          - engine: rapidocr
+            seed: 20261220
+    env:
+      DATABASE_URL: postgresql://localhost/ap_invoice_test
+      LLM_PROVIDER: none
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Prepare Pillow source build
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/pillow-build.sh"
+      - name: Install evaluation dependencies
+        run: |
+          uv sync --project apps/api --frozen --extra dev --extra ocr
+          if [ "${{ matrix.engine }}" = tesseract ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y tesseract-ocr
+          fi
+      - name: Exercise the rendered-scan test with Tesseract installed
+        if: matrix.engine == 'tesseract'
+        working-directory: apps/api
+        run: .venv/bin/python -m pytest -qs tests/unit/test_extraction_ocr.py::test_real_tesseract_on_rendered_scan
+      - name: Measure synthetic scans and failure probes
+        # Bound retained native scratch memory before Python loads the OCR libraries.
+        env:
+          MALLOC_MMAP_THRESHOLD_: "131072"
+          MALLOC_TRIM_THRESHOLD_: "131072"
+          MALLOC_ARENA_MAX: "2"
+          OPENBLAS_NUM_THREADS: "1"
+        run: |
+          mkdir -p _tmp
+          apps/api/.venv/bin/python eval/generator_27pct.py --seed "${{ matrix.seed }}"
+          apps/api/.venv/bin/python eval/run_27pct.py --engines "${{ matrix.engine }}" --tag "seed-${{ matrix.seed }}" --require-accuracy
+      - name: Check faded originals and separate synthetic recaptures
+        if: matrix.engine == 'rapidocr'
+        env:
+          OCR_ENGINE: rapidocr
+          MALLOC_MMAP_THRESHOLD_: "131072"
+          MALLOC_TRIM_THRESHOLD_: "131072"
+          MALLOC_ARENA_MAX: "2"
+          OPENBLAS_NUM_THREADS: "1"
+        run: apps/api/.venv/bin/python eval/check_rescans.py
+      - name: Report measured accuracy even if a target failed
+        if: always()
+        run: |
+          for report in eval/reports/27pct/*.md; do
+            if [ -f "$report" ]; then cat "$report" >> "$GITHUB_STEP_SUMMARY"; fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-scans-${{ matrix.engine }}-${{ matrix.seed }}
+          path: eval/reports/27pct/
           retention-days: 7

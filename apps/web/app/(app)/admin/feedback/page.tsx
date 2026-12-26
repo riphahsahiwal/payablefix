@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "../../../../lib/api";
 import { PageHeader } from "../../../../components/PageHeader";
 import { LoadingSkeleton } from "../../../../components/LoadingSkeleton";
+import { TrialRetention } from "../../../../components/TrialRetention";
 
 interface FeedbackAllItem {
   id: string;
@@ -27,11 +28,8 @@ interface FeedbackAllItem {
  *
  * Program-admin view: feedback across ALL trials, with the tenant
  * name + trial expiry + retention date attached so the
- * retention-driven deletion workflow can find it. Admin of a
- * non-trial tenant only — the API 403s everyone else (and the Shell
- * only links here for non-trial admins). Trial users keep their own
- * per-tenant feedback page. Feedback is deleted with the trial's
- * data 30 days after the evaluation expires. */
+ * retention-driven deletion workflow can find it. Non-trial admins
+ * and evaluation operators manage due trials explicitly. */
 export default function AdminFeedbackPage() {
   const { data, isPending, isError } = useQuery({
     queryKey: ["evaluation-feedback-all"],
@@ -43,13 +41,14 @@ export default function AdminFeedbackPage() {
     <div>
       <PageHeader
         title="Evaluation feedback"
-        subtitle="All trials — program admin only. Feedback is deleted with each trial's data 30 days after its evaluation expires."
+        subtitle="Cleanup is due 30 days after each trial expires. Only program administrators and evaluation operators can manage it."
       />
       <p className="muted" style={{ fontSize: 13 }}>
         Evaluation only — every trial uses synthetic data. Real
         financial records and live ERP connections are NOT supported in
         the evaluation.
       </p>
+      {!isError && <TrialRetention />}
       {isPending ? (
         <LoadingSkeleton />
       ) : isError ? (
@@ -75,7 +74,7 @@ export default function AdminFeedbackPage() {
                   ? ` — trial expires ${new Date(item.trial_expires_at).toLocaleDateString()}`
                   : ""}
                 {item.trial_retention_until
-                  ? ` — data deleted after ${new Date(item.trial_retention_until).toLocaleDateString()}`
+                  ? ` — eligible for cleanup ${new Date(item.trial_retention_until).toLocaleDateString()}`
                   : ""}
                 {item.usability_notes ? (
                   <div>Usability: {item.usability_notes}</div>

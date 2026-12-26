@@ -27,6 +27,8 @@ services:
     envVars:
       - key: APP_ENV
         value: pilot
+      - key: FINANCIAL_ACTION_HOLD
+        value: "true"
       - key: AUTH_PROVIDER
         value: supabase
       - key: LLM_PROVIDER

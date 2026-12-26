@@ -6,6 +6,7 @@
 # Local defaults: LLM_PROVIDER=none, ERP_ADAPTER=mock, synthetic data only.
 
 SHELL := /bin/bash
+.DEFAULT_GOAL := help
 ROOT := $(CURDIR)
 API := apps/api
 WEB := apps/web
@@ -15,18 +16,85 @@ PNPM := pnpm
 .PHONY: help setup check-env dev lint format test-api test-web e2e eval \
 	db-migrate db-reset seed ci clean
 
+.PHONY: client-review client-rehearsal client-score pilot-kit pilot-score test-pilot
+client-score: ## Check one synthetic batch of anonymous counts
+	@$(API)/.venv/bin/python scripts/client_review.py score-synthetic "$(SAMPLE)"
+
+client-review: ## Read local aggregate evidence, optionally cross-check five launch files
+	@$(API)/.venv/bin/python scripts/client_review.py review "$(EVIDENCE)" $(if $(INPUTS),--launch "$(INPUTS)")
+
+client-rehearsal: ## Score invented 20-invoice scenarios with no hosted access
+	@$(API)/.venv/bin/python scripts/client_review.py rehearse
+
+pilot-kit: ## Build five synthetic exercises in a new private OUT folder
+	$(API)/.venv/bin/python scripts/pilot_kit.py prepare "$(OUT)"
+
+pilot-score: ## Validate one anonymous five-case timing sheet
+	$(API)/.venv/bin/python scripts/pilot_kit.py score "$(SESSION)"
+
+.PHONY: test-offline pilot-summary pilot-closeout check-ledger check-budget launch-review
+launch-review: ## Read five private evidence files without changing any service
+	@$(API)/.venv/bin/python scripts/launch_review.py "$(INPUTS)"
+
+check-ledger: ## Compare an offline filename-only ledger against the review branch
+	@$(API)/.venv/bin/python scripts/review_inventory.py ledger "$(LEDGER)"
+
+check-budget: ## Check a private traffic and build estimate without network requests
+	@$(API)/.venv/bin/python scripts/review_inventory.py budget "$(BUDGET)"
+
+pilot-closeout: ## List missing trial cleanup attestations without taking action
+	@$(API)/.venv/bin/python scripts/pilot_kit.py closeout "$(CLOSEOUT)"
+
+.PHONY: test-research
+test-research: ## Verify evidence arithmetic and the disabled-by-default API without a database
+	cd $(API) && .venv/bin/python -m pytest -q tests/unit/test_research.py tests/unit/test_review_contract.py
+
+test-offline: ## Unit tests without the database-backed MCP fixture
+	cd $(API) && .venv/bin/python -m pytest -q tests/unit --ignore=tests/unit/test_mcp_server.py
+
+pilot-summary: ## Aggregate all anonymous session CSVs in a private folder
+	@$(API)/.venv/bin/python scripts/pilot_kit.py summary "$(SESSIONS)"
+
+test-pilot: ## Test offline case packets and anonymous scoring
+	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_pilot_kit.py scripts/tests/test_client_review.py
+
+.PHONY: monitor-check monitor-public backup-readiness test-readiness trial-browser recovery-build test-backup-set test-backup-encryption
+test-backup-encryption: ## Test synthetic recovery with age 1.4.0 in PAYABLEFIX_AGE_DIR
+	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_backup_encryption.py
+
+backup-readiness: ## Check a non-secret evidence file without capturing or pruning backups
+	@python3 scripts/backup_readiness.py "$(EVIDENCE)"
+
+.PHONY: monitor-evidence
+monitor-evidence: ## Verify actual probe jobs and steps in the last 28 closed windows
+	@python3 scripts/monitor_evidence.py
+
+monitor-public: ## Check public probe history without authentication
+	@python3 scripts/monitor_windows.py --github
+
+test-readiness: ## Verify monitoring and recovery readiness without touching hosted services
+	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_coverage_gate.py scripts/tests/test_review_inventory.py scripts/tests/test_launch_review.py
+	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_monitor_evidence.py
+	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_monitor_watch.py scripts/tests/test_monitor_transfer.py scripts/tests/test_monitor_silent.py scripts/tests/test_monitor_fallback.py scripts/tests/test_monitor_schedule.py scripts/tests/test_probe_safety.py scripts/tests/test_backup_readiness.py
+
+test-backup-set: ## Check synthetic backup integrity and release command safeguards offline
+	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_backup_set.py scripts/tests/test_release_schema.py scripts/tests/test_backup_identities.py
+
+recovery-build: ## Build the session-only recovery target without publishing it
+	docker build --target recovery -f apps/api/Dockerfile --label org.opencontainers.image.revision="$(shell git rev-parse HEAD)" -t payablefix-recovery:$(shell git rev-parse HEAD) .
+
+monitor-check: ## Check the latest 28 closed windows in a complete scheduled-run export
+	@python3 scripts/monitor_windows.py "$(EXPORT)"
+
+trial-browser: ## Verify two fresh synthetic trials without retries in one CI browser
+	cd apps/web && pnpm exec playwright test evaluation.spec.ts --grep "evaluation: invite" --reporter=list --repeat-each=2 --retries=0
+
 help: ## Show available targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sort | awk -F':.*##' '{printf "  %-12s %s\n", $$1, $$2}'
 
-.PHONY: test-monitor monitor-public monitor-evidence
+.PHONY: test-monitor
 test-monitor: ## Exercise the scheduler, silent fallback and probe without contacting hosts
-	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_monitor_*.py scripts/tests/test_probe_safety.py
-
-monitor-public: ## Read the last week of scheduled GitHub runs
-	@python3 scripts/monitor_windows.py --github
-
-monitor-evidence: ## Verify the jobs and steps in each closed six-hour window
-	@python3 scripts/monitor_evidence.py
+	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_monitor_*.py scripts/tests/test_probe_safety.py scripts/tests/test_ocr_worker_budget.py
 
 check-env: ## Print verified toolchain versions
 	@echo "git:      $$(git --version)"
@@ -60,6 +128,11 @@ lint: ## ruff + mypy (API) and eslint (web)
 format: ## ruff format (API) and prettier (web)
 	cd $(API) && $(UV) run ruff format src tests
 	cd $(WEB) && $(PNPM) exec prettier --write .
+
+.PHONY: trial-performance
+trial-performance: ## Measure three concurrent trials on a disposable CI database only
+	@test "$(GITHUB_ACTIONS)" = true
+	cd $(API) && $(UV) run pytest -qs tests/integration/test_evaluation.py::test_concurrent_trial_reviews_keep_files_feedback_and_revocation_separate
 
 test-api: ## Backend unit + integration tests (pytest)
 	cd $(API) && $(UV) run pytest -q
@@ -103,3 +176,11 @@ ci: lint test-api test-web ## Lint + backend + frontend tests (the implemented g
 clean: ## Remove build artefacts (never deletes source, .env, or data)
 	rm -rf $(WEB)/.next $(WEB)/node_modules $(API)/.venv
 	find . -name __pycache__ -type d -prune -exec rm -rf {} +
+
+.PHONY: test-shadow shadow-lab
+SHADOW_ENV = PYTHONPATH=apps/api/src:scripts DATABASE_URL=postgresql://localhost:46801/ap_invoice_test
+test-shadow: ## Exercise synthetic ranking, ERP replay and reviewer controls offline
+	$(SHADOW_ENV) $(API)/.venv/bin/python -m pytest -q scripts/tests/test_shadow.py
+
+shadow-lab: ## Synthetic performance rehearsal or a pinned fixture comparison
+	$(SHADOW_ENV) $(API)/.venv/bin/python scripts/shadow_lab.py $(if $(FIXTURES),--fixtures "$(FIXTURES)") $(if $(STUDY),--study "$(STUDY)") $(if $(ERP),--erp "$(ERP)") $(if $(SCAN),--scan "$(SCAN)")

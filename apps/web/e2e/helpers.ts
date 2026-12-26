@@ -34,40 +34,36 @@ export async function pageAs(
  * included — the check runs before authentication). The E2E setup
  * project logs in 3 roles right before this spec, so on a fast
  * runner the 3rd UI login of login.spec.ts is the 6th attempt in
- * the window and the API answers 429 ("Rate limit exceeded"),
- * which the login page shows in its alert. When that exact error
- * appears, wait out one window and retry the sign-in once — the
- * same thing a real user would do. Any other failure re-throws
- * immediately, so a genuinely broken login is never masked.
+ * the window. Check the sign-in response status so the wait does
+ * not depend on how the page phrases its rate-limit warning.
  */
 export async function login(page: Page, user: { email: string; password: string }) {
   await page.goto('/login');
+  await submitLogin(page, user);
+}
+
+export async function submitLogin(page: Page, user: { email: string; password: string }) {
   await page.getByLabel('Email').fill(user.email);
   // Exact: the show/hide password toggle is also labelled "*password".
   await page.getByLabel('Password', { exact: true }).fill(user.password);
-  await page.getByRole('button', { name: /sign in/i }).click();
-  try {
-    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
-  } catch (err) {
-    // The page carries two alert nodes (the form error + an empty
-    // aria-live region), so a bare getByRole('alert') is ambiguous:
-    // textContent() throws a strict-mode violation, the catch above
-    // swallows it as '', and the retry never fires even though the
-    // rate-limit alert is visible. Filter to the alert that actually
-    // carries the rate-limit text, so the check is unambiguous.
-    const rateLimitAlert = page
-      .getByRole('alert')
-      .filter({ hasText: 'Rate limit' });
-    if (await rateLimitAlert.isVisible().catch(() => false)) {
-      // One 60s window, plus a margin: the oldest hit in the window
-      // can be up to 60s old when the 429 lands.
-      await page.waitForTimeout(65_000);
-      await page.getByRole('button', { name: /sign in/i }).click();
-      await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
-      return;
-    }
-    throw err;
+  const submit = async () => {
+    const [response] = await Promise.all([
+      page.waitForResponse(response =>
+        response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/auth/login',
+      ),
+      page.getByRole('button', { name: /sign in/i }).click(),
+    ]);
+    return response.status();
+  };
+  let status = await submit();
+  if (status === 429) {
+    await expect(page.locator('#login-error[role="alert"]')).toContainText(/wait a minute/i);
+    // One server window plus a margin. Never retry other failures.
+    await page.waitForTimeout(65_000);
+    status = await submit();
   }
+  expect(status).toBe(200);
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 }
 
 export async function logout(page: Page) {

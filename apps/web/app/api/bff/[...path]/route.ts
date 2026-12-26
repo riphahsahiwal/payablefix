@@ -58,6 +58,13 @@ async function proxy(request: NextRequest, params: RouteParams): Promise<NextRes
 
   const headers = new Headers();
   headers.set("Authorization", `Bearer ${token}`);
+  if (path[0] === "research") {
+    const company = request.headers.get("X-Company-ID");
+    if (company) {
+      headers.set("X-Company-ID", company);
+      headers.set("X-Tenant-ID", company);
+    }
+  }
   const contentType = request.headers.get("content-type");
   if (contentType) headers.set("Content-Type", contentType);
   const idempotencyKey = request.headers.get("idempotency-key");
@@ -75,6 +82,7 @@ async function proxy(request: NextRequest, params: RouteParams): Promise<NextRes
   }
   const body = await res.arrayBuffer();
   const out = new NextResponse(body, { status: res.status });
+  out.headers.set("Cache-Control", "private, no-store");
   for (const name of ["content-type", "content-disposition", "x-request-id"]) {
     const value = res.headers.get(name);
     if (value) out.headers.set(name, value);

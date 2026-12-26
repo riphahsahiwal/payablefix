@@ -4,6 +4,7 @@ node_modules/
 .pnp.*
 apps/web/.next/
 apps/web/out/
+apps/web/coverage/
 apps/api/.venv/
 apps/api/__pycache__/
 __pycache__/
@@ -55,3 +56,22 @@ apps/web/playwright-report/
 
 # Scheduled backup artifacts (contain data; never commit)
 backups/
+database.dump
+identities.export
+*.tar.age
+*.agekey
+age-identity*.txt
+originals/
+# Desktop-only status and reservations. Install outside the checkout.
+/scripts/status.json*
+/scripts/status.html*
+/scripts/history.json*
+/scripts/history-damaged-*.json
+/scripts/observations/
+/scripts/fallback.json
+/scripts/test-alert.json*
+# Local synthetic pilot packet and private timing sheets.
+**/session.csv
+**/participant/Case-?.pdf
+**/participant/Start.html
+**/Facilitator.md

@@ -20,9 +20,8 @@
 #      the manifest's [migrations] list (three-way version check);
 #   3b. restored per-table row counts match the manifest's [tables]
 #      section — this works even when the source database is gone,
-#      which is exactly when a restore matters. Backups written
-#      before the manifest gained [tables] skip this check with a
-#      printed note instead of failing.
+#      which is exactly when a restore matters. Legacy backups without
+#      both sections cannot establish a verified restore.
 #   4. RLS is still forced on every app table (excluding the
 #      schema_migrations bookkeeping table, which the source does
 #      not force RLS on) and the policy count matches the source
@@ -130,14 +129,10 @@ fi
 echo "schema_migrations matches the repo ($(echo "$REPO_MIGRATIONS" | wc -l) files)"
 
 note "3b. restored row counts + migrations match the manifest"
-if grep -q '^\[tables\]' "$BACKUP_DIR/MANIFEST.txt"; then
-    TMPDIR="$ROOT/_bootstrap-logs/tmp" PYTHONPATH="$ROOT/apps/api/src" \
-        "$ROOT/apps/api/.venv/bin/python" "$ROOT/scripts/verify_restored_documents.py" \
-        --check-manifest "$BACKUP_DIR/MANIFEST.txt" "$SCRATCH_DB" \
-        || { echo "FAIL: restored DB does not match the manifest"; exit 1; }
-else
-    echo "manifest has no [tables] section (backup predates it) — count check skipped"
-fi
+TMPDIR="$ROOT/_bootstrap-logs/tmp" PYTHONPATH="$ROOT/apps/api/src" \
+    "$ROOT/apps/api/.venv/bin/python" "$ROOT/scripts/verify_restored_documents.py" \
+    --check-manifest "$BACKUP_DIR/MANIFEST.txt" "$SCRATCH_DB" \
+    || { echo "FAIL: restored DB does not match the manifest"; exit 1; }
 
 note "4. RLS forced + policy counts match the source database"
 # Every app table must have FORCE RLS. public.schema_migrations is

@@ -71,7 +71,7 @@ FORBIDDEN_DB_NAMES = {"ap_invoice_dev", "ap_invoice_test", "postgres", "template
 FORBIDDEN_HOST_MARKERS = ("supabase.co", "pooler", "supabase.com", "amazonaws.com")
 
 
-def refuse(msg: str) -> "SystemExit":
+def refuse(msg: str) -> SystemExit:
     raise SystemExit(f"REFUSED (local/scratch-only guard): {msg}")
 
 
@@ -83,7 +83,7 @@ def check_guards(backup: Path) -> None:
         if val and any(m in val for m in FORBIDDEN_HOST_MARKERS):
             refuse(f"${var} points at a hosted target")
         if val and not any(h in val for h in ("127.0.0.1", "localhost", SOCK)):
-            refuse(f"${var} does not point at the local cluster: {val[:40]!r}...")
+            refuse(f"${var} does not point at the local cluster")
     try:
         resolved = backup.resolve()
     except OSError:
@@ -97,14 +97,89 @@ def check_guards(backup: Path) -> None:
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "apps" / "api" / "src"))
 
-import psycopg  # noqa: E402
-from psycopg import sql  # noqa: E402
-from psycopg.types.json import Jsonb  # noqa: E402
+import psycopg
+from psycopg import sql
+from psycopg.types.json import Jsonb
 
 APP_PASSWORD = secrets.token_urlsafe(32)  # in-memory only; never logged
 PILOT_TENANT = "11111111-1111-4111-8111-111111111111"
-APPROVER_ID = "6df25251-636e-4c9e-8671-d836b3e3d454"
-CLERK_ID = "fec72fec-b393-4bfe-b06f-9f33e3de0825"
+
+
+def pilot_seats(members: list[dict]) -> tuple[str, str]:
+    """Resolve the two participants of this historical fixture without publishing IDs."""
+    if len(members) != 2 or any(m.get("tenant_id") != PILOT_TENANT for m in members):
+        refuse("Expected two memberships in the pilot tenant")
+    seats = {m.get("role"): m.get("user_id") for m in members}
+    if set(seats) != {"approver", "ap_clerk"}:
+        refuse("Missing or ambiguous pilot roles")
+    try:
+        approver = str(uuid.UUID(str(seats["approver"])))
+        clerk = str(uuid.UUID(str(seats["ap_clerk"])))
+    except ValueError:
+        refuse("Invalid pilot seat identifier")
+    if approver == clerk:
+        refuse("Pilot roles must be held by different users")
+    return approver, clerk
+
+
+def identities_match(backup_users, users, links, lookup, approver_id, clerk_id):
+    """Verify both pairs, provider links and the application lookup for this fixture."""
+    if len(backup_users) != 2 or len(users) != 2 or len(links) != 2:
+        return False
+    expected = {u["id"]: u["email"] for u in backup_users}
+    seats = {approver_id, clerk_id}
+    return (
+        set(expected) == seats
+        and all(expected.values())
+        and len(set(expected.values())) == 2
+        and {str(u[0]): u[1] for u in users} == expected
+        and {(str(subject), provider) for subject, provider in links}
+        == {(subject, "email") for subject in seats}
+        and lookup == [(expected[approver_id],)]
+    )
+
+
+def verify_inventory(root: Path, lines: list[str]) -> int:
+    """Validate the historical 41-file manifest before acquiring any resources."""
+    seen = set()
+    base = root.resolve()
+    for line in lines:
+        parts = line.split(None, 3)
+        if len(parts) < 2 or not re.fullmatch("[a-f0-9]{64}", parts[0]):
+            refuse("Invalid historical manifest entry")
+        path = (root / parts[1]).resolve()
+        if base not in path.parents or path in seen or not path.is_file():
+            refuse("Unexpected, duplicate or missing historical file")
+        with path.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != parts[0]:
+                refuse("Historical file integrity check failed")
+        seen.add(path)
+    if len(seen) != 41:
+        refuse("Incomplete historical inventory")
+    return len(seen)
+
+
+class ScratchTargets:
+    """Cleanup is limited to resources this rehearsal successfully created."""
+
+    def __init__(self):
+        self.database = False
+        self.role = False
+
+    def create(self, conn):
+        conn.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(DB)))
+        self.database = True
+        conn.execute(sql.SQL("CREATE ROLE {} LOGIN PASSWORD {}").format(
+            sql.Identifier(ROLE), sql.Literal(APP_PASSWORD)))
+        self.role = True
+
+    def cleanup(self, conn):
+        if self.database:
+            conn.execute(sql.SQL("DROP DATABASE {}").format(sql.Identifier(DB)))
+            self.database = False
+        if self.role:
+            conn.execute(sql.SQL("DROP ROLE {}").format(sql.Identifier(ROLE)))
+            self.role = False
 
 
 def main() -> int:
@@ -117,10 +192,9 @@ def main() -> int:
     check_guards(backup)
     if ALLOWED_BACKUP_ROOT not in outdir.resolve().parents and "workspace" not in str(outdir.resolve()):
         refuse(f"output dir must be under ~/workspace: {outdir}")
-    outdir.mkdir(parents=True, exist_ok=True)
+    outdir.mkdir(parents=True, exist_ok=False, mode=0o700)
 
-    from ap_invoice.domain.audit import canonical_json, chain_hash  # noqa: E402
-    from ap_invoice.services.audit_log import verify_chain  # noqa: E402
+    from ap_invoice.services.audit_log import verify_chain
 
     t0 = time.monotonic()
     phases: dict[str, float] = {}
@@ -155,6 +229,8 @@ def main() -> int:
         log(f"{check_id}: {verdict} -- {evidence}")
 
     storage_scratch = outdir / "restore-storage"
+    targets = ScratchTargets()
+    storage_created = False
     failed = False
     try:
         # ------------------------------------------------------ inventory
@@ -163,7 +239,7 @@ def main() -> int:
             "(9 migrations, audit 81, revoked_tokens 0; live is 13 / 82 / 1). "
             "NOT a hosted drill; proves nothing about the hosted restore path.")
         manifest_text = (backup / "MANIFEST.txt").read_text()
-        manifest_hashes: dict[str, str] = {}
+        manifest_entries = []
         in_files = False
         for line in manifest_text.splitlines():
             if line.startswith("[files]"):
@@ -172,34 +248,26 @@ def main() -> int:
             if in_files:
                 if not line.strip():
                     break
-                parts = line.split(None, 3)
-                manifest_hashes[parts[1].strip()] = parts[0]
-        hash_bad = [(rel, want, sha256_file(backup / rel))
-                    for rel, want in manifest_hashes.items()
-                    if sha256_file(backup / rel) != want]
+                manifest_entries.append(line)
+        verified = verify_inventory(backup, manifest_entries)
         results["inventory"] = {
-            "manifest_files_listed": len(manifest_hashes),
-            "manifest_hash_mismatch": hash_bad,
+            "manifest_files_listed": verified,
+            "manifest_hash_mismatch": [],
             "manifest_sha256": sha256_file(backup / "MANIFEST.txt"),
         }
-        log(f"manifest hashes: {len(manifest_hashes) - len(hash_bad)}/{len(manifest_hashes)} match")
+        log(f"manifest hashes verified: {verified}")
         table_counts = json.loads((backup / "table_counts.json").read_text())
         log(f"table_counts total rows: {sum(table_counts.values())} over {len(table_counts)} tables")
         for t, want in table_counts.items():
             rows = json.loads((backup / f"data/{t}.json").read_text())
             assert len(rows) == want, (t, len(rows), want)
         log("per-file JSON row counts all equal table_counts.json")
+        approver_id, clerk_id = pilot_seats(json.loads((backup / "data/memberships.json").read_text()))
 
         # --------------------------------------------------- create target
         phase("create_target_db")
         with super_conn() as c:
-            c.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
-                      "WHERE datname = %s AND pid <> pg_backend_pid()", (DB,))
-            c.execute(f'DROP DATABASE IF EXISTS "{DB}"')
-            c.execute(f'CREATE DATABASE "{DB}"')
-            c.execute(f'DROP ROLE IF EXISTS "{ROLE}"')
-            c.execute(sql.SQL('CREATE ROLE {} LOGIN PASSWORD {}').format(
-                sql.Identifier(ROLE), sql.Literal(APP_PASSWORD)))
+            targets.create(c)
         log(f"created fresh database {DB} and role {ROLE} on the local :5432 cluster")
 
         # ------------------------------------------- auth stub, then schema
@@ -217,11 +285,9 @@ def main() -> int:
                   updated_at timestamptz
                 )""")
         log("applied repo local auth stub (auth.users + auth.uid() with empty-claims fix)")
-        r = subprocess.run(["psql", "-h", SOCK, "-U", "postgres", "-d", DB,
+        r = subprocess.run(["psql", "-X", "-h", SOCK, "-U", "postgres", "-d", DB,
                             "-v", "ON_ERROR_STOP=0", "-f", str(backup / "db-public-schema.sql")],
-                           capture_output=True, text=True, timeout=300)
-        (outdir / "psql-schema-apply.log").write_text(
-            r.stdout + "\n--- STDERR ---\n" + r.stderr)
+                           capture_output=True, text=True, timeout=300, check=False)
         err_lines = [ln for ln in (r.stdout + r.stderr).splitlines()
                      if ln.startswith("psql:") and "ERROR" in ln]
         tolerated = [ln for ln in err_lines if "already exists" in ln and "public" in ln]
@@ -232,12 +298,10 @@ def main() -> int:
             f"(tolerated: {len(tolerated)} 'public already exists' + "
             f"{len(err_lines) - len(tolerated) - len(other_errs)} transaction_timeout; "
             f"other: {len(other_errs)})")
-        for ln in other_errs:
-            log(f"  UNEXPECTED SCHEMA ERROR: {ln}")
-        results["schema_apply"] = {"rc": r.returncode, "error_lines": err_lines,
-                                   "unexpected_errors": other_errs}
+        results["schema_apply"] = {"rc": r.returncode, "error_count": len(err_lines),
+                                   "unexpected_count": len(other_errs)}
         if other_errs or r.returncode != 0:
-            failed = True
+            refuse("Unexpected schema error. Stop before loading records.")
 
         # ------------------------------------------------------- data load
         phase("load_data")
@@ -352,10 +416,9 @@ def main() -> int:
 
         # --------------------------------------------------------- storage
         phase("copy_and_verify_storage")
-        if storage_scratch.exists():
-            shutil.rmtree(storage_scratch)
-        shutil.copytree(backup / "storage", storage_scratch)
-        os.chmod(storage_scratch, 0o700)
+        storage_scratch.mkdir(mode=0o700)
+        storage_created = True
+        shutil.copytree(backup / "storage", storage_scratch, dirs_exist_ok=True)
         sha_bad = []
         for line in (backup / "storage.sha256").read_text().splitlines():
             if not line.strip():
@@ -429,19 +492,14 @@ def main() -> int:
             users = c.execute("SELECT id, email, password_hash FROM auth.users ORDER BY email").fetchall()
             idents = c.execute("SELECT user_id, provider FROM auth.identities").fetchall()
             fn_emails = c.execute("SELECT email FROM public.auth_user_by_id(%s)",
-                                  (APPROVER_ID,)).fetchall()
+                                  (approver_id,)).fetchall()
         backup_users = json.loads((backup / "auth_users.json").read_text())
-        same_ids = sorted(str(u[0]) for u in users) == sorted(u["id"] for u in backup_users)
-        same_emails = sorted(u[1] for u in users) == sorted(u["email"] for u in backup_users)
+        paired = identities_match(backup_users, users, idents, fn_emails, approver_id, clerk_id)
         sentinel = all(u[2] == "UNRESTORABLE-NO-HASH-IN-BACKUP" for u in users)
-        f3_ok = same_ids and same_emails and len(idents) == 2 and sentinel
+        f3_ok = paired and sentinel
         record("F3_auth_identity_restoration", "PASS" if f3_ok else "FAIL",
-               f"auth.users=2 UUIDs+emails identical to backup ({same_ids and same_emails}); "
-               f"auth.identities=2 (provider=email x2); auth_user_by_id() returns approver email "
-               f"({bool(fn_emails)}); password_hash holds the sentinel for both rows (NO real hash "
-               f"restored). PASSWORD SIGN-IN: N/A -- cannot be verified locally (no hashes, "
-               f"no GoTrue/Auth server); a hosted drill needs the Management-API procedure "
-               f"from runbook §7.")
+               f"Two account pairs, provider links and approver lookup verified={paired}. "
+               f"Password sentinels verified={sentinel}. Sign-in requires a hosted drill.")
         if not f3_ok:
             failed = True
 
@@ -462,12 +520,12 @@ def main() -> int:
                 self.cur.close()
                 self.conn.close()
 
-        with AsUser(APPROVER_ID) as cur:
+        with AsUser(approver_id) as cur:
             cur.execute("SELECT count(*) FROM public.invoices")
             appr_inv = cur.fetchone()[0]
             cur.execute("SELECT count(*) FROM public.audit_events")
             appr_audit = cur.fetchone()[0]
-        with AsUser(CLERK_ID) as cur:
+        with AsUser(clerk_id) as cur:
             cur.execute("SELECT count(*) FROM public.invoices")
             clerk_inv = cur.fetchone()[0]
         with AsUser("00000000-0000-4000-8000-000000000000") as cur:
@@ -478,7 +536,7 @@ def main() -> int:
             noclaim_inv = cur.fetchone()[0]
         cross_rejected = False
         cross_err = None
-        with AsUser(APPROVER_ID) as cur:
+        with AsUser(approver_id) as cur:
             try:
                 # Full column list: file_sha256 is NOT NULL, so a minimal
                 # insert would fail on the constraint instead of on RLS
@@ -490,15 +548,15 @@ def main() -> int:
                     "'2026-11-25', 'PKR', 100, 0, 100, 'exception', "
                     "'0000000000000000000000000000000000000000000000000000000000000000')",
                     ("22222222-2222-4222-8222-222222222222",))
-            except Exception as e:
+            except psycopg.errors.InsufficientPrivilege as e:
                 cross_rejected = True
-                cross_err = f"{getattr(e, 'sqlstate', '?')}: {str(e).splitlines()[0]}"
+                cross_err = e.sqlstate
         # NOTE: the rejected INSERT aborts its transaction, so the
         # own-tenant probe MUST run in a fresh transaction (a second
         # statement in the same transaction raises
         # InFailedSqlTransaction and would falsely fail this check).
         own_ok = False
-        with AsUser(APPROVER_ID) as cur:
+        with AsUser(approver_id) as cur:
             try:
                 cur.execute(
                     "INSERT INTO public.invoices (tenant_id, vendor_id, invoice_number, "
@@ -510,7 +568,7 @@ def main() -> int:
                 own_ok = cur.execute(
                     "SELECT count(*) FROM public.invoices WHERE invoice_number='F-PROBE-OWN'"
                 ).fetchone()[0] == 1
-            except Exception:
+            except psycopg.Error:
                 own_ok = False
         f4_ok = (appr_inv == 24 and appr_audit == 81 and clerk_inv == 24
                  and unknown_inv == 0 and noclaim_inv == 0 and cross_rejected and own_ok)
@@ -561,11 +619,11 @@ def main() -> int:
             ("create_table", "CREATE TABLE public.f_probe (id int)"),
             ("truncate_invoices", "TRUNCATE public.invoices"),
         ]:
-            with AsUser(APPROVER_ID) as cur:
+            with AsUser(approver_id) as cur:
                 try:
                     cur.execute(stmt)
                     neg[label] = "ALLOWED (unexpected)"
-                except Exception as e:
+                except psycopg.errors.InsufficientPrivilege as e:
                     neg[label] = f"denied ({type(e).__name__})"
         f5_ok = not mismatches and all(v.startswith("denied") for v in neg.values())
         record("F5_application_role_permissions", "PASS" if f5_ok else "FAIL",
@@ -587,7 +645,7 @@ def main() -> int:
                 "VALUES (%s, %s, 'F-PROBE-B', '2026-11-25', 'PKR', 100, 0, 100, 'exception', "
                 "'0000000000000000000000000000000000000000000000000000000000000000')",
                 ("22222222-2222-4222-8222-222222222222", vendor_b))
-        with AsUser(APPROVER_ID) as cur:
+        with AsUser(approver_id) as cur:
             cur.execute("SELECT count(*) FROM public.invoices WHERE tenant_id = "
                         "'22222222-2222-4222-8222-222222222222'")
             b_inv = cur.fetchone()[0]
@@ -610,7 +668,7 @@ def main() -> int:
         # F7 audit chain (repo's own verify_chain) + append-only trigger.
         # verify_chain indexes rows by column name, so this connection
         # needs dict rows (psycopg's default is tuples).
-        from psycopg.rows import dict_row  # noqa: E402
+        from psycopg.rows import dict_row
         with psycopg.connect(f"host={SOCK} dbname={DB} user=postgres",
                              autocommit=True, row_factory=dict_row) as c:
             chain = verify_chain(c, uuid.UUID(PILOT_TENANT))
@@ -618,7 +676,7 @@ def main() -> int:
         with super_conn(DB) as c:
             try:
                 c.execute("UPDATE public.audit_events SET event_type='x' WHERE id=1")
-            except Exception:
+            except psycopg.errors.RaiseException:
                 trigger_blocks = True
             c.rollback()
         f7_ok = chain["intact"] and chain["checked"] == 81 and trigger_blocks
@@ -662,25 +720,26 @@ def main() -> int:
         phase("restore_complete")
         log(f"REHEARSAL (create DB -> schema -> data -> grants -> storage -> verify) "
             f"took {restore_seconds}s wall-clock")
+    except BaseException:
+        failed = True
+        raise
     finally:
         # ------------------------------------------------------- destruction
         phase("destroy_scratch")
         try:
-            with super_conn() as c:
-                c.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
-                          "WHERE datname = %s AND pid <> pg_backend_pid()", (DB,))
-                c.execute(f'DROP DATABASE IF EXISTS "{DB}"')
-                c.execute(f'DROP ROLE IF EXISTS "{ROLE}"')
-            log(f"dropped scratch database {DB} and role {ROLE}")
-        except Exception as e:  # noqa: BLE001 - destruction must be reported, not hidden
-            log(f"WARNING: scratch destruction failed: {e}")
+            if targets.database or targets.role:
+                with super_conn() as c:
+                    targets.cleanup(c)
+                log("Removed scratch resources created by this run")
+        except psycopg.Error as e:
+            log(f"WARNING: scratch cleanup failed ({type(e).__name__})")
             failed = True
-        if storage_scratch.exists():
+        if storage_created:
             shutil.rmtree(storage_scratch)
             log("removed scratch storage copy")
         results["failed"] = failed
-        json.dump({"results": results, "log": log_lines},
-                  open(outdir / "rehearsal-run.json", "w"), indent=2)
+        with (outdir / "rehearsal-run.json").open("w") as output:
+            json.dump({"results": results, "log": log_lines}, output, indent=2)
         (outdir / "rehearsal-run.log").write_text("\n".join(log_lines) + "\n")
         log("wrote rehearsal-run.json + rehearsal-run.log (role password NOT in either)")
 

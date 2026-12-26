@@ -1,7 +1,7 @@
 """One-case OCR worker for the 27% eval (spawned per case by run_27pct.py).
 
 Isolating each (case, engine) in its own process gives an honest
-per-case peak RSS (RapidOCR loads ~650 MB in-process; Tesseract runs
+per-case peak RSS (RapidOCR runs in-process and Tesseract runs
 as a child — ``RUSAGE_CHILDREN`` captures it) and bounds a hung
 engine with the runner's subprocess timeout instead of wedging the
 whole run. It also touches no database: extraction + the pure
@@ -13,7 +13,7 @@ Usage:
         --engine tesseract
     ... --mode probe_text_layer | probe_corrupt | probe_paddleocr \
         | probe_unknown_engine | probe_large (probe modes ignore --case;
-        probe_large respects --engine)
+        probe_large and probe_corrupt respect --engine)
 Prints one JSON object to stdout.
 """
 
@@ -24,7 +24,6 @@ import json
 import resource
 import sys
 import time
-from decimal import Decimal
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -33,10 +32,11 @@ for _p in (str(API_SRC), str(REPO_ROOT / "eval"), str(REPO_ROOT)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import runner as eval_runner  # noqa: E402
-from ap_invoice.extraction import ocr as ocr_mod  # noqa: E402
-from ap_invoice.extraction._parse import parse_invoice_text  # noqa: E402
-from ap_invoice.extraction.errors import ExtractionError  # noqa: E402
+import runner as eval_runner
+from ap_invoice.extraction import ocr as ocr_mod
+from ap_invoice.extraction._parse import parse_invoice_text
+from ap_invoice.extraction.errors import ExtractionError
+from scan_metrics import FIELDS, line_score
 
 
 def _run_engine(engine: str, pdf_path: Path):
@@ -53,28 +53,12 @@ def _run_engine(engine: str, pdf_path: Path):
     return extraction, time.monotonic() - start
 
 
-def _score_lines(case: dict, extraction) -> tuple[int, int]:
-    matched = 0
-    for truth in case["lines"]:
-        got = next(
-            (ln for ln in extraction.lines if ln.line_no == truth["line_no"]),
-            None,
-        )
-        if (
-            got is not None
-            and got.sku == truth["sku"]
-            and got.qty == Decimal(truth["qty"])
-            and got.unit_price == Decimal(truth["unit_price"])
-            and got.amount == Decimal(truth["amount"])
-        ):
-            matched += 1
-    return matched, len(case["lines"])
-
-
 def _peak_rss_mb() -> float:
+    """Linux ru_maxrss is in KiB. Round upward so the gate never rounds down."""
+    import math
     self_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
     child_mb = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / 1024
-    return round(max(self_mb, child_mb), 1)
+    return math.ceil(max(self_mb, child_mb) * 10) / 10
 
 
 def run_case(dataset: Path, case_id: str, engine: str) -> dict:
@@ -93,10 +77,10 @@ def run_case(dataset: Path, case_id: str, engine: str) -> dict:
         f: eval_runner._field_matches(f, case, extraction)
         for f in eval_runner.FIELD_NAMES
     }
-    lines_matched, lines_total = _score_lines(case, extraction)
+    lines_matched, lines_total, lines_detected = line_score(case["lines"], extraction.lines)
     outcome, predicted = None, []
     try:
-        import ap_invoice.domain.matching as matching
+        from ap_invoice.domain import matching
 
         inputs = eval_runner._build_match_inputs(matching, case, extraction, [])
         result = matching.match_invoice(**inputs)
@@ -110,7 +94,9 @@ def run_case(dataset: Path, case_id: str, engine: str) -> dict:
         "expected": sorted(case["expected_reasons"]),
         "fields_matched": sum(fields.values()), "fields_total": len(fields),
         "field_detail": fields,
+        "present": [key for key, attr in FIELDS.items() if getattr(extraction, attr) is not None],
         "lines_matched": lines_matched, "lines_total": lines_total,
+        "lines_detected": lines_detected,
         "outcome": outcome, "predicted": predicted,
         "secs": round(secs, 2), "peak_rss_mb": _peak_rss_mb(),
     }
@@ -144,7 +130,8 @@ def _probe_large_doc(dataset: Path) -> tuple[Path, Path]:
     return dataset / case["file"], dataset / "_text" / case["file"]
 
 
-def _probe(mode: str, dataset: Path, engine: str = "tesseract") -> dict:
+def _probe(mode: str, dataset: Path, engine: str = "tesseract",
+           large_file: Path | None = None) -> dict:
     """Failure-path probes: the safe behaviour is a clean refusal."""
     from ap_invoice.extraction.pdf import extract_invoice_pdf
 
@@ -170,12 +157,15 @@ def _probe(mode: str, dataset: Path, engine: str = "tesseract") -> dict:
         start = time.monotonic()
         try:
             extract_invoice_pdf(tmp)
-            return {"mode": mode, "result": "UNEXPECTED_SUCCESS",
+            return {"mode": mode, "engine": engine, "result": "UNEXPECTED_SUCCESS",
                     "secs": round(time.monotonic() - start, 2)}
-        except Exception as exc:  # noqa: BLE001
-            return {"mode": mode, "result": "fail-safe",
+        except ExtractionError as exc:
+            return {"mode": mode, "engine": engine, "result": "fail-safe",
                     "message": f"{type(exc).__name__}: {exc}",
                     "secs": round(time.monotonic() - start, 2)}
+        except Exception as exc:  # noqa: BLE001
+            return {"mode": mode, "engine": engine, "result": "WRONG_ERROR",
+                    "message": type(exc).__name__}
         finally:
             tmp.unlink(missing_ok=True)
     if mode == "probe_paddleocr":
@@ -199,21 +189,33 @@ def _probe(mode: str, dataset: Path, engine: str = "tesseract") -> dict:
         except Exception as exc:  # noqa: BLE001
             return {"mode": mode, "result": "WRONG_ERROR",
                     "message": f"{type(exc).__name__}: {exc}"}
-    if mode == "probe_large":
-        # One case rasterised at 600 DPI: latency + memory ceiling
-        # for an oversized scan (engine from --engine, not hardcoded:
-        # the Tesseract-only probe never measured RapidOCR).
+    if mode == "probe_reuse":
+        # Exercise repeated page renders and model reuse in a single process.
+        multi, _ = _probe_large_doc(dataset)
+        start = time.monotonic()
+        for path in (multi, probe_pdf, multi):
+            extraction, _ = _run_engine(engine, path)
+            if not extraction.lines:
+                return {"mode": mode, "engine": engine, "result": "no-lines"}
+        return {"mode": mode, "engine": engine, "result": "ok",
+                "secs": round(time.monotonic() - start, 2), "peak_rss_mb": _peak_rss_mb()}
+    if mode == "prepare_large" or (mode == "probe_large" and large_file is None):
+        # The runner generates the 600 DPI fixture in its own process. Its
+        # RGB buffers must not be attributed to either OCR engine.
         import generator_27pct as gen27
 
         _probe_scan, probe_text = _probe_large_doc(dataset)
-        tmpdir = dataset / "_probe_large"
-        tmpdir.mkdir(exist_ok=True)
-        out_pdf = tmpdir / "large.pdf"
+        if large_file is None:
+            large_file = dataset / "_probe_large" / "large.pdf"
+            large_file.parent.mkdir(exist_ok=True)
         import random as _random
 
-        gen27._rasterise_to_scan(probe_text, out_pdf, 600, "none",
+        gen27._rasterise_to_scan(probe_text, large_file, 600, "none",
                                   _random.Random(1))
-        extraction, secs = _run_engine(engine, out_pdf)
+        if mode == "prepare_large":
+            return {"mode": mode, "result": "ready", "peak_rss_mb": _peak_rss_mb()}
+    if mode == "probe_large":
+        extraction, secs = _run_engine(engine, large_file)
         return {"mode": mode, "engine": engine, "result": "ok",
                 "secs": round(secs, 2),
                 "peak_rss_mb": _peak_rss_mb(),
@@ -227,12 +229,13 @@ def main() -> int:
     ap.add_argument("--case", default="")
     ap.add_argument("--engine", default="tesseract")
     ap.add_argument("--mode", default="case")
+    ap.add_argument("--large-file", type=Path)
     args = ap.parse_args()
     dataset = Path(args.dataset)
     if args.mode == "case":
         result = run_case(dataset, args.case, args.engine)
     else:
-        result = _probe(args.mode, dataset, args.engine)
+        result = _probe(args.mode, dataset, args.engine, args.large_file)
     print(json.dumps(result))
     return 0
 

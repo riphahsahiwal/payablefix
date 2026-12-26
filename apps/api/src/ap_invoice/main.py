@@ -21,6 +21,7 @@ from ap_invoice.api import exceptions as exceptions_router
 from ap_invoice.api import invoices as invoices_router
 from ap_invoice.api import memberships as memberships_router
 from ap_invoice.api import readonly as readonly_router
+from ap_invoice.api import research as research_router
 from ap_invoice.api.deps import ApiError
 from ap_invoice.config import settings
 from ap_invoice.db import get_conn
@@ -192,6 +193,7 @@ app.include_router(readonly_router.master_router, prefix="/api/v1")
 app.include_router(readonly_router.audit_router, prefix="/api/v1")
 app.include_router(readonly_router.metrics_router, prefix="/api/v1")
 app.include_router(readonly_router.settings_router, prefix="/api/v1")
+app.include_router(research_router.router, prefix="/api/v1")
 
 
 @app.get("/health")

@@ -31,6 +31,9 @@
 # the only goal is CI.
 name: Docker smoke
 
+permissions:
+  contents: read
+
 on:
   push:
     branches: [main]
@@ -38,6 +41,78 @@ on:
   workflow_dispatch:
 
 jobs:
+  recovery:
+    name: Recovery API / PostgreSQL 17 / ${{ matrix.files }} files
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        files: [14, 21]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: payablefix_release_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d payablefix_release_ci" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Prepare Pillow source build
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/pillow-build.sh"
+      - name: Load locked dependencies for the fixture
+        run: cd apps/api && uv sync --frozen --no-dev
+      - name: Verify age 1.4.0 for the synthetic recovery drill
+        run: bash scripts/ci/age-tools.sh
+      - name: Exercise isolated permissions and rollback
+        env:
+          PGPASSWORD: postgres
+        run: apps/api/.venv/bin/python scripts/ci/release_schema.py ${{ matrix.files }}
+      - name: Build the recovery container for this commit
+        run: |
+          make recovery-build
+          docker image inspect --format '{{.Id}}' payablefix-recovery:$GITHUB_SHA
+      - name: Reject recovery under a privileged database identity
+        run: |
+          set -euo pipefail
+          if timeout 45 docker run --rm --add-host=host.docker.internal:host-gateway \
+            -e APP_ENV=pilot -e AUTH_PROVIDER=supabase -e SUPABASE_URL=https://synthetic.invalid \
+            -e DATABASE_URL=postgresql://postgres:postgres@host.docker.internal:5432/payablefix_release_ci \
+            payablefix-recovery:$GITHUB_SHA > "$RUNNER_TEMP/refused.log" 2>&1; then
+            exit 1
+          fi
+          grep -q "Recovery requires restricted access" "$RUNNER_TEMP/refused.log"
+      - name: Verify recovery API, PG17 backup, isolated restore and repaired permissions
+        env:
+          PGPASSWORD: postgres
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+          PYTHONPATH: apps/api/src:scripts
+          DATABASE_URL: postgresql://ap_invoice_app@127.0.0.1:5432/payablefix_release_ci
+          SUPABASE_JWT_SECRET: synthetic-disposable-release-only-no-real-credentials
+        run: |
+          set -euo pipefail
+          docker run -d --name recovery --add-host=host.docker.internal:host-gateway \
+            -p 127.0.0.1:8088:8000 -e APP_ENV=pilot -e AUTH_PROVIDER=supabase \
+            -e SUPABASE_URL=https://synthetic.invalid -e SUPABASE_JWT_SECRET \
+            -e FINANCIAL_ACTION_HOLD=false -e LLM_PROVIDER=none -e ERP_ADAPTER=mock \
+            -e DATABASE_URL=postgresql://ap_invoice_app:synthetic-release-ci-only@host.docker.internal:5432/payablefix_release_ci \
+            payablefix-recovery:$GITHUB_SHA
+          trap 'docker rm -f recovery >/dev/null' EXIT
+          curl --silent --show-error --fail --retry 20 --retry-all-errors --retry-delay 2 \
+            --max-time 5 http://127.0.0.1:8088/health >/dev/null || {
+              docker logs recovery --tail 20
+              exit 1
+            }
+          apps/api/.venv/bin/python scripts/ci/recovery_http.py ${{ matrix.files }}
+
   docker-smoke:
     name: Docker build and start
     runs-on: ubuntu-latest

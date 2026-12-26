@@ -77,17 +77,33 @@ def _repair_ocr_po_number(value: str) -> str | None:
 
 _DATE_ISO = re.compile(r"(\d{4}-\d{2}-\d{2})")
 _DATE_DMY = re.compile(r"(\d{2})/(\d{2})/(\d{4})")
-_DATE_LABEL = re.compile(r"Date\s*:", re.IGNORECASE)
+_DATE_LABEL = re.compile(r"^(?:Invoice\s*|Issue\s*)?Date\s*:", re.IGNORECASE)
+_OTHER_DATE = re.compile(
+    r"\b(?:due|delivery|dispatch|payment|order|expiry|shipping|service|receipt)\s*(?:date)?\b",
+    re.IGNORECASE,
+)
 _CURRENCY_LABEL = re.compile(r"Currency\s*:\s*([A-Za-z]{3})\b", re.IGNORECASE)
 _CURRENCY_ANY = re.compile(r"\b(PKR|USD|EUR|GBP|AED|INR)\b")
-_AMOUNT = r"(-?[\d,]+(?:\.\d{1,4})?)"
-_SUBTOTAL = re.compile(r"^Subtotal\s*:\s*" + _AMOUNT, re.IGNORECASE)
+# Never accept a numeric prefix of a damaged total. Commas group three digits.
+_NUMBER = r"(-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,4})?)"
+_AMOUNT = _NUMBER + r"\s*$"
+_SUBTOTAL = re.compile(r"^Sub\s*total\s*:\s*" + _AMOUNT, re.IGNORECASE)
 # OCR-tolerant label variants: lowercase L read as digit 1 ("Tota1").
 # Used only when the strict label finds nothing; see the GUESSED
 # confidence rule in the amount sections below.
 _SUBTOTAL_FUZZY = re.compile(r"^Subtota[l1]\s*:\s*" + _AMOUNT, re.IGNORECASE)
 _TAX = re.compile(r"^Tax(?:\s*\(\s*(\d+(?:\.\d+)?)\s*%\s*\))?\s*:\s*" + _AMOUNT, re.IGNORECASE)
+# Prefill common tax labels for review. Keep the score conservative
+# because a GST line may be only one component of the total tax.
+_TAX_ALIAS = re.compile(
+    r"^(?:(?:GST|Sales\s+Tax)\s*\(\s*(\d+(?:\.\d+)?)\s*%\s*\)"
+    r"|Tax\s*@\s*(\d+(?:\.\d+)?)\s*%)\s*:\s*" + _AMOUNT,
+    re.IGNORECASE,
+)
 _TOTAL = re.compile(r"^(?:Grand\s+)?Total\s*:\s*" + _AMOUNT, re.IGNORECASE)
+_ALTERNATE_LABEL = r"^(?:(?:Grand|Invoice)\s*)?Total(?:\s*Amount)?\s*:\s*"
+_TOTAL_ALIAS = re.compile(_ALTERNATE_LABEL + r"(?:PKR\s*)?" + _AMOUNT, re.IGNORECASE)
+_TOTAL_PKR = re.compile(_ALTERNATE_LABEL + _NUMBER + r"\s*PKR$", re.IGNORECASE)
 _TOTAL_FUZZY = re.compile(r"^(?:Grand\s+)?Tota[l1]\s*:\s*" + _AMOUNT, re.IGNORECASE)
 _TABLE_HEADER = re.compile(r"SKU(?![A-Za-z])", re.IGNORECASE)
 # Fallback header signature: the column labels themselves. OCR may
@@ -97,7 +113,7 @@ _TABLE_HEADER = re.compile(r"SKU(?![A-Za-z])", re.IGNORECASE)
 # enough to recognise the table.
 _TABLE_HEADER_COLUMNS = re.compile(r"Description.*\bQty\b.*Unit\s*Price", re.IGNORECASE)
 _TABLE_END = re.compile(
-    r"^(Subtotal|Tax|Total|Grand\s+Total|Amount\s+Due|Balance)\b", re.IGNORECASE
+    r"^(Subtotal|Tax|GST|Sales\s+Tax|Total|Grand\s+Total|Amount\s+Due|Balance)\b", re.IGNORECASE
 )
 _LINE_WS = re.compile(
     r"^(-?\S+)\s+(.+?)\s+(-?[\d,]+(?:\.\d+)?)\s+(-?[\d,]+\.\d{2})\s+(-?[\d,]+\.\d{2})"
@@ -365,7 +381,7 @@ def parse_invoice_text(
         confidence["po_number"] = MISSING
 
     for line in lines:
-        if _DATE_LABEL.search(line):
+        if _DATE_LABEL.match(line):
             parsed = _parse_date(line)
             if parsed is not None:
                 match = _DATE_ISO.search(line) or _DATE_DMY.search(line)
@@ -378,6 +394,8 @@ def parse_invoice_text(
                 break
     else:
         for line in lines:
+            if _OTHER_DATE.search(line):
+                continue
             parsed = _parse_date(line)
             if parsed is not None:
                 set_field("invoice_date", parsed, FALLBACK)
@@ -426,48 +444,60 @@ def parse_invoice_text(
     # multi_tax, so matching routes the invoice to manual review
     # instead of silently ignoring the second tax. An identical repeat
     # of the same Tax line is not multi-tax.
-    _tax_seen: tuple[str | None, str] | None = None
+    _tax_seen: tuple[str, Decimal | None, Decimal] | None = None
     for line in lines:
         match = _TAX.match(line)
         if match:
-            value = _money(match.group(2))
-            if value is None:
+            rate_text, amount_text = match.groups()
+            score = EXACT
+        else:
+            alias = _TAX_ALIAS.match(line)
+            if not alias:
                 continue
-            signature = (match.group(1), match.group(2))
-            if _tax_seen is None:
-                _tax_seen = signature
-                set_field("tax_total", value, EXACT, bbox_text=match.group(2))
-                if match.group(1):
-                    rate = _num(match.group(1))
-                    if rate is not None:
-                        invoice_tax_rate = (rate / Decimal(100)).quantize(Decimal("0.0001"))
-            elif signature != _tax_seen:
-                extraction.multi_tax = True
+            rate_text = alias.group(1) or alias.group(2)
+            amount_text = alias.group(3)
+            score = GUESSED
+        value = _money(amount_text)
+        if value is None:
+            continue
+        label = line.split("(", 1)[0].split("@", 1)[0].split(":", 1)[0]
+        signature = ("".join(label.lower().split()), _num(rate_text) if rate_text else None, value)
+        if _tax_seen is None:
+            _tax_seen = signature
+            set_field("tax_total", value, score, bbox_text=amount_text)
+            if rate_text:
+                rate = _num(rate_text)
+                if rate is not None:
+                    invoice_tax_rate = (rate / Decimal(100)).quantize(Decimal("0.0001"))
+        elif signature != _tax_seen:
+            extraction.multi_tax = True
     if _tax_seen is None:
         confidence["tax_total"] = MISSING
+    # Conflicting printed totals must be reconciled by a person. Alternative
+    # labels and OCR repairs are suggestions even when the arithmetic agrees.
+    totals: dict[Decimal, tuple[str, float]] = {}
     for line in lines:
-        match = _TOTAL.match(line)
+        exact = _TOTAL.match(line)
+        match = (
+            exact or _TOTAL_ALIAS.match(line) or _TOTAL_PKR.match(line) or _TOTAL_FUZZY.match(line)
+        )
         if match:
             value = _money(match.group(1))
-            if value is not None:
-                set_field("total", value, EXACT, bbox_text=match.group(1))
-            break
+            if value is not None and (value not in totals or exact):
+                totals[value] = (match.group(1), EXACT if exact else GUESSED)
+    if len(totals) == 1:
+        total, (printed, certainty) = next(iter(totals.items()))
+        set_field("total", total, certainty, bbox_text=printed)
     else:
-        # Fuzzy label ("Tota1"): GUESSED — see the subtotal note above.
-        for line in lines:
-            match = _TOTAL_FUZZY.match(line)
-            if match:
-                value = _money(match.group(1))
-                if value is not None:
-                    set_field("total", value, GUESSED, bbox_text=match.group(1))
-                break
-        else:
-            confidence["total"] = MISSING
+        confidence["total"] = MISSING
 
     # --- Line items --------------------------------------------------------
     in_table = False
     line_no = 0
-    for line in lines:
+    next_word: dict[int, int] = {}
+    for page_no, line in (
+        (i, s.strip()) for i, page in enumerate(pages) for s in page.splitlines()
+    ):
         if not in_table:
             if _TABLE_HEADER.search(line) or _TABLE_HEADER_COLUMNS.search(line):
                 in_table = True
@@ -488,12 +518,23 @@ def parse_invoice_text(
         row_conf = EXACT if "|" in line else FALLBACK
         for field in ("sku", "qty", "unit_price", "amount"):
             confidence[f"{key_prefix}.{field}"] = row_conf
-        if words_by_page and row.sku:
-            for page_no, words in enumerate(words_by_page):
-                found = _find_bbox(words, row.sku, page_no)
-                if found is not None:
-                    row.bbox = found
-                    break
+        if words_by_page and page_no < len(words_by_page) and row.sku:
+            words = words_by_page[page_no]
+            # Never reuse an earlier occurrence of a split SKU or a previous page.
+            start = next_word.get(page_no, 0)
+            found = _find_bbox(words[start:], row.sku, page_no)
+            if found is not None:
+                row.bbox = found
+                bbox[f"{key_prefix}.sku"] = found
+                next_word[page_no] = next(
+                    (
+                        i + 1
+                        for i in range(start, len(words))
+                        if round(words[i]["x0"], 2) == found["x0"]
+                        and round(words[i]["y0"], 2) == found["y0"]
+                    ),
+                    start,
+                )
 
     extraction.field_confidence = confidence
     extraction.field_bbox = bbox

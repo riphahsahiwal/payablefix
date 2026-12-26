@@ -47,6 +47,7 @@ from uuid import UUID
 
 import psycopg
 
+from ap_invoice.config import FINANCIAL_HOLD_MESSAGE, settings
 from ap_invoice.db import get_conn, jsonb, set_rls_context
 from ap_invoice.integrations import erp
 from ap_invoice.integrations.erp import ERPAdapterError
@@ -441,6 +442,8 @@ def post_invoice(
     the flip + audit happen in this transaction, so a replay never
     returns "posted" while the invoice row says "approved".
     """
+    if settings.financial_actions_held:
+        raise PostingError("FINANCIAL_ACTION_HOLD", FINANCIAL_HOLD_MESSAGE, status=403)
     with conn.cursor() as cur:
         # set_config(..., is_local=true) is SET LOCAL; it also
         # bounds the advisory-lock wait inside the adapter call below.
