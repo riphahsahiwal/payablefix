@@ -143,3 +143,44 @@
     padding: 14px;
   }
 }
+
+.report {
+  min-width: 0;
+  max-width: 100%;
+  overflow: auto;
+  max-height: 65vh;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+}
+.report table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.report caption {
+  padding: 12px;
+  text-align: left;
+  font-weight: 600;
+}
+.report th,
+.report td {
+  padding: 12px;
+  text-align: left;
+  border-top: 1px solid var(--line2);
+  min-width: 7rem;
+  max-width: 22rem;
+  white-space: normal;
+  vertical-align: top;
+}
+.report th {
+  position: sticky;
+  top: 0;
+  background: var(--page);
+}
+.report tbody tr:nth-child(even) {
+  background: var(--page);
+}
+.report:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+}

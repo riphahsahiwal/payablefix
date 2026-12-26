@@ -384,3 +384,35 @@ def test_revoked_reviewer_cannot_read_or_rate(request_as, client, tokens):
     rating = {"version": 1, "kind": "reviewed", "message": "v1 QUANTITY helpful"}
     assert request_as(path + "/notes", rating, who="clerk").status_code == 401
     assert request_as(path).json()["version"] == 1
+
+
+def test_accounting_permissions_and_no_state(request_as, client, tokens, monkeypatch):
+    send = request_as
+    path = "/accounting"
+    sample = send(path, who="clerk")
+    assert sample.status_code == 200 and "no-store" in sample.headers["cache-control"]
+    payload = {k: sample.json()[k] for k in ("as_of", "files")}
+    before = send("/cases").json()
+    for role in ("admin", "approver", "clerk"):
+        preview = send(path, payload, who=role, key=False)
+        assert preview.status_code == 200
+        assert preview.json() == sample.json()
+        assert preview.json()["reports"]["billing"][0]["Before tax"] == "3750.00"
+        assert "no-store" in preview.headers["cache-control"]
+    for role in ("other", "viewer"):
+        assert send(path, who=role).status_code == 403
+        assert send(path, payload, who=role).status_code == 403
+    assert send(path, {**payload, "post": True}).status_code == 422
+    invalid = {**payload, "files": {**payload["files"], "sales": "PRIVATE_TEST_DATA"}}
+    error = send(path, invalid)
+    assert error.status_code == 422 and "PRIVATE_TEST_DATA" not in error.text
+    assert send("/cases").json() == before
+    assert (
+        client.post(
+            "/api/v1/auth/logout", headers=auth_headers(tokens["clerk@demo.test"])
+        ).status_code
+        == 200
+    )
+    assert send(path, payload, who="clerk").status_code == 401
+    monkeypatch.setattr(settings, "research_enabled", False)
+    assert send(path, payload).status_code == 404

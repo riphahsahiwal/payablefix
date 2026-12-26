@@ -1,5 +1,9 @@
 # MEMORY: Decisions, Lessons, Gotchas
 
+## 26 December 2026 · Accounting review
+
+The approved chart and settlement exports are synthetic inputs. Keep aggregate balances per currency. Never subtract allocations from the net ERP field a second time. A disputed invoice, tied proposal or unknown rate must remain unresolved.
+
 ## 26 December 2026 · Synthetic shadow review
 
 Group test queries by supplier before fitting. A tied score yields no recommendation. A receipt reference cannot clear a hold. Keep generated timing examples separate from reviewer evidence.

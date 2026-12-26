@@ -11,6 +11,8 @@ of 1–128 characters scoped to actor and tenant. Previews are read only.
 
 | Method and path | Request and result |
 | --- | --- |
+| GET `/accounting` | Synthetic example with date, eleven CSV sources and ten reports. Requires reviewer membership. |
+| POST `/accounting` | Read-only preview with `as_of` (YYYY-MM-DD) and `files` (CSV text keyed by source). Returns the input and recalculated `reports`. Both routes use private, no-store responses. See [input rules](docs/accounting-review.md). |
 | POST `/batches/check` | `files` map of CSV text, `as_of` and boolean `complete` → company, cutoff, counts, column mapping and canonical case digest |
 | POST `/batches` | Admin command with the same input plus `digest` → 201 with batch and case IDs |
 | GET `/batches/{batch_id}` | Admin receives the publication summary |

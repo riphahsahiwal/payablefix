@@ -7,12 +7,13 @@ from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Query
+from fastapi import APIRouter, Depends, Header, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 
 from ap_invoice.api.deps import ApiError, RequestContext, get_context
 from ap_invoice.config import settings
 from ap_invoice.db import get_conn
+from ap_invoice.domain import accounting
 from ap_invoice.domain.research import Invalid, digest, hypothetical, parse_export
 from ap_invoice.services.research import Data, Problem, Review
 
@@ -195,4 +196,32 @@ def note(case_id: UUID, body: Note, session: Session, request_key: Key) -> Data:
         request_key,
         {"action": "note", "case": str(case_id), **body.model_dump()},
         lambda: session.note(case_id, body.version, payload),
+    )
+
+
+class AccountingInput(Payload):
+    as_of: str = Field(min_length=10, max_length=10)
+    files: dict[str, str] = Field(min_length=11, max_length=11)
+
+
+class AccountingPreview(AccountingInput):
+    reports: dict[str, list[dict[str, str]]]
+
+
+@router.get("/accounting")
+def accounting_sample(session: Session, response: Response) -> AccountingPreview:
+    """Return the synthetic example only after the usual live membership checks."""
+    return accounting_preview(
+        AccountingInput(as_of="2026-12-21", files=accounting.sample()), session, response
+    )
+
+
+@router.post("/accounting")
+def accounting_preview(
+    body: AccountingInput, session: Session, response: Response
+) -> AccountingPreview:
+    """Calculate a single synthetic snapshot without storing or issuing anything."""
+    response.headers["Cache-Control"] = "private, no-store"
+    return AccountingPreview(
+        as_of=body.as_of, files=body.files, reports=accounting.review(body.as_of, body.files)
     )

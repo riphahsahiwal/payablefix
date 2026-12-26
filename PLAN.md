@@ -1,5 +1,9 @@
 # PLAN: AP Invoice Exception Agent
 
+## 26 December 2026 · Accounting review
+
+[Phases 8–13](docs/accounting-review.md) cover delivery billing, receivables, bank discrepancies, ledger checks, bilingual numbers and per-currency reporting in the gated synthetic workspace. Real ERP links, customer validation and rollout remain separate.
+
 ## 26 December 2026 · Synthetic shadow review
 
 [Phases 3–7](docs/shadow-review.md) add synthetic evaluation, feedback, offline ERP replay, source verification and two-batch rehearsal. Keep actual ERP access and participant outcomes open.

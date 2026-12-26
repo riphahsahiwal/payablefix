@@ -1,0 +1,72 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+import path from "node:path";
+
+if (process.env.NEXT_PUBLIC_RESEARCH_ENABLED === "true") {
+  test.use({ storageState: path.resolve(__dirname, ".auth", "admin.json") });
+  test("synthetic accounting holds remain advisory across all reports", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto("/research");
+    const press = async (name: string) =>
+      page.getByRole("button", { name, exact: true }).press("Enter");
+    await press("Accounting review");
+    const grid = page.getByRole("table");
+    await expect(grid).toContainText("3750.00", { timeout: 20000 });
+    for (const [tab, text] of [
+      ["Billing", "Draft review"],
+      ["Receivables", "15000.00"],
+      ["Cash allocation", "Ambiguous"],
+      ["Settlements", "500.00"],
+      ["Journals", "Balanced"],
+      ["Account balances", "Balance agrees"],
+      ["Account suggestions", "Service income"],
+      ["Scan review", "Inspect original"],
+      ["Language and FX", "۱۲٬۳۴۵٫۶۷"],
+    ]) {
+      await press(tab);
+      await expect(grid).toContainText(text);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBeTruthy();
+    }
+    await page.getByLabel("Holds only").check();
+    await expect(grid).toContainText("Missing FX");
+    await expect(grid).not.toContainText("12345.67");
+    await page
+      .locator("summary")
+      .filter({ hasText: "Review CSV inputs" })
+      .press("Enter");
+    const audit = await new AxeBuilder({ page })
+      .include('[data-testid="evidence-workspace"]')
+      .analyze();
+    expect(audit.violations).toEqual([]);
+    const source = page.getByLabel("Sales CSV");
+    const original = await source.inputValue();
+    await source.fill("invalid");
+    await expect(grid).toHaveCount(0);
+    await press("Recalculate");
+    await expect(
+      page
+        .getByRole("region", { name: "Accounting review", exact: true })
+        .getByRole("alert"),
+    ).toContainText("header");
+    await source.fill(original.replace("D1:60", "D1:61"));
+    await press("Recalculate");
+    await expect(grid).toContainText("4000.00");
+    await press("Billing");
+    await expect(grid).toContainText("4000.00");
+    await expect(
+      page.getByRole("button", {
+        name: /post journal|send reminder|issue invoice|approve payment/i,
+      }),
+    ).toHaveCount(0);
+    await press("Back to queue");
+    await expect(
+      page.getByRole("button", { name: "Accounting review" }),
+    ).toBeVisible();
+  });
+}

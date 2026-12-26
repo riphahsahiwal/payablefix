@@ -1,0 +1,219 @@
+"""Synthetic finance checks. These tests never contact a ledger."""
+
+from copy import deepcopy
+
+import pytest
+
+from ap_invoice.domain.accounting import review, sample
+from ap_invoice.domain.research import Invalid
+
+DATE = "2026-12-21"
+
+
+def run(**overrides):
+    files = sample()
+    for key, rows in overrides.items():
+        files[key] = files[key].splitlines()[0] + "\n" + rows
+    original = deepcopy(files)
+    result = review(DATE, files)
+    assert files == original
+    return result
+
+
+def test_billing():
+    result = run()
+    row = result["billing"][0]
+    assert (row["Eligible units"], row["Before tax"]) == ("15", "3750.00")
+    assert "D1" in row["Evidence"] and "I1" in row["Evidence"]
+    assert result["summary"][0]["Currency"] == "PKR"
+
+
+@pytest.mark.parametrize(
+    "change", ["no,gross,D:60,R:5,B:40", "yes,net,D:55,R:5,B:40", "yes,gross,D:60,R:5,B:70"]
+)
+def test_billing_holds(change):
+    row = run(sales="S,C,PKR,K,2026-12-31,250," + change)["billing"][0]
+    assert row["Status"] == "Hold" and row["Before tax"] == "—"
+
+
+def test_expired_and_net():
+    rows = run(
+        sales="S,C,PKR,K,2026-11-30,250,yes,gross,D:60,R:5,B:40\nT,C,PKR,K,2026-12-31,250,yes,net,D2:55,-,B2:40"
+    )["billing"]
+    assert rows[0]["Before tax"] == "—" and rows[1]["Before tax"] == "3750.00"
+
+
+def test_examples():
+    rows = run()
+    a = {r["Invoice"]: r for r in rows["receivables"]}
+    assert a["A"]["Open"] == "15000.00" and a["A"]["Age"] == "1–30"
+    assert a["F"]["Status"] == "Hold" and "Damage" in a["F"]["Reason"]
+    payments = {r["Transfer"]: r for r in rows["cash"]}
+    assert payments["R2"]["Reason"] == "Ambiguous" and payments["R2"]["Proposed"] == "—"
+    assert "D 7000.00" in payments["R3"]["Proposed"] and "E 5000.00" in payments["R3"]["Proposed"]
+    assert payments["R5"]["Unapplied"] == "2000.00"
+    assert payments["R4"]["Status"] == "Hold"
+
+
+def test_balance_reconstruction():
+    out = run(
+        invoices="A,C,PKR,90,10,40,39,2026-12-21,-\nB,C,PKR,50,0,53,-,-,-", payments="T,C,PKR,40,A"
+    )
+    a, b = out["receivables"]
+    assert a["Open"] == "40.00" and a["Status"] == "Hold"
+    assert b["Open"] == "-3.00" and b["Status"] == "Hold"
+    assert out["cash"][0]["Unapplied"] == "40.00"
+
+
+@pytest.mark.parametrize(
+    "days,bucket",
+    [
+        ("2026-12-21", "Current"),
+        ("2026-11-21", "1–30"),
+        ("2026-11-20", "31–60"),
+        ("2026-10-21", "61–90"),
+        ("2026-09-01", "91+"),
+        ("-", "Unknown"),
+    ],
+)
+def test_age(days, bucket):
+    assert run(invoices=f"A,C,PKR,1,0,0,-,{days},-", payments="")["receivables"][0]["Age"] == bucket
+
+
+def test_competition_and_ranking():
+    rows = run(
+        invoices="A,C,PKR,25,0,0,-,-,-\nB,C,PKR,50,0,0,-,-,-",
+        payments="T,C,PKR,25,A\nU,C,PKR,10,A\nV,C,PKR,49,-",
+    )["cash"]
+    assert all(a["Proposed"] == "—" for a in rows)
+    assert rows[-1]["Candidates"].startswith("B")
+    assert (
+        run(invoices="A,C,PKR,25,0,0,-,-,-", payments="T,C,PKR,10,A")["cash"][0]["Remaining"]
+        == "A 15.00"
+    )
+
+
+@pytest.mark.parametrize("pay", ["T,D,PKR,1,A", "T,C,USD,1,A", "T,C,PKR,10,A+B", "T,C,PKR,10,A+A"])
+def test_cash_scope(pay):
+    assert (
+        run(invoices="A,C,PKR,25,0,0,-,-,-\nB,C,PKR,12,0,0,-,-,-", payments=pay)["cash"][0][
+            "Proposed"
+        ]
+        == "—"
+    )
+
+
+def test_bank():
+    row = run()["settlements"][0]
+    assert (row["Expected"], row["Residual"], row["Status"]) == ("93000.00", "500.00", "Hold")
+    base = {"batches": "P,PKR,100,5,2,1,2,0"}
+    a = run(**base, deposits="D,P,PKR,40\nE,P,PKR,50")["settlements"][0]
+    assert a["Residual"] == "0.00" and a["Status"] == "Review"
+    for rows in ["D,P,PKR,90\nE,P,PKR,90", "D,P,USD,90", "", "D,P,PKR,90\nE,P,PKR,1"]:
+        assert run(**base, deposits=rows)["settlements"][0]["Status"] == "Hold"
+
+
+def test_gl():
+    data = run()
+    assert data["journals"][0]["Status"] == "Review"
+    assert all(a["Status"] == "Review" for a in data["balances"])
+    assert len(data["mapping"][0]["Suggestions"].split(" | ")) == 3
+    assert data["mapping"][-1]["Suggestions"] == "—"
+    bad = run(entries="J,2026-11-01,PKR,UNKNOWN,5,0")
+    assert bad["journals"][0]["Status"] == "Hold"
+    assert any(x["Status"] == "Hold" for x in bad["balances"])
+
+
+def test_text_and_currency():
+    raw = "۱۲٬۳۴۵٫۶۷"
+    data = run(amounts=f"X,رقم Invoice,PKR,{raw},-\nY,顧客,JPY,50,-\nZ,Invoice,KWD,1.235,10")
+    x, y, z = data["language"]
+    assert x["Original"] == raw and x["Normalized"] == "12345.67"
+    assert y["Normalized"] == "50" and y["PKR equivalent"] == "—"
+    assert z["Normalized"] == "1.235" and z["PKR equivalent"] == "12.35"
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        "X,x,JPY,1.2,-",
+        "X,x,USD,9e3,2",
+        "X,x,USD,۱۲٫۳۴۵,2",
+        "X,x,PKR,-4,-",
+        "X,x,ZZZ,00,-",
+        "X,x,USD,1,0",
+        "X,x,USD,2٬5,-",
+        "X,x,PKR,1,2",
+    ],
+)
+def test_bad_numbers(row):
+    with pytest.raises(Invalid):
+        run(amounts=row)
+
+
+def test_format():
+    for files in [{}, dict(sample(), bad=""), dict(sample(), sales="private")]:
+        with pytest.raises(Invalid) as exc:
+            review(DATE, files)
+        assert "private" not in str(exc.value)
+    for rows in [
+        "A,C,PKR,5,0,0,-,-,-\nA,C,PKR,5,0,0,-,-,-",
+        "A,C,PKR,1,0,0,-,bad,-",
+        "A,C,PKR,2,0,0,-,-,\u202eabc",
+    ]:
+        with pytest.raises(Invalid):
+            run(invoices=rows)
+    with pytest.raises(Invalid):
+        run(sales="S,C,PKR,K,2026-12-31,250,yes,gross,D:60+D:60,-,-")
+
+
+def test_scan_holds_and_review():
+    init = "X,PKR,۱٬۲۳٬۴۵۶٫۵۰,78,D1,1,1:2:50:60,ocr/2,-,-"
+    a = run(scans=init)["scans"][0]
+    assert a["Status"] == "Hold" and a["Normalized"] == "—"
+    b = run(scans=init.replace(",-,-", ",۱۲۳۴۵۶٫۵۰,AP1"))["scans"][0]
+    assert b["Normalized"] == "123456.50" and b["Original"] == a["Original"]
+    assert run(scans=init.replace(",78,", ",98,"))["scans"][0]["Normalized"] == "123456.50"
+    assert run(scans=init.replace("۱٬۲۳٬۴۵۶٫۵۰,78", "O.2,99"))["scans"][0]["Status"] == "Hold"
+    for change in [
+        init.replace("1:2:50:60", "2:4:1:4"),
+        init.replace("78", "101"),
+        init.replace(",-,-", ",23,-"),
+    ]:
+        with pytest.raises(Invalid):
+            run(scans=change)
+
+
+def test_unassigned_bank_currency_and_cap():
+    rows = run(deposits="\n".join(f"X{i},P1,PKR,1" for i in range(11)) + "\nY,Lost,USD,1")[
+        "settlements"
+    ]
+    assert [r["Status"] for r in rows] == ["Hold", "Hold"]
+    assert rows[0]["Reason"] == "Too many candidates"
+
+
+def test_precision_per_currency():
+    out = run(invoices="A,C,PKR,11,0,1,-,2026-12-01,-\nB,C,JPY,99,0,0,-,-,-", payments="")
+    by = {r["Currency"]: r for r in out["summary"]}
+    assert by["PKR"]["Outstanding"] == "10.00"
+    assert by["JPY"]["Outstanding"] == "99" and by["JPY"]["Overdue"] == "0"
+
+
+def test_ambiguous_cutoff_and_inactive_chart():
+    result = run(
+        examples="\n".join(f"E{i},{a},service" for i, a in enumerate(("101", "201", "301", "302")))
+    )
+    assert result["mapping"][0]["Suggestions"] == "—"
+    result = run(entries="J,2026-12-10,PKR,101,100,0\nJ,2026-12-10,USD,201,0,100")
+    assert result["journals"][0]["Difference"] == "—"
+    assert result["journals"][0]["Status"] == "Hold"
+
+
+def test_regrouping_and_company_limits():
+    with pytest.raises(Invalid):
+        run(payments="\n".join(f"R{i},C,PKR,1,-" for i in range(201)))
+    with pytest.raises(Invalid):
+        run(amounts="A,X,PKR,۱٬۲۳٬۴۵,-")
+    with pytest.raises(Invalid):
+        run(entries="J,2026-12-10,PKR,101,-1,0")
+    assert run(amounts="A,X,PKR,١٢٣٫٤٥,-")["language"][0]["Normalized"] == "123.45"

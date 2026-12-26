@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   ApiError,
   apiFetch,
@@ -11,6 +11,7 @@ import {
 import { useAuth } from "../../../lib/auth";
 import { activeMembership } from "../../../lib/membership";
 import Suggestions, { type Scenario } from "./suggestions";
+import Accounting, { type Packet } from "./accounting";
 import styles from "./research.module.css";
 
 const headers = {
@@ -863,6 +864,11 @@ function CasePanel({ access, id }: { access: Access; id: string }) {
 
 function Workspace({ access }: { access: Access }) {
   const [view, setView] = useState("queue");
+  const loadAccounting = useCallback(
+    (input?: Pick<Packet, "as_of" | "files">) =>
+      request<Packet>(access.company, "/accounting", input),
+    [access.company],
+  );
   const heading = useRef<HTMLHeadingElement>(null);
   function open(next: string) {
     setView(next);
@@ -875,9 +881,17 @@ function Workspace({ access }: { access: Access }) {
           Evidence review
         </h1>
         {view === "queue" ? (
-          <button className="button" onClick={() => open("import")}>
-            Import CSV
-          </button>
+          <div className={styles.claims}>
+            <button
+              className="button button-secondary"
+              onClick={() => open("accounting")}
+            >
+              Accounting review
+            </button>
+            <button className="button" onClick={() => open("import")}>
+              Import CSV
+            </button>
+          </div>
         ) : (
           <button
             className="button button-secondary"
@@ -892,6 +906,8 @@ function Workspace({ access }: { access: Access }) {
       </p>
       {view === "queue" ? (
         <Queue access={access} open={open} />
+      ) : view === "accounting" ? (
+        <Accounting load={loadAccounting} />
       ) : view === "import" ? (
         <ImportPanel access={access} open={open} />
       ) : (
