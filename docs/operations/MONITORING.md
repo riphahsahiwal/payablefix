@@ -2,7 +2,7 @@
 
 ## Check a missing run
 
-**23 December 2026 · Owner demo**. Keep the app release separate from this
+**26 December 2026 · Owner demo**. Keep the app release separate from this
 monitoring change. Use synthetic samples only.
 
 1. Start with the silent Windows page. It checks public GitHub metadata every
@@ -11,7 +11,7 @@ monitoring change. Use synthetic samples only.
    An unverified check leaves site health unknown.
 2. Compare the [scheduled runs](https://github.com/riphahsahiwal/payablefix/actions/workflows/monitoring.yml)
    with `make monitor-public`. Each six-hour UTC window opens at 00:17,
-   06:17, 12:17 or 18:17. Extra starts follow 86 and 140 minutes later.
+   06:17, 12:17 or 18:17. Extra starts follow 34 and 82 minutes later.
    Only the earliest scheduled run in the window can probe. The selector
    checks again after a short delay if GitHub has yet to index that run.
    It refuses ambiguous history, an expired window and repeat attempts.
@@ -28,9 +28,34 @@ monitoring change. Use synthetic samples only.
    `make test-monitor` before updating the Windows installation. The tests
    use fake responses and never contact the live application.
 
+## Schedule · 26 December 2026
+
+The schedule gives GitHub three opportunities per six-hour window. The
+second starts at 00:51, 06:51, 12:51 and 18:51 UTC. The third starts at
+01:39, 07:39, 13:39 and 19:39 UTC, 98 minutes before the optional Windows
+fallback becomes eligible. Only one scheduled run can probe the site. The windows
+still open at 00:17, 06:17, 12:17 and 18:17 UTC. Check free runner and hosting capacity
+again before publishing the application. Only CI and Docker run during branch review.
+
+The previous schedule on main requests the backup starts after 86 and
+140 minutes. A branch push cannot activate this change. When enabled,
+`--handoff` gives GitHub the first three hours. Every request must fit
+before the Windows fallback becomes eligible. A late elected job fails
+without sending traffic. A GitHub start already visible to Windows also
+suppresses the fallback, so a late start can leave the window unobserved.
+Check the actual job steps and retain that gap.
+
+Scheduled API checks wait 15–45 seconds based on the run ID to spread
+initial requests. A completed status line with an interrupted 200 response
+ends the check. A 429 ends the job immediately. Its diagnostic reports
+only whether the Render origin header was present and a bounded numeric
+Retry-After delay in seconds. Dates, duplicates and invalid values display
+as unknown. The header alone cannot identify which component throttled
+the request. Do not use manual retries to replace missing evidence.
+
 ## Temporary audit decision for PR 19
 
-On 23 December 2026 the owner accepted [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)
+On 26 December 2026 the owner accepted [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)
 in Pillow 13.0.0 for the monitoring pull request and its immediate merge
 only. This exception expires on **25 December 2026 at 00:00 UTC**.
 No fixed release was available at review. The scheduler and Windows

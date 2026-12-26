@@ -18,9 +18,9 @@ on:
     - cron: "17 */6 * * *"
     # Two more opportunities in case GitHub drops earlier triggers.
     # Only the earliest start in a UTC window can probe the site.
-    - cron: "43 1,7,13,19 * * *"
-    # Leave 40 minutes before the optional local fallback is eligible.
-    - cron: "37 2,8,14,20 * * *"
+    - cron: "51 0,6,12,18 * * *"
+    # Allow 98 minutes of scheduling delay before the desktop takes over.
+    - cron: "39 1,7,13,19 * * *"
   workflow_dispatch:
 
 # The selector alone can read Actions history. Do not retain checkout credentials.
@@ -55,7 +55,7 @@ jobs:
           PF_SCHEDULE_READ: ${{ github.token }}
         run: |
           set -euo pipefail
-          python3 scripts/monitor_windows.py --select-run "$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
+          python3 scripts/monitor_windows.py --select-run "$GITHUB_RUN_ID" --handoff >> "$GITHUB_OUTPUT"
   probe:
     needs: window
     if: >-
@@ -99,6 +99,13 @@ jobs:
       - name: Check Render API health (bounded retries for cold starts)
         run: |
           set -euo pipefail
+          # Spread the first call across runner start bursts. Never add a probe.
+          if [[ "$GITHUB_EVENT_NAME" = schedule ]]; then
+            [[ "${GITHUB_RUN_ID:-}" =~ ^[0-9]{1,18}$ ]] || exit 1
+            spread=$((15 + 10#$GITHUB_RUN_ID % 31))
+            [[ "$PROBE_DEADLINE" =~ ^[0-9]{10}$ ]] && (( $(date +%s) + spread + 60 < 10#$PROBE_DEADLINE )) || exit 1
+            sleep "$spread"
+          fi
           for attempt in 1 2 3; do
             if [[ "$GITHUB_EVENT_NAME" = schedule ]]; then
               [[ "$PROBE_DEADLINE" =~ ^[0-9]{10}$ ]] && (( $(date +%s) + 60 < 10#$PROBE_DEADLINE )) || {
@@ -107,13 +114,31 @@ jobs:
               }
             fi
             : > /tmp/health.headers
-            if code=$(curl -fsS -m 60 -D /tmp/health.headers -w "%{http_code}" -o /tmp/health.json https://payablefix.onrender.com/health) && test "$code" = 200; then
+            if code=$(curl -fsS -A "PayableFix-monitor" -m 60 -D /tmp/health.headers -w "%{http_code}" -o /tmp/health.json https://payablefix.onrender.com/health) && test "$code" = 200; then
               break
             fi
             # Only transport failures and transient statuses may be cold starts.
             case "$code" in
-              429) echo "::error::API health rate limited (HTTP 429). No further attempts."; exit 1 ;;
-              ""|000|200|408|500|502|503|504) ;;
+              429)
+                # Log only fixed labels and bounded seconds. Never echo headers or bodies.
+                python3 - <<'LIMIT'
+          import re
+          from email.parser import BytesHeaderParser
+          with open('/tmp/health.headers', 'rb') as stream:
+              raw = stream.read(65537)
+          origin, delay = "unknown", "unknown"
+          if len(raw) <= 65536:
+              blocks = [b for b in re.split(rb'\r?\n\r?\n', raw) if b.startswith(b'HTTP/')]
+              if blocks and re.match(rb'HTTP/[0-9.]+ 429\b', blocks[-1]):
+                  headers = BytesHeaderParser().parsebytes(blocks[-1].partition(b'\n')[2])
+                  origin = "present" if headers.get('X-Render-Origin-Server') else "absent"
+                  values = headers.get_all('Retry-After', [])
+                  if not headers.defects and len(values) == 1 and re.fullmatch(r'[0-9]{1,6}', values[0].strip()):
+                      delay = f"{int(values[0])}s"
+          print(f"::error::API health rate limited (HTTP 429). No further attempts. origin_header={origin} retry_after={delay}")
+          LIMIT
+                exit 1 ;;
+              ""|000|408|500|502|503|504) ;;
               *) echo "::error::Unexpected health response. No further attempts."; exit 1 ;;
             esac
             if test "$attempt" = 3; then

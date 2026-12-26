@@ -1,5 +1,14 @@
 # PLAN: AP Invoice Exception Agent
 
+## 26 December 2026 · Monitoring review
+
+Review the [proposed schedule](docs/operations/MONITORING.md) with
+synthetic responses. Keep one elected run, reserve the second half of
+each window for the existing opt-in Windows fallback and record only
+safe rate-limit indicators. Keep production unchanged. Check actual
+job evidence for 28 consecutive closed windows and verify remaining
+provider balances before release.
+
 ## Monitoring update · 23 December 2026
 
 Run up to three scheduled starts per six-hour window. Verify the selected
