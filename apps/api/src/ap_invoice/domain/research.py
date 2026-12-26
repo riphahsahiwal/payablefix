@@ -283,3 +283,32 @@ def evaluate(source: Source) -> dict[str, Any]:
         "payment_authorized": False,
         "rule": RULE,
     }
+
+
+def hypothetical(source: Source) -> dict[str, Any] | None:
+    """Recalculate against a disposable copy with only the missing units added."""
+    before = evaluate(source)
+    if "QUANTITY" not in before["flags"] or before["quantity_gap"] is None:
+        return None
+    units = []
+    receipts = list(source["receipts"])
+    for index, (line, order) in enumerate(zip(before["lines"], source["orders"], strict=True)):
+        if "QUANTITY" not in line["flags"]:
+            continue
+        if Decimal(line["received"]) + Decimal(line["short"]) > Decimal(order["qty"]):
+            return None
+        row = {"line": line["line"], "qty": line["short"], "unit": order["unit"]}
+        units.append(row)
+        # Colon is outside the export identifier alphabet. No real allocation can
+        # refer to this temporary event. Never serialize the augmented source.
+        receipts.append({**row, "event": f"preview:{index}"})
+    if len(receipts) > 1000:
+        return None
+    after = evaluate({**source, "receipts": receipts})
+    return {
+        "units": units,
+        "removed": sorted(set(before["flags"]) - set(after["flags"])),
+        "remaining": after["flags"],
+        "quantity_gap": after["quantity_gap"],
+        "price_delta": after["price_delta"],
+    }

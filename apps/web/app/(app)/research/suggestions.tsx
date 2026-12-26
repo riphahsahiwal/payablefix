@@ -44,11 +44,22 @@ const steps = [
   ],
 ] as const;
 
+export type Scenario = {
+  units: { line: string; qty: string; unit: string }[];
+  removed: string[];
+  remaining: string[];
+  quantity_gap: string;
+  price_delta: string;
+};
 export default function Suggestions({
+  scenario,
+  refs,
   flags,
   version,
   draft,
 }: {
+  scenario?: Scenario | null;
+  refs?: string[];
   flags: string[];
   version: number;
   draft: (message: string) => void;
@@ -60,6 +71,7 @@ export default function Suggestions({
   return (
     <section className="stack" aria-label="Next evidence">
       <h3>Next evidence</h3>
+      {refs?.length ? <p>Source references · {refs.join(", ")}</p> : null}
       <p>
         Requests appear in priority order. Each hold needs its own evidence.
         Choose a rating to draft a note for review.
@@ -104,6 +116,27 @@ export default function Suggestions({
               If the warehouse supplies a reference alone, the units still need
               verification. No amounts change. Remaining checks include{" "}
               {choices.map((x) => x[1]).join(", ")}. Nothing was saved or sent.
+              {scenario ? (
+                <span>
+                  {" "}
+                  If the warehouse confirms{" "}
+                  {scenario.units
+                    .map((u) => u.qty + " " + u.unit + " on " + u.line)
+                    .join(", ")}{" "}
+                  for version {version}, the projected quantity gap is PKR{" "}
+                  {scenario.quantity_gap} and the price difference is PKR{" "}
+                  {scenario.price_delta}. Checks removed in this preview ·{" "}
+                  {scenario.removed.join(", ")}. Remaining holds ·{" "}
+                  {scenario.remaining.join(", ") || "none"}. Payment stays
+                  disabled.
+                </span>
+              ) : (
+                <span>
+                  {" "}
+                  A quantity projection needs verified units and sufficient
+                  order capacity.
+                </span>
+              )}
             </p>
           ) : null}
         </>

@@ -268,3 +268,21 @@ def test_source_conflicts_and_orphans(rules, file, row):
     f[file] += "\n" + row
     with pytest.raises(rules.Invalid):
         rules.parse_export(f, True)
+
+
+def test_reference_is_discarded(rules):
+    source = rules.parse_export(fixture(), True)["C009"]
+    original = rules.digest(source)
+    preview = rules.hypothetical(source)
+    assert preview["units"] == [{"line": "A-1", "qty": "20", "unit": "EA"}]
+    assert preview["remaining"] == ["DUPLICATE"] and preview["removed"] == ["QUANTITY"]
+    assert preview["quantity_gap"] == "0.00" and preview["price_delta"] == "0.00"
+    assert rules.digest(source) == original
+    assert rules.hypothetical({**source, "complete": False}) is None
+    assert (
+        rules.hypothetical(rules.append_receipts(source, "event,line,unit,qty\nR2,A-1,EA,20"))
+        is None
+    )
+    small = fixture()
+    small["orders"] = small["orders"].replace("100,1000", "90,1000")
+    assert rules.hypothetical(rules.parse_export(small, True)["C009"]) is None

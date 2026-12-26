@@ -426,6 +426,10 @@ def compare(truth, actual):
         "eligible": len(truth),
         "missing": missing,
         "recall": dict(recall),
+        "predictions": {
+            q: {k: r[k] for k in ("flags", "quantity_gap", "price_delta")}
+            for q, r in actual.items()
+        },
         "errors": errors,
     }
 

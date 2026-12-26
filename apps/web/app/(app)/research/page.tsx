@@ -10,7 +10,7 @@ import {
 } from "../../../lib/api";
 import { useAuth } from "../../../lib/auth";
 import { activeMembership } from "../../../lib/membership";
-import Suggestions from "./suggestions";
+import Suggestions, { type Scenario } from "./suggestions";
 import styles from "./research.module.css";
 
 const headers = {
@@ -79,6 +79,7 @@ type Line = Amounts & {
   short: string | null;
 };
 type Revision = Entry & {
+  hypothetical?: Scenario | null;
   source: { complete: boolean; as_of: string } & Record<
     keyof typeof headers,
     Row[]
@@ -688,6 +689,14 @@ function CasePanel({ access, id }: { access: Access; id: string }) {
           <fieldset className={styles.form} disabled={busy || stale}>
             <legend>Review only</legend>
             <Suggestions
+              scenario={item.hypothetical}
+              refs={Array.from(
+                new Set([
+                  ...item.source.invoices.map((i) => i.document),
+                  ...item.source.history.map((i) => i.document),
+                  ...item.source.receipts.map((r) => r.event),
+                ]),
+              )}
               key={item.version}
               flags={item.flags}
               version={item.version}

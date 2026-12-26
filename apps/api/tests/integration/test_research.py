@@ -92,6 +92,8 @@ def test_replay_and_separate_holds(request_as):
     initial = send(path).json()
     assert initial["version"] == 1 and initial["quantity_gap"] == "20000.00"
     assert initial["flags"] == ["DUPLICATE", "QUANTITY"]
+    preview = send(path + "/history", who="clerk").json()["items"][-1]["hypothetical"]
+    assert preview["remaining"] == ["DUPLICATE"] and preview["quantity_gap"] == "0.00"
     assert initial["source"]["as_of"] == START
     change = {"version": 1, "receipts": DELTA, "as_of": LATER}
     assert send(path + "/receipts/check", {**change, "as_of": START}).status_code == 422
@@ -371,3 +373,14 @@ def test_shadow_queue_and_feedback_permissions(request_as, monkeypatch):
     monkeypatch.setattr(settings, "research_enabled", False)
     assert send(path + "/history", who="clerk").status_code == 404
     assert send(path + "/notes", {**note, "version": 2}, who="clerk").status_code == 404
+
+
+def test_revoked_reviewer_cannot_read_or_rate(request_as, client, tokens):
+    path = publish(request_as)
+    assert request_as(path + "/history", who="clerk").status_code == 200
+    logout = client.post("/api/v1/auth/logout", headers=auth_headers(tokens["clerk@demo.test"]))
+    assert logout.status_code == 200 and logout.json()["revoked"]
+    assert request_as(path + "/history", who="clerk").status_code == 401
+    rating = {"version": 1, "kind": "reviewed", "message": "v1 QUANTITY helpful"}
+    assert request_as(path + "/notes", rating, who="clerk").status_code == 401
+    assert request_as(path).json()["version"] == 1

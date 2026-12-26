@@ -16,7 +16,7 @@ of 1–128 characters scoped to actor and tenant. Previews are read only.
 | GET `/batches/{batch_id}` | Admin receives the publication summary |
 | GET `/cases` | Latest versions, UUID cursor, limit 1–100, optional state `hold` or `no_line_flag`, currency PKR |
 | GET `/cases/{case_id}` | Current sources, line calculations, flags, rule and revision |
-| GET `/cases/{case_id}/history` | Revisions ordered from first to last, including notes and changes in holds |
+| GET `/cases/{case_id}/history` | Revisions ordered from first to last. The latest entry includes a read-only `hypothetical` projection of missing receipt units, removed and remaining flags and PKR amounts. Null when unavailable. No change to the evidence digest. |
 | POST `/cases/{case_id}/receipts/check` | Admin preview with `version`, `as_of` and `receipts` CSV → proposed amounts, current version, changed indicator and digest |
 | POST `/cases/{case_id}/refresh` | Admin command with the same input plus `digest` → latest revision |
 | POST `/cases/{case_id}/notes` | Reviewer command with `version`, `kind` and 1–500 character `message` → 201, next revision with the same evidence |

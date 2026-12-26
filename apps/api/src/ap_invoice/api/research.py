@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 from ap_invoice.api.deps import ApiError, RequestContext, get_context
 from ap_invoice.config import settings
 from ap_invoice.db import get_conn
-from ap_invoice.domain.research import Invalid, digest, parse_export
+from ap_invoice.domain.research import Invalid, digest, hypothetical, parse_export
 from ap_invoice.services.research import Data, Problem, Review
 
 
@@ -164,7 +164,10 @@ def case(case_id: UUID, session: Session) -> Data:
 
 @router.get("/cases/{case_id}/history")
 def history(case_id: UUID, session: Session) -> Data:
-    return {"items": session.history(case_id)}
+    items = session.history(case_id)
+    latest = items[-1]
+    latest["hypothetical"] = hypothetical(latest["source"])
+    return {"items": items}
 
 
 @router.post("/cases/{case_id}/receipts/check")

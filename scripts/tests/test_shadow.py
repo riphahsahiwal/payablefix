@@ -303,3 +303,37 @@ def test_truncated_export_and_provenance():
     }
     summary = scan_report({"files": files, "fields": fields, "edits": {}})
     assert summary["reviewed"] == 0 and "fields" not in summary
+
+
+def test_varied_erp_parity_and_interruption():
+    from shadow import demo_pages, erp_events
+
+    pages = demo_pages(15)
+    events = [r for page in pages for r in page]
+    _, csv_files = sample(15)
+    for n in range(1, 16):
+        invoice = events[(n - 1) * 3 + 1]
+        receipt = events[(n - 1) * 3 + 2]
+        invoice["rate"] = str(15 + n % 3)
+        receipt["qty"] = str(10 - n % 5)
+        csv_files["invoices"] = csv_files["invoices"].replace(
+            f"PO{n}-1,EA,PKR,10,15,", f"PO{n}-1,EA,PKR,10,{15 + n % 3},"
+        )
+        csv_files["receipts"] = csv_files["receipts"].replace(
+            f"G{n},PO{n}-1,EA,10", f"G{n},PO{n}-1,EA,{10 - n % 5}"
+        )
+    engine = Replay("DEMO")
+    engine.page(erp_events(pages[0], "DEMO"))
+    cp = engine.checkpoint()
+    with pytest.raises(ValueError):
+        engine.page(erp_events(pages[2], "DEMO"), final=True)
+    assert engine.checkpoint() == cp
+    engine = Replay.restore("DEMO", cp)
+    for i, page in enumerate(pages):
+        engine.page(erp_events(page, "DEMO"), final=i == 2)
+    truth = {k: evaluate(v) for k, v in parse_export(csv_files, True).items()}
+    assert engine.results() == truth
+    assert truth["C1"]["flags"] == ["PRICE", "QUANTITY"]
+    rev = dict(events[2], seq=46, docstatus=2)
+    engine.page(erp_events([rev], "DEMO"), final=True)
+    assert engine.results()["C1"]["quantity_gap"] == "160.00"

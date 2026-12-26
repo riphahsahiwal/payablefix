@@ -30,6 +30,9 @@ if (process.env.NEXT_PUBLIC_RESEARCH_ENABLED === "true") {
     await expect(panel).toContainText("Duplicate invoice");
     await press(page, "Preview receipt reference");
     await expect(panel).toContainText("No amounts change");
+    await expect(panel).toContainText("20 EA on LOT9-1");
+    await expect(panel).toContainText("Remaining holds · DUPLICATE");
+    await expect(panel).toContainText("PKR 20,000");
     await expect(panel).toContainText("Duplicate review");
     await press(page, "Helpful for Duplicate review");
     await expect(page.getByLabel("Review note")).toHaveValue(
