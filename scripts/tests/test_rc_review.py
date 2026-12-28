@@ -67,6 +67,7 @@ def test_candidate_needs_matching_protected_generation(tmp_path, monkeypatch):
     meta = packet()
     meta["captured"] = seed.NOW.isoformat()
     (tmp_path / "candidate.json").write_text(json.dumps(meta))
+    (tmp_path / "runs.json").write_text(json.dumps(runs_for(meta["candidate"])))
     git = {
         "HEAD": meta["candidate"],
         "HEAD^{tree}": meta["tree"],
@@ -97,3 +98,38 @@ def test_offline_release_plan_stops_at_every_gate():
         assert release_plan(ok, check)["action"] == "freeze"
     with pytest.raises(ValueError):
         release_plan(ok, "unknown")
+
+
+def runs_for(head):
+    from rc_review import REQUIRED
+
+    return [
+        {
+            "id": i,
+            "head": head,
+            "workflow": workflow,
+            "jobs": [
+                {"name": name, "result": "success", "head": head}
+                for name in sorted(names)
+            ],
+        }
+        for i, (workflow, names) in enumerate(REQUIRED.items(), 1)
+    ]
+
+
+def test_exact_jobs_cannot_be_swapped_or_duplicated():
+    import rc_review as rc
+
+    head = packet()["candidate"]
+    assert rc.valid_runs(runs_for(head), head)
+    for change in ({"head": "d" * 40}, {"result": "skipped"}, {"name": "success"}):
+        runs = runs_for(head)
+        runs[0]["jobs"][0].update(change)
+        assert not rc.valid_runs(runs, head)
+    runs = runs_for(head)
+    runs[0]["jobs"][0] = runs[0]["jobs"][1]
+    assert not rc.valid_runs(runs, head)
+    runs = runs_for(head)
+    runs[0]["id"] = runs[1]["id"]
+    assert not rc.valid_runs(runs, head)
+    assert not rc.valid_runs([], head)

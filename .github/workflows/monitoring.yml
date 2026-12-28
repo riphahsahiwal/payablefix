@@ -18,9 +18,9 @@ on:
     - cron: "17 */6 * * *"
     # Two more opportunities in case GitHub drops earlier triggers.
     # Only the earliest start in a UTC window can probe the site.
-    - cron: "51 0,6,12,18 * * *"
-    # Allow 98 minutes of scheduling delay before the desktop takes over.
-    - cron: "39 1,7,13,19 * * *"
+    - cron: "37 0,6,12,18 * * *"
+    # Allow 140 minutes of scheduling delay before the desktop takes over.
+    - cron: "57 0,6,12,18 * * *"
   workflow_dispatch:
 
 # The selector alone can read Actions history. Do not retain checkout credentials.

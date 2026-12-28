@@ -57,3 +57,32 @@ def test_file_boundary(tmp_path):
         image.save(path)
         with pytest.raises(ValueError):
             fr.read_png(path)
+
+
+@pytest.mark.parametrize("scale", [1.5, 2, 2.5])
+def test_full_page_locates_printed_label_and_rejects_repeated_totals(scale):
+    import field_review as fr
+
+    original = fr.fixture("۳٬۲۱۰٫۵۰", scale, True)
+    page = Image.new("L", (original.width + 140, original.height * 2), 255)
+    page.paste(original, (40, 10))
+    ImageDraw.Draw(page).text((15, 20), "Synthetic invoice 1024", fill=0)
+    assert fr.read_page(page)["candidate"] == "3210.50"
+    assert (
+        fr.read_page(page.transpose(Image.Transpose.ROTATE_180))["candidate"]
+        == "3210.50"
+    )
+    page.paste(original, (0, original.height))
+    assert fr.read_page(page)["candidate"] is None
+
+
+def test_unlabelled_and_scribbled_totals_are_not_inferred():
+    import field_review as fr
+
+    assert fr.read_page(fr.fixture("۱۲۳٫۴۵"))["candidate"] is None
+    page = fr.fixture("۳٬۲۱۰٫۵۰", with_label=True)
+    ImageDraw.Draw(page).line(
+        [(525, 162), (580, 195), (637, 162), (655, 200)], fill=0, width=5
+    )
+    result = fr.read_page(page)
+    assert result["candidate"] is None and result["manual_review"]

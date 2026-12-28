@@ -257,6 +257,18 @@ function Report({
             Holds only
           </label>
         ) : null}
+        <button
+          type="button"
+          className="button button-secondary"
+          disabled={!held && !currency && !search}
+          onClick={() => {
+            setHeld(false);
+            setCurrency("");
+            setSearch("");
+          }}
+        >
+          Clear filters
+        </button>
       </div>
       <p role="status">
         {rows.length} of {all.length} rows

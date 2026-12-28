@@ -154,28 +154,94 @@ def evaluate():
     return result
 
 
-def read_png(path):
+@lru_cache(maxsize=1)
+def label_templates():
+    templates = []
+    for scale in (1.5, 2, 2.5):
+        mask = ImageOps.invert(fixture("", scale, True))
+        templates.append(mask.crop(mask.getbbox()).resize((120, 42)))
+    return templates
+
+
+def locate_rows(page):
+    mask = ImageOps.invert(page).point(lambda x: x if x > 20 else 0)
+    rows = mask.getprojection()[1]
+    top = None
+    for y, ink in enumerate([*rows, 0]):
+        if ink:
+            if top is None:
+                top = y
+            continue
+        if top is None:
+            continue
+        height = y - top
+        if 24 <= height <= 96:
+            line = mask.crop((0, top, page.width, y))
+            left, _, right, _ = line.getbbox()
+            # A full label includes its colon. Use white space to separate
+            # the complete numeric region from the calibrated right-hand label.
+            columns = line.getprojection()[0]
+            for split in range(
+                max(left, right - round(3.2 * height)), right - round(2.55 * height)
+            ):
+                if columns[split] and split > 0 and not columns[split - 1]:
+                    label = line.crop((split, 0, right, height)).resize((120, 42))
+                    if (
+                        min(
+                            sum(
+                                i * n
+                                for i, n in enumerate(
+                                    ImageChops.difference(label, t).histogram()
+                                )
+                            )
+                            for t in label_templates()
+                        )
+                        < 0.09 * 255 * 120 * 42
+                    ):
+                        yield page.crop((0, top, split, y))
+                        break
+        top = None
+
+
+def read_page(image):
+    """Synthetic page search only. Never select among competing total labels."""
+    reject = {"candidate": None, "manual_review": True, "irregular_ink": True}
+    if image.mode != "L" or image.width > 2400 or image.height > 3200:
+        return reject
+    result = None
+    for page in (image, image.transpose(Image.Transpose.ROTATE_180)):
+        for region in locate_rows(page):
+            if result is not None:
+                return reject
+            result = read_field(region)
+    return result or reject
+
+
+def read_png(path, *, page=False):
     if path.is_symlink() or not path.is_file() or path.stat().st_size > 2000000:
         raise ValueError
     with Image.open(path, formats=("PNG",)) as image:
         if (
-            image.width > 1600
-            or image.height > 600
+            image.width > (2400 if page else 1600)
+            or image.height > (3200 if page else 600)
             or image.n_frames != 1
             or image.mode not in ("L", "RGB")
             or "transparency" in image.info
         ):
             raise ValueError
-        return read_field(image.convert("L"))
+        reader = read_page if page else read_field
+        return reader(image.convert("L"))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--crop", type=Path)
+    options = parser.add_mutually_exclusive_group()
+    options.add_argument("--crop", type=Path)
+    options.add_argument("--page", type=Path)
     args = parser.parse_args()
-    if args.crop:
+    if args.crop or args.page:
         try:
-            print(json.dumps(read_png(args.crop)))
+            print(json.dumps(read_png(args.crop or args.page, page=bool(args.page))))
         except (OSError, ValueError, Image.DecompressionBombError):
             raise SystemExit(
                 "Check the synthetic field crop size and PNG format."

@@ -191,7 +191,7 @@ shadow-lab: ## Synthetic performance rehearsal or a pinned fixture comparison
 
 .PHONY: field-review
 field-review: ## Synthetic amount crop only
-	$(API)/.venv/bin/python scripts/field_review.py $(if $(CROP),--crop "$(CROP)")
+	$(API)/.venv/bin/python scripts/field_review.py $(if $(CROP),--crop "$(CROP)") $(if $(PAGE),--page "$(PAGE)")
 
 .PHONY: rc-review
 rc-review: ## Check private release evidence without changing any service

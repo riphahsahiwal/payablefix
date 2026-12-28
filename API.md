@@ -310,3 +310,7 @@ The research accounting preview adds aging and signals. Both keys work with the 
 ### Credit exposure
 
 The synthetic accounting reports and existing export endpoint also accept exposure as a report key. Percentages refer to positive balances per currency. The signals table includes journal and account holds and repeated journal patterns. See [review checklist](docs/final-review.md).
+
+### Stage A review signals
+
+The existing accounting preview and report exports include repeated payment instructions and possible journal reversals. These are advisory. No permissions, financial actions, database objects or API routes changed.

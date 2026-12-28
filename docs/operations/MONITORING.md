@@ -750,3 +750,9 @@ founder is told by email when something fails.
 - Log aggregation, error-rate alerting, or performance trending.
 - Anything between the 6-hourly probes.
 - Recovery itself (see `RECOVERY.md` — capability NOT VERIFIED).
+
+## Stage A review changes, pending activation
+
+The branch requests starts at minutes 17, 37 and 57 of UTC hours 00, 06, 12 and 18. This keeps three opportunities per window and leaves 140 minutes between the last requested start and the desktop handoff. GitHub can still delay or drop runs. Only a change to the default branch can activate these times.
+
+The proposed Windows watcher allows its existing one-time supplemental check after a failed first attempt of the guarded main workflow created at or after the three-hour cutoff. At that point the enforced deadline prevents scheduled requests. An earlier start, retry, incomplete record or unknown workflow cannot claim this exception. Local records and the request reservation remain in force. A supplemental success never changes the scheduled result. Keep HTTP 429 visible and respect Retry-After. No local installation occurs on branch push.

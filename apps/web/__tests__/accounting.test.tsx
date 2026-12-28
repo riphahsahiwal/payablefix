@@ -120,3 +120,16 @@ it("keeps exposure totals separate by currency", async () => {
   expect(screen.queryByText("12.00")).toBeNull();
   expect(screen.getByText("2100.00")).toBeTruthy();
 });
+
+it("clears report filters without dropping the current report", async () => {
+  render(<Accounting load={async () => packet} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Billing" }));
+  fireEvent.click(screen.getByLabelText("Holds only"));
+  fireEvent.change(screen.getByLabelText("Find a row"), {
+    target: { value: "nothing" },
+  });
+  expect(screen.getByText("No rows match these filters.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+  expect(screen.getByText("S2")).toBeTruthy();
+  expect(screen.getByText("S1")).toBeTruthy();
+});

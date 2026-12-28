@@ -72,3 +72,25 @@ def test_request_local_split_cache_respects_currency_customer_and_explicit_ref()
     )
     rows = review("2026-12-21", files)["cash"]
     assert [r["Proposed"] for r in rows] == ["A 10.00", "B 10.00", "D 10.00", "—"]
+
+
+def test_repeated_payment_references_prevent_double_allocation():
+    f = sample()
+    f["payments"] = (
+        "transfer,customer,currency,amount,references\nT1,C1,PKR,7500,A\nT2,C1,PKR,7500,A\nT3,C1,USD,7500,A"
+    )
+    signals = review("2026-12-21", f)["signals"]
+    assert {r["Reference"] for r in signals if r["Reason"] == "Repeated payment instructions"} == {
+        "T1",
+        "T2",
+    }
+
+
+def test_equal_reversals_are_flagged():
+    f = sample()
+    f["entries"] += "\nJ2,2026-12-11,PKR,201,100,0\nJ2,2026-12-11,PKR,101,0,100"
+    rows = review("2026-12-21", f)["signals"]
+    assert {r["Reference"] for r in rows if r["Reason"] == "Possible journal reversal"} == {
+        "J1",
+        "J2",
+    }

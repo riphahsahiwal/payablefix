@@ -19,6 +19,11 @@ def code(value: Any) -> str:
     return value
 
 
+def bill_key(value: Any) -> str:
+    """Conservative secondary comparison for supplier reference formatting."""
+    return re.sub(r"[._-]", "", code(value)).upper()
+
+
 def decimal(value: Any) -> Decimal:
     check(isinstance(value, str) and re.fullmatch(r"-?[0-9]{1,9}(?:\.[0-9]{1,4})?", value))
     return Decimal(value)
@@ -72,16 +77,18 @@ def review_purchases(docs: list[Document]) -> dict[str, int]:
     check(bool(invoices))
     active = {k: v for k, v in invoices.items() if v["docstatus"] == 1}
     check(bool(active))
-    bills = Counter(code(d["bill_no"]) for d in active.values())
+    bills = Counter(bill_key(d["bill_no"]) for d in active.values())
     amendments = set()
     held = set()
     claims: dict[str, Decimal] = defaultdict(Decimal)
     owners: dict[str, set[str]] = defaultdict(set)
     billed: dict[tuple[str, str, Decimal], Decimal] = defaultdict(Decimal)
     returned: dict[tuple[str, str, Decimal], Decimal] = defaultdict(Decimal)
+    receipt_billed: dict[tuple[str, str, Decimal], Decimal] = defaultdict(Decimal)
+    receipt_credited: dict[tuple[str, str, Decimal], Decimal] = defaultdict(Decimal)
     lines = credits = 0
     for name, d in active.items():
-        if bills[d["bill_no"]] > 1:
+        if bills[bill_key(d["bill_no"])] > 1:
             held.add(name)
         credit = d.get("is_return", 0)
         if credit:
@@ -118,7 +125,10 @@ def review_purchases(docs: list[Document]) -> dict[str, int]:
                 check(ref in receipt_lines)
                 po, parent, _limit = receipt_lines[ref]
                 check(po == key and row.get("purchase_receipt", parent) == parent)
-                if not credit:
+                if credit:
+                    receipt_credited[source, ref, rate] -= qty
+                else:
+                    receipt_billed[source, ref, rate] += qty
                     receipt_uses[ref] += qty
                     receipt_owners[ref].add(name)
             else:
@@ -133,6 +143,7 @@ def review_purchases(docs: list[Document]) -> dict[str, int]:
                     held.add(name)
     check(set(invoices) - set(active) == amendments)
     check(all(q <= billed[k] for k, q in returned.items()))
+    check(all(q <= receipt_billed[k] for k, q in receipt_credited.items()))
     for ref, used in receipt_uses.items():
         if used > receipt_lines[ref][2]:
             held.update(receipt_owners[ref])

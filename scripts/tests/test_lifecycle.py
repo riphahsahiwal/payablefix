@@ -100,3 +100,28 @@ def test_referenced_receipt_cannot_be_spent_twice():
     a["items"][0]["pr_detail"] = "REC2"
     with pytest.raises(ValueError):
         run(docs)
+
+
+def test_credit_must_match_original_receipt():
+    docs, invoice = pair()
+    invoice["items"][0].update(pr_detail="REC1", purchase_receipt="G1")
+    docs["Purchase Receipt", "G1"]["items"][0]["qty"] = "5"
+    docs["Purchase Receipt", "G1"]["items"].append(
+        dict(docs["Purchase Receipt", "G1"]["items"][0], name="SPLIT")
+    )
+    credit = deepcopy(invoice)
+    credit.update(name="RETURN", bill_no="CR", is_return=1, return_against="D1")
+    credit["items"] = [
+        dict(invoice["items"][0], name="CR1", qty="-2", pr_detail="SPLIT")
+    ]
+    docs["Purchase Invoice", "RETURN"] = credit
+    with pytest.raises(ValueError):
+        run(docs)
+    credit["items"][0]["pr_detail"] = "REC1"
+    assert run(docs)["returns"] == 1
+
+
+def test_possible_duplicate_format_holds_both():
+    docs, a = pair()
+    a["bill_no"] = "n-3"
+    assert run(docs)["held"] == 2

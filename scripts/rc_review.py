@@ -9,6 +9,70 @@ from pathlib import Path
 
 import launch_review
 
+REQUIRED = {
+    "ci.yml": {
+        "Disposable restore and rollback",
+        "E2E smoke (login, approve, reject)",
+        "Web (lint, test, build)",
+        "Dependency audit (pip-audit)",
+        "Secret scan",
+        *(f"API (ruff, mypy, pytest) / PostgreSQL {pg}" for pg in (16, 17)),
+        *(
+            f"Trial and accessibility ({browser})"
+            for browser in ("msedge", "firefox", "webkit")
+        ),
+        *(
+            f"scan-evaluation (rapidocr, {seed})"
+            for seed in (27, 8191, 48271, 20261219, 20261220)
+        ),
+        *(f"scan-evaluation (tesseract, {seed})" for seed in (27, 8191)),
+    },
+    "docker-smoke.yml": {
+        "Render blueprint references check",
+        "Docker build and start",
+        *(f"Recovery API / PostgreSQL 17 / {size} files" for size in (14, 21)),
+    },
+}
+
+
+def valid_runs(runs, head):
+    """Check the offline receipts. Operators still verify provenance on GitHub."""
+    if not isinstance(runs, list) or len(runs) != len(REQUIRED):
+        return False
+    ids = set()
+    seen = set()
+    for run in runs:
+        if not isinstance(run, dict) or set(run) != {"id", "head", "workflow", "jobs"}:
+            return False
+        workflow = run["workflow"]
+        if (
+            run["head"] != head
+            or type(run["id"]) is not int
+            or run["id"] <= 0
+            or run["id"] in ids
+            or not isinstance(workflow, str)
+            or workflow not in REQUIRED
+            or workflow in seen
+        ):
+            return False
+        seen.add(workflow)
+        ids.add(run["id"])
+        jobs = run["jobs"]
+        if not isinstance(jobs, list) or len(jobs) != len(REQUIRED[workflow]):
+            return False
+        if not all(
+            isinstance(j, dict)
+            and set(j) == {"name", "head", "result"}
+            and isinstance(j["name"], str)
+            and j["head"] == head
+            and j["result"] == "success"
+            for j in jobs
+        ):
+            return False
+        if {j["name"] for j in jobs} != REQUIRED[workflow]:
+            return False
+    return True
+
 
 def decide(data, gates, now):
     flags = {"destination_approved", "isolated_restore", "no_cost", "financial_hold"}
@@ -55,6 +119,13 @@ def inspect(folder, now):
         object_pairs_hook=launch_review.inventory.unique,
     )
     report = decide(meta, evidence, now)
+    runs = json.loads(
+        launch_review._read(folder / "runs.json"),
+        object_pairs_hook=launch_review.inventory.unique,
+    )
+    if not valid_runs(runs, meta["candidate"]):
+        report["ready_for_review"] = False
+        report["blockers"].append("workflow_jobs")
     backup = json.loads(
         launch_review._read(folder / "backup.json"),
         object_pairs_hook=launch_review.inventory.unique,

@@ -262,3 +262,7 @@ the pilot.
 ## Phases 30–37 · review candidate
 
 [Review checklist](docs/final-review.md) covers calibrated amount crops, layout safeguards, receipt allocation, exposure and journal checks, bounded transfer calculations, release rehearsal, history timeouts and regression testing. Production remains separate.
+
+## Stage A · engineering freeze
+
+[Candidate checks](docs/final-review.md#stage-a-engineering-freeze) cover synthetic page reading, credit references, duplicate warnings, reversals, report filters and exact workflow receipts. [Monitoring changes](docs/operations/MONITORING.md#stage-a-review-changes-pending-activation) require separate activation. Live safeguards and commercial validation remain open.

@@ -731,6 +731,49 @@ def insights(data: Tables, reports: Tables) -> Tables:
                         "Status": "Hold",
                     }
                 )
+    payments: dict[tuple[str, str, Decimal, tuple[str, ...]], list[str]] = defaultdict(list)
+    for payment in data["payments"]:
+        if payment["references"] != "-":
+            payments[
+                payment["customer"],
+                payment["currency"],
+                amount(payment, "amount"),
+                tuple(sorted(payment["references"].split("+"))),
+            ].append(payment["transfer"])
+    for payment_key, transfers_found in payments.items():
+        if len(transfers_found) > 1:
+            for transfer in sorted(transfers_found):
+                signals.append(
+                    {
+                        "Source": "Cash",
+                        "Currency": payment_key[1],
+                        "Reference": transfer,
+                        "Reason": "Repeated payment instructions",
+                        "Status": "Review",
+                    }
+                )
+    # Compare only structurally valid journal rows. Reversals can be intentional.
+    valid = {r["Journal"] for r in reports["journals"] if r["Status"] == "Review"}
+    shapes = {
+        tuple(sorted((currency, account, dr, cr) for _, currency, account, dr, cr in lines))
+        for ref, lines in journals.items()
+        if ref in valid
+    }
+    for journal_id, lines in journals.items():
+        if journal_id not in valid:
+            continue
+        reverse = tuple(sorted((unit, account, cr, dr) for _, unit, account, dr, cr in lines))
+        original = tuple(sorted((unit, account, dr, cr) for _, unit, account, dr, cr in lines))
+        if reverse != original and reverse in shapes:
+            signals.append(
+                {
+                    "Source": "Journals",
+                    "Currency": lines[0][1],
+                    "Reference": journal_id,
+                    "Reason": "Possible journal reversal",
+                    "Status": "Review",
+                }
+            )
     exposure = []
     for c in sorted({currency for _, currency in groups}):
         customers = {customer: values for (customer, unit), values in groups.items() if unit == c}

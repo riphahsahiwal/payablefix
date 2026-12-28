@@ -13,7 +13,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from monitor_fallback import observe as observe_site
 from monitor_fallback import recorded, supplemental
 from monitor_windows import (
+    GUARDED,
     INTERVAL,
+    _utc,
     fetch_schedule,
     latest_week,
     scheduled_probes,
@@ -187,8 +189,23 @@ def check(
             and previous_sample.get("start") == current["start"]
         ):
             sample = {"start": current["start"], "result": "unverified"}
+        # A v2 run created at or beyond the enforced handoff cannot send
+        # traffic. Never infer this from its completion time or a retry.
+        starts = [
+            r for r in probes if start <= _utc(r["created_at"]) < start + INTERVAL
+        ]
+        late_failure = (
+            current["status"] == "failed"
+            and len(starts) == 1
+            and starts[0].get("display_title") == GUARDED
+            and starts[0].get("path") == ".github/workflows/monitoring.yml"
+            and starts[0].get("head_branch") == "main"
+            and starts[0].get("run_attempt") == 1
+            and starts[0].get("conclusion") == "failure"
+            and start + INTERVAL / 2 <= _utc(starts[0]["created_at"]) <= now
+        )
         if (
-            current["status"] == "missed"
+            (current["status"] == "missed" or late_failure)
             and sample is None
             and now - start >= INTERVAL / 2
         ):

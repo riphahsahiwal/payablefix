@@ -25,3 +25,13 @@ For the full weekly GitHub history the second request can wait up to 50 seconds 
 Run `make rc-review EVIDENCE=/private/evidence` on [verified inputs](synthetic-training.md#release-and-recovery-review). The read-only planner lists checkpoints only after all prerequisites pass. Simulate a checkpoint failure with `python scripts/rc_review.py /private/evidence --simulate-stop browser_smoke`. Expect a nonzero exit and frozen intake. Require the operator to confirm schema compatibility and the previous build before any traffic change. Exercise every stop with `make test-shadow`. No action invokes provider tools, changes a database or grants release permission.
 
 Review both GitHub runs at the exact commit. Keep release on hold pending live recovery, monitoring continuity, real ERP and scan validation and customer consent.
+
+## Stage A engineering freeze
+
+Run `make field-review PAGE=synthetic.png` on an opaque grayscale or RGB synthetic PNG up to 2 MB and 2400 by 3200 pixels. The offline reader searches for one calibrated printed Urdu total label in an upright or upside-down page and checks the adjacent numeric region. Only the calibrated layout is supported. Conflicting rows, irregular ink or an absent label require inspection. Verify signs and decimal marks against the original. A manual review flag is mandatory even with an exact read. Full-page RapidOCR remains a separate measurement.
+
+In the purchase rehearsal, check that a receipt-specific return names a receipt used by its source bill. Bill references that differ only in case or separators can hold both records. Preserve originals when investigating. In Review signals check repeated transfer instructions and possible reversed journals. Legitimate repeats and adjustments are possible. These signals do not post, settle or cancel anything. Clear filters resets search, currency and holds without changing the selected report.
+
+For `make rc-review`, include runs.json with the private evidence. Supply a JSON array of two objects with id (positive run ID), head (full candidate SHA), workflow (ci.yml or docker-smoke.yml) and jobs. Each job has name, head and result. Copy names exactly, use the full SHA on each job and require success for all 17 CI and four Docker jobs. The checker rejects duplicate, missing, skipped, unrelated or mismatched entries. Compare receipts with GitHub directly. The offline check does not authenticate files, authorize a release or verify the customer environment.
+
+Keep live recovery, independent key custody, hosted permissions, migration, deployment and customer access on hold until their respective gates pass.

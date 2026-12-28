@@ -241,15 +241,15 @@ def test_backup_trigger_leaves_time_before_local_fallback():
     )
     assert workflow[True]["schedule"] == [
         {"cron": "17 */6 * * *"},
-        {"cron": "51 0,6,12,18 * * *"},
-        {"cron": "39 1,7,13,19 * * *"},
+        {"cron": "37 0,6,12,18 * * *"},
+        {"cron": "57 0,6,12,18 * * *"},
     ]
     assert "PROBE_DEADLINE" in workflow["jobs"]["probe"]["env"]
 
 
 @pytest.mark.parametrize("mask", range(8))
 def test_three_opportunities_still_authorize_at_most_one_probe(mask):
-    rows = [candidate(11 + i, t) for i, t in enumerate((0, 34, 82)) if mask & (1 << i)]
+    rows = [candidate(11 + i, t) for i, t in enumerate((0, 20, 40)) if mask & (1 << i)]
     snapshot = history(*reversed(rows))
     winners = [r for r in rows if windows.should_probe(snapshot, r["id"], NOW)]
     assert winners == rows[:1]
@@ -388,3 +388,52 @@ def test_dispatch_records_three_reviewer_timings_on_both_schemas():
         "test_concurrent_trial_reviews_keep_files_feedback_and_revocation_separate"
         in (ROOT / "Makefile").read_text(encoding="utf8")
     )
+
+
+@pytest.mark.parametrize(
+    "minute,outcome,allowed",
+    [
+        (179, "failure", False),
+        (180, "failure", True),
+        (215, "failure", True),
+        (215, "success", False),
+        (214, None, False),
+    ],
+)
+def test_desktop_only_after_proven_late_failure(tmp_path, minute, outcome, allowed):
+    calls = []
+    row = candidate(
+        101,
+        minute,
+        outcome,
+        path=".github/workflows/monitoring.yml",
+        head_branch="main",
+    )
+    silent.watch.check(
+        tmp_path,
+        NOW,
+        fetch=lambda _: history(row),
+        observe=lambda *args: calls.append(1),
+        silent=True,
+    )
+    assert calls == ([1] if allowed else [])
+    assert (
+        windows.windows([row], START, 1)[0]["status"] != "success"
+        or outcome == "success"
+    )
+
+
+def test_late_duplicate_cannot_unlock_an_early_failure(tmp_path):
+    calls = []
+    early = candidate(9, 40, "failure")
+    late = candidate(
+        10, 215, "failure", path=".github/workflows/monitoring.yml", head_branch="main"
+    )
+    silent.watch.check(
+        tmp_path,
+        NOW,
+        fetch=lambda _: history(late, early),
+        observe=lambda *args: calls.append(1),
+        silent=True,
+    )
+    assert calls == []

@@ -284,3 +284,7 @@ A single exact invoice can compete with a combination of smaller invoices. Check
 ## Field review and performance
 
 A correct crop result cannot establish full-page accuracy. Include abstentions in the denominator and keep the image-only test. Receipt quantity needs both order-level and linked receipt checks. Scope repeated transfer calculations to the current snapshot, customer and currency.
+
+## Stage A
+
+A job created after the desktop handoff can fail before making a request. Distinguish its creation time from its completion time. Keep local evidence separate from the consecutive scheduled window count. Validate exact job identities alongside counts.
