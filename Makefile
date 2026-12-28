@@ -59,6 +59,10 @@ test-pilot: ## Test offline case packets and anonymous scoring
 	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_pilot_kit.py scripts/tests/test_client_review.py
 
 .PHONY: monitor-check monitor-public backup-readiness test-readiness trial-browser recovery-build test-backup-set test-backup-encryption
+.PHONY: rotation-drill
+rotation-drill: ## Restore synthetic age generations only
+	$(API)/.venv/bin/python scripts/rotation_drill.py
+
 test-backup-encryption: ## Test synthetic recovery with age 1.4.0 in PAYABLEFIX_AGE_DIR
 	$(API)/.venv/bin/python -m pytest -q scripts/tests/test_backup_encryption.py
 
@@ -180,10 +184,10 @@ clean: ## Remove build artefacts (never deletes source, .env, or data)
 .PHONY: test-shadow shadow-lab
 SHADOW_ENV = PYTHONPATH=apps/api/src:scripts DATABASE_URL=postgresql://localhost:46801/ap_invoice_test
 test-shadow: ## Exercise synthetic ranking, ERP replay and reviewer controls offline
-	$(SHADOW_ENV) $(API)/.venv/bin/python -m pytest -q scripts/tests/test_shadow.py scripts/tests/test_erpnext_review.py scripts/tests/test_rc_review.py
+	$(SHADOW_ENV) $(API)/.venv/bin/python -m pytest -q scripts/tests/test_shadow.py scripts/tests/test_erpnext_review.py scripts/tests/test_rc_review.py scripts/tests/test_lifecycle.py
 
 shadow-lab: ## Synthetic performance rehearsal or a pinned fixture comparison
-	$(SHADOW_ENV) $(API)/.venv/bin/python scripts/shadow_lab.py $(if $(FIXTURES),--fixtures "$(FIXTURES)") $(if $(STUDY),--study "$(STUDY)") $(if $(FRAPPE),--frappe "$(FRAPPE)") $(if $(ERP),--erp "$(ERP)") $(if $(SCAN),--scan "$(SCAN)")
+	$(SHADOW_ENV) $(API)/.venv/bin/python scripts/shadow_lab.py $(if $(FIXTURES),--fixtures "$(FIXTURES)") $(if $(STUDY),--study "$(STUDY)") $(if $(LIFECYCLE),--lifecycle "$(LIFECYCLE)") $(if $(FRAPPE),--frappe "$(FRAPPE)") $(if $(ERP),--erp "$(ERP)") $(if $(SCAN),--scan "$(SCAN)")
 
 .PHONY: rc-review
 rc-review: ## Check private release evidence without changing any service

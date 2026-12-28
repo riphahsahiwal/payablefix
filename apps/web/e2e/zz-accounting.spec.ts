@@ -23,6 +23,8 @@ if (process.env.NEXT_PUBLIC_RESEARCH_ENABLED === "true") {
       ["Account balances", "Balance agrees"],
       ["Account suggestions", "Service income"],
       ["Scan review", "Inspect original"],
+      ["Customer aging", "24000.00"],
+      ["Review signals", "Repeated amount and due date"],
       ["Language and FX", "۱۲٬۳۴۵٫۶۷"],
     ]) {
       await press(tab);
@@ -33,6 +35,18 @@ if (process.env.NEXT_PUBLIC_RESEARCH_ENABLED === "true") {
         ),
       ).toBeTruthy();
     }
+    for (const width of [375, 768, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await press("Customer aging");
+      await expect(grid).toContainText("24000.00");
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBeTruthy();
+    }
+    await page.setViewportSize({ width: 320, height: 800 });
+    await press("Language and FX");
     for (const [label, extension] of [
       ["Download Excel", "xlsx"],
       ["Download PDF", "pdf"],

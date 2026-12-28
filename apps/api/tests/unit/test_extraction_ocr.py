@@ -855,3 +855,35 @@ def test_unrepaired_po_number_flag_is_false() -> None:
     ext2 = parse_invoice_text(["\n".join(lines)], None, method="text_layer")
     assert ext2.po_number_repaired is False
     assert ext2.po_number_raw is None
+
+
+def test_rendered_urdu_scan_requires_review(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Measure actual pixels separately from parsing recognized Urdu text."""
+    import pymupdf
+
+    from ap_invoice.extraction.ocr import _parse_ocr_pages, ocr_pages
+
+    pytest.importorskip("rapidocr_onnxruntime")
+    monkeypatch.setattr("ap_invoice.config.settings.ocr_engine", "rapidocr")
+    target = tmp_path / "mixed.pdf"
+    with pymupdf.open() as source, pymupdf.open() as raster:
+        page = source.new_page(width=440, height=260)
+        page.insert_text((24, 44), "SYNTHETIC    /    PKR", fontsize=16)
+        remaining, _ = page.insert_htmlbox(
+            pymupdf.Rect(22, 74, 412, 222),
+            '<div dir="rtl" style="font-size:24pt">کل رقم: ۳٬۲۱۰٫۵۰</div>',
+        )
+        assert remaining >= 0
+        pix = page.get_pixmap(matrix=pymupdf.Matrix(2, 2))
+        copy = raster.new_page(width=440, height=260)
+        copy.insert_image(copy.rect, pixmap=pix)
+        assert not copy.get_text().strip()
+        raster.save(target)
+    pages, boxes = ocr_pages(target)
+    parsed = _parse_ocr_pages(pages, boxes)
+    exact = parsed.total == Decimal("3210.50")
+    with capsys.disabled():
+        print("Urdu raster total exact", exact, "detected", parsed.total is not None)
+    assert parsed.total is None or parsed.field_confidence.get("total", 0) < 0.70

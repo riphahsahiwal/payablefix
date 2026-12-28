@@ -292,9 +292,22 @@ def transfers(rows: list[Row], ar: list[Row]) -> list[Row]:
             elif len(refs) > 1 and sum((eligible[k] for k in refs), ZERO) != cash:
                 reason = "Split unclear"
         else:
-            refs = [k for k in ranked if eligible[k] == cash]
-            if len(refs) != 1:
-                reason = "Ambiguous" if refs else "No exact match"
+            candidates = sorted(k for k in eligible if eligible[k] <= cash)
+            if len(candidates) > 10:
+                reason = "Too many candidates"
+            else:
+                for size in range(1, len(candidates) + 1):
+                    for group in combinations(candidates, size):
+                        if sum((eligible[k] for k in group), ZERO) != cash:
+                            continue
+                        if refs:
+                            reason = "Ambiguous"
+                            break
+                        refs = list(group)
+                    if reason:
+                        break
+                if not refs:
+                    reason = "No exact match"
         if not reason:
             claims.update(refs)
         plans.append((r, eligible, ranked, refs, reason, cash))
@@ -326,7 +339,11 @@ def transfers(rows: list[Row], ar: list[Row]) -> list[Row]:
 
 def settlements(rows: list[Row], bank: list[Row]) -> list[Row]:
     out = []
+    known = {r["batch"] for r in rows}
+    orphans: dict[tuple[str, Decimal], list[str]] = defaultdict(list)
     for d in bank:
+        if d["batch"] not in known:
+            orphans[d["currency"], amount(d, "amount")].append(d["deposit"])
         check(amount(d, "amount") > 0, "Bank deposit amounts must be positive.")
     for r in rows:
         c = r["currency"]
@@ -335,6 +352,7 @@ def settlements(rows: list[Row], bank: list[Row]) -> list[Row]:
             (amount(r, k) for k in ("refunds", "fees", "withheld", "reserve", "tax")), ZERO
         )
         linked = [d for d in bank if d["batch"] == r["batch"]]
+        matches = orphans.get((c, expected), []) if not linked else []
         problem = ""
         chosen: tuple[str, ...] = ()
         paid: Decimal | None = None
@@ -370,6 +388,9 @@ def settlements(rows: list[Row], bank: list[Row]) -> list[Row]:
                 "Bank total": fmt(paid, c) if paid is not None else NA,
                 "Residual": fmt(expected - paid, c) if paid is not None else NA,
                 "Deposits": ", ".join(d["deposit"] for d in linked[:10]) or NA,
+                "Possible orphan": (
+                    matches[0] if len(matches) == 1 else "Multiple" if matches else NA
+                ),
                 "Candidate links": " + ".join(chosen) or NA,
                 "Unlinked": ", ".join(
                     sorted(d["deposit"] for d in linked if d["deposit"] not in chosen)[:10]
@@ -383,7 +404,6 @@ def settlements(rows: list[Row], bank: list[Row]) -> list[Row]:
                 "Reason": problem or "Net agrees",
             }
         )
-    known = {r["batch"] for r in rows}
     for d in bank:
         if d["batch"] not in known:
             out.append(
@@ -394,6 +414,7 @@ def settlements(rows: list[Row], bank: list[Row]) -> list[Row]:
                     "Bank total": d["amount"],
                     "Residual": NA,
                     "Deposits": d["deposit"],
+                    "Possible orphan": NA,
                     "Candidate links": NA,
                     "Unlinked": d["deposit"],
                     "Fees": NA,
@@ -608,6 +629,63 @@ def scans(rows: list[Row]) -> list[Row]:
     return results
 
 
+def insights(data: Tables, reports: Tables) -> Tables:
+    buckets = ("Current", "1–30", "31–60", "61–90", "91+", "Unknown")
+    groups: dict[tuple[str, str], dict[str, Decimal]] = defaultdict(lambda: defaultdict(Decimal))
+    held: set[tuple[str, str]] = set()
+    signals: list[Row] = []
+    for row in reports["receivables"]:
+        key = (row["Customer"], row["Currency"])
+        balance = Decimal(row["Open"])
+        if balance > 0:
+            groups[key][row["Age"]] += balance
+            if row["Status"] == "Hold":
+                groups[key]["On hold"] += balance
+                held.add(key)
+    aging = [
+        {
+            "Customer": customer,
+            "Currency": currency,
+            **{b: fmt(Decimal(values[b]), currency) for b in (*buckets, "On hold")},
+            "Status": "Hold" if (customer, currency) in held else "Review",
+        }
+        for (customer, currency), values in sorted(groups.items())
+    ]
+
+    def signature(r: Row) -> tuple[str, str, Decimal, str]:
+        return (r["customer"], r["currency"], amount(r, "gross"), r["due"])
+
+    counts = Counter(signature(r) for r in data["invoices"])
+    for r in data["invoices"]:
+        if r["due"] != "-" and counts[signature(r)] > 1:
+            signals.append(
+                {
+                    "Source": "Invoices",
+                    "Reference": r["invoice"],
+                    "Currency": r["currency"],
+                    "Status": "Review",
+                    "Reason": "Repeated amount and due date",
+                }
+            )
+    for source, identifier in (
+        ("receivables", "Invoice"),
+        ("cash", "Transfer"),
+        ("settlements", "Batch"),
+    ):
+        for r in reports[source]:
+            if r["Status"] == "Hold":
+                signals.append(
+                    {
+                        "Source": source.title(),
+                        "Reference": r[identifier],
+                        "Currency": r["Currency"],
+                        "Status": "Hold",
+                        "Reason": r["Reason"],
+                    }
+                )
+    return {"aging": aging, "signals": signals}
+
+
 def summary(tables: Tables) -> list[Row]:
     currencies = {r["Currency"] for rows in tables.values() for r in rows if r["Currency"] != NA}
     result = []
@@ -672,4 +750,4 @@ def review(as_of: str, files: Row) -> Tables:
             "scans": scans(data["scans"]),
             "language": language(data["amounts"]),
         }
-        return {"summary": summary(reports), **reports}
+        return {"summary": summary(reports), **reports, **insights(data, reports)}

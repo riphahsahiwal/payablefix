@@ -79,3 +79,25 @@ it("displays a recoverable export failure without exposing exception text", asyn
   );
   expect(screen.getByText("S2")).toBeTruthy();
 });
+
+it("explains customer aging and filters review signals", async () => {
+  const reports = {
+    ...packet.reports,
+    aging: [
+      { Customer: "C9", Currency: "PKR", "On hold": "50.00", Status: "Hold" },
+    ],
+    signals: [
+      { Reference: "B", Currency: "PKR", Status: "Review" },
+      { Reference: "X", Currency: "PKR", Status: "Hold" },
+    ],
+  };
+  render(<Accounting load={async () => ({ ...packet, reports })} />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Customer aging" }),
+  );
+  expect(screen.getByText("C9")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Review signals" }));
+  fireEvent.click(screen.getByLabelText("Holds only"));
+  expect(screen.queryByText("B")).toBeNull();
+  expect(screen.getByText("X")).toBeTruthy();
+});

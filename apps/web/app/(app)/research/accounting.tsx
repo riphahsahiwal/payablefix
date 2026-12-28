@@ -8,6 +8,8 @@ export type Packet = Input & { reports: Record<string, Sheet[]> };
 type Load = (body?: Input) => Promise<Packet>;
 const labels: Sheet = {
   summary: "Overview",
+  aging: "Customer aging",
+  signals: "Review signals",
   billing: "Billing",
   receivables: "Receivables",
   cash: "Cash allocation",
@@ -32,6 +34,10 @@ const names: Sheet = {
   amounts: "Original amounts",
 };
 const descriptions: Sheet = {
+  aging:
+    "Positive balances by customer and currency. On hold is included in the age columns. Do not add it twice.",
+  signals:
+    "Check the source before acting. A repeated amount and due date can be legitimate. These signals never change a balance.",
   summary:
     "Outstanding and overdue amounts include disputed positive balances before proposals. Held rows count exceptions across the reports. Never add different currencies.",
   billing:
@@ -187,6 +193,32 @@ function Report({
               <strong>{row["Held rows"] ?? "0"} held rows</strong>
               <span>Overdue · {row.Overdue ?? "—"}</span>
               <span>Unapplied · {row.Unapplied ?? "—"}</span>
+            </article>
+          ))}
+        </div>
+      ) : null}
+      {tab === "signals" && rows.length ? (
+        <p className={styles.line}>
+          <strong>
+            {rows.filter((row) => row.Status === "Hold").length} holds in view
+          </strong>
+          <span>
+            Compare each reference with the original invoice or bank entry.
+          </span>
+        </p>
+      ) : null}
+      {tab === "aging" && rows.length ? (
+        <div className={styles.metrics}>
+          {rows.slice(0, 3).map((row) => (
+            <article
+              key={JSON.stringify([row.Customer, row.Currency])}
+              className={styles.line}
+            >
+              <h4>
+                {row.Customer} · {row.Currency}
+              </h4>
+              <strong>Over 90 days · {row["91+"]}</strong>
+              <span>On hold · {row["On hold"]}</span>
             </article>
           ))}
         </div>

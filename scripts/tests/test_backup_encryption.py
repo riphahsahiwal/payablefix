@@ -274,3 +274,17 @@ def test_recovered_directory_must_be_new(tools, sample, tmp_path):
     assert sentinel.read_bytes() == b"untouched" and list(restore.iterdir()) == [
         sentinel
     ]
+
+
+def test_retention_rotation(tools):
+    from rotation_drill import rehearse
+
+    result = rehearse(tools)
+    assert result == {
+        "synthetic": True,
+        "daily": 7,
+        "weekly": 4,
+        "recovered": 11,
+        "rollback_verified": True,
+        "live_ready": False,
+    }

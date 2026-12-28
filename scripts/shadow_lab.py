@@ -123,7 +123,7 @@ def archive(root):
     }
 
 
-def frappe(payload):
+def frappe(payload, lifecycle=False):
     """Run the disconnected resource connector against an exported synthetic packet."""
     import httpx
     from ap_invoice.integrations.erpnext import Reader
@@ -153,7 +153,12 @@ def frappe(payload):
         ]
         return httpx.Response(200, json={"data": records[start : start + size]})
 
-    events = Reader(httpx.MockTransport(respond)).read(manifest)
+    reader = Reader(httpx.MockTransport(respond))
+    if lifecycle:
+        from ap_invoice.domain.purchase_review import review_purchases
+
+        return review_purchases(reader.snapshot(manifest))
+    events = reader.read(manifest)
     return ingest({"pages": [events], "count": len(events), "complete": True})
 
 
@@ -200,6 +205,7 @@ if __name__ == "__main__":
     options.add_argument("--fixtures", type=Path)
     options.add_argument("--study", type=Path)
     options.add_argument("--frappe", type=Path)
+    options.add_argument("--lifecycle", type=Path)
     options.add_argument("--erp", type=Path)
     options.add_argument("--scan", type=Path)
     args = parser.parse_args()
@@ -208,6 +214,13 @@ if __name__ == "__main__":
             report = archive(args.fixtures)
         elif args.study:
             report = study(**json.loads(args.study.read_text(encoding="utf8")))
+        elif args.lifecycle:
+            if args.lifecycle.stat().st_size > 2000000:
+                raise ValueError
+            report = frappe(
+                json.loads(args.lifecycle.read_text(encoding="utf-8-sig")),
+                lifecycle=True,
+            )
         elif args.frappe:
             if args.frappe.stat().st_size > 2000000:
                 raise ValueError

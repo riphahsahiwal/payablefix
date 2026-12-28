@@ -434,3 +434,11 @@ def test_financial_downloads_are_scoped(request_as):
             assert send(path, body, who=who).status_code == 403
         assert send(path, {**body, "report": "../../secret"}).status_code == 422
         assert send(path, {**body, "reports": {}}).status_code == 422
+        for report in ("signals", "aging"):
+            request = {**body, "report": report}
+            for role in ("clerk", "admin", "approver"):
+                denied = send(path, request, who=role, tenant=str(OTHER_TENANT))
+                assert denied.status_code == 403 and "content" not in denied.json()
+            assert send(path, request, who="other").status_code == 403
+            assert send(path, request, who="viewer").status_code == 403
+            assert send(path, request, who="approver", key=False).status_code == 200

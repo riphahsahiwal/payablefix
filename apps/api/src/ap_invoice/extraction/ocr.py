@@ -892,6 +892,7 @@ _URDU_LABELS = {
     "ٹیکس": "Tax",
     "کل رقم": "Total",
     "میزان": "Total",
+    "مجموعی رقم": "Total",
     "سپلائر": "Vendor",
     "آرڈر نمبر": "PO Number",
 }
@@ -905,8 +906,12 @@ def _bilingual_copy(pages: list[str]) -> tuple[list[str], bool]:
         return pages, False
     output = []
     for page in pages:
+        if not _LOCAL_TEXT.search(page):
+            output.append(page)
+            continue
         lines = []
         for original in page.split("\n"):
+            original = original.strip("\u200e\u200f\u061c").replace("：", ":")
             key, sep, value = original.partition(":")
             label = " ".join(key.split())
             if sep and label in _URDU_LABELS:
@@ -925,6 +930,17 @@ def _parse_ocr_pages(
     extraction = parse_invoice_text(pages, words_by_page, method="ocr")
     apply_ocr_confidence(extraction, words_by_page)
     if translated:
+        totals = {
+            line.partition(":")[2].strip()
+            for page in pages
+            for line in page.splitlines()
+            if line.partition(":")[0].strip().casefold()
+            in {"total", "grand total", "invoice total"}
+            and ":" in line
+        }
+        if len(totals) > 1 or any(re.search(r"[\u202a-\u202e\u2066-\u2069]", v) for v in totals):
+            extraction.total = None
+            extraction.field_confidence["total"] = 0.0
         for field, confidence in extraction.field_confidence.items():
             extraction.field_confidence[field] = min(confidence, 0.5)
     return extraction

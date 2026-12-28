@@ -64,6 +64,16 @@ class Reader:
         raise Stopped("Sandbox request failed.")
 
     def read(self, manifest: Inventory) -> list[Data]:
+        events: list[Data] = []
+        for doc in self.snapshot(manifest):
+            try:
+                self._convert(doc, events)
+            except (KeyError, TypeError, ValueError, OverflowError):
+                self.stopped = True
+                raise Stopped("Unsupported synthetic document") from None
+        return events
+
+    def snapshot(self, manifest: Inventory) -> list[Data]:
         """Require the exact pre-approved name/revision inventory for every page."""
         require(not self.stopped)
         self.stopped = True
@@ -103,7 +113,12 @@ class Reader:
                                 and doc["name"] == name
                                 and doc["modified"] == manifest[key]
                             )
-                            self._convert(doc, result)
+                            require(
+                                doc["company"] == "DEMO"
+                                and doc["supplier"] == "S1"
+                                and doc["currency"] == "PKR"
+                            )
+                            result.append(doc)
                         if len(page) < 10:
                             break
                         offset += len(page)

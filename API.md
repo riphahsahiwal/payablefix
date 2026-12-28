@@ -302,3 +302,7 @@ No write tools. Every call is audited with the same hash-chain formula as API wr
 ## Synthetic accounting downloads
 
 POST `/api/v1/research/accounting/export` uses the accounting preview session restrictions. Supply the same as_of and files plus report (table key) and kind (pdf or xlsx). The server recomputes the complete selected table and returns JSON with base64 content and private, no-store caching. UI filters are excluded. Invalid report selections fail validation.
+
+### Synthetic accounting reports for operator review
+
+The research accounting preview adds aging and signals. Both keys work with the existing accounting/export request and its role checks. Aging groups positive balances by customer and currency. On hold overlaps the age columns. Signals include repeated amount and date combinations plus existing holds. Settlements add Possible orphan as an advisory field. See [operator handoff](docs/release-review-20-29.md).
