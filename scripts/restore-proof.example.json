@@ -1,6 +1,10 @@
 {
   "source_utc": null,
   "postgres_major": null,
+  "source_sha256": {"database": null, "auth": null, "files": null},
+  "restored_sha256": {"database": null, "auth": null, "files": null},
+  "encrypted_sha256": null,
+  "retrieved_sha256": null,
   "source_counts": [],
   "restored_counts": [],
   "readonly_export": false,

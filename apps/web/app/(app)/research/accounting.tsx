@@ -8,6 +8,7 @@ export type Packet = Input & { reports: Record<string, Sheet[]> };
 type Load = (body?: Input) => Promise<Packet>;
 const labels: Sheet = {
   summary: "Overview",
+  reconciliation: "Reconciliation",
   exposure: "Credit exposure",
   aging: "Customer aging",
   signals: "Review signals",
@@ -35,6 +36,8 @@ const names: Sheet = {
   amounts: "Original amounts",
 };
 const descriptions: Sheet = {
+  reconciliation:
+    "Check each currency separately. Outstanding excludes excess credits. Incoming cash must equal proposed plus unapplied amounts. A zero difference can still include holds.",
   exposure:
     "Each row covers one currency. Overdue and largest customer shares use all positive balances, including holds. Unknown due dates are excluded from the overdue amount.",
   aging:
@@ -66,6 +69,7 @@ type Download = (
   input: Input,
   report: string,
   kind: "pdf" | "xlsx",
+  signal: AbortSignal,
 ) => Promise<void>;
 const advice: Sheet = {
   sales:
@@ -97,15 +101,21 @@ function Downloads({
 }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
   async function start(kind: "pdf" | "xlsx") {
+    if (pending.current) return;
+    const request = new AbortController();
+    pending.current = request;
     setBusy(true);
     setFailed(false);
     try {
-      await download(source, tab, kind);
+      await download(source, tab, kind, request.signal);
     } catch {
-      setFailed(true);
+      if (!request.signal.aborted) setFailed(true);
     } finally {
-      setBusy(false);
+      pending.current = null;
+      if (!request.signal.aborted) setBusy(false);
     }
   }
   return (
@@ -171,7 +181,7 @@ function Report({
     (row) =>
       (!held || row.Status === "Hold") &&
       (!currency || currency === row.Currency) &&
-      Object.values(row).some((v) => searchable(v).includes(query)),
+      (!query || Object.values(row).some((v) => searchable(v).includes(query))),
   );
   const columns = Object.keys(all[0] ?? {});
   return (
@@ -196,7 +206,7 @@ function Report({
       </div>
       <h3>{labels[tab]}</h3>
       <p>{descriptions[tab]}</p>
-      {download ? (
+      {download && all.length ? (
         <Downloads key={tab} tab={tab} source={source} download={download} />
       ) : null}
       {tab === "summary" ? (
@@ -333,7 +343,11 @@ function Report({
           </table>
         </div>
       ) : (
-        <p>No rows match these filters.</p>
+        <p>
+          {all.length
+            ? "No rows match these filters."
+            : "No source rows for this report."}
+        </p>
       )}
     </section>
   );

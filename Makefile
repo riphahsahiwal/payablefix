@@ -191,7 +191,7 @@ shadow-lab: ## Synthetic performance rehearsal or a pinned fixture comparison
 
 .PHONY: field-review
 field-review: ## Synthetic amount crop only
-	$(API)/.venv/bin/python scripts/field_review.py $(if $(CROP),--crop "$(CROP)") $(if $(PAGE),--page "$(PAGE)")
+	$(SHADOW_ENV) $(API)/.venv/bin/python scripts/field_review.py $(if $(CROP),--crop "$(CROP)") $(if $(PAGE),--page "$(PAGE)") $(if $(CORRECTION),--correction "$(CORRECTION)")
 
 .PHONY: rc-review
 rc-review: ## Check private release evidence without changing any service
@@ -205,4 +205,8 @@ review-recovery: ## Compare offline release and independent restore evidence
 review-stops: ## Rehearse every operator stop with synthetic evidence
 	@python3 scripts/readiness_report.py stops
 review-monitor: ## Classify a saved monitoring report without making requests
-	@python3 scripts/readiness_report.py monitor "$(EVIDENCE)"
+	@python3 scripts/readiness_report.py monitor "$(EVIDENCE)" $(if $(STEPS),--steps "$(STEPS)")
+
+.PHONY: review-inventories
+review-inventories: ## Compare source and restored fingerprint lists offline
+	@python3 scripts/readiness_report.py inventories "$(SOURCE)" --restored "$(RESTORED)"

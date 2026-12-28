@@ -398,6 +398,9 @@ def test_accounting_permissions_and_no_state(request_as, client, tokens, monkeyp
         assert preview.status_code == 200
         assert preview.json() == sample.json()
         assert preview.json()["reports"]["billing"][0]["Before tax"] == "3750.00"
+        totals = preview.json()["reports"]["reconciliation"][0]
+        assert totals["AR difference"] == totals["Cash difference"] == "0.00"
+        assert totals["Status"] == "Hold"
         assert "no-store" in preview.headers["cache-control"]
     for role in ("other", "viewer"):
         assert send(path, who=role).status_code == 403
@@ -434,7 +437,7 @@ def test_financial_downloads_are_scoped(request_as):
             assert send(path, body, who=who).status_code == 403
         assert send(path, {**body, "report": "../../secret"}).status_code == 422
         assert send(path, {**body, "reports": {}}).status_code == 422
-        for report in ("signals", "aging", "exposure"):
+        for report in ("signals", "aging", "exposure", "reconciliation"):
             request = {**body, "report": report}
             for role in ("clerk", "admin", "approver"):
                 denied = send(path, request, who=role, tenant=str(OTHER_TENANT))

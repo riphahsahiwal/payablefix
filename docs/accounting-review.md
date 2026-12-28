@@ -37,3 +37,7 @@ The review holds a sale if the amount rounds to zero at currency precision. Chec
 The disconnected ERP reader compares the revision inventory again after reading the final document. Restart from an independently verified packet if the inventory moves. When a purchase order line supplies item_code, every receipt and invoice using it must supply the same code. Synthetic packets without any item codes still use exact order-line references. No external ERP site is contacted.
 
 The single-line ERPNext replay checks the original item codes, parent references and named receipt balances before conversion. It stops on conflicting links, overclaimed receipt lines and supplier bill numbers that differ only by case or separators. Inspect the synthetic packet with the lifecycle review before retrying. An order with enough total deliveries can still overclaim one specific receipt.
+
+## Reconciliation
+
+Choose Reconciliation to compare incoming cash and proposed amounts with the original balances by currency. Check [the review instructions](c1-c2-review.md) before investigating a difference or a hold.

@@ -154,3 +154,43 @@ def test_transport_retry_is_bounded_and_a_stopped_reader_stays_closed():
         with pytest.raises(Stopped):
             reader.read({("Purchase Order", "PO"): "v1"})
     assert calls == ["GET", "GET"]
+
+
+@pytest.mark.parametrize("parent_field", ["parent", "parenttype", "parentfield"])
+def test_declared_child_parent_must_match_container(parent_field):
+    docs = documents()
+    docs[1]["items"][1][parent_field] = "other"
+    reader, ids = adapter(docs)
+    with pytest.raises(Stopped):
+        reader.snapshot(ids)
+
+
+def test_credit_cannot_drop_the_original_receipt_reference():
+    docs = documents()
+    credit = deepcopy(docs[2])
+    credit.update(name="CR1", is_return=1, return_against="PI", bill_no="CN1")
+    line = credit["items"][0]
+    line.update(name="C", qty="-1")
+    del line["pr_detail"], line["purchase_receipt"]
+    docs.append(credit)
+    with pytest.raises(ValueError):
+        review_purchases(docs)
+    # An unlinked portion may be reversed only up to its own quantity.
+    docs[2]["items"].append(dict(line, name="I2", qty="1"))
+    assert review_purchases(docs)["returns"] == 1
+    line.update(qty="-1.01")
+    with pytest.raises(ValueError):
+        review_purchases(docs)
+
+
+def test_reader_stops_on_conflicting_nested_fields_and_requires_fresh_inventory():
+    reader = Reader(
+        httpx.MockTransport(
+            lambda req: httpx.Response(
+                200, content=b'{"data":[{"name":"PO","name":"PO","modified":"v1"}]}'
+            )
+        )
+    )
+    with pytest.raises(Stopped):
+        reader.snapshot({("Purchase Order", "PO"): "v1"})
+    assert reader.stopped

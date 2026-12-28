@@ -107,11 +107,13 @@ function request<T>(
   path: string,
   body?: object,
   key?: string,
+  signal?: AbortSignal,
 ) {
   const h = new Headers({ "X-Company-ID": company });
   if (key) h.set("Idempotency-Key", key);
   return apiFetch<T>("/research" + path, {
     headers: h,
+    signal,
     method: body ? "POST" : "GET",
     body: body ? JSON.stringify(body) : undefined,
   });
@@ -885,12 +887,16 @@ async function downloadReport(
   body: Pick<Packet, "as_of" | "files">,
   report: string,
   kind: "pdf" | "xlsx",
+  signal: AbortSignal,
 ) {
   const result = await request<{ content: string }>(
     company,
     "/accounting/export",
     { ...body, report, kind },
+    undefined,
+    signal,
   );
+  if (signal.aborted) return;
   const bytes = Uint8Array.from(atob(result.content), (ch) => ch.charCodeAt(0));
   const type =
     kind === "pdf"
@@ -952,8 +958,8 @@ function Workspace({ access }: { access: Access }) {
       ) : view === "accounting" ? (
         <Accounting
           load={loadAccounting}
-          download={(input, report, kind) =>
-            downloadReport(access.company, input, report, kind)
+          download={(input, report, kind, signal) =>
+            downloadReport(access.company, input, report, kind, signal)
           }
         />
       ) : view === "import" ? (

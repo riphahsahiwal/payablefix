@@ -281,3 +281,95 @@ def test_split_precision_benchmark():
             assert row["Status"] == "Review" and Decimal(row["Unapplied"]) == 0
             assert row["Proposed"] == f"N {second}, M {first}"
             assert all(Decimal(r["Open"]) == 100 for r in result["receivables"])
+
+
+def test_reconciliation_preserves_distinct_customer_credits_and_partial_cash():
+    results = run(
+        invoices="A,C,PKR,100,30,5,-,2026-11-01,-\nB,K,PKR,30,37,0,-,2026-12-01,-\nU,K,USD,5,0,0,5,2026-12-31,-",
+        payments="T,C,PKR,70,A\nF,C,PKR,3,Unknown\nUSD1,K,USD,2,U",
+    )
+    rows = {r["Currency"]: r for r in results["reconciliation"]}
+    assert set(rows) == {"PKR", "USD"}
+    r = rows["PKR"]
+    assert [r[k] for k in ("Gross", "Credits", "Settled", "Outstanding", "Excess credit")] == [
+        "130.00",
+        "67.00",
+        "5.00",
+        "65.00",
+        "7.00",
+    ]
+    assert [
+        r[k] for k in ("Incoming", "Proposed", "Unapplied", "AR difference", "Cash difference")
+    ] == ["73.00", "65.00", "8.00", "0.00", "0.00"]
+    assert r["Status"] == "Hold" and rows["USD"]["Status"] == "Review"
+    assert rows["USD"]["Outstanding"] == "5.00" and rows["USD"]["Proposed"] == "2.00"
+    assert results["summary"][0]["Outstanding"] == "65.00"
+
+
+def test_reconciliation_detects_report_drift():
+    from ap_invoice.domain.accounting import parse, reconcile
+
+    data = parse(sample())
+    reports = run()
+    reports["cash"][0]["Unapplied"] = "0.00"
+    reports["receivables"][0]["Open"] = "14999.98"
+    row = reconcile(data, reports)[0]
+    assert row["Status"] == "Hold"
+    assert row["AR difference"] == "0.02" and row["Cash difference"] == "12000.00"
+
+
+def test_one_box_must_not_give_conflicting_review_amounts():
+    rows = run(
+        scans="S1,PKR,100,95,IMG1,1,1:2:10:20,reader/1,-,-\nS2,PKR,200,95,IMG1,1,01:02:10:20,reader/2,200,Reviewer\nS3,PKR,100,95,IMG1,2,1:2:10:20,reader/1,-,-"
+    )["scans"]
+    assert all(row["Status"] == "Hold" and row["Normalized"] == "—" for row in rows[:2])
+    assert rows[2]["Normalized"] == "100.00"
+    assert rows[1]["Reviewer"] == "Reviewer" and rows[1]["Original"] == "200"
+
+
+def test_reconciliation_round_trips_exports():
+    from io import BytesIO
+    from xml.etree import ElementTree
+    from zipfile import ZipFile
+
+    import pymupdf
+
+    from ap_invoice.services.report_files import export
+
+    results = run()
+    rows = results["reconciliation"]
+    with ZipFile(BytesIO(export("xlsx", "reconciliation", DATE, results))) as book:
+        sheet = ElementTree.fromstring(book.read("xl/worksheets/sheet1.xml"))
+        values = [[v.text for v in row.findall(".//{*}t")] for row in sheet.findall(".//{*}row")]
+        assert values[1:] == [list(rows[0]), *[list(row.values()) for row in rows]]
+        assert not sheet.findall(".//{*}f")
+    with pymupdf.open(stream=export("pdf", "reconciliation", DATE, results), filetype="pdf") as pdf:
+        text = " ".join(p.get_text() for p in pdf)
+        for key in ("Incoming", "Proposed", "Outstanding"):
+            assert key in text and rows[0][key] in text
+
+
+def test_settlement_candidates_scale_and_do_not_guess():
+    from ap_invoice.domain.accounting import settlements
+
+    batches = [
+        {
+            "batch": str(i),
+            "currency": "JPY",
+            "collected": "55",
+            "refunds": "0",
+            "fees": "0",
+            "withheld": "0",
+            "reserve": "0",
+            "tax": "0",
+        }
+        for i in range(20)
+    ]
+    bank = [
+        {"batch": str(i), "deposit": f"D{i}-{k}", "currency": "JPY", "amount": str(k)}
+        for i in range(20)
+        for k in range(1, 11)
+    ]
+    assert all(r["Status"] == "Review" and r["Residual"] == "0" for r in settlements(batches, bank))
+    batches[0]["collected"] = "10"
+    assert settlements(batches, bank)[0]["Reason"] == "Ambiguous combinations"

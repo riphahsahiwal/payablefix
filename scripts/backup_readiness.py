@@ -5,6 +5,7 @@ import json
 import re
 import sys
 from datetime import UTC, datetime, timedelta
+from itertools import pairwise
 from pathlib import Path
 
 CAPTURE = (
@@ -90,6 +91,8 @@ def assess(data, now):
         if copy["verified"] and copy["protected"]:
             verified.append(point)
     newest = max(verified, default=None)
+    if seen and max(seen) != newest:
+        recovery.append("newest_copy_unverified")
     age = now - newest if newest else None
     if age is None or age > timedelta(hours=24):
         recovery.append("fresh_copy")
@@ -122,6 +125,11 @@ def assess(data, now):
     weekly = len(plan["weekly_utc"])
     if daily < 7:
         recovery.append("daily_retention")
+    else:
+        # Calendar coverage alone can conceal almost 48 hours between copies.
+        recent = sorted(t for t in verified if t.date() >= daily_keys[-1])
+        if any(b - a > timedelta(hours=24) for a, b in pairwise(recent)):
+            recovery.append("daily_gap")
     if weekly < 4:
         recovery.append("weekly_retention")
 

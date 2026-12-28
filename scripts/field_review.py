@@ -1,6 +1,8 @@
 """Offline review of calibrated printed Urdu and English totals on synthetic scans."""
 
 import argparse
+import hashlib
+import io
 import json
 import random
 import re
@@ -221,7 +223,7 @@ def find_amount(mask):
                         if english
                         else (left, 0, split, height)
                     )
-                    yield ImageOps.invert(mask.crop(bounds)), english
+                    yield ImageOps.invert(mask.crop(bounds)), english, bounds
                     break
 
 
@@ -237,36 +239,77 @@ def locate_rows(page):
         for i in range(256)
     ]
     mask = page.point(lut)
-    top = None
-    for y, ink in enumerate([*mask.getprojection()[1], 0]):
-        if ink:
-            if top is None:
-                top = y
-        elif top is not None:
-            if 24 <= y - top <= 96:
-                line = mask.crop((0, top, page.width, y))
-                yield from find_amount(line)
-                yield from find_amount(line.transpose(Image.Transpose.ROTATE_180))
-            top = None
+    # Search projection bands on both axes. Map each amount back to the
+    # untouched PNG in pixels, with an exclusive right and bottom edge.
+    columns, rows = mask.getprojection()
+    for vertical, projection in ((False, rows), (True, columns)):
+        begin = None
+        for end, ink in enumerate([*projection, 0]):
+            if ink and begin is None:
+                begin = end
+            if ink or begin is None:
+                continue
+            if 24 <= end - begin <= 96:
+                span = page.height if vertical else page.width
+                box = (begin, 0, end, span) if vertical else (0, begin, span, end)
+                strip = mask.crop(box)
+                if vertical:
+                    strip = strip.transpose(Image.Transpose.ROTATE_90)
+                for flip in (False, True):
+                    if flip:
+                        strip = strip.transpose(Image.Transpose.ROTATE_180)
+                    for region, english, (left, _, right, _) in find_amount(strip):
+                        if flip:
+                            left, right = span - right, span - left
+                        pixels = (
+                            [begin, left, end, right]
+                            if vertical
+                            else [left, begin, right, end]
+                        )
+                        yield (
+                            region,
+                            english,
+                            pixels,
+                            90 * int(vertical) + 180 * int(flip),
+                        )
+            begin = None
 
 
 def read_page(image):
     """Only calibrated synthetic print. Never choose between competing labels."""
-    reject = {"candidate": None, "manual_review": True, "irregular_ink": True}
+    reject = {
+        "candidate": None,
+        "manual_review": True,
+        "irregular_ink": True,
+        "pixels": None,
+        "rotate_ccw": None,
+    }
     if image.mode != "L" or not (0 < image.width <= 2400 and 0 < image.height <= 3200):
         return reject
     regions = locate_rows(image)
     first = next(regions, None)
     if first is None or next(regions, None) is not None:
         return reject
-    region, english = first
-    return read_field(region, english=english)
+    region, english, pixels, rotate = first
+    return {
+        **read_field(region, english=english),
+        "pixels": pixels,
+        "rotate_ccw": rotate,
+    }
 
 
-def read_png(path, *, page=False):
-    if path.is_symlink() or not path.is_file() or path.stat().st_size > 2000000:
+def _png_bytes(path):
+    if path.is_symlink() or not path.is_file():
         raise ValueError
-    with Image.open(path, formats=("PNG",)) as image:
+    with path.open("rb") as stream:
+        data = stream.read(2_000_001)
+    if len(data) > 2_000_000:
+        raise ValueError
+    return data
+
+
+def _read_image(data, page):
+    with Image.open(io.BytesIO(data), formats=("PNG",)) as image:
         if (
             image.width > (2400 if page else 1600)
             or image.height > (3200 if page else 600)
@@ -279,16 +322,72 @@ def read_png(path, *, page=False):
         return reader(image.convert("L"))
 
 
+def read_png(path, *, page=False):
+    return _read_image(_png_bytes(path), page)
+
+
+def trace_png(path, edit=None):
+    """Bind a synthetic reviewer decision to a single file and measured region."""
+    data = _png_bytes(path)
+    result = _read_image(data, True)
+    result.update(
+        parser="calibrated-total/2",
+        page=1,
+        source_sha256=hashlib.sha256(data).hexdigest(),
+        status="hold",
+    )
+    if edit is not None:
+        identifiers = {"source_sha256", "pixels", "parser"}
+        if (
+            result["pixels"] is None
+            or type(edit) is not dict
+            or set(edit) != identifiers | {"amount", "reviewer", "reason"}
+            or any(edit[k] != result[k] for k in identifiers)
+            or not all(type(n) is int for n in edit["pixels"])
+            or not isinstance(edit["amount"], str)
+            or not re.fullmatch(r"(?:0|[1-9][0-9]{0,8})[.][0-9]{2}", edit["amount"])
+            or not isinstance(edit["reviewer"], str)
+            or not re.fullmatch(r"R[1-9][0-9]?", edit["reviewer"])
+            or edit["reason"] not in ("transcription", "unreadable", "confirmed")
+            or (edit["reason"] == "confirmed")
+            != (result["candidate"] == edit["amount"])
+        ):
+            raise ValueError
+        result.update(
+            status="review", correction={**edit, "pixels": list(edit["pixels"])}
+        )
+    encoded = json.dumps(result, sort_keys=True, separators=(",", ":")).encode()
+    return {**result, "snapshot": hashlib.sha256(encoded).hexdigest()}
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     options = parser.add_mutually_exclusive_group()
     options.add_argument("--crop", type=Path)
     options.add_argument("--page", type=Path)
+    parser.add_argument("--correction", type=Path)
     args = parser.parse_args()
+    if args.correction and not args.page:
+        parser.error("A correction requires the original page.")
     if args.crop or args.page:
         try:
-            print(json.dumps(read_png(args.crop or args.page, page=bool(args.page))))
-        except (OSError, ValueError, Image.DecompressionBombError):
+            edit = None
+            if args.correction:
+                from shadow_lab import load_packet
+
+                edit = load_packet(args.correction)
+            print(
+                json.dumps(
+                    trace_png(args.page, edit) if args.page else read_png(args.crop)
+                )
+            )
+        except (
+            OSError,
+            ValueError,
+            TypeError,
+            RecursionError,
+            Image.DecompressionBombError,
+        ):
             raise SystemExit(
                 "Check the synthetic field crop size and PNG format."
             ) from None

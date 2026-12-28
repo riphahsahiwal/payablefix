@@ -1,6 +1,7 @@
 """Private offline release and pilot reports. Reads only small non-secret JSON."""
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -37,9 +38,69 @@ ISSUES = {
 TASKS = {"duplicate", "invoice", "split", "settlement", "journal"}
 
 
+def digest(value):
+    return (
+        isinstance(value, str)
+        and re.fullmatch("[a-f0-9]{64}", value) is not None
+        and value != "0" * 64
+    )
+
+
+def compare_inventories(source, restored):
+    """Compare two private inventories. Leave all operator checks unconfirmed."""
+    parts = ("database", "auth", "files")
+    keys = {"source_utc", "role", "archive_sha256", *parts}
+    report = dict.fromkeys(FLAGS, False)
+    report["postgres_major"] = None
+    for data, role in ((source, "source"), (restored, "restore")):
+        if (
+            type(data) is not dict
+            or data.keys() != keys
+            or data["role"] != role
+            or not digest(data["archive_sha256"])
+        ):
+            raise ValueError
+        stamp = launch_review.backup._timestamp(data["source_utc"])
+        if stamp != launch_review.backup._timestamp(source["source_utc"]):
+            raise ValueError
+        report["source_utc"] = stamp.isoformat()
+        fingerprints = {}
+        counts = []
+        for part in parts:
+            entries = data[part]
+            if (
+                not isinstance(entries, list)
+                or not entries
+                or not all(map(digest, entries))
+                or len(set(entries)) != len(entries)
+            ):
+                raise ValueError
+            # Each entry already includes its stable logical key. Order is immaterial.
+            payload = "|".join([part, *sorted(entries)]).encode("ascii")
+            fingerprints[part] = hashlib.sha256(payload).hexdigest()
+            counts.append(len(entries))
+        prefix = "source" if role == "source" else "restored"
+        report[prefix + "_sha256"] = fingerprints
+        report[prefix + "_counts"] = counts
+    if (
+        source["archive_sha256"] != restored["archive_sha256"]
+        or report["source_sha256"] != report["restored_sha256"]
+    ):
+        raise ValueError
+    report["encrypted_sha256"] = source["archive_sha256"]
+    report["retrieved_sha256"] = restored["archive_sha256"]
+    return report
+
+
 def recovery(proof, captured, now):
-    """Cross-check the chosen generation against independently reported restore counts."""
-    if type(proof) is not dict or set(proof) != set(FLAGS) | {
+    """Compare the protected generation, encrypted bytes and logical inventories."""
+    fingerprints = {
+        "source_sha256",
+        "restored_sha256",
+        "encrypted_sha256",
+        "retrieved_sha256",
+    }
+    if type(proof) is not dict or set(proof) - fingerprints != set(FLAGS) | {
         "source_utc",
         "postgres_major",
         "source_counts",
@@ -47,6 +108,23 @@ def recovery(proof, captured, now):
     }:
         raise ValueError
     holds = [k for k in FLAGS if proof[k] is not True]
+
+    if not fingerprints <= proof.keys():
+        holds.append("content_evidence")
+    else:
+        source = proof["source_sha256"]
+        if (
+            type(source) is not dict
+            or set(source) != {"database", "auth", "files"}
+            or not all(map(digest, source.values()))
+            or source != proof["restored_sha256"]
+        ):
+            holds.append("content_mismatch")
+        if (
+            not digest(proof["encrypted_sha256"])
+            or proof["encrypted_sha256"] != proof["retrieved_sha256"]
+        ):
+            holds.append("archive_mismatch")
     if type(proof["postgres_major"]) is not int or proof["postgres_major"] != 17:
         holds.append("restore_version")
     stamp = launch_review.backup._timestamp(proof["source_utc"])
@@ -137,6 +215,54 @@ def triage(alerts):
     }
 
 
+def incidents(alerts, records):
+    """Attach optional step evidence to failed windows only. Never infer uptime."""
+    pending = {a["start"] for a in alerts if a["status"] == "failed"}
+    names = dict(
+        zip(
+            launch_review.evidence.STEPS,
+            ("site_step", "api_step", "auth_step"),
+            strict=True,
+        )
+    )
+    names["Run set -euo pipefail"] = "selector_step"
+    seen = set()
+    summary = Counter()
+    if type(records) is not list:
+        raise ValueError
+    for record in records:
+        if type(record) is not dict or record.keys() != {
+            "start",
+            "id",
+            "minutes",
+            "failed",
+        }:
+            raise ValueError
+        step = record["failed"]
+        rid = record["id"]
+        minutes = record["minutes"]
+        if (
+            record["start"] not in pending
+            or type(rid) is not int
+            or rid <= 0
+            or rid in seen
+            or type(minutes) is not int
+            or not 0 <= minutes < 360
+            or type(step) is not list
+            or not all(isinstance(s, str) for s in step)
+        ):
+            raise ValueError
+        seen.add(rid)
+        pending.remove(record["start"])
+        name = names.get(step[0], "unclassified") if len(step) == 1 else "unclassified"
+        if name == "site_step" and minutes >= 180:
+            name = "late_site_step"
+        summary[name] += 1
+    if pending:
+        summary["unclassified"] += len(pending)
+    return dict(summary)
+
+
 def read(path):
     if path.is_symlink():
         raise ValueError
@@ -164,10 +290,18 @@ def inspect(folder, now):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("feedback", "recovery", "monitor", "stops"))
+    parser.add_argument(
+        "mode", choices=("feedback", "recovery", "monitor", "stops", "inventories")
+    )
     parser.add_argument("path", type=Path, nargs="?")
+    parser.add_argument("--steps", type=Path)
+    parser.add_argument("--restored", type=Path)
     args = parser.parse_args()
     try:
+        if (args.steps and args.mode != "monitor") or (
+            args.restored and args.mode != "inventories"
+        ):
+            raise ValueError
         now = datetime.now(UTC)
         if args.mode == "stops":
             if args.path:
@@ -185,6 +319,10 @@ def main():
             }
         elif not args.path:
             raise ValueError
+        elif args.mode == "inventories":
+            if not args.restored or args.path.samefile(args.restored):
+                raise ValueError
+            data = compare_inventories(read(args.path), read(args.restored))
         elif args.mode == "feedback":
             data = feedback(read(args.path))
         elif args.mode == "monitor":
@@ -192,6 +330,9 @@ def main():
             data = {
                 "blockers": launch_review._monitor_checks(report, now),
                 **triage(report["alerts"]),
+                "failed_steps": incidents(
+                    report["alerts"], read(args.steps) if args.steps else []
+                ),
                 "release_authorized": False,
             }
         else:

@@ -1,5 +1,10 @@
 # PLAN: AP Invoice Exception Agent
 
+## C1 and C2 · Engineering and recovery review
+
+[Review instructions](docs/c1-c2-review.md) cover receipt-linked credits, currency reconciliation, stale downloads, rotated scan traceability, private inventory comparison, recovery intervals and incident classification. These changes are limited to synthetic review and offline checks. Require verified recovery and a clean monitoring week before any live rollout.
+
+
 ## B2–B4 · Review branch
 
 [Operator verification](docs/operator-review.md) covers calibrated scans, split allocations, ERP snapshot drift, recovery and synthetic training. Keep production and real data on hold. The financial action policy and hosted schema are unchanged.

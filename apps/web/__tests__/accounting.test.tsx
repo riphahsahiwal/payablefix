@@ -76,6 +76,7 @@ it("displays a recoverable export failure without exposing exception text", asyn
     { as_of: packet.as_of, files: packet.files },
     "billing",
     "xlsx",
+    expect.any(AbortSignal),
   );
   expect(screen.getByText("S2")).toBeTruthy();
 });
@@ -150,4 +151,41 @@ it("finds Urdu and Latin amounts and restores focus when clearing", async () => 
   }
   fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
   expect(document.activeElement).toBe(find);
+});
+
+it("shows the reconciliation and never offers an empty report download", async () => {
+  const load = vi
+    .fn()
+    .mockResolvedValue({
+      ...packet,
+      reports: {
+        ...packet.reports,
+        reconciliation: [
+          { Currency: "PKR", Status: "Hold", "Cash difference": "12.50" },
+        ],
+        scans: [],
+      },
+    });
+  render(<Accounting load={load} download={vi.fn()} />);
+  await screen.findByText("15000.00");
+  fireEvent.click(screen.getByRole("button", { name: "Reconciliation" }));
+  expect(screen.getByText("12.50")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Scan review" }));
+  expect(screen.getByText(/no source rows/i)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Download Excel" })).toBeNull();
+});
+it("cancels a pending export when its input or selected report changes", async () => {
+  const download = vi
+    .fn()
+    .mockImplementation(() => new Promise<void>(() => {}));
+  render(<Accounting load={async () => packet} download={download} />);
+  await screen.findByText("15000.00");
+  fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+  fireEvent.click(screen.getByRole("button", { name: "Billing" }));
+  expect(download.mock.calls[0][3]?.aborted).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Download Excel" }));
+  fireEvent.change(screen.getByLabelText("Sales CSV"), {
+    target: { value: "x" },
+  });
+  expect(download.mock.calls[1][3]?.aborted).toBe(true);
 });

@@ -199,6 +199,24 @@ def scan_report(payload):
     }
 
 
+def load_packet(path):
+    """One bounded synthetic object. Duplicate keys must never replace earlier data."""
+    from ap_invoice.integrations.erpnext import unique
+
+    def invalid(_):
+        raise ValueError
+
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > 2_000_000:
+        raise ValueError
+    data = json.loads(
+        path.read_text(encoding="utf-8-sig"),
+        object_pairs_hook=unique,
+        parse_constant=invalid,
+    )
+    require(type(data) is dict)
+    return data
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     options = parser.add_mutually_exclusive_group()
@@ -213,24 +231,20 @@ if __name__ == "__main__":
         if args.fixtures:
             report = archive(args.fixtures)
         elif args.study:
-            report = study(**json.loads(args.study.read_text(encoding="utf8")))
+            report = study(**load_packet(args.study))
         elif args.lifecycle:
-            if args.lifecycle.stat().st_size > 2000000:
-                raise ValueError
             report = frappe(
-                json.loads(args.lifecycle.read_text(encoding="utf-8-sig")),
+                load_packet(args.lifecycle),
                 lifecycle=True,
             )
         elif args.frappe:
-            if args.frappe.stat().st_size > 2000000:
-                raise ValueError
-            report = frappe(json.loads(args.frappe.read_text(encoding="utf-8-sig")))
+            report = frappe(load_packet(args.frappe))
         elif args.erp:
-            report = ingest(json.loads(args.erp.read_text(encoding="utf8")))
+            report = ingest(load_packet(args.erp))
         elif args.scan:
-            report = scan_report(json.loads(args.scan.read_text(encoding="utf8")))
+            report = scan_report(load_packet(args.scan))
         else:
             report = {"generated_example": rehearse(), "offline": benchmark()}
         print(json.dumps(report, indent=2))
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
         sys.exit("Invalid synthetic input. Check the pinned files and record format.")

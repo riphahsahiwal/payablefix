@@ -15,6 +15,7 @@ if (process.env.NEXT_PUBLIC_RESEARCH_ENABLED === "true") {
     const grid = page.getByRole("table");
     await expect(grid).toContainText("3750.00", { timeout: 20000 });
     for (const [tab, text] of [
+      ["Reconciliation", "Cash difference"],
       ["Billing", "Draft review"],
       ["Receivables", "15000.00"],
       ["Cash allocation", "Ambiguous"],

@@ -314,3 +314,7 @@ The synthetic accounting reports and existing export endpoint also accept exposu
 ### Stage A review signals
 
 The existing accounting preview and report exports include repeated payment instructions and possible journal reversals. These are advisory. No permissions, financial actions, database objects or API routes changed.
+
+### Synthetic reconciliation
+
+The research accounting response now includes `reports.reconciliation`. Each currency has its own receivables and incoming cash comparison. The `cash` report adds the exact decimal string `Proposed amount`. Repeated source, page and coordinates hold all affected scan rows. The existing report selector accepts `reconciliation` for PDF and XLSX. The existing OpenAPI dictionary schema, role checks and private caching remain unchanged. See the [review guide](docs/c1-c2-review.md).

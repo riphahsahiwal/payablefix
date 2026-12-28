@@ -139,3 +139,92 @@ def test_full_page_degradation_matrix():
                     assert result["manual_review"] and result[
                         "candidate"
                     ] == raw.replace(",", "")
+
+
+@pytest.mark.parametrize("english", [False, True])
+@pytest.mark.parametrize("angle", [0, 90, 180, 270])
+def test_trace_original_pixel_bounds_and_rotation(tmp_path, english, angle):
+    from hashlib import sha256
+
+    import field_review as fr
+
+    image = fr.fixture("3,210.50" if english else "۳٬۲۱۰٫۵۰", 2, True, english=english)
+    image = image.rotate(angle, expand=True)
+    path = tmp_path / "fixture.png"
+    image.save(path)
+    result = fr.trace_png(path)
+    assert result["source_sha256"] == sha256(path.read_bytes()).hexdigest()
+    assert (
+        result["manual_review"]
+        and result["candidate"] == "3210.50"
+        and result["page"] == 1
+    )
+    left, top, right, bottom = result["pixels"]
+    assert 0 <= left < right <= image.width and 0 <= top < bottom <= image.height
+    amount = image.crop(result["pixels"]).rotate(result["rotate_ccw"], expand=True)
+    assert fr.read_field(amount, english=english)["candidate"] == "3210.50"
+    assert result["rotate_ccw"] == (360 - angle) % 360
+    assert result["parser"] and result["status"] == "hold"
+    edit = {
+        "source_sha256": result["source_sha256"],
+        "pixels": result["pixels"],
+        "parser": result["parser"],
+        "reviewer": "R2",
+        "reason": "transcription",
+        "amount": "3120.50",
+    }
+    voted = fr.trace_png(path, edit)
+    assert (
+        voted["candidate"] == "3210.50"
+        and voted["correction"] == edit
+        and voted["status"] == "review"
+    )
+    assert voted["manual_review"] and voted["snapshot"] != result["snapshot"]
+    for change in (
+        {"source_sha256": "0" * 64},
+        {"pixels": [0, 0, 1, 1]},
+        {"reviewer": "me@example.com"},
+        {"reason": "comment"},
+        {"parser": "other"},
+        {"amount": "NaN"},
+        {"amount": "1.009"},
+        {"pixels": [False, top, right, bottom]},
+    ):
+        with pytest.raises(ValueError):
+            fr.trace_png(path, edit | change)
+
+
+def test_no_guess_for_mixed_orientations(tmp_path):
+    import field_review as fr
+
+    page = fr.fixture("۳٬۲۱۰٫۵۰", 2, True)
+    mixed = Image.new("L", (1600, 1600), 255)
+    mixed.paste(page, (0, 0))
+    mixed.paste(page.rotate(90, expand=True), (960, 550))
+    path = tmp_path / "mixed.png"
+    mixed.save(path)
+    result = fr.trace_png(path)
+    assert (
+        result["candidate"] is None
+        and result["pixels"] is None
+        and result["status"] == "hold"
+    )
+    with pytest.raises(ValueError):
+        fr.trace_png(path, {})
+
+
+def test_synthetic_packets_reject_duplicate_and_nonfinite_json(tmp_path):
+    from shadow_lab import load_packet
+
+    path = tmp_path / "input.json"
+    for payload in (
+        '{"items":[{"qty":"2","qty":"3"}]}',
+        '{"qty":NaN}',
+        '{"qty":Infinity}',
+        "[1]",
+    ):
+        path.write_text(payload)
+        with pytest.raises(ValueError):
+            load_packet(path)
+    path.write_text('{"items":[{"qty":"3"}]}', encoding="utf-8-sig")
+    assert load_packet(path) == {"items": [{"qty": "3"}]}

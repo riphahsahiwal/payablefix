@@ -354,6 +354,7 @@ def transfers(rows: list[Row], ar: list[Row]) -> list[Row]:
                     k + " " + fmt(balances[k] - v, currency) for k, v in proposal.items()
                 )
                 or NA,
+                "Proposed amount": fmt(sum(proposal.values(), ZERO), currency),
                 "Unapplied": fmt(value - sum(proposal.values(), ZERO), currency),
                 "Status": "Hold" if problem else "Review",
                 "Reason": problem or "Confirm in source",
@@ -366,7 +367,9 @@ def settlements(rows: list[Row], bank: list[Row]) -> list[Row]:
     out = []
     known = {r["batch"] for r in rows}
     orphans: dict[tuple[str, Decimal], list[str]] = defaultdict(list)
+    by_batch: dict[str, list[Row]] = defaultdict(list)
     for d in bank:
+        by_batch[d["batch"]].append(d)
         if d["batch"] not in known:
             orphans[d["currency"], amount(d, "amount")].append(d["deposit"])
         check(amount(d, "amount") > 0, "Bank deposit amounts must be positive.")
@@ -377,7 +380,7 @@ def settlements(rows: list[Row], bank: list[Row]) -> list[Row]:
         expected = gross - sum(
             (amount(r, k) for k in ("refunds", "fees", "withheld", "reserve", "tax")), ZERO
         )
-        linked = [d for d in bank if d["batch"] == r["batch"]]
+        linked = by_batch[r["batch"]]
         matches = orphans.get((c, expected), []) if not linked else []
         if len(matches) == 1:
             claimed.update(matches)
@@ -395,17 +398,21 @@ def settlements(rows: list[Row], bank: list[Row]) -> list[Row]:
         else:
             values = [amount(d, "amount") for d in linked]
             paid = sum(values, ZERO)
-            for n in range(1, len(values) + 1):
-                for indexes in combinations(range(len(values)), n):
-                    if sum((values[i] for i in indexes), ZERO) != expected:
-                        continue
-                    if chosen:
-                        chosen = ()
-                        problem = "Ambiguous combinations"
+            # Strictly positive deposits have only one full-sum subset.
+            if paid == expected:
+                chosen = tuple(sorted(d["deposit"] for d in linked))
+            elif paid > expected:
+                for n in range(1, len(values)):
+                    for indexes in combinations(range(len(values)), n):
+                        if sum((values[i] for i in indexes), ZERO) != expected:
+                            continue
+                        if chosen:
+                            chosen = ()
+                            problem = "Ambiguous combinations"
+                            break
+                        chosen = tuple(sorted(linked[i]["deposit"] for i in indexes))
+                    if problem:
                         break
-                    chosen = tuple(sorted(linked[i]["deposit"] for i in indexes))
-                if problem:
-                    break
             if not problem and paid != expected:
                 problem = "Unexplained difference"
         out.append(
@@ -613,7 +620,8 @@ def language(rows: list[Row]) -> list[Row]:
 
 def scans(rows: list[Row]) -> list[Row]:
     """Keep uncertain synthetic OCR text separate from financial amounts."""
-    results = []
+    results: list[Row] = []
+    areas: dict[tuple[str, str, int, int, int, int], list[int]] = defaultdict(list)
     for r in rows:
         check(
             re.fullmatch(r"[0-9]{1,3}", r["confidence"]) and int(r["confidence"]) <= 100,
@@ -628,6 +636,7 @@ def scans(rows: list[Row]) -> list[Row]:
         check(re.fullmatch(r"[0-9]{1,4}(?::[0-9]{1,4}){3}", r["box"]), "Use left:top:right:bottom.")
         left, top, right, bottom = map(int, r["box"].split(":"))
         check(left < right <= 1000 and top < bottom <= 1000, "Check scan coordinates.")
+        areas[r["source"], r["page"], left, top, right, bottom].append(len(results))
         edited = r["correction"] != "-"
         check(
             edited == (r["reviewer"] != "-") and (not edited or ID.fullmatch(r["reviewer"])),
@@ -660,6 +669,10 @@ def scans(rows: list[Row]) -> list[Row]:
                 else "Check transcription",
             }
         )
+    for positions in areas.values():
+        if len(positions) > 1:
+            for i in positions:
+                results[i].update(Status="Hold", Normalized=NA, Reason="Repeated scan region")
     return results
 
 
@@ -887,6 +900,60 @@ def summary(tables: Tables) -> list[Row]:
     return result
 
 
+def reconcile(data: Tables, reports: Tables) -> list[Row]:
+    """Compare source totals to rendered balances without applying any proposal."""
+    totals: dict[str, dict[str, Decimal]] = defaultdict(lambda: defaultdict(Decimal))
+    held: set[str] = set()
+    for r in data["invoices"]:
+        t = totals[r["currency"]]
+        for key in ("gross", "credits", "settled"):
+            t[key] += amount(r, key)
+    for r in data["payments"]:
+        totals[r["currency"]]["incoming"] += amount(r, "amount")
+    for r in reports["receivables"]:
+        t = totals[r["Currency"]]
+        balance = Decimal(r["Open"])
+        t["outstanding"] += max(ZERO, balance)
+        t["excess"] += max(ZERO, -balance)
+        if r["Status"] == "Hold":
+            held.add(r["Currency"])
+    for r in reports["cash"]:
+        t = totals[r["Currency"]]
+        t["proposed"] += Decimal(r["Proposed amount"])
+        t["unapplied"] += Decimal(r["Unapplied"])
+        if r["Status"] == "Hold":
+            held.add(r["Currency"])
+    output = []
+    for c, t in sorted(totals.items()):
+        ar = t["gross"] - t["credits"] - t["settled"] - t["outstanding"] + t["excess"]
+        cash = t["incoming"] - t["proposed"] - t["unapplied"]
+        issues = []
+        if ar or cash:
+            issues.append("Totals differ")
+        if c in held:
+            issues.append("Review held records")
+        if t["unapplied"]:
+            issues.append("Unapplied cash")
+        output.append(
+            {
+                "Currency": c,
+                "Gross": fmt(t["gross"], c),
+                "Credits": fmt(t["credits"], c),
+                "Settled": fmt(t["settled"], c),
+                "Outstanding": fmt(t["outstanding"], c),
+                "Excess credit": fmt(t["excess"], c),
+                "AR difference": fmt(ar, c),
+                "Incoming": fmt(t["incoming"], c),
+                "Proposed": fmt(t["proposed"], c),
+                "Unapplied": fmt(t["unapplied"], c),
+                "Cash difference": fmt(cash, c),
+                "Status": "Hold" if issues else "Review",
+                "Reason": ", ".join(issues) or "Totals agree",
+            }
+        )
+    return output
+
+
 def review(as_of: str, files: Row) -> Tables:
     with localcontext() as ctx:
         ctx.prec = 48
@@ -905,4 +972,9 @@ def review(as_of: str, files: Row) -> Tables:
             "scans": scans(data["scans"]),
             "language": language(data["amounts"]),
         }
-        return {"summary": summary(reports), **reports, **insights(data, reports)}
+        return {
+            "summary": summary(reports),
+            "reconciliation": reconcile(data, reports),
+            **reports,
+            **insights(data, reports),
+        }

@@ -134,6 +134,14 @@ class Reader:
                                 and doc["supplier"] == "S1"
                                 and doc["currency"] == "PKR"
                             )
+                            require(isinstance(doc["items"], list) and 0 < len(doc["items"]) <= 100)
+                            for line in doc["items"]:
+                                require(
+                                    isinstance(line, dict)
+                                    and line.get("parent", name) == name
+                                    and line.get("parenttype", kind) == kind
+                                    and line.get("parentfield", "items") == "items"
+                                )
                             result.append(doc)
                         if len(page) < 10:
                             break

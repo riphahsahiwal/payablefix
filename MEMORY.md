@@ -296,3 +296,7 @@ Compare ERP revision lists after the final detail read. A first-page revision ca
 The API coverage report excludes the separate offline test command. Exercise both purchase views through the API package as well. A single-line replay loses the original receipt link, so validate it before conversion.
 
 A successful history refetch can resolve before the latest revision renders. After a note conflict, wait for a newer visible revision before allowing a resubmission. Verify both the submitted version and the saved history.
+
+## C1 and C2
+
+Check each consecutive protected backup interval as well as UTC calendar coverage. Equal counts can hide changed content. Compare independent logical fingerprints and the retrieved encrypted bytes. On the synthetic import, never let an unlinked credit consume a receipt-specific line. Keep corrections tied to the original pixels before rotation. Abort obsolete downloads when their input or report leaves the screen.

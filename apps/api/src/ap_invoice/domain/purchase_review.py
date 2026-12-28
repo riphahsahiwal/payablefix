@@ -90,6 +90,8 @@ def review_purchases(docs: list[Document], *, for_replay: bool = False) -> dict[
     returned: dict[tuple[str, str, Decimal], Decimal] = defaultdict(Decimal)
     receipt_billed: dict[tuple[str, str, Decimal], Decimal] = defaultdict(Decimal)
     receipt_credited: dict[tuple[str, str, Decimal], Decimal] = defaultdict(Decimal)
+    unlinked_billed: dict[tuple[str, str, Decimal], Decimal] = defaultdict(Decimal)
+    unlinked_credited: dict[tuple[str, str, Decimal], Decimal] = defaultdict(Decimal)
     lines = credits = 0
     for name, d in active.items():
         if bills[bill_key(d["bill_no"])] > 1:
@@ -138,6 +140,10 @@ def review_purchases(docs: list[Document], *, for_replay: bool = False) -> dict[
                     receipt_owners[ref].add(name)
             else:
                 check("purchase_receipt" not in row)
+                if credit:
+                    unlinked_credited[source, key, rate] -= qty
+                else:
+                    unlinked_billed[source, key, rate] += qty
             if credit:
                 returned[source, key, rate] -= qty
             else:
@@ -149,6 +155,7 @@ def review_purchases(docs: list[Document], *, for_replay: bool = False) -> dict[
     check(set(invoices) - set(active) == amendments)
     check(all(q <= billed[k] for k, q in returned.items()))
     check(all(q <= receipt_billed[k] for k, q in receipt_credited.items()))
+    check(all(q <= unlinked_billed[k] for k, q in unlinked_credited.items()))
     for ref, used in receipt_uses.items():
         if used > receipt_lines[ref][2]:
             check(not for_replay)

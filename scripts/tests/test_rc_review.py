@@ -157,6 +157,7 @@ def test_recovery_requires_bound_source_and_role_checks():
         "isolated": True,
         "rollback_both_schemas": True,
     }
+    proof.update(contents())
     assert not recovery(proof, proof["source_utc"], now)
     for k, v in proof.items():
         if v is True:
@@ -249,6 +250,7 @@ def test_operator_decision_cannot_accept_prior_restore(tmp_path, monkeypatch):
         "restored_counts": [1, 1, 1],
         "source_utc": meta["captured"],
     }
+    proof.update(contents())
     (tmp_path / "restore-proof.json").write_text(json.dumps(proof))
     assert "drill_generation" in rr.inspect(tmp_path, seed.NOW)["blockers"]
     for key in ("source_utc", "loss_utc", "completed_utc"):
@@ -260,3 +262,168 @@ def test_operator_decision_cannot_accept_prior_restore(tmp_path, monkeypatch):
         and not report["release_authorized"]
         and report["plan"]["action"] == "await_owner"
     )
+
+
+def contents():
+    return {
+        "source_sha256": {"database": "1" * 64, "auth": "2" * 64, "files": "3" * 64},
+        "restored_sha256": {"database": "1" * 64, "auth": "2" * 64, "files": "3" * 64},
+        "encrypted_sha256": "4" * 64,
+        "retrieved_sha256": "4" * 64,
+    }
+
+
+def test_equal_counts_are_not_sufficient_recovery_evidence():
+    import readiness_report as rr
+
+    now = datetime(2026, 12, 28, 12, tzinfo=UTC)
+    proof = dict.fromkeys(rr.FLAGS, True) | {
+        "source_utc": now.isoformat(),
+        "postgres_major": 17,
+        "source_counts": [100, 4, 9],
+        "restored_counts": [100, 4, 9],
+    }
+    assert "content_evidence" in rr.recovery(proof, now.isoformat(), now)
+    proof.update(contents())
+    assert not rr.recovery(proof, now.isoformat(), now)
+    for part in ("database", "auth", "files"):
+        changed = proof | {
+            "restored_sha256": proof["restored_sha256"] | {part: "a" * 64}
+        }
+        assert "content_mismatch" in rr.recovery(changed, now.isoformat(), now)
+    for change in (
+        {"retrieved_sha256": "a" * 64},
+        {"retrieved_sha256": None},
+        {"retrieved_sha256": "bad", "encrypted_sha256": "bad"},
+    ):
+        assert "archive_mismatch" in rr.recovery(proof | change, now.isoformat(), now)
+    for invalid in (
+        None,
+        {},
+        {"database": "a" * 64},
+        dict.fromkeys(("database", "auth", "files"), "bad"),
+    ):
+        assert "content_mismatch" in rr.recovery(
+            proof | {"source_sha256": invalid, "restored_sha256": invalid},
+            now.isoformat(),
+            now,
+        )
+
+
+def test_recovery_rejects_hidden_gap_between_calendar_days(tmp_path):
+    import test_launch_review as seed
+
+    data = seed.inputs(tmp_path)
+    copies = data["backup"]["copies"]
+    # Both dates exist, but losing the last hourly gap breaks the 24-hour objective.
+    copies[2]["utc"] = (seed.NOW - timedelta(days=2, seconds=1)).isoformat()
+    assert "daily_gap" in seed.assess(tmp_path, data)["blockers"]
+    # The intervening copy restores continuity. Order and unprotected copies are irrelevant.
+    copies.append(
+        dict(
+            copies[2], utc=(seed.NOW - timedelta(hours=36)).isoformat(), protected=False
+        )
+    )
+    assert "daily_gap" in seed.assess(tmp_path, data)["blockers"]
+    copies[-1]["protected"] = True
+    copies.reverse()
+    assert not seed.assess(tmp_path, data)["blockers"]
+
+
+def test_probe_diagnostics_only_attribute_verified_run_steps():
+    import monitor_evidence
+    from readiness_report import incidents
+
+    start = "2026-12-27T00:17:00+00:00"
+    alerts = [{"start": start, "status": "failed"}]
+    steps = list(monitor_evidence.STEPS)
+    failure = {"start": start, "id": 10, "minutes": 210, "failed": [steps[0]]}
+    assert incidents(alerts, [failure]) == {"late_site_step": 1}
+    assert incidents(alerts, [failure | {"minutes": 10}]) == {"site_step": 1}
+    assert incidents(alerts, [failure | {"failed": [steps[1]]}]) == {"api_step": 1}
+    assert incidents(alerts, [failure | {"failed": ["Run set -euo pipefail"]}]) == {
+        "selector_step": 1
+    }
+    assert incidents(alerts, [failure | {"failed": [steps[2]]}]) == {"auth_step": 1}
+    assert incidents(alerts, []) == {"unclassified": 1}
+    for bad in (
+        {"id": True},
+        {"minutes": 360},
+        {"minutes": -1},
+        {"start": "2026-12-28T00:17:00+00:00"},
+    ):
+        with pytest.raises(ValueError):
+            incidents(alerts, [failure | bad])
+    with pytest.raises(ValueError):
+        incidents(alerts, [failure, failure])
+
+
+def test_private_inventory_diff_is_order_independent_and_links_each_part():
+    from readiness_report import FLAGS, compare_inventories, recovery
+
+    stamp = "2026-12-28T10:00:00Z"
+    first = {
+        "source_utc": stamp,
+        "role": "source",
+        "archive_sha256": "a" * 64,
+        "database": ["b" * 64, "c" * 64],
+        "auth": ["d" * 64],
+        "files": ["e" * 64],
+    }
+    second = first | {"role": "restore", "database": list(reversed(first["database"]))}
+    report = compare_inventories(first, second)
+    now = datetime.fromisoformat(stamp)
+    assert (
+        report["source_counts"] == [2, 1, 1]
+        and report["source_sha256"] == report["restored_sha256"]
+    )
+    assert report["source_sha256"]["database"] != "b" * 64
+    assert all(report[f] is False for f in FLAGS)
+    assert report["postgres_major"] is None
+    assert recovery(report, stamp, now)
+    for change in (
+        {"source_utc": "2026-12-28T10:00:01Z"},
+        {"role": "source"},
+        {"archive_sha256": "b" * 64},
+        {"files": []},
+        {"files": ["bad"]},
+        {"files": ["d" * 64]},
+        {"db": "extra"},
+        {"database": ["b" * 64, "b" * 64]},
+    ):
+        with pytest.raises(ValueError):
+            compare_inventories(first, second | change)
+
+
+def test_calendar_evidence_cannot_have_different_latest_unverified_copy(tmp_path):
+    import test_launch_review as seed
+
+    data = seed.inputs(tmp_path)
+    data["backup"]["copies"][0]["verified"] = False
+    assert "newest_copy_unverified" in seed.assess(tmp_path, data)["blockers"]
+
+
+def test_truncated_coverage_or_changed_evidence_cannot_bypass_check():
+    import readiness_report as rr
+
+    now = datetime(2026, 12, 28, 10, tzinfo=UTC)
+    proof = (
+        dict.fromkeys(rr.FLAGS, True)
+        | {
+            "source_utc": now.isoformat(),
+            "postgres_major": 17,
+            "source_counts": [5, 2, 1],
+            "restored_counts": [5, 2, 1],
+        }
+        | contents()
+    )
+    assert rr.recovery(proof, now.isoformat(), now) == []
+    for key in (
+        "source_sha256",
+        "restored_sha256",
+        "encrypted_sha256",
+        "retrieved_sha256",
+    ):
+        incomplete = proof.copy()
+        del incomplete[key]
+        assert "content_evidence" in rr.recovery(incomplete, now.isoformat(), now)
