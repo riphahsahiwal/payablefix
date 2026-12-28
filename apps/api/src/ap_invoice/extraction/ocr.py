@@ -909,7 +909,7 @@ def _bilingual_copy(pages: list[str]) -> tuple[list[str], bool]:
         if not _LOCAL_TEXT.search(page):
             output.append(page)
             continue
-        lines = []
+        lines: list[str] = []
         pending = ""
         for original in page.split("\n"):
             original = original.strip("\u200e\u200f\u061c").replace("：", ":")
