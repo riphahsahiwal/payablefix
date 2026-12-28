@@ -1,0 +1,16 @@
+{
+  "source_utc": null,
+  "postgres_major": null,
+  "source_counts": [],
+  "restored_counts": [],
+  "readonly_export": false,
+  "audit_verified": false,
+  "file_hashes_verified": false,
+  "runtime_least_privilege": false,
+  "cross_tenant_denied": false,
+  "anonymous_denied": false,
+  "financial_actions_denied": false,
+  "outbound_blocked": false,
+  "isolated": false,
+  "rollback_both_schemas": false
+}

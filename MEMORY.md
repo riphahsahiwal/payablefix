@@ -288,3 +288,7 @@ A correct crop result cannot establish full-page accuracy. Include abstentions i
 ## Stage A
 
 A job created after the desktop handoff can fail before making a request. Distinguish its creation time from its completion time. Keep local evidence separate from the consecutive scheduled window count. Validate exact job identities alongside counts.
+
+## B2–B4 review
+
+Compare ERP revision lists after the final detail read. A first-page revision can change while a later invoice is being gathered. Test explicit split amounts after normalization, including currency precision and repeated instructions. An independent restore record must match the protected generation under review. Keep missed starts separate from failed probe attempts.

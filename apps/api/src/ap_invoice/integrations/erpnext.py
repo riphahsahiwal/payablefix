@@ -27,6 +27,12 @@ def identifier(value: object) -> str:
     return value
 
 
+def unique(pairs: list[tuple[str, Any]]) -> Data:
+    data = dict(pairs)
+    require(len(data) == len(pairs))
+    return data
+
+
 class Reader:
     """GET only. No live transport, credentials, automatic redirects or writes."""
 
@@ -58,7 +64,10 @@ class Reader:
             if response.status_code in (502, 503, 504) and not attempt:
                 continue
             require(response.status_code == 200 and len(response.content) <= 256000)
-            body = response.json()
+            try:
+                body = json.loads(response.content, object_pairs_hook=unique)
+            except (ValueError, RecursionError):
+                raise Stopped("Invalid sandbox response.") from None
             require(isinstance(body, dict) and set(body) == {"data"})
             return body["data"]
         raise Stopped("Sandbox request failed.")
@@ -80,6 +89,8 @@ class Reader:
         result: list[Data] = []
         seen: set[tuple[str, str]] = set()
         require(0 < len(manifest) <= 300)
+        manifest = manifest.copy()
+        require(all(isinstance(v, str) and v.strip() and len(v) <= 128 for v in manifest.values()))
         try:
             with httpx.Client(
                 base_url="https://sandbox.invalid",
@@ -122,7 +133,28 @@ class Reader:
                         if len(page) < 10:
                             break
                         offset += len(page)
-            require(seen == manifest.keys())
+                require(seen == manifest.keys())
+                # Re-read the list after the last detail. A moving snapshot cannot
+                # support an allocation, even when all of its original IDs exist.
+                for kind in KINDS:
+                    cursor = 0
+                    confirmed: set[str] = set()
+                    while True:
+                        summaries = self._get(client, kind, offset=cursor)
+                        require(isinstance(summaries, list) and len(summaries) <= 10)
+                        for record in summaries:
+                            require(
+                                isinstance(record, dict) and set(record) == {"name", "modified"}
+                            )
+                            name = identifier(record["name"])
+                            require(
+                                name not in confirmed and record["modified"] == manifest[kind, name]
+                            )
+                            confirmed.add(name)
+                        cursor += len(summaries)
+                        if len(summaries) < 10:
+                            break
+                    require(confirmed == {n for k, n in manifest if k == kind})
         except (KeyError, TypeError, ValueError, OverflowError):
             raise Stopped(
                 "Incomplete or unsupported sandbox snapshot. Restart from the last verified export."

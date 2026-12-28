@@ -217,3 +217,67 @@ def test_regrouping_and_company_limits():
     with pytest.raises(Invalid):
         run(entries="J,2026-12-10,PKR,101,-1,0")
     assert run(amounts="A,X,PKR,١٢٣٫٤٥,-")["language"][0]["Normalized"] == "123.45"
+
+
+def test_explicit_partial_split_and_outstanding():
+    row = run(payments="T,C3,PKR,4500,D:3500+E:1000")["cash"][0]
+    assert row["Proposed"] == "D 3500.00, E 1000.00"
+    assert row["Remaining"] == "D 3500.00, E 4000.00"
+    assert row["Unapplied"] == "0.00"
+    conflict = run(payments="T,C3,PKR,4500,D:3500+E:1000\nU,C3,PKR,1000,D")["cash"]
+    assert all(r["Status"] == "Hold" and r["Proposed"] == "—" for r in conflict)
+
+
+@pytest.mark.parametrize(
+    "refs",
+    [
+        "D:4500+E:0",
+        "D:3500+E:999",
+        "D:1+E:5000",
+        "D:3500+E",
+        "D:3000+D:1500",
+        "D:3200+F:1300",
+        "D:1.111+E:4498.889",
+    ],
+)
+def test_unclear_partial_split_is_never_applied(refs):
+    row = run(payments="T,C3,PKR,4500," + refs)["cash"][0]
+    assert row["Unapplied"] == "4500.00" and row["Status"] == "Hold"
+
+
+def test_zero_bill_and_self_offset():
+    assert run(sales="S,C,JPY,K,2026-12-31,0.1,yes,gross,D:2,-,-")["billing"][0]["Status"] == "Hold"
+    assert run(sales="S,C,PKR,K,2026-12-31,1,yes,gross,D:2,-,B:2")["billing"][0]["Status"] == "Hold"
+    assert (
+        run(entries="J,2026-12-01,PKR,101,10,0\nJ,2026-12-01,PKR,101,0,10")["journals"][0]["Status"]
+        == "Hold"
+    )
+
+
+def test_one_bank_deposit_is_not_a_unique_candidate_for_two_batches():
+    result = run(batches="B1,PKR,100,0,0,0,0,0\nB2,PKR,110,10,0,0,0,0", deposits="D,OTHER,PKR,100")[
+        "settlements"
+    ]
+    assert all(r["Possible orphan"] == "Multiple" and r["Status"] == "Hold" for r in result[:2])
+
+
+def test_repeated_cash_instructions_are_normalized_before_comparison():
+    cash = run(payments="T,C3,PKR,4500,D:3500+E:1000\nU,C3,PKR,4500,E:۱۰۰۰٫۰۰+D:3500.00")
+    assert len([r for r in cash["signals"] if r["Reason"] == "Repeated payment instructions"]) == 2
+
+
+def test_split_precision_benchmark():
+    from decimal import Decimal
+
+    for scale, currency in [(0, "JPY"), (2, "PKR"), (3, "KWD")]:
+        unit = Decimal(1).scaleb(-scale)
+        for i in range(1, 31):
+            first, second = unit * i, unit * (100 - i)
+            result = run(
+                invoices=f"M,C,{currency},100,0,0,-,2026-12-01,-\nN,C,{currency},100,0,0,-,2026-12-01,-",
+                payments=f"P,C,{currency},{first + second},N:{second}+M:{first}",
+            )
+            row = result["cash"][0]
+            assert row["Status"] == "Review" and Decimal(row["Unapplied"]) == 0
+            assert row["Proposed"] == f"N {second}, M {first}"
+            assert all(Decimal(r["Open"]) == 100 for r in result["receivables"])

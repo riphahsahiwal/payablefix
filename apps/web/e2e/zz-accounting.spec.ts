@@ -37,10 +37,14 @@ if (process.env.NEXT_PUBLIC_RESEARCH_ENABLED === "true") {
       ).toBeTruthy();
     }
     const search = page.getByLabel("Find a row");
+    await search.fill("١٢٣٤٥٫٦٧");
+    await expect(grid).toContainText("۱۲٬۳۴۵٫۶۷");
+    await expect(grid).not.toContainText("Freight");
     await search.fill("not-a-real-reference");
     await expect(page.getByText("No rows match these filters.")).toBeVisible();
     await press("Clear filters");
     await expect(search).toHaveValue("");
+    await expect(search).toBeFocused();
     await expect(grid).toContainText("۱۲٬۳۴۵٫۶۷");
     for (const width of [375, 768, 1280]) {
       await page.setViewportSize({ width, height: 800 });

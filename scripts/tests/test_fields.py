@@ -86,3 +86,56 @@ def test_unlabelled_and_scribbled_totals_are_not_inferred():
     )
     result = fr.read_page(page)
     assert result["candidate"] is None and result["manual_review"]
+
+
+@pytest.mark.parametrize("scale", [1.5, 2, 2.5])
+def test_faint_english_and_urdu_pages_and_conflict(scale):
+    import field_review as fr
+
+    for english in (False, True):
+        page = fr.fixture(
+            "3,210.50" if english else "۳٬۲۱۰٫۵۰", scale, True, english=english
+        )
+        faded = page.point(lambda pixel: 120 + pixel * 0.43)
+        for trial in (faded, faded.transpose(Image.Transpose.ROTATE_180)):
+            result = fr.read_page(trial)
+            assert result["candidate"] == "3210.50" and result["manual_review"]
+    other = fr.fixture("۳٬۲۱۰٫۵۰", scale, True)
+    both = Image.new("L", (page.width, page.height * 2), 255)
+    both.paste(page)
+    both.paste(other, (0, page.height))
+    assert fr.read_page(both)["candidate"] is None
+
+
+@pytest.mark.parametrize("english", [False, True])
+def test_accelerated_glyphs_preserve_every_pixel(english):
+    import field_review as fr
+
+    page = fr.fixture("9,801.54" if english else "۹٬۸۰۱٫۵۴", english=english)
+    expected = [(g.size, g.tobytes()) for g in fr.glyphs(page, fast=False)]
+    assert expected == [(g.size, g.tobytes()) for g in fr.glyphs(page, fast=True)]
+
+
+def test_full_page_degradation_matrix():
+    import field_review as fr
+    from PIL import ImageFilter
+
+    for english in (False, True):
+        for scale in (1.5, 2, 2.5):
+            for raw in ("3,210.50", "5,431.68", "9,876.42", "1,999.99", "7,834.05"):
+                value = (
+                    raw
+                    if english
+                    else raw.translate(str.maketrans("0123456789.,", fr.DIGITS))
+                )
+                image = fr.fixture(value, scale, True, english=english)
+                for trial in (
+                    image,
+                    image.point(lambda x: 120 + 0.43 * x),
+                    image.filter(ImageFilter.GaussianBlur(0.55)),
+                    image.transpose(Image.Transpose.ROTATE_180),
+                ):
+                    result = fr.read_page(trial)
+                    assert result["manual_review"] and result[
+                        "candidate"
+                    ] == raw.replace(",", "")

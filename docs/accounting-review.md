@@ -27,3 +27,11 @@ Run the unit and integration suites with the project test commands in disposable
 See the [operator exercise and release checklist](synthetic-training.md). Exact Urdu labels and localized digits are parsed on a low-confidence copy. Retain original evidence. Bank subset suggestions stop at ambiguity and bound the search to ten candidates. PDF and Excel contain the complete selected table.
 
 Run `make shadow-lab FRAPPE=/private/synthetic.json` for offline ERPNext replay. The packet pairs documents with an independently checked inventory of doctype, name and modified values. See scripts/tests/test_erpnext_review.py for the exact single-line fixture and custom fields. The mock models [Frappe list requests](https://docs.frappe.io/framework/user/en/guides/integration/rest_api/listing_documents). Hold drafts, cancellations and amendments for a fresh review. No live credentials or synchronization.
+
+## Partial transfers and review controls
+
+In the payments reference column, use an explicit split such as `D:3500+E:1000` for a transfer of PKR 4,500. Each positive portion must fit the open invoice, customer, currency and currency precision. The sum must equal the transfer. Do not mix portions and bare IDs. A missing portion, repeated ID, held invoice or competing proposal holds the transfer. A proposal never updates the source balances. The fixed bare-ID workflow remains available.
+
+The review holds a sale if the amount rounds to zero at currency precision. Check the original journals for single-account offsets. A bank deposit matching two unlinked batches stays ambiguous. Amount searches accept Urdu, Arabic and Latin digits. Clearing filters returns keyboard focus to search. A search does not limit downloads.
+
+The disconnected ERP reader compares the revision inventory again after reading the final document. Restart from an independently verified packet if the inventory moves. When a purchase order line supplies item_code, every receipt and invoice using it must supply the same code. Synthetic packets without any item codes still use exact order-line references. No external ERP site is contacted.

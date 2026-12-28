@@ -32,6 +32,7 @@ def decimal(value: Any) -> Decimal:
 def review_purchases(docs: list[Document]) -> dict[str, int]:
     orders: dict[str, tuple[str, Decimal, Decimal, Decimal]] = {}
     receipts: dict[str, Decimal] = defaultdict(Decimal)
+    item_codes: dict[str, str | None] = {}
     order_parent: dict[str, str] = {}
     receipt_lines: dict[str, tuple[str, str, Decimal]] = {}
     receipt_uses: dict[str, Decimal] = defaultdict(Decimal)
@@ -66,11 +67,13 @@ def review_purchases(docs: list[Document]) -> dict[str, int]:
             if kind == "Purchase Order":
                 rate, prior = decimal(row["rate"]), decimal(row["custom_prior_qty"])
                 check(rate >= 0 and prior >= 0)
+                item_codes[line] = code(row["item_code"]) if "item_code" in row else None
                 order_parent[line] = code(d["name"])
                 orders[line] = (unit, qty, rate, prior)
             else:
                 key = code(row["purchase_order_item"])
                 check(key in orders and orders[key][0] == unit)
+                check(row.get("item_code") == item_codes[key])
                 check(row.get("purchase_order", order_parent[key]) == order_parent[key])
                 receipt_lines[line] = (key, code(d["name"]), qty)
                 receipts[key] += qty
@@ -115,7 +118,7 @@ def review_purchases(docs: list[Document]) -> dict[str, int]:
             check(line_id not in seen and lines <= 1000)
             seen.add(line_id)
             key = code(row["po_detail"])
-            check(key in orders)
+            check(key in orders and row.get("item_code") == item_codes[key])
             check(row.get("purchase_order", order_parent[key]) == order_parent[key])
             unit, _, price, _ = orders[key]
             qty, rate = decimal(row["qty"]), decimal(row["rate"])

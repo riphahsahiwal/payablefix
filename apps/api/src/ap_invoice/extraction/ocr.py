@@ -900,13 +900,24 @@ _DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩٫٬", "0123456
 _LOCAL_TEXT = re.compile(r"[\u0600-\u06ff]")
 
 
+def _is_total(text: str) -> bool:
+    label = " ".join(text.split())
+    return _URDU_LABELS.get(label) == "Total" or label.casefold() in {
+        "total",
+        "invoice total",
+        "grand total",
+    }
+
+
 def _bilingual_copy(pages: list[str]) -> tuple[list[str], bool]:
     """Translate only whole field labels. Keep the original OCR word boxes intact."""
-    if not any(_LOCAL_TEXT.search(page) for page in pages):
-        return pages, False
     output = []
     for page in pages:
-        if not _LOCAL_TEXT.search(page):
+        if (
+            not _LOCAL_TEXT.search(page)
+            and "|" not in page
+            and not re.search(r"(?im)^ *(?:(?:grand|invoice) +)?total *[:：]? *\r?\n", page)
+        ):
             output.append(page)
             continue
         lines: list[str] = []
@@ -918,14 +929,14 @@ def _bilingual_copy(pages: list[str]) -> tuple[list[str], bool]:
                 lines[-1] = "Total:" + stripped.translate(_DIGITS)
                 pending = ""
                 continue
-            pending = stripped if _URDU_LABELS.get(stripped) == "Total" else ""
+            pending = stripped if _is_total(stripped.removesuffix(":")) else ""
             key, sep, value = original.partition(":")
             if not sep and original.count("|") == 1:
                 left, _, right = original.partition("|")
-                if _URDU_LABELS.get(left.strip()) == "Total" and re.fullmatch(
-                    r"[۰-۹٠-٩0-9.,٫٬]{1,24}", right.strip()
-                ):
-                    key, sep, value = left, ":", right
+                if _is_total(right) and not _is_total(left):
+                    left, right = right, left
+                if _is_total(left) and re.fullmatch(r"[۰-۹٠-٩0-9.,٫٬]{1,24}", right.strip()):
+                    original = "Total:" + right.strip()
             if (
                 sep
                 and _URDU_LABELS.get(value.strip()) == "Total"

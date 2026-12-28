@@ -1,5 +1,9 @@
 # PLAN: AP Invoice Exception Agent
 
+## B2–B4 · Review branch
+
+[Operator verification](docs/operator-review.md) covers calibrated scans, split allocations, ERP snapshot drift, recovery and synthetic training. Keep production and real data on hold. The financial action policy and hosted schema are unchanged.
+
 ## Phases 14–19 · review only
 
 Bilingual parsing, mock ERPNext reads, settlement suggestions, report downloads, browser checks, offline candidate checks and [training](docs/synthetic-training.md) are ready for review. Live OCR validation, ERP integration, recovery evidence, deployment and customer acceptance remain open.

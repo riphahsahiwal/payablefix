@@ -1,0 +1,23 @@
+[
+  {
+    "session": "R1",
+    "task": "duplicate",
+    "seconds": 90,
+    "issue": "none",
+    "outcome": "correct"
+  },
+  {
+    "session": "R1",
+    "task": "settlement",
+    "seconds": 100,
+    "issue": "missing_source",
+    "outcome": "unresolved"
+  },
+  {
+    "session": "R2",
+    "task": "split",
+    "seconds": 80,
+    "issue": "navigation",
+    "outcome": "correct"
+  }
+]

@@ -1,4 +1,4 @@
-"""Offline test of calibrated Persian digits on an operator-selected amount crop."""
+"""Offline review of calibrated printed Urdu and English totals on synthetic scans."""
 
 import argparse
 import json
@@ -13,14 +13,18 @@ from PIL import Image, ImageChops, ImageOps
 DIGITS = "۰۱۲۳۴۵۶۷۸۹٫٬"
 
 
-def fixture(value, scale=2, with_label=False):
+def fixture(value, scale=2, with_label=False, *, english=False):
     """Render the same typeface as the mixed-language CI scan."""
     with pymupdf.open() as doc:
         page = doc.new_page(width=440, height=260)
-        label = "کل رقم: " if with_label else ""
+        label = ("Total: " if english else "کل رقم: ") if with_label else ""
+        direction = "ltr" if english else "rtl"
         page.insert_htmlbox(
             pymupdf.Rect(22, 74, 412, 222),
-            '<div dir="rtl" style="font-size:24pt">' + label + value + "</div>",
+            f'<div dir="{direction}" style="font-size:24pt">'
+            + label
+            + value
+            + "</div>",
         )
         pix = page.get_pixmap(
             matrix=pymupdf.Matrix(scale, scale), colorspace=pymupdf.csGRAY
@@ -28,7 +32,7 @@ def fixture(value, scale=2, with_label=False):
         return Image.frombytes("L", (pix.width, pix.height), pix.samples)
 
 
-def glyphs(image):
+def glyphs(image, *, fast=True):
     mask = image.convert("L").point(lambda x: 255 if x < 155 else 0)
     # Projection alone merges neighbouring digits whose x ranges overlap.
     # Keep the traversal bounded even for a noisy crop.
@@ -38,6 +42,27 @@ def glyphs(image):
     if not box:
         return
     mask = mask.crop(box)
+    if fast and mask.width * mask.height <= 180000:
+        try:
+            import cv2
+            import numpy as np
+        except ImportError:
+            pass
+        else:
+            # Input is already capped. CV_16U is sufficient for at most 15,000 pixels.
+            count, labels, bounds, _ = cv2.connectedComponentsWithStats(
+                np.asarray(mask), connectivity=8, ltype=cv2.CV_16U
+            )
+            if count > 19:
+                return
+            for idx in sorted(
+                range(1, count), key=lambda i: (bounds[i, 0], bounds[i, 1])
+            ):
+                x, y, w, h = map(int, bounds[idx, :4])
+                yield Image.fromarray(
+                    (labels[y : y + h, x : x + w] == idx).astype("uint8") * 255
+                )
+            return
     pixels = mask.load()
     pieces = []
     for x in range(mask.width):
@@ -80,15 +105,21 @@ def feature(glyph):
     return ImageOps.pad(glyph, (32, 32), method=Image.Resampling.BILINEAR)
 
 
-@lru_cache(maxsize=1)
-def alphabet():
+@lru_cache(maxsize=2)
+def alphabet(english=False):
     return [
-        (k, [feature(next(glyphs(fixture(k, scale)))) for scale in (1.5, 2, 2.5)])
-        for k in DIGITS
+        (
+            k,
+            [
+                feature(next(glyphs(fixture(k, scale, english=english))))
+                for scale in (1.5, 2, 2.5)
+            ],
+        )
+        for k in ("0123456789.," if english else DIGITS)
     ]
 
 
-def read_field(image):
+def read_field(image, *, english=False):
     """Reject joined strokes, uncertain shapes, poor contrast and ambiguous grouping."""
     reject = {"manual_review": True, "candidate": None, "irregular_ink": True}
     if (
@@ -108,12 +139,12 @@ def read_field(image):
             return reject
         candidate = feature(glyph)
         scores = []
-        for symbol, references in alphabet():
+        for symbol, references in alphabet(english):
             errors = []
             for reference in references:
-                histogram = ImageChops.difference(candidate, reference).histogram()
                 errors.append(
-                    sum(i * n for i, n in enumerate(histogram)) / (255 * 1024)
+                    sum(ImageChops.difference(candidate, reference).tobytes())
+                    / (255 * 1024)
                 )
             scores.append((min(errors), symbol))
         scores.sort()
@@ -154,67 +185,82 @@ def evaluate():
     return result
 
 
-@lru_cache(maxsize=1)
-def label_templates():
+@lru_cache(maxsize=2)
+def label_templates(english=False):
     templates = []
     for scale in (1.5, 2, 2.5):
-        mask = ImageOps.invert(fixture("", scale, True))
+        mask = ImageOps.invert(fixture("", scale, True, english=english))
         templates.append(mask.crop(mask.getbbox()).resize((120, 42)))
     return templates
 
 
+def find_amount(mask):
+    """Match a complete label on the correct side. Never strip a sign or suffix."""
+    left, _, right, height = mask.getbbox()
+    columns = mask.getprojection()[0]
+    for english in (False, True):
+        for width in range(round(2.45 * height), round(3.62 * height)):
+            split = left + width if english else right - width
+            if not left < split < right:
+                continue
+            if not (
+                columns[split - 1] and not columns[split]
+                if english
+                else columns[split] and not columns[split - 1]
+            ):
+                continue
+            label = mask.crop(
+                (left, 0, split, height) if english else (split, 0, right, height)
+            )
+            label = label.crop(label.getbbox()).resize((120, 42))
+            for ref in label_templates(english):
+                delta = ImageChops.difference(label, ref).histogram()
+                if sum(i * n for i, n in enumerate(delta)) < 0.085 * 255 * 120 * 42:
+                    bounds = (
+                        (split, 0, right, height)
+                        if english
+                        else (left, 0, split, height)
+                    )
+                    yield ImageOps.invert(mask.crop(bounds)), english
+                    break
+
+
 def locate_rows(page):
-    mask = ImageOps.invert(page).point(lambda x: x if x > 20 else 0)
-    rows = mask.getprojection()[1]
+    # One bounded lookup and projection. Rotate small bands instead of the full bitmap.
+    dark, light = page.getextrema()
+    if light - dark < 85:
+        return
+    lut = [
+        round(255 * (light - i) / (light - dark))
+        if dark <= i <= light and (light - i) * 12 > light - dark
+        else 0
+        for i in range(256)
+    ]
+    mask = page.point(lut)
     top = None
-    for y, ink in enumerate([*rows, 0]):
+    for y, ink in enumerate([*mask.getprojection()[1], 0]):
         if ink:
             if top is None:
                 top = y
-            continue
-        if top is None:
-            continue
-        height = y - top
-        if 24 <= height <= 96:
-            line = mask.crop((0, top, page.width, y))
-            left, _, right, _ = line.getbbox()
-            # A full label includes its colon. Use white space to separate
-            # the complete numeric region from the calibrated right-hand label.
-            columns = line.getprojection()[0]
-            for split in range(
-                max(left, right - round(3.2 * height)), right - round(2.55 * height)
-            ):
-                if columns[split] and split > 0 and not columns[split - 1]:
-                    label = line.crop((split, 0, right, height)).resize((120, 42))
-                    if (
-                        min(
-                            sum(
-                                i * n
-                                for i, n in enumerate(
-                                    ImageChops.difference(label, t).histogram()
-                                )
-                            )
-                            for t in label_templates()
-                        )
-                        < 0.09 * 255 * 120 * 42
-                    ):
-                        yield page.crop((0, top, split, y))
-                        break
-        top = None
+        elif top is not None:
+            if 24 <= y - top <= 96:
+                line = mask.crop((0, top, page.width, y))
+                yield from find_amount(line)
+                yield from find_amount(line.transpose(Image.Transpose.ROTATE_180))
+            top = None
 
 
 def read_page(image):
-    """Synthetic page search only. Never select among competing total labels."""
+    """Only calibrated synthetic print. Never choose between competing labels."""
     reject = {"candidate": None, "manual_review": True, "irregular_ink": True}
-    if image.mode != "L" or image.width > 2400 or image.height > 3200:
+    if image.mode != "L" or not (0 < image.width <= 2400 and 0 < image.height <= 3200):
         return reject
-    result = None
-    for page in (image, image.transpose(Image.Transpose.ROTATE_180)):
-        for region in locate_rows(page):
-            if result is not None:
-                return reject
-            result = read_field(region)
-    return result or reject
+    regions = locate_rows(image)
+    first = next(regions, None)
+    if first is None or next(regions, None) is not None:
+        return reject
+    region, english = first
+    return read_field(region, english=english)
 
 
 def read_png(path, *, page=False):

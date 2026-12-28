@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError } from "../../../lib/api";
 import styles from "./research.module.css";
 
@@ -139,6 +139,15 @@ function Downloads({
   );
 }
 
+function searchable(value: string) {
+  return value
+    .normalize("NFC")
+    .toLowerCase()
+    .replace(/[۰-۹٠-٩]/g, (digit) => String(digit.charCodeAt(0) & 15))
+    .replace(/٫/g, ".")
+    .replace(/(\d)[٬,](?=\d)/g, "$1");
+}
+
 function Report({
   reports,
   source,
@@ -152,15 +161,17 @@ function Report({
   const [held, setHeld] = useState(false);
   const [currency, setCurrency] = useState("");
   const [search, setSearch] = useState("");
+  const find = useRef<HTMLInputElement>(null);
+  const query = searchable(search.trim());
   const all = reports[tab] ?? [];
-  const currencies = Array.from(new Set(all.map((r) => r.Currency)));
+  const currencies = Array.from(new Set(all.map((r) => r.Currency))).filter(
+    Boolean,
+  );
   const rows = all.filter(
     (row) =>
       (!held || row.Status === "Hold") &&
       (!currency || currency === row.Currency) &&
-      Object.values(row).some((v) =>
-        v.toLowerCase().includes(search.trim().toLowerCase()),
-      ),
+      Object.values(row).some((v) => searchable(v).includes(query)),
   );
   const columns = Object.keys(all[0] ?? {});
   return (
@@ -230,6 +241,8 @@ function Report({
         <label className="field">
           Find a row
           <input
+            ref={find}
+            dir="auto"
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -265,6 +278,7 @@ function Report({
             setHeld(false);
             setCurrency("");
             setSearch("");
+            find.current?.focus();
           }}
         >
           Clear filters
@@ -299,7 +313,17 @@ function Report({
                       {k === "Status" && r[k] === "Hold" ? (
                         <strong className={styles.hold}>Hold</strong>
                       ) : (
-                        <bdi>{r[k]}</bdi>
+                        <bdi
+                          dir="auto"
+                          lang={
+                            k === "Label" &&
+                            /[\u0620-\u064a\u0671-\u06d3]/.test(r[k])
+                              ? "ur"
+                              : undefined
+                          }
+                        >
+                          {r[k]}
+                        </bdi>
                       )}
                     </td>
                   ))}
@@ -426,6 +450,9 @@ export default function Accounting({
               </label>
               <p>{advice[sheet]}</p>
               <small>
+                {sheet === "payments"
+                  ? "For an explicit split, enter invoice IDs and portions such as D:3500+E:1000. The portions must equal the transfer. "
+                  : null}
                 Paste UTF-8 CSV text. Up to 200 rows per source. Use fictional
                 references and amounts.
               </small>

@@ -30,3 +30,21 @@ def test_latin_and_arabic_digits():
 
 def test_unrelated_urdu_is_not_total():
     assert _parse_ocr_pages(["باقی کل رقم: ۱۰۰"], [[]]).total is None
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "کل رقم：\n۱٬۲۳۴٫۵۰",
+        "۱٬۲۳۴٫۵۰ | کل رقم",
+        "Grand Total | ۱٬۲۳۴٫۵۰",
+        "Invoice Total:\n1,234.50",
+    ],
+)
+def test_full_sheet_total_separators(line):
+    result = _parse_ocr_pages(["Invoice Number: AA-2\n" + line], [[]])
+    assert result.total == Decimal("1234.50") and result.field_confidence["total"] <= 0.5
+
+
+def test_competing_split_labels_never_choose_a_total():
+    assert _parse_ocr_pages(["Grand Total: 100.00\nکل رقم:\n۲۰۰٫۰۰"], [[]]).total is None

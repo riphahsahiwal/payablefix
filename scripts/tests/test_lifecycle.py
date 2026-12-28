@@ -125,3 +125,17 @@ def test_possible_duplicate_format_holds_both():
     docs, a = pair()
     a["bill_no"] = "n-3"
     assert run(docs)["held"] == 2
+
+
+def test_crossed_item_codes_cannot_hide_behind_matching_units():
+    docs, a = pair()
+    docs["Purchase Order", "O1"]["items"][0]["item_code"] = "BOLT"
+    docs["Purchase Receipt", "G1"]["items"][0]["item_code"] = "BOLT"
+    a["items"][0]["item_code"] = "NUT"
+    with pytest.raises(ValueError):
+        run(docs)
+    a["items"][0]["item_code"] = "BOLT"
+    assert not run(docs)["held"]
+    del docs["Purchase Receipt", "G1"]["items"][0]["item_code"]
+    with pytest.raises(ValueError):
+        run(docs)

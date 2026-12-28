@@ -133,3 +133,21 @@ it("clears report filters without dropping the current report", async () => {
   expect(screen.getByText("S2")).toBeTruthy();
   expect(screen.getByText("S1")).toBeTruthy();
 });
+
+it("finds Urdu and Latin amounts and restores focus when clearing", async () => {
+  const reports = {
+    ...packet.reports,
+    language: [{ Currency: "PKR", Original: "۱۲٬۳۴۵٫۶۷", Label: "کل رقم" }],
+  };
+  render(<Accounting load={async () => ({ ...packet, reports })} />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Language and FX" }),
+  );
+  const find = screen.getByLabelText("Find a row");
+  for (const query of ["12345.67", "١٢٣٤٥٫٦٧", "12,345.67"]) {
+    fireEvent.change(find, { target: { value: query } });
+    expect(screen.getByText("کل رقم").getAttribute("lang")).toBe("ur");
+  }
+  fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+  expect(document.activeElement).toBe(find);
+});

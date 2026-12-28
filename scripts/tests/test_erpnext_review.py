@@ -148,3 +148,35 @@ def test_import_from_local_packet():
         frappe({**packet, "documents": packet["documents"][:-1]})
     packet["documents"][0]["items"][0]["custom_prior_qty"] = "3"
     assert frappe(packet) == {"cases": 15, "held": 1}
+
+
+def test_mid_snapshot_revision_change_stops_reader():
+    docs = fixture()
+    manifest = {k: d["modified"] for k, d in docs.items()}
+    serve = server(docs, [])
+
+    def change(req):
+        response = serve(req)
+        if req.url.path.endswith("/Purchase Invoice/D9"):
+            docs["Purchase Order", "O1"]["modified"] = "changed"
+        return response
+
+    reader = Reader(httpx.MockTransport(change))
+    with pytest.raises(Stopped):
+        reader.snapshot(manifest)
+    assert reader.stopped
+
+
+def test_reject_duplicate_resource_fields():
+    reader = Reader(
+        httpx.MockTransport(
+            lambda req: httpx.Response(200, content=b'{"data":[],"data":[]}')
+        )
+    )
+    with (
+        httpx.Client(
+            base_url="https://sandbox.invalid", transport=reader.transport
+        ) as client,
+        pytest.raises(Stopped),
+    ):
+        reader._get(client, "Purchase Receipt")

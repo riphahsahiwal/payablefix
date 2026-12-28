@@ -196,3 +196,13 @@ field-review: ## Synthetic amount crop only
 .PHONY: rc-review
 rc-review: ## Check private release evidence without changing any service
 	$(API)/.venv/bin/python scripts/rc_review.py "$(EVIDENCE)"
+
+.PHONY: review-feedback review-recovery review-stops review-monitor
+review-feedback: ## Aggregate anonymous closed-choice training outcomes
+	@python3 scripts/readiness_report.py feedback "$(EVIDENCE)"
+review-recovery: ## Compare offline release and independent restore evidence
+	@python3 scripts/readiness_report.py recovery "$(EVIDENCE)"
+review-stops: ## Rehearse every operator stop with synthetic evidence
+	@python3 scripts/readiness_report.py stops
+review-monitor: ## Classify a saved monitoring report without making requests
+	@python3 scripts/readiness_report.py monitor "$(EVIDENCE)"

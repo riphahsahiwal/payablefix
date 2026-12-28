@@ -215,6 +215,8 @@ def billing(rows: list[Row], cutoff: date) -> list[Row]:
             issues.append("Verify contract and rate")
         if r["basis"] == "net" and returned:
             issues.append("Net deliveries already include returns")
+        if units >= 0 and not Decimal(fmt(units * rate, c)):
+            issues.append("No billable amount at currency precision")
         if units < 0:
             issues.append("Check credit or prior billing")
         out.append(
@@ -290,7 +292,23 @@ def transfers(rows: list[Row], ar: list[Row]) -> list[Row]:
         ranked = sorted(eligible, key=lambda k: (abs(eligible[k] - cash), k))
         refs = [] if r["references"] == "-" else r["references"].split("+")
         reason = ""
-        if refs:
+        portions: dict[str, Decimal] = {}
+        if any(":" in ref for ref in refs):
+            # Allocation instructions are atomic. Do not guess a missing portion.
+            try:
+                for pair in refs:
+                    key, _, raw = pair.partition(":")
+                    part = number(raw, SCALE[c])
+                    check(
+                        key in eligible and key not in portions and ZERO < part <= eligible[key],
+                        "Check allocation",
+                    )
+                    portions[key] = part
+                check(sum(portions.values(), ZERO) == cash, "Check allocation total")
+                refs = list(portions)
+            except Invalid:
+                reason = "Check split amounts, references or holds"
+        elif refs:
             if len(refs) != len(set(refs)) or not set(refs) <= eligible.keys():
                 reason = "Check references, currency or holds"
             elif len(refs) > 1 and sum((eligible[k] for k in refs), ZERO) != cash:
@@ -317,13 +335,13 @@ def transfers(rows: list[Row], ar: list[Row]) -> list[Row]:
             cache[lookup] = (refs, reason)
         if not reason:
             claims.update(refs)
-        plans.append((r, eligible, ranked, refs, reason, cash))
+        plans.append((r, eligible, ranked, refs, reason, cash, portions))
     output = []
-    for r, balances, order, keys, problem, value in plans:
+    for r, balances, order, keys, problem, value, split in plans:
         currency = r["currency"]
         if not problem and any(claims[k] > 1 for k in keys):
             problem = "Competing transfers"
-        proposal = {} if problem else {k: min(value, balances[k]) for k in keys}
+        proposal = {} if problem else (split or {k: min(value, balances[k]) for k in keys})
         output.append(
             {
                 "Transfer": r["transfer"],
@@ -352,6 +370,7 @@ def settlements(rows: list[Row], bank: list[Row]) -> list[Row]:
         if d["batch"] not in known:
             orphans[d["currency"], amount(d, "amount")].append(d["deposit"])
         check(amount(d, "amount") > 0, "Bank deposit amounts must be positive.")
+    claimed: Counter[str] = Counter()
     for r in rows:
         c = r["currency"]
         gross = amount(r, "collected")
@@ -360,6 +379,8 @@ def settlements(rows: list[Row], bank: list[Row]) -> list[Row]:
         )
         linked = [d for d in bank if d["batch"] == r["batch"]]
         matches = orphans.get((c, expected), []) if not linked else []
+        if len(matches) == 1:
+            claimed.update(matches)
         problem = ""
         chosen: tuple[str, ...] = ()
         paid: Decimal | None = None
@@ -411,6 +432,10 @@ def settlements(rows: list[Row], bank: list[Row]) -> list[Row]:
                 "Reason": problem or "Net agrees",
             }
         )
+    for batch in out:
+        if claimed[batch["Possible orphan"]] > 1:
+            batch["Possible orphan"] = "Multiple"
+            batch["Reason"] = "Competing batches"
     for d in bank:
         if d["batch"] not in known:
             out.append(
@@ -451,6 +476,8 @@ def ledger(data: Tables, cutoff: date) -> tuple[list[Row], list[Row]]:
         c = lines[0]["currency"]
         debit = credit = ZERO
         errors = set()
+        if len({r["account"] for r in lines}) == 1:
+            errors.add("Single account journal")
         if len({r["date"] for r in lines}) != 1:
             errors.add("Multiple dates")
         for r in lines:
@@ -636,6 +663,19 @@ def scans(rows: list[Row]) -> list[Row]:
     return results
 
 
+def instruction_signature(raw: str, currency: str) -> tuple[str, ...]:
+    parts = []
+    for entry in raw.split("+"):
+        ref, sep, portion = entry.partition(":")
+        if sep:
+            try:
+                entry = ref + ":" + fmt(number(portion, SCALE[currency]), currency)
+            except Invalid:
+                pass  # Malformed references already hold the entire transfer.
+        parts.append(entry)
+    return tuple(sorted(parts))
+
+
 def insights(data: Tables, reports: Tables) -> Tables:
     buckets = ("Current", "1–30", "31–60", "61–90", "91+", "Unknown")
     groups: dict[tuple[str, str], dict[str, Decimal]] = defaultdict(lambda: defaultdict(Decimal))
@@ -738,7 +778,7 @@ def insights(data: Tables, reports: Tables) -> Tables:
                 payment["customer"],
                 payment["currency"],
                 amount(payment, "amount"),
-                tuple(sorted(payment["references"].split("+"))),
+                instruction_signature(payment["references"], payment["currency"]),
             ].append(payment["transfer"])
     for payment_key, transfers_found in payments.items():
         if len(transfers_found) > 1:
