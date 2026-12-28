@@ -23,6 +23,7 @@ if (process.env.NEXT_PUBLIC_RESEARCH_ENABLED === "true") {
       ["Account balances", "Balance agrees"],
       ["Account suggestions", "Service income"],
       ["Scan review", "Inspect original"],
+      ["Credit exposure", "Largest share %"],
       ["Customer aging", "24000.00"],
       ["Review signals", "Repeated amount and due date"],
       ["Language and FX", "۱۲٬۳۴۵٫۶۷"],

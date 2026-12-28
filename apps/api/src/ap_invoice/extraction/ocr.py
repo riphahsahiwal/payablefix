@@ -910,9 +910,28 @@ def _bilingual_copy(pages: list[str]) -> tuple[list[str], bool]:
             output.append(page)
             continue
         lines = []
+        pending = ""
         for original in page.split("\n"):
             original = original.strip("\u200e\u200f\u061c").replace("：", ":")
+            stripped = original.strip()
+            if pending and re.fullmatch(r"[۰-۹٠-٩0-9.,٫٬]{1,24}", stripped):
+                lines[-1] = "Total:" + stripped.translate(_DIGITS)
+                pending = ""
+                continue
+            pending = stripped if _URDU_LABELS.get(stripped) == "Total" else ""
             key, sep, value = original.partition(":")
+            if not sep and original.count("|") == 1:
+                left, _, right = original.partition("|")
+                if _URDU_LABELS.get(left.strip()) == "Total" and re.fullmatch(
+                    r"[۰-۹٠-٩0-9.,٫٬]{1,24}", right.strip()
+                ):
+                    key, sep, value = left, ":", right
+            if (
+                sep
+                and _URDU_LABELS.get(value.strip()) == "Total"
+                and re.fullmatch(r"[۰-۹٠-٩0-9.,٫٬]{1,24}", key.strip())
+            ):
+                key, value = value, key
             label = " ".join(key.split())
             if sep and label in _URDU_LABELS:
                 original = _URDU_LABELS[label] + ":" + value

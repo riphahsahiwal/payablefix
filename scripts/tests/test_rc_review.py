@@ -82,3 +82,18 @@ def test_candidate_needs_matching_protected_generation(tmp_path, monkeypatch):
     assert "capture_mismatch" in rc.inspect(tmp_path, seed.NOW)["blockers"]
     git["--porcelain"] = "dirty"
     assert "workspace" in rc.inspect(tmp_path, seed.NOW)["blockers"]
+
+
+def test_offline_release_plan_stops_at_every_gate():
+    from rc_review import release_plan
+
+    ok = {"ready_for_review": True, "release_authorized": False, "blockers": []}
+    plan = release_plan(ok)
+    assert not plan["executable"] and len(plan["checks"]) >= 5
+    assert release_plan({**ok, "blockers": ["backup"]})["checks"] == []
+    assert release_plan({**ok, "ready_for_review": False})["checks"] == []
+    for check in plan["checks"]:
+        assert release_plan(ok, check)["checks"][-1] == check
+        assert release_plan(ok, check)["action"] == "freeze"
+    with pytest.raises(ValueError):
+        release_plan(ok, "unknown")

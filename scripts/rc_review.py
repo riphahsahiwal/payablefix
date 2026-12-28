@@ -84,11 +84,47 @@ def inspect(folder, now):
     return report
 
 
+def release_plan(report, failure=None):
+    """Rehearse a stop at any checkpoint. Never run a provider or database command."""
+    steps = [
+        "freeze_intake",
+        "confirm_backup",
+        "verify_rollback_image",
+        "schema_compatibility",
+        "api_health",
+        "browser_smoke",
+        "tenant_and_payment_denials",
+        "owner_review",
+    ]
+    if failure is not None and failure not in steps:
+        raise ValueError("Unknown rehearsal checkpoint")
+    plan = {"executable": False, "checks": [], "action": "blocked"}
+    if (
+        report.get("ready_for_review") is not True
+        or report.get("release_authorized") is not False
+        or report.get("blockers") != []
+    ):
+        return plan
+    if failure is None:
+        return {**plan, "checks": steps, "action": "await_owner"}
+    return {
+        **plan,
+        "checks": steps[: steps.index(failure) + 1],
+        "action": "freeze",
+        "rollback": "require_operator"
+        if steps.index(failure) < 4
+        else "verify_compatible_previous_build",
+    }
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
+    parser.add_argument("--simulate-stop")
+    args = parser.parse_args()
     try:
-        result = inspect(parser.parse_args().folder, datetime.now(UTC))
+        result = inspect(args.folder, datetime.now(UTC))
+        result["dry_run"] = release_plan(result, args.simulate_stop)
     except (
         TypeError,
         KeyError,
@@ -101,4 +137,4 @@ if __name__ == "__main__":
             "Missing or invalid release evidence. Keep release on hold."
         ) from None
     print(json.dumps(result, indent=2))
-    raise SystemExit(0 if result["ready_for_review"] else 1)
+    raise SystemExit(0 if result["dry_run"]["action"] == "await_owner" else 1)

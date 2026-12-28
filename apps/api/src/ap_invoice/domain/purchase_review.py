@@ -27,6 +27,10 @@ def decimal(value: Any) -> Decimal:
 def review_purchases(docs: list[Document]) -> dict[str, int]:
     orders: dict[str, tuple[str, Decimal, Decimal, Decimal]] = {}
     receipts: dict[str, Decimal] = defaultdict(Decimal)
+    order_parent: dict[str, str] = {}
+    receipt_lines: dict[str, tuple[str, str, Decimal]] = {}
+    receipt_uses: dict[str, Decimal] = defaultdict(Decimal)
+    receipt_owners: dict[str, set[str]] = defaultdict(set)
     invoices: dict[str, Document] = {}
     seen = set()
     for d in docs:
@@ -57,10 +61,13 @@ def review_purchases(docs: list[Document]) -> dict[str, int]:
             if kind == "Purchase Order":
                 rate, prior = decimal(row["rate"]), decimal(row["custom_prior_qty"])
                 check(rate >= 0 and prior >= 0)
+                order_parent[line] = code(d["name"])
                 orders[line] = (unit, qty, rate, prior)
             else:
                 key = code(row["purchase_order_item"])
                 check(key in orders and orders[key][0] == unit)
+                check(row.get("purchase_order", order_parent[key]) == order_parent[key])
+                receipt_lines[line] = (key, code(d["name"]), qty)
                 receipts[key] += qty
     check(bool(invoices))
     active = {k: v for k, v in invoices.items() if v["docstatus"] == 1}
@@ -102,9 +109,20 @@ def review_purchases(docs: list[Document]) -> dict[str, int]:
             seen.add(line_id)
             key = code(row["po_detail"])
             check(key in orders)
+            check(row.get("purchase_order", order_parent[key]) == order_parent[key])
             unit, _, price, _ = orders[key]
             qty, rate = decimal(row["qty"]), decimal(row["rate"])
             check((qty < 0 if credit else qty > 0) and rate >= 0 and row["uom"] == unit)
+            if "pr_detail" in row:
+                ref = code(row["pr_detail"])
+                check(ref in receipt_lines)
+                po, parent, _limit = receipt_lines[ref]
+                check(po == key and row.get("purchase_receipt", parent) == parent)
+                if not credit:
+                    receipt_uses[ref] += qty
+                    receipt_owners[ref].add(name)
+            else:
+                check("purchase_receipt" not in row)
             if credit:
                 returned[source, key, rate] -= qty
             else:
@@ -115,9 +133,12 @@ def review_purchases(docs: list[Document]) -> dict[str, int]:
                     held.add(name)
     check(set(invoices) - set(active) == amendments)
     check(all(q <= billed[k] for k, q in returned.items()))
+    for ref, used in receipt_uses.items():
+        if used > receipt_lines[ref][2]:
+            held.update(receipt_owners[ref])
     for key, total in claims.items():
         _, ordered, _, prior = orders[key]
-        if total + prior > min(receipts[key], ordered):
+        if receipts[key] > ordered or total + prior > min(receipts[key], ordered):
             held.update(owners[key])
     return {
         "invoices": len(active),

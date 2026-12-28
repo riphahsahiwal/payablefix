@@ -76,3 +76,27 @@ def test_scope(bad):
     a.update(bad)
     with pytest.raises(ValueError):
         run(docs)
+
+
+def test_receipt_excess_and_parent_mismatch():
+    docs, a = pair()
+    docs["Purchase Receipt", "G1"]["items"][0]["qty"] = "11"
+    assert run(docs)["held"] == 1
+    a["items"][0]["purchase_order"] = "O2"
+    with pytest.raises(ValueError):
+        run(docs)
+
+
+def test_referenced_receipt_cannot_be_spent_twice():
+    docs, a = pair()
+    receipt = docs["Purchase Receipt", "G1"]
+    receipt["items"][0]["qty"] = "5"
+    receipt["items"].append(dict(receipt["items"][0], name="SECOND"))
+    a["items"][0].update(qty="4", pr_detail="REC1")
+    a["items"].append(dict(a["items"][0], name="THIRD"))
+    assert run(docs)["held"] == 1
+    a["items"][-1]["pr_detail"] = "SECOND"
+    assert run(docs)["held"] == 0
+    a["items"][0]["pr_detail"] = "REC2"
+    with pytest.raises(ValueError):
+        run(docs)

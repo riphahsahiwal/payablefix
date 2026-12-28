@@ -8,6 +8,7 @@ export type Packet = Input & { reports: Record<string, Sheet[]> };
 type Load = (body?: Input) => Promise<Packet>;
 const labels: Sheet = {
   summary: "Overview",
+  exposure: "Credit exposure",
   aging: "Customer aging",
   signals: "Review signals",
   billing: "Billing",
@@ -34,6 +35,8 @@ const names: Sheet = {
   amounts: "Original amounts",
 };
 const descriptions: Sheet = {
+  exposure:
+    "Each row covers one currency. Overdue and largest customer shares use all positive balances, including holds. Unknown due dates are excluded from the overdue amount.",
   aging:
     "Positive balances by customer and currency. On hold is included in the age columns. Do not add it twice.",
   signals:

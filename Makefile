@@ -184,10 +184,14 @@ clean: ## Remove build artefacts (never deletes source, .env, or data)
 .PHONY: test-shadow shadow-lab
 SHADOW_ENV = PYTHONPATH=apps/api/src:scripts DATABASE_URL=postgresql://localhost:46801/ap_invoice_test
 test-shadow: ## Exercise synthetic ranking, ERP replay and reviewer controls offline
-	$(SHADOW_ENV) $(API)/.venv/bin/python -m pytest -q scripts/tests/test_shadow.py scripts/tests/test_erpnext_review.py scripts/tests/test_rc_review.py scripts/tests/test_lifecycle.py
+	$(SHADOW_ENV) $(API)/.venv/bin/python -m pytest -q scripts/tests/test_shadow.py scripts/tests/test_erpnext_review.py scripts/tests/test_rc_review.py scripts/tests/test_lifecycle.py scripts/tests/test_fields.py
 
 shadow-lab: ## Synthetic performance rehearsal or a pinned fixture comparison
 	$(SHADOW_ENV) $(API)/.venv/bin/python scripts/shadow_lab.py $(if $(FIXTURES),--fixtures "$(FIXTURES)") $(if $(STUDY),--study "$(STUDY)") $(if $(LIFECYCLE),--lifecycle "$(LIFECYCLE)") $(if $(FRAPPE),--frappe "$(FRAPPE)") $(if $(ERP),--erp "$(ERP)") $(if $(SCAN),--scan "$(SCAN)")
+
+.PHONY: field-review
+field-review: ## Synthetic amount crop only
+	$(API)/.venv/bin/python scripts/field_review.py $(if $(CROP),--crop "$(CROP)")
 
 .PHONY: rc-review
 rc-review: ## Check private release evidence without changing any service

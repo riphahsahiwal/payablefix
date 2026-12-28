@@ -101,3 +101,22 @@ it("explains customer aging and filters review signals", async () => {
   expect(screen.queryByText("B")).toBeNull();
   expect(screen.getByText("X")).toBeTruthy();
 });
+
+it("keeps exposure totals separate by currency", async () => {
+  const reports = {
+    ...packet.reports,
+    exposure: [
+      { Currency: "PKR", Open: "2100.00", Status: "Hold" },
+      { Currency: "USD", Open: "12.00", Status: "Review" },
+    ],
+  };
+  render(<Accounting load={async () => ({ ...packet, reports })} />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Credit exposure" }),
+  );
+  fireEvent.change(screen.getByLabelText("Currency"), {
+    target: { value: "PKR" },
+  });
+  expect(screen.queryByText("12.00")).toBeNull();
+  expect(screen.getByText("2100.00")).toBeTruthy();
+});

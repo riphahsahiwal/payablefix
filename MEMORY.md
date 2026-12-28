@@ -280,3 +280,7 @@ _(none yet)_
 ## Reconciliation lessons
 
 A single exact invoice can compete with a combination of smaller invoices. Check for the second solution before suggesting a split. Keep derived signals outside the summary to avoid double-counting holds. Never count synthetic recovery slots as actual retained production generations.
+
+## Field review and performance
+
+A correct crop result cannot establish full-page accuracy. Include abstentions in the denominator and keep the image-only test. Receipt quantity needs both order-level and linked receipt checks. Scope repeated transfer calculations to the current snapshot, customer and currency.

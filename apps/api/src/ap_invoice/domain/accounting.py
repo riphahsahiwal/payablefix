@@ -274,15 +274,19 @@ def receivables(rows: list[Row], cutoff: date) -> list[Row]:
 def transfers(rows: list[Row], ar: list[Row]) -> list[Row]:
     plans = []
     claims: Counter[str] = Counter()
+    open_by_customer: dict[tuple[str, str], dict[str, Decimal]] = defaultdict(dict)
+    for entry in ar:
+        if entry["Status"] == "Open":
+            open_by_customer[entry["Customer"], entry["Currency"]][entry["Invoice"]] = Decimal(
+                entry["Open"]
+            )
+    cache: dict[tuple[str, str, Decimal], tuple[list[str], str]] = {}
     for r in rows:
         c = r["currency"]
         cash = amount(r, "amount")
         check(cash > 0, "Transfers must be positive.")
-        eligible = {
-            a["Invoice"]: Decimal(a["Open"])
-            for a in ar
-            if a["Customer"] == r["customer"] and a["Currency"] == c and a["Status"] == "Open"
-        }
+        eligible = open_by_customer[r["customer"], c]
+        lookup = (r["customer"], c, cash)
         ranked = sorted(eligible, key=lambda k: (abs(eligible[k] - cash), k))
         refs = [] if r["references"] == "-" else r["references"].split("+")
         reason = ""
@@ -291,6 +295,8 @@ def transfers(rows: list[Row], ar: list[Row]) -> list[Row]:
                 reason = "Check references, currency or holds"
             elif len(refs) > 1 and sum((eligible[k] for k in refs), ZERO) != cash:
                 reason = "Split unclear"
+        elif lookup in cache:
+            refs, reason = cache[lookup]
         else:
             candidates = sorted(k for k in eligible if eligible[k] <= cash)
             if len(candidates) > 10:
@@ -308,6 +314,7 @@ def transfers(rows: list[Row], ar: list[Row]) -> list[Row]:
                         break
                 if not refs:
                     reason = "No exact match"
+            cache[lookup] = (refs, reason)
         if not reason:
             claims.update(refs)
         plans.append((r, eligible, ranked, refs, reason, cash))
@@ -683,7 +690,72 @@ def insights(data: Tables, reports: Tables) -> Tables:
                         "Reason": r["Reason"],
                     }
                 )
-    return {"aging": aging, "signals": signals}
+    patterns: dict[tuple[tuple[str, str, str, Decimal, Decimal], ...], list[str]] = defaultdict(
+        list
+    )
+    journals: dict[str, list[tuple[str, str, str, Decimal, Decimal]]] = defaultdict(list)
+    for line in data["entries"]:
+        journals[line["journal"]].append(
+            (
+                line["date"],
+                line["currency"],
+                line["account"],
+                amount(line, "debit"),
+                amount(line, "credit"),
+            )
+        )
+    for journal, entries in journals.items():
+        patterns[tuple(sorted(entries))].append(journal)
+    for pattern, refs in patterns.items():
+        if len(refs) > 1:
+            units = {entry[1] for entry in pattern}
+            for ref in sorted(refs):
+                signals.append(
+                    {
+                        "Source": "Journals",
+                        "Currency": pattern[0][1] if len(units) == 1 else NA,
+                        "Reference": ref,
+                        "Reason": "Repeated journal pattern",
+                        "Status": "Review",
+                    }
+                )
+    for table, field in (("journals", "Journal"), ("balances", "Account")):
+        for item in reports[table]:
+            if item["Status"] == "Hold":
+                signals.append(
+                    {
+                        "Source": table.title(),
+                        "Currency": item["Currency"],
+                        "Reference": item[field],
+                        "Reason": item["Reason"],
+                        "Status": "Hold",
+                    }
+                )
+    exposure = []
+    for c in sorted({currency for _, currency in groups}):
+        customers = {customer: values for (customer, unit), values in groups.items() if unit == c}
+        totals = {
+            customer: sum((values[b] for b in buckets), ZERO)
+            for customer, values in customers.items()
+        }
+        total = sum(totals.values(), ZERO)
+        unknown = sum((v["Unknown"] for v in customers.values()), ZERO)
+        overdue = total - unknown - sum((v["Current"] for v in customers.values()), ZERO)
+        at_risk = sum((v["On hold"] for v in customers.values()), ZERO)
+        exposure.append(
+            {
+                "Currency": c,
+                "Open": fmt(total, c),
+                "Customers": str(len(totals)),
+                "Overdue": fmt(overdue, c),
+                "Overdue %": format(overdue * 100 / total, ".2f"),
+                "Largest share %": format(max(totals.values()) * 100 / total, ".2f"),
+                "Unknown due": fmt(unknown, c),
+                "On hold": fmt(at_risk, c),
+                "Status": "Hold" if at_risk or unknown else "Review",
+            }
+        )
+    return {"aging": aging, "signals": signals, "exposure": exposure}
 
 
 def summary(tables: Tables) -> list[Row]:

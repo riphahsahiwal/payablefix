@@ -306,3 +306,7 @@ POST `/api/v1/research/accounting/export` uses the accounting preview session re
 ### Synthetic accounting reports for operator review
 
 The research accounting preview adds aging and signals. Both keys work with the existing accounting/export request and its role checks. Aging groups positive balances by customer and currency. On hold overlaps the age columns. Signals include repeated amount and date combinations plus existing holds. Settlements add Possible orphan as an advisory field. See [operator handoff](docs/release-review-20-29.md).
+
+### Credit exposure
+
+The synthetic accounting reports and existing export endpoint also accept exposure as a report key. Percentages refer to positive balances per currency. The signals table includes journal and account holds and repeated journal patterns. See [review checklist](docs/final-review.md).

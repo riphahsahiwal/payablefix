@@ -258,3 +258,7 @@ the pilot.
 ## Phases 20–29 · synthetic candidate
 
 [Operator handoff](docs/release-review-20-29.md) covers mixed-script parsing, purchase lifecycle rehearsal, reconciliation, signals, reports, tenant denial tests, concurrent snapshots, browser widths and encrypted retention drills. Production recovery, authenticated ERP verification, real scan accuracy and customer acceptance remain outstanding.
+
+## Phases 30–37 · review candidate
+
+[Review checklist](docs/final-review.md) covers calibrated amount crops, layout safeguards, receipt allocation, exposure and journal checks, bounded transfer calculations, release rehearsal, history timeouts and regression testing. Production remains separate.

@@ -150,3 +150,18 @@ def test_first_minutes_after_midnight_include_preceding_day():
         return r
 
     assert mw.fetch_schedule(stamp, fetch, selector_token="synthetic") == DATA
+
+
+def test_slow_weekly_history_expands_only_desktop_retry(monkeypatch):
+    monkeypatch.setattr(mw.time, "sleep", lambda _: None)
+    for token, expected in [(None, [25, 50]), ("selector", [25, 25])]:
+        calls = []
+
+        def fetch(req, timeout, calls=calls):
+            calls.append(timeout)
+            if len(calls) == 1:
+                raise TimeoutError()
+            return respond(gzip.compress(json.dumps(DATA).encode()))
+
+        assert mw.fetch_schedule(NOW, fetch, selector_token=token) == DATA
+        assert calls == expected
