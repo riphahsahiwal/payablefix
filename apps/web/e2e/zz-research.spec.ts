@@ -87,8 +87,19 @@ if (process.env.NEXT_PUBLIC_RESEARCH_ENABLED === "true") {
       second.getByRole("button", { name: "Save note" }),
     ).toBeDisabled();
     await press(second, "Reload case");
+    await expect(
+      second.getByRole("region", { name: "Evidence details" }),
+    ).toContainText("2026-12-12 02:00:00 UTC");
     await expect(second.getByLabel("Review note")).toHaveValue(draft);
+    const saved = second.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        response.url().endsWith("/notes"),
+    );
     await press(second, "Save note");
+    const response = await saved;
+    expect(response.request().postDataJSON().version).toBe(2);
+    expect(response.status()).toBe(201);
     await expect(
       second.getByRole("region", { name: "Revision history" }),
     ).toContainText(draft);

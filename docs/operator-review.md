@@ -44,3 +44,7 @@ Follow the [release evidence guide](synthetic-training.md) and [exact candidate 
 - Run `make review-stops` to inspect all eight simulated failures. Freeze intake on a failed checkpoint. Before a traffic change require operator review. After a change first verify that the previous application build works with the current schema. Follow [rollback instructions](operations/ROLLBACK_CHECKLIST.md). Never reset a hosted database.
 
 A nonzero result requires investigation. Passing an offline review does not authenticate evidence, permit a transfer or authorize a release.
+
+## Two-tab note check
+
+If a note conflicts with a newer revision, keep the draft and reload the case. Verify the latest cutoff and hold before saving. If the same old version returns, the note must remain locked. After saving, confirm the text in revision history and reopen the case. Saving a note never clears the duplicate hold.

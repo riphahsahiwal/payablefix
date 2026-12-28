@@ -29,7 +29,8 @@ def decimal(value: Any) -> Decimal:
     return Decimal(value)
 
 
-def review_purchases(docs: list[Document]) -> dict[str, int]:
+def review_purchases(docs: list[Document], *, for_replay: bool = False) -> dict[str, int]:
+    """Reject holds the single-line replay would lose when flattening a snapshot."""
     orders: dict[str, tuple[str, Decimal, Decimal, Decimal]] = {}
     receipts: dict[str, Decimal] = defaultdict(Decimal)
     item_codes: dict[str, str | None] = {}
@@ -92,6 +93,7 @@ def review_purchases(docs: list[Document]) -> dict[str, int]:
     lines = credits = 0
     for name, d in active.items():
         if bills[bill_key(d["bill_no"])] > 1:
+            check(not for_replay)
             held.add(name)
         credit = d.get("is_return", 0)
         if credit:
@@ -149,6 +151,7 @@ def review_purchases(docs: list[Document]) -> dict[str, int]:
     check(all(q <= receipt_billed[k] for k, q in receipt_credited.items()))
     for ref, used in receipt_uses.items():
         if used > receipt_lines[ref][2]:
+            check(not for_replay)
             held.update(receipt_owners[ref])
     for key, total in claims.items():
         _, ordered, _, prior = orders[key]

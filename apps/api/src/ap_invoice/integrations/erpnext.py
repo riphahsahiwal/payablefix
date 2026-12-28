@@ -7,6 +7,8 @@ from urllib.parse import quote
 
 import httpx
 
+from ap_invoice.domain.purchase_review import review_purchases
+
 KINDS = ("Purchase Order", "Purchase Receipt", "Purchase Invoice")
 type Inventory = dict[tuple[str, str], str]
 type Data = dict[str, Any]
@@ -74,12 +76,15 @@ class Reader:
 
     def read(self, manifest: Inventory) -> list[Data]:
         events: list[Data] = []
-        for doc in self.snapshot(manifest):
-            try:
+        docs = self.snapshot(manifest)
+        try:
+            # Validate parent, SKU and receipt links before projecting to flat events.
+            review_purchases(docs, for_replay=True)
+            for doc in docs:
                 self._convert(doc, events)
-            except (KeyError, TypeError, ValueError, OverflowError):
-                self.stopped = True
-                raise Stopped("Unsupported synthetic document") from None
+        except (KeyError, TypeError, ValueError, OverflowError):
+            self.stopped = True
+            raise Stopped("Unsupported synthetic document. Check the purchase lifecycle.") from None
         return events
 
     def snapshot(self, manifest: Inventory) -> list[Data]:

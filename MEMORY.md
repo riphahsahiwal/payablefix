@@ -292,3 +292,7 @@ A job created after the desktop handoff can fail before making a request. Distin
 ## B2–B4 review
 
 Compare ERP revision lists after the final detail read. A first-page revision can change while a later invoice is being gathered. Test explicit split amounts after normalization, including currency precision and repeated instructions. An independent restore record must match the protected generation under review. Keep missed starts separate from failed probe attempts.
+
+The API coverage report excludes the separate offline test command. Exercise both purchase views through the API package as well. A single-line replay loses the original receipt link, so validate it before conversion.
+
+A successful history refetch can resolve before the latest revision renders. After a note conflict, wait for a newer visible revision before allowing a resubmission. Verify both the submitted version and the saved history.

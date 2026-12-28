@@ -584,6 +584,7 @@ function CasePanel({ access, id }: { access: Access; id: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [stale, setStale] = useState(false);
+  const [minimumVersion, setMinimumVersion] = useState(0);
   const [selected, setSelected] = useState<number>();
   const write = useWrite(access.company);
   const history = useQuery({
@@ -598,17 +599,31 @@ function CasePanel({ access, id }: { access: Access; id: string }) {
   const entries = history.data?.items;
   const latest = entries?.at(-1);
   const item = entries?.find((x) => x.version === selected) ?? latest;
+  // Refetch can resolve before the query observer renders the new revision.
+  const locked =
+    busy ||
+    stale ||
+    history.isFetching ||
+    (latest?.version ?? 0) < minimumVersion;
   async function reload() {
+    setBusy(true);
     setChecked(undefined);
     setSelected(undefined);
-    const loaded = await history.refetch();
-    if (!loaded.isError) {
+    try {
+      const loaded = await history.refetch();
+      if (loaded.isError) return;
+      if ((loaded.data?.items.at(-1)?.version ?? 0) < minimumVersion) {
+        setError("Still waiting for newer evidence. Reload the case again.");
+        return;
+      }
       setError("");
       setStale(false);
+    } finally {
+      setBusy(false);
     }
   }
   async function change(action: "note" | "check" | "apply") {
-    if (!latest || busy || stale) return;
+    if (!latest || locked) return;
     setBusy(true);
     setError("");
     try {
@@ -645,7 +660,10 @@ function CasePanel({ access, id }: { access: Access; id: string }) {
       }
       await reload();
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) setStale(true);
+      if (err instanceof ApiError && err.status === 409) {
+        setStale(true);
+        if (action === "note") setMinimumVersion(latest.version + 1);
+      }
       setError(failure(err));
     } finally {
       setBusy(false);
@@ -687,7 +705,7 @@ function CasePanel({ access, id }: { access: Access; id: string }) {
         ) : null}
         <Evidence item={item} />
         {past ? null : (
-          <fieldset className={styles.form} disabled={busy || stale}>
+          <fieldset className={styles.form} disabled={locked}>
             <legend>Review only</legend>
             <Suggestions
               scenario={item.hypothetical}
@@ -746,7 +764,7 @@ function CasePanel({ access, id }: { access: Access; id: string }) {
         {access.admin && !past ? (
           <section className="card stack" aria-label="New evidence">
             <h2>New receipt</h2>
-            <fieldset className={styles.form} disabled={busy || stale}>
+            <fieldset className={styles.form} disabled={locked}>
               <CutoffField
                 name="Receipt"
                 value={asOf}
@@ -829,7 +847,7 @@ function CasePanel({ access, id }: { access: Access; id: string }) {
               <li key={v.version}>
                 <button
                   className="button button-secondary"
-                  disabled={busy || stale}
+                  disabled={locked}
                   aria-pressed={item.version === v.version}
                   onClick={() => setSelected(v.version)}
                 >

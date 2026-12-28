@@ -346,8 +346,8 @@ describe("evidence inbox", () => {
     expect((await screen.findByRole("alert")).textContent).toMatch(/reload/i);
     expect(screen.queryByText("Apply receipt")).toBeNull();
   });
-  it("keeps a draft through a version conflict until the reviewer reloads", async () => {
-    const { add } = setup();
+  it("keeps the draft locked until a reload actually returns a newer version", async () => {
+    const { add, history, mock } = setup();
     add(
       "/notes",
       {
@@ -369,6 +369,25 @@ describe("evidence inbox", () => {
       (screen.getByLabelText("Review note") as HTMLTextAreaElement).value,
     ).toBe("Review this");
     click("Reload case");
+    await screen.findByText(/still waiting for newer evidence/i);
+    expect((await button("Save note")).matches(":disabled")).toBe(true);
+    expect(mock.calls.filter((c) => c.url.endsWith("/notes"))).toHaveLength(1);
+    history.items.push(revision);
+    click("Reload case");
+    await screen.findByText("View version 2");
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect((await button("Save note")).matches(":disabled")).toBe(false);
+    expect(
+      (screen.getByLabelText("Review note") as HTMLTextAreaElement).value,
+    ).toBe("Review this");
+    click("Save note");
+    await waitFor(() => {
+      const posts = mock.calls.filter((c) => c.url.endsWith("/notes"));
+      expect(posts).toHaveLength(2);
+      expect(JSON.parse(String(posts[1].init?.body))).toMatchObject({
+        version: 2,
+        message: "Review this",
+      });
+    });
   });
 });
