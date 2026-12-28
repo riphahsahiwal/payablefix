@@ -100,7 +100,9 @@ def fetch_schedule(
     request = request or build_opener(_NoRedirect()).open
     for attempt in range(2):
         try:
-            with request(req, timeout=25) as response:
+            # Keep the selector deadline. A full desktop week can be much larger.
+            timeout = 50 if attempt and not selector_token else 25
+            with request(req, timeout=timeout) as response:
                 stamp = parsedate_to_datetime(response.headers.get("Date", ""))
                 if stamp.tzinfo is None or abs(stamp - now) > timedelta(minutes=10):
                     raise ValueError("Unverified response time")
