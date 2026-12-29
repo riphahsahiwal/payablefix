@@ -240,3 +240,30 @@ def test_snapshot_rejects_duplicate_child_even_between_parents():
     with pytest.raises(Stopped):
         reader.snapshot({k: d["modified"] for k, d in docs.items()})
     assert reader.stopped
+
+
+@pytest.mark.parametrize("old_first", [True, False])
+def test_invoice_rows_can_survive_exactly_one_direct_amendment(old_first):
+    from copy import deepcopy
+
+    docs = fixture()
+    old = docs["Purchase Invoice", "D1"]
+    new = deepcopy(old)
+    old["docstatus"] = 2
+    name = "V2" if old_first else "A1"
+    new.update(name=name, amended_from="D1")
+    docs["Purchase Invoice", name] = new
+
+    def snapshot():
+        return Reader(httpx.MockTransport(server(docs, []))).snapshot(
+            {k: d["modified"] for k, d in docs.items()}
+        )
+
+    assert len(snapshot()) == 46
+    new["amended_from"] = "D2"
+    with pytest.raises(Stopped):
+        snapshot()
+    new["amended_from"] = "D1"
+    docs["Purchase Invoice", "V3"] = dict(new, name="V3")
+    with pytest.raises(Stopped):
+        snapshot()

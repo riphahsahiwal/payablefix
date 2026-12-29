@@ -109,7 +109,8 @@ class Reader:
         result: list[Data] = []
         seen: set[tuple[str, str]] = set()
         require(isinstance(manifest, dict) and 0 < len(manifest) <= 300)
-        children: set[tuple[str, str]] = set()
+        children: dict[tuple[str, str], Data] = {}
+        amended: set[tuple[str, str]] = set()
         for ref in manifest:
             require(isinstance(ref, tuple) and len(ref) == 2 and ref[0] in KINDS)
             identifier(ref[1])
@@ -162,8 +163,29 @@ class Reader:
                                     and line.get("parentfield", "items") == "items"
                                 )
                                 child = (kind, identifier(line.get("name")))
-                                require(child not in children)
-                                children.add(child)
+                                prior = children.get(child)
+                                if prior is not None:
+                                    # The offline lifecycle permits unchanged line IDs
+                                    # only across one cancelled invoice and its replacement.
+                                    require(kind == "Purchase Invoice" and child not in amended)
+                                    old, active = (
+                                        (prior, doc)
+                                        if prior.get("docstatus") == 2
+                                        else (doc, prior)
+                                    )
+                                    require(
+                                        type(old.get("docstatus")) is int
+                                        and old["docstatus"] == 2
+                                        and type(active.get("docstatus")) is int
+                                        and active["docstatus"] == 1
+                                        and active.get("amended_from") == old["name"]
+                                        and not old.get("amended_from")
+                                        and not old.get("is_return")
+                                        and not active.get("is_return")
+                                    )
+                                    amended.add(child)
+                                else:
+                                    children[child] = doc
                             result.append(doc)
                         if len(page) < 10:
                             break

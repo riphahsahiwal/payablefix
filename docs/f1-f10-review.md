@@ -18,7 +18,7 @@ Run `make test-shadow` with synthetic fixtures. The offline crop reader accepts 
 
 The manually dispatched review CI runs `make trial-performance` on disposable databases. Compare first and repeat retrieval of the same 15 synthetic PDFs across three authenticated sessions. Check byte equality, cross-company denials, timing and Linux process peak RSS. These are in-process requests on a shared runner. The first read is not a cold host start. The separate browser test measures rendering a 200-line sheet, filtering and page turns.
 
-Use `make shadow-lab FIXTURES=/private/synthetic-fixtures` against the pinned seven-file comparison. Invalid quantities, rates or identifiers stop ranking. Inspect unique suggestions separately from ties. The ERPNext reader rejects unsupported inventory keys before the first simulated request and duplicate child identities within each document type. The disconnected simulator cannot verify a real site's privileges or field mappings.
+Use `make shadow-lab FIXTURES=/private/synthetic-fixtures` against the pinned seven-file comparison. Invalid quantities, rates or identifiers stop ranking. Inspect unique suggestions separately from ties. The ERPNext reader rejects unsupported inventory keys before the first simulated request and duplicate child identities within each document type. An invoice line may survive one direct amendment of its cancelled source. The reviewer still sees the hold. The disconnected simulator cannot verify a real site's privileges or field mappings.
 
 ## F6–F7 · Review bank and journal holds
 
