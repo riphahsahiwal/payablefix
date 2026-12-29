@@ -154,18 +154,16 @@ it("finds Urdu and Latin amounts and restores focus when clearing", async () => 
 });
 
 it("shows the reconciliation and never offers an empty report download", async () => {
-  const load = vi
-    .fn()
-    .mockResolvedValue({
-      ...packet,
-      reports: {
-        ...packet.reports,
-        reconciliation: [
-          { Currency: "PKR", Status: "Hold", "Cash difference": "12.50" },
-        ],
-        scans: [],
-      },
-    });
+  const load = vi.fn().mockResolvedValue({
+    ...packet,
+    reports: {
+      ...packet.reports,
+      reconciliation: [
+        { Currency: "PKR", Status: "Hold", "Cash difference": "12.50" },
+      ],
+      scans: [],
+    },
+  });
   render(<Accounting load={load} download={vi.fn()} />);
   await screen.findByText("15000.00");
   fireEvent.click(screen.getByRole("button", { name: "Reconciliation" }));
@@ -188,4 +186,49 @@ it("cancels a pending export when its input or selected report changes", async (
     target: { value: "x" },
   });
   expect(download.mock.calls[1][3]?.aborted).toBe(true);
+});
+
+it("pages long reports, searches the full report and resets page on each filter", async () => {
+  const lines = Array.from({ length: 125 }, (_, index) => ({
+    Line: "REF-" + (index + 1),
+    Currency: index === 124 ? "USD" : "PKR",
+    Status: index === 124 ? "Hold" : "Review",
+  }));
+  const reports = { ...packet.reports, billing: lines };
+  render(<Accounting load={async () => ({ ...packet, reports })} />);
+  const press = (name: string) =>
+    fireEvent.click(screen.getByRole("button", { name }));
+  await screen.findByRole("table");
+  press("Billing");
+  const grid = screen.getByRole("table");
+  expect(within(grid).getAllByRole("row")).toHaveLength(51);
+  expect(screen.queryByText("REF-125")).toBeNull();
+  press("Next rows");
+  expect(screen.getByRole("status").textContent).toContain("51–100");
+  expect(document.activeElement?.getAttribute("aria-label")).toBe(
+    "Billing results",
+  );
+  press("Next rows");
+  expect(within(grid).getAllByRole("row")).toHaveLength(26);
+  expect(screen.getByText("REF-125")).toBeTruthy();
+  press("Previous rows");
+  expect(screen.getByText("REF-51")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Find a row"), {
+    target: { value: "ref-125" },
+  });
+  expect(screen.getByText("REF-125")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Next rows" })).toBeNull();
+  press("Clear filters");
+  expect(screen.getByText("REF-1")).toBeTruthy();
+  press("Next rows");
+  fireEvent.click(screen.getByLabelText("Holds only"));
+  expect(screen.getByText("REF-125")).toBeTruthy();
+  press("Clear filters");
+  press("Next rows");
+  fireEvent.change(screen.getByLabelText("Currency"), {
+    target: { value: "USD" },
+  });
+  expect(screen.getByText("REF-125")).toBeTruthy();
+  press("Overview");
+  expect(screen.getByText("15000.00")).toBeTruthy();
 });

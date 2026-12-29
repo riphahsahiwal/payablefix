@@ -2,6 +2,8 @@
 
 ## Review lessons
 
+The previous rehearsal used day 35 twice, once daily and once weekly. Compare the actual restored generations against the calendar, even when the slot count is correct. A successful wrapper cannot establish scheduled coverage if its network steps finish after the desktop handoff. A 429 ends that probe.
+
 A recent claimed capture time can mask an older protected archive. Compare it with the latest verified generation. Recompute reports from source files at download time and preserve spreadsheet identifiers as literal text.
 
 

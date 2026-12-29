@@ -276,10 +276,20 @@ def test_recovered_directory_must_be_new(tools, sample, tmp_path):
     ]
 
 
-def test_retention_rotation(tools):
+def test_retention_rotation(tools, monkeypatch):
     from rotation_drill import rehearse
 
+    restored = []
+    recover = tools.recover_fixture
+
+    def track(path, identity, target, source, expected, digest):
+        recover(path, identity, target, source, expected, digest)
+        if target.name.startswith("restore-"):
+            restored.append(int(source.name.split("-")[-1]))
+
+    monkeypatch.setattr(tools, "recover_fixture", track)
     result = rehearse(tools)
+    assert sorted(restored) == [7, 14, 21, 28, *range(29, 36)]
     assert result == {
         "synthetic": True,
         "daily": 7,

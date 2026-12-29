@@ -43,6 +43,10 @@ def inputs(tmp_path):
             (review.ROOT / "scripts/backup-readiness.example.json").read_text()
         ),
         "capacity": {
+            "checked_utc": NOW.isoformat(),
+            "publishing_locked": True,
+            "api_autodeploy_off": True,
+            "preview_deploys_off": True,
             "owner_only": True,
             "independent_copy": True,
             "key_stored_separately": True,
@@ -149,3 +153,26 @@ def test_broken_files_never_echo_private_input(tmp_path, capsys):
     assert review.main([str(tmp_path)]) == 2
     output = capsys.readouterr()
     assert "sentinel" not in (output.out + output.err)
+
+
+@pytest.mark.parametrize("windows", [1, 27, None])
+def test_release_budget_must_cover_a_full_monitoring_week(tmp_path, windows):
+    docs = inputs(tmp_path)
+    docs["budget"]["windows"] = windows
+    assert "monitoring_budget" in assess(tmp_path, docs)["blockers"]
+
+
+def test_release_must_verify_current_hosting_evidence(tmp_path):
+    docs = inputs(tmp_path)
+    for stamp in (None, NOW - timedelta(days=2), NOW + timedelta(seconds=1)):
+        docs["capacity"]["checked_utc"] = stamp.isoformat() if stamp else None
+        assert "hosting_evidence" in assess(tmp_path, docs)["blockers"]
+    docs["capacity"]["checked_utc"] = NOW.isoformat()
+    assert not assess(tmp_path, docs)["blockers"]
+    for flag in ("publishing_locked", "api_autodeploy_off", "preview_deploys_off"):
+        assert (
+            flag
+            in assess(tmp_path, {**docs, "capacity": {**docs["capacity"], flag: None}})[
+                "blockers"
+            ]
+        )

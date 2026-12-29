@@ -228,3 +228,94 @@ def test_synthetic_packets_reject_duplicate_and_nonfinite_json(tmp_path):
             load_packet(path)
     path.write_text('{"items":[{"qty":"3"}]}', encoding="utf-8-sig")
     assert load_packet(path) == {"items": [{"qty": "3"}]}
+
+
+@pytest.mark.parametrize("family", ["sans-serif", "monospace"])
+@pytest.mark.parametrize("scale", [1.5, 2, 2.5])
+def test_other_printed_fonts_in_context(family, scale):
+    import field_review as fr
+    import pymupdf
+
+    def scan(amount):
+        with pymupdf.open() as doc:
+            page = doc.new_page(width=440, height=260)
+            page.insert_htmlbox(
+                pymupdf.Rect(22, 74, 412, 222),
+                f'<div style="font-family:{family};font-size:24pt">Total: {amount}</div>',
+            )
+            pix = page.get_pixmap(
+                matrix=pymupdf.Matrix(scale, scale), colorspace=pymupdf.csGRAY
+            )
+            return Image.frombytes("L", (pix.width, pix.height), pix.samples)
+
+    page = scan("9,807.64")
+    for angle in (0, 90, 180, 270):
+        result = fr.read_page(page.rotate(angle, expand=True))
+        assert result["manual_review"] and result["candidate"] == "9807.64"
+        assert result["rotate_ccw"] == -angle % 360
+    for bad in ("-9,807.64", "9,807.64-", "9.80.64", "9,80.64", "9,807.64 DR"):
+        assert fr.read_page(scan(bad))["candidate"] is None
+
+
+@pytest.mark.parametrize(
+    "family,scale,amount",
+    [
+        ("serif", 1.5, "569.02"),
+        ("sans-serif", 1.5, "3,210.50"),
+        ("monospace", 2.5, "569.02"),
+    ],
+)
+def test_small_decimal_marks_and_short_label_rows(family, scale, amount):
+    import field_review as fr
+    from PIL import ImageFilter
+
+    page = fr.fixture(amount, scale, True, english=True, family=family)
+    for img in (page, page.filter(ImageFilter.GaussianBlur(0.45))):
+        result = fr.read_page(img)
+        assert (
+            result["candidate"] == amount.replace(",", "") and result["manual_review"]
+        )
+
+
+def test_multifont_page_matrix():
+    """Exercise the same blurred, faded and noisy layouts in every orientation."""
+    import random
+    from collections import Counter
+
+    import field_review as fr
+    from PIL import ImageChops, ImageFilter
+
+    counts = Counter()
+    rng = random.Random(412)
+    for family, english in (
+        ("serif", True),
+        ("sans-serif", True),
+        ("monospace", True),
+        ("serif", False),
+    ):
+        for scale in (1.5, 2, 2.5):
+            for value in ("3,210.50", "9,807.64", "1,234.56", "569.02", "7,418.93"):
+                text = (
+                    value
+                    if english
+                    else value.translate(str.maketrans("0123456789.,", fr.DIGITS))
+                )
+                page = fr.fixture(text, scale, True, english=english, family=family)
+                noise = Image.frombytes(
+                    "L", page.size, rng.randbytes(page.width * page.height)
+                ).point(lambda p: p // 16)
+                for variant in (
+                    page,
+                    page.filter(ImageFilter.GaussianBlur(0.45)),
+                    page.point(lambda p: 120 + p * 0.43),
+                    ImageChops.subtract(page, noise),
+                ):
+                    for angle in (0, 90, 180, 270):
+                        result = fr.read_page(variant.rotate(angle, expand=True))
+                        assert result["manual_review"]
+                        if result["candidate"] is not None:
+                            assert result["candidate"] == value.replace(",", "")
+                            assert result["rotate_ccw"] == -angle % 360
+                            counts[family, english] += 1
+    print("Synthetic calibrated page totals", sum(counts.values()), "exact out of 960")
+    assert len(counts) == 4 and min(counts.values()) >= 228

@@ -29,6 +29,12 @@ def identifier(value: object) -> str:
     return value
 
 
+def reject_number(value: str) -> None:
+    # This export contract sends decimal amounts as strings. Never round
+    # untyped numbers, even in unused extra fields of a source document.
+    raise Stopped("Expected a decimal string or integer flag.")
+
+
 def unique(pairs: list[tuple[str, Any]]) -> Data:
     data = dict(pairs)
     require(len(data) == len(pairs))
@@ -63,11 +69,20 @@ class Reader:
                 if attempt == 0:
                     continue
                 raise Stopped("Sandbox transport unavailable.") from None
-            if response.status_code in (502, 503, 504) and not attempt:
+            if (
+                response.status_code in (502, 503, 504)
+                and "retry-after" not in response.headers
+                and not attempt
+            ):
                 continue
             require(response.status_code == 200 and len(response.content) <= 256000)
             try:
-                body = json.loads(response.content, object_pairs_hook=unique)
+                body = json.loads(
+                    response.content,
+                    object_pairs_hook=unique,
+                    parse_constant=reject_number,
+                    parse_float=reject_number,
+                )
             except (ValueError, RecursionError):
                 raise Stopped("Invalid sandbox response.") from None
             require(isinstance(body, dict) and set(body) == {"data"})

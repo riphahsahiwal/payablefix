@@ -10,12 +10,12 @@ from functools import lru_cache
 from pathlib import Path
 
 import pymupdf
-from PIL import Image, ImageChops, ImageOps
+from PIL import Image, ImageChops, ImageFilter, ImageOps
 
 DIGITS = "۰۱۲۳۴۵۶۷۸۹٫٬"
 
 
-def fixture(value, scale=2, with_label=False, *, english=False):
+def fixture(value, scale=2, with_label=False, *, english=False, family="serif"):
     """Render the same typeface as the mixed-language CI scan."""
     with pymupdf.open() as doc:
         page = doc.new_page(width=440, height=260)
@@ -23,7 +23,7 @@ def fixture(value, scale=2, with_label=False, *, english=False):
         direction = "ltr" if english else "rtl"
         page.insert_htmlbox(
             pymupdf.Rect(22, 74, 412, 222),
-            f'<div dir="{direction}" style="font-size:24pt">'
+            f'<div dir="{direction}" style="font-family:{family};font-size:24pt">'
             + label
             + value
             + "</div>",
@@ -107,21 +107,28 @@ def feature(glyph):
     return ImageOps.pad(glyph, (32, 32), method=Image.Resampling.BILINEAR)
 
 
-@lru_cache(maxsize=2)
-def alphabet(english=False):
-    return [
-        (
-            k,
-            [
-                feature(next(glyphs(fixture(k, scale, english=english))))
-                for scale in (1.5, 2, 2.5)
-            ],
-        )
-        for k in ("0123456789.," if english else DIGITS)
-    ]
+@lru_cache(maxsize=4)
+def alphabet(english=False, family="serif"):
+    symbols = "0123456789.," if english else DIGITS
+    result = []
+    for k in symbols:
+        references = [
+            feature(next(glyphs(fixture(k, scale, english=english, family=family))))
+            for scale in (1.5, 2, 2.5)
+        ]
+        if k == ".":
+            # Tiny dots rasterize differently at fractional positions. Calibrate
+            # with a decimal at the end of a row, keeping the original rejection
+            # threshold and still requiring two digits after it in the input.
+            for prefix in ("000", "0,000"):
+                page = fixture(prefix + ".", 1.5, True, english=True, family=family)
+                for variant in (page, page.filter(ImageFilter.GaussianBlur(0.45))):
+                    references.append(feature(list(glyphs(variant))[-1]))
+        result.append((k, references))
+    return result
 
 
-def read_field(image, *, english=False):
+def read_field(image, *, english=False, family="serif"):
     """Reject joined strokes, uncertain shapes, poor contrast and ambiguous grouping."""
     reject = {"manual_review": True, "candidate": None, "irregular_ink": True}
     if (
@@ -141,7 +148,7 @@ def read_field(image, *, english=False):
             return reject
         candidate = feature(glyph)
         scores = []
-        for symbol, references in alphabet(english):
+        for symbol, references in alphabet(english, family):
             errors = []
             for reference in references:
                 errors.append(
@@ -187,11 +194,11 @@ def evaluate():
     return result
 
 
-@lru_cache(maxsize=2)
-def label_templates(english=False):
+@lru_cache(maxsize=4)
+def label_templates(english=False, family="serif"):
     templates = []
     for scale in (1.5, 2, 2.5):
-        mask = ImageOps.invert(fixture("", scale, True, english=english))
+        mask = ImageOps.invert(fixture("", scale, True, english=english, family=family))
         templates.append(mask.crop(mask.getbbox()).resize((120, 42)))
     return templates
 
@@ -201,7 +208,9 @@ def find_amount(mask):
     left, _, right, height = mask.getbbox()
     columns = mask.getprojection()[0]
     for english in (False, True):
-        for width in range(round(2.45 * height), round(3.62 * height)):
+        for width in range(
+            round(2.45 * height), round((5.5 if english else 3.62) * height)
+        ):
             split = left + width if english else right - width
             if not left < split < right:
                 continue
@@ -215,16 +224,19 @@ def find_amount(mask):
                 (left, 0, split, height) if english else (split, 0, right, height)
             )
             label = label.crop(label.getbbox()).resize((120, 42))
-            for ref in label_templates(english):
-                delta = ImageChops.difference(label, ref).histogram()
-                if sum(i * n for i, n in enumerate(delta)) < 0.085 * 255 * 120 * 42:
-                    bounds = (
-                        (split, 0, right, height)
-                        if english
-                        else (left, 0, split, height)
-                    )
-                    yield ImageOps.invert(mask.crop(bounds)), english, bounds
-                    break
+            # Choose a typeface from the label alone. Never shop for a
+            # different answer by trying the amount with multiple alphabets.
+            families = ("serif", "sans-serif", "monospace") if english else ("serif",)
+            error, family = min(
+                (sum(ImageChops.difference(label, ref).tobytes()), family)
+                for family in families
+                for ref in label_templates(english, family)
+            )
+            if error < 0.085 * 255 * 120 * 42:
+                bounds = (
+                    (split, 0, right, height) if english else (left, 0, split, height)
+                )
+                yield ImageOps.invert(mask.crop(bounds)), english, bounds, family
 
 
 def locate_rows(page):
@@ -258,7 +270,9 @@ def locate_rows(page):
                 for flip in (False, True):
                     if flip:
                         strip = strip.transpose(Image.Transpose.ROTATE_180)
-                    for region, english, (left, _, right, _) in find_amount(strip):
+                    for region, english, (left, _, right, _), family in find_amount(
+                        strip
+                    ):
                         if flip:
                             left, right = span - right, span - left
                         pixels = (
@@ -271,6 +285,7 @@ def locate_rows(page):
                             english,
                             pixels,
                             90 * int(vertical) + 180 * int(flip),
+                            family,
                         )
             begin = None
 
@@ -290,9 +305,9 @@ def read_page(image):
     first = next(regions, None)
     if first is None or next(regions, None) is not None:
         return reject
-    region, english, pixels, rotate = first
+    region, english, pixels, rotate, family = first
     return {
-        **read_field(region, english=english),
+        **read_field(region, english=english, family=family),
         "pixels": pixels,
         "rotate_ccw": rotate,
     }
@@ -331,7 +346,7 @@ def trace_png(path, edit=None):
     data = _png_bytes(path)
     result = _read_image(data, True)
     result.update(
-        parser="calibrated-total/2",
+        parser="calibrated-total/3",
         page=1,
         source_sha256=hashlib.sha256(data).hexdigest(),
         status="hold",

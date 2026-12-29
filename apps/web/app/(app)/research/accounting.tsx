@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "../../../lib/api";
 import styles from "./research.module.css";
 
@@ -158,6 +158,7 @@ function searchable(value: string) {
     .replace(/(\d)[٬,](?=\d)/g, "$1");
 }
 
+const PAGE_SIZE = 50;
 function Report({
   reports,
   source,
@@ -172,17 +173,34 @@ function Report({
   const [currency, setCurrency] = useState("");
   const [search, setSearch] = useState("");
   const find = useRef<HTMLInputElement>(null);
+  const [offset, setOffset] = useState(0);
+  const results = useRef<HTMLDivElement>(null);
   const query = searchable(search.trim());
-  const all = reports[tab] ?? [];
-  const currencies = Array.from(new Set(all.map((r) => r.Currency))).filter(
-    Boolean,
+  const all = useMemo(() => reports[tab] ?? [], [reports, tab]);
+  const currencies = useMemo(
+    () => Array.from(new Set(all.map((r) => r.Currency))).filter(Boolean),
+    [all],
   );
-  const rows = all.filter(
-    (row) =>
-      (!held || row.Status === "Hold") &&
-      (!currency || currency === row.Currency) &&
-      (!query || Object.values(row).some((v) => searchable(v).includes(query))),
+  const rows = useMemo(
+    () =>
+      all.filter(
+        (row) =>
+          (!held || row.Status === "Hold") &&
+          (!currency || currency === row.Currency) &&
+          (!query ||
+            Object.values(row).some((v) => searchable(v).includes(query))),
+      ),
+    [all, held, currency, query],
   );
+  const pageRows = rows.slice(offset, offset + PAGE_SIZE);
+  function changePage(next: number) {
+    setOffset(next);
+    if (results.current) {
+      results.current.scrollLeft = 0;
+      results.current.scrollTop = 0;
+      results.current.focus();
+    }
+  }
   const columns = Object.keys(all[0] ?? {});
   return (
     <section className="card stack" aria-label="Accounting reports">
@@ -194,6 +212,7 @@ function Report({
             aria-pressed={tab === k}
             className={tab === k ? "button" : "button button-secondary"}
             onClick={() => {
+              setOffset(0);
               setTab(k);
               setHeld(false);
               setCurrency("");
@@ -211,7 +230,7 @@ function Report({
       ) : null}
       {tab === "summary" ? (
         <div className={styles.metrics}>
-          {rows.map((row) => (
+          {pageRows.map((row) => (
             <article key={row.Currency} className={styles.line}>
               <h4>{row.Currency}</h4>
               <strong>{row["Held rows"] ?? "0"} held rows</strong>
@@ -233,7 +252,7 @@ function Report({
       ) : null}
       {tab === "aging" && rows.length ? (
         <div className={styles.metrics}>
-          {rows.slice(0, 3).map((row) => (
+          {pageRows.slice(0, 3).map((row) => (
             <article
               key={JSON.stringify([row.Customer, row.Currency])}
               className={styles.line}
@@ -255,14 +274,20 @@ function Report({
             dir="auto"
             type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setOffset(0);
+              setSearch(e.target.value);
+            }}
           />
         </label>
         <label className="field">
           Currency
           <select
             value={currency}
-            onChange={(e) => setCurrency(e.target.value)}
+            onChange={(e) => {
+              setOffset(0);
+              setCurrency(e.target.value);
+            }}
           >
             <option value="">All currencies</option>
             {currencies.map((c) => (
@@ -275,7 +300,10 @@ function Report({
             <input
               type="checkbox"
               checked={held}
-              onChange={(e) => setHeld(e.target.checked)}
+              onChange={(e) => {
+                setOffset(0);
+                setHeld(e.target.checked);
+              }}
             />{" "}
             Holds only
           </label>
@@ -288,17 +316,42 @@ function Report({
             setHeld(false);
             setCurrency("");
             setSearch("");
+            setOffset(0);
             find.current?.focus();
           }}
         >
           Clear filters
         </button>
       </div>
-      <p role="status">
+      <p role="status" aria-atomic="true">
         {rows.length} of {all.length} rows
+        {rows.length > PAGE_SIZE
+          ? ` · Showing ${offset + 1}–${offset + pageRows.length}`
+          : null}
       </p>
+      {rows.length > PAGE_SIZE ? (
+        <nav className={styles.claims} aria-label="Report pages">
+          <button
+            type="button"
+            className="button button-secondary"
+            disabled={offset === 0}
+            onClick={() => changePage(offset - PAGE_SIZE)}
+          >
+            Previous rows
+          </button>
+          <button
+            type="button"
+            className="button button-secondary"
+            disabled={offset + PAGE_SIZE >= rows.length}
+            onClick={() => changePage(offset + PAGE_SIZE)}
+          >
+            Next rows
+          </button>
+        </nav>
+      ) : null}
       {rows.length ? (
         <div
+          ref={results}
           className={styles.report}
           role="region"
           aria-label={labels[tab] + " results"}
@@ -316,8 +369,8 @@ function Report({
               </tr>
             </thead>
             <tbody>
-              {rows.map((r, i) => (
-                <tr key={i}>
+              {pageRows.map((r, i) => (
+                <tr key={i + offset}>
                   {columns.map((k) => (
                     <td key={k}>
                       {k === "Status" && r[k] === "Hold" ? (

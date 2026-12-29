@@ -193,3 +193,29 @@ def test_previous_score_map_is_released_before_next_strip() -> None:
     assert len(outputs) == 3
     assert all(ref() is None for ref in outputs)
     np.testing.assert_array_equal(joined, image[:, :1])
+
+
+@pytest.mark.parametrize("interleaved", [False, True])
+def test_normalization_uses_one_source_plane_at_a_time(monkeypatch, interleaved):
+    """Track retained channel copies at the actual LUT boundary, including strided BGR."""
+    import weakref
+
+    np = pytest.importorskip("numpy")
+    cv2 = pytest.importorskip("cv2")
+    raw = np.arange(3 * 448 * 256, dtype=np.uint8)
+    page = raw.reshape(448, 256, 3).transpose(2, 0, 1) if interleaved else raw.reshape(3, 448, 256)
+    table = np.arange(768, dtype=np.float32).reshape(3, 256)
+    original = cv2.LUT
+    copies = []
+
+    def track(plane, lookup, **kwargs):
+        if not np.shares_memory(page, plane):
+            copies.append(weakref.ref(plane))
+        assert sum(ref() is not None for ref in copies) <= 1
+        return original(plane, lookup, **kwargs)
+
+    monkeypatch.setattr(cv2, "LUT", track)
+    result = ocr._normalize_band(page[None], table)
+    assert result.flags.c_contiguous
+    for index in range(3):
+        np.testing.assert_array_equal(result[0, index], table[index][page[index]])

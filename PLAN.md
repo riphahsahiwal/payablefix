@@ -1,5 +1,9 @@
 # PLAN: AP Invoice Exception Agent
 
+## D1 and D2 · Scan, browser and release checks
+
+[Review instructions](docs/d1-d2-review.md) cover calibrated scan layouts, OCR memory, full sales sheets, expired sessions, ERPNext response handling, hosting evidence, monitoring and recovery. Review branch only. Real supplier accuracy, the live monitoring streak, hosting readings and an authorized isolated recovery still need independent evidence.
+
 ## C1 and C2 · Engineering and recovery review
 
 [Review instructions](docs/c1-c2-review.md) cover receipt-linked credits, currency reconciliation, stale downloads, rotated scan traceability, private inventory comparison, recovery intervals and incident classification. These changes are limited to synthetic review and offline checks. Require verified recovery and a clean monitoring week before any live rollout.

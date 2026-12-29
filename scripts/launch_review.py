@@ -3,7 +3,7 @@
 import argparse
 import json
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import backup_readiness as backup
@@ -11,7 +11,9 @@ import monitor_evidence as evidence
 import review_inventory as inventory
 
 ROOT = Path(__file__).resolve().parents[1]
+HOST_CONTROLS = ("publishing_locked", "api_autodeploy_off", "preview_deploys_off")
 FLAGS = (
+    *HOST_CONTROLS,
     "owner_only",
     "independent_copy",
     "key_stored_separately",
@@ -31,7 +33,7 @@ WINDOW_STATES = {"failed", "retried", "late", "missed", "unverified", "incomplet
 
 
 def _read(path):
-    if not path.is_file() or path.stat().st_size > 1_048_576:
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > 1_048_576:
         raise ValueError("Expected a small inventory file")
     return path.read_text(encoding="utf-8-sig")
 
@@ -68,8 +70,13 @@ def _monitor_checks(report, now):
     return blockers
 
 
-def _capacity_checks(capacity, generation, restore):
-    if type(capacity) is not dict or set(capacity) != set(FLAGS + COUNTS):
+def _capacity_checks(capacity, generation, restore, now):
+    if type(capacity) is not dict:
+        raise ValueError("Expected capacity evidence")
+    # Older handoffs have no observation time or host controls. Keep them
+    # readable, but require the operator to refresh those missing facts.
+    capacity = dict.fromkeys((*HOST_CONTROLS, "checked_utc")) | capacity
+    if set(capacity) != {*FLAGS, *COUNTS, "checked_utc"}:
         raise ValueError("Expected capacity fields")
     for key in FLAGS:
         if capacity[key] is not None and type(capacity[key]) is not bool:
@@ -80,6 +87,11 @@ def _capacity_checks(capacity, generation, restore):
             raise ValueError("Expected nonnegative whole units")
 
     blockers = [key for key in FLAGS if capacity[key] is not True]
+    observed = capacity["checked_utc"]
+    if observed is None or not timedelta(0) <= now - backup._timestamp(
+        observed
+    ) <= timedelta(days=1):
+        blockers.append("hosting_evidence")
     for label, available, required in (
         (
             "archive_capacity",
@@ -110,7 +122,8 @@ def assess(folder, now):
         )
 
     ledger = inventory.compare(_read(folder / "ledger.txt").splitlines())
-    budget = inventory.cost(load("budget"))
+    allowance = load("budget")
+    budget = inventory.cost(allowance)
     source = load("backup")
     recovery = backup.assess(source, now)
     report = load("monitor")
@@ -120,9 +133,12 @@ def assess(folder, now):
             load("capacity"),
             source["generation_bytes"],
             source["restore_workspace_bytes"],
+            now,
         )
     )
     blockers.extend(budget["blockers"])
+    if (allowance["windows"] or 0) < 28:
+        blockers.append("monitoring_budget")
     blockers.extend(recovery["capture_blockers"])
     blockers.extend(recovery["recovery_blockers"])
     if not ledger["matches"]:

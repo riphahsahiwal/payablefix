@@ -180,3 +180,37 @@ def test_reject_duplicate_resource_fields():
         pytest.raises(Stopped),
     ):
         reader._get(client, "Purchase Receipt")
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        b'{"data":[],"data":[]}',
+        b'{"data":{"value":NaN}}',
+        b'{"data":{"value":Infinity}}',
+        b'{"data":{"value":-Infinity}}',
+        b'{"data":{"value":1e999}}',
+    ],
+)
+def test_invalid_json_numbers_never_reach_review(body):
+    reader = Reader(httpx.MockTransport(lambda _: httpx.Response(200, content=body)))
+    with (
+        httpx.Client(
+            transport=reader.transport, base_url="https://sandbox.invalid"
+        ) as client,
+        pytest.raises(Stopped),
+    ):
+        reader._get(client, "Purchase Order")
+
+
+def test_erp_respects_retry_after_on_transient_error():
+    calls = []
+
+    def fail(request):
+        calls.append(request.method)
+        return httpx.Response(503, headers={"Retry-After": "120"})
+
+    reader = Reader(httpx.MockTransport(fail))
+    with pytest.raises(Stopped):
+        reader.read({("Purchase Order", "O1"): "t"})
+    assert calls == ["GET"]

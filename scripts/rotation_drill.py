@@ -16,7 +16,9 @@ def rehearse(tools):
     with TemporaryDirectory(prefix="pf-synthetic-") as temp:
         root = Path(temp)
         slots = {}
-        # Five simulated weekly boundaries and seven most recent days.
+        # End the simulated month on Sunday. Promote only a completed week
+        # strictly before the final seven daily generations.
+        daily_start = 35 - 7 + 1
         for day in range(1, 36):
             source = root / f"generation-{day}"
             objects = source / "originals" / str(UUID(int=1)) / str(UUID(int=day))
@@ -27,7 +29,9 @@ def rehearse(tools):
             (source / "identities.export").write_bytes(b"fixture identity " + content)
             expected = fingerprint(source)
             for group, index in [("daily", day % 7)] + (
-                [("weekly", (day // 7) % 4)] if day % 7 == 0 else []
+                [("weekly", (day // 7) % 4)]
+                if day < daily_start and day % 7 == 0
+                else []
             ):
                 path = root / f"{group}-{day}.age"
                 digest = tools.seal(source, recipient, path, expected)
@@ -38,8 +42,9 @@ def rehearse(tools):
         )
         require(
             sorted(v[0] for k, v in slots.items() if k[0] == "weekly")
-            == [14, 21, 28, 35]
+            == [7, 14, 21, 28]
         )
+        require(len({slot[0] for slot in slots.values()}) == 11)
         for (group, index), (_, path, source, expected, digest) in slots.items():
             tools.recover_fixture(
                 path,

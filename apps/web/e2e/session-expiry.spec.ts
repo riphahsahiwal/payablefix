@@ -68,10 +68,19 @@ test('garbage token on a protected route redirects to login', async ({ page }) =
 });
 
 test('expired token redirects from every protected route', async ({ page }) => {
-  for (const route of ['/', '/invoices', '/exceptions']) {
-    await setExpiredToken(page);
-    await page.goto(route);
-    await expectLoginRedirect(page);
+  test.setTimeout(90000);
+  const routes = [
+    '/', '/invoices', '/exceptions', '/approvals', '/audit', '/settings',
+    '/feedback', '/admin/feedback', '/master-data',
+  ];
+  if (process.env.NEXT_PUBLIC_RESEARCH_ENABLED === 'true') routes.push('/research');
+  for (const route of routes) {
+    await test.step(route, async () => {
+      await setExpiredToken(page);
+      await page.goto(route);
+      await expectLoginRedirect(page);
+      expect((await page.context().cookies()).some((c) => c.name === 'ap_token')).toBe(false);
+    });
   }
 });
 

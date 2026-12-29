@@ -1,4 +1,8 @@
 {
+  "checked_utc": null,
+  "publishing_locked": null,
+  "api_autodeploy_off": null,
+  "preview_deploys_off": null,
   "owner_only": null,
   "independent_copy": null,
   "key_stored_separately": null,

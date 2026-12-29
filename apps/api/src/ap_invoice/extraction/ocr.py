@@ -134,8 +134,10 @@ def _normalize_band(band: Any, table: Any) -> Any:
     import numpy as np
 
     result = np.empty(band.shape, dtype=np.float32)
-    for channel, plane in enumerate(cv2.split(band[0].transpose(1, 2, 0))):
-        cv2.LUT(plane, table[channel], dst=result[0, channel])
+    # Use the existing channel view for planar input. For a strided
+    # interleaved source, retain at most one temporary plane per lookup.
+    for channel in range(3):
+        cv2.LUT(np.ascontiguousarray(band[0, channel]), table[channel], dst=result[0, channel])
     return result
 
 

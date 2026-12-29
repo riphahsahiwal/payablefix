@@ -4,6 +4,68 @@ import path from "node:path";
 
 if (process.env.NEXT_PUBLIC_RESEARCH_ENABLED === "true") {
   test.use({ storageState: path.resolve(__dirname, ".auth", "admin.json") });
+  test("keyboard review of a full sales sheet keeps the preview bounded", async ({
+    page,
+  }) => {
+    test.setTimeout(90000);
+    await page.setViewportSize({ width: 320, height: 800 });
+    const start = Date.now();
+    await page.goto("/research");
+    const press = async (name: string) =>
+      page.getByRole("button", { name, exact: true }).press("Enter");
+    await press("Accounting review");
+    const grid = page.getByRole("table");
+    await expect(grid).toContainText("3750.00", { timeout: 20000 });
+    const first = Date.now() - start;
+    await page
+      .locator("summary")
+      .filter({ hasText: "Review CSV inputs" })
+      .press("Enter");
+    const field = page.getByLabel("Sales CSV");
+    const header = (await field.inputValue()).split("\n")[0];
+    const sales = Array.from(
+      { length: 200 },
+      (_, i) =>
+        `LINE${i + 1},C1,PKR,K${i + 1},2026-12-31,250,yes,gross,D${i + 1}:10,-,-`,
+    );
+    await field.fill([header, ...sales].join("\n"));
+    const recalc = Date.now();
+    await press("Recalculate");
+    await press("Billing");
+    await expect(grid.getByRole("row")).toHaveCount(51);
+    const computed = Date.now() - recalc;
+    const turns: number[] = [];
+    for (const n of [51, 101, 151]) {
+      const before = Date.now();
+      await press("Next rows");
+      await expect(grid.getByText(`LINE${n}`, { exact: true })).toBeVisible();
+      await expect(
+        page.getByRole("region", { name: "Billing results" }),
+      ).toBeFocused();
+      turns.push(Date.now() - before);
+    }
+    await expect(
+      page.getByRole("button", { name: "Next rows" }),
+    ).toBeDisabled();
+    await press("Previous rows");
+    await page.getByLabel("Find a row").fill("line200");
+    await expect(grid.getByRole("row")).toHaveCount(2);
+    await expect(grid.getByText("LINE200", { exact: true })).toBeVisible();
+    await press("Clear filters");
+    await expect(grid.getByText("LINE1", { exact: true })).toBeVisible();
+    await expect(grid.getByRole("row")).toHaveCount(51);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    const audit = await new AxeBuilder({ page })
+      .include('[data-testid="evidence-workspace"]')
+      .analyze();
+    expect(audit.violations).toEqual([]);
+    console.log("Sales preview ms", JSON.stringify({ first, computed, turns }));
+  });
+
   test("synthetic accounting holds remain advisory across all reports", async ({
     page,
   }) => {
