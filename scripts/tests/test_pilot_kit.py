@@ -113,6 +113,7 @@ def test_multiple_sessions_never_exclude_a_failed_exercise(tmp_path):
     assert report["sessions"] == 2 and report["complete_sessions"] == 1
     assert report["pairs"] == 9 and "time_target" not in report
     assert report["cases"]["C"]["stopped"] == 1
+    assert report["next_steps"]["C"] == "investigate_stop"
     assert "a.csv" not in str(report)
 
 
@@ -146,3 +147,28 @@ def test_cleanup_requires_reconciled_external_records_and_protected_shared_membe
     )
     with pytest.raises(ValueError):
         kit.read_closeout(root / "closeout.json")
+
+
+def test_facilitator_reruns_missing_evidence_and_separates_harm_from_delay(tmp_path):
+    a = sheet(tmp_path).rename(tmp_path / "a.csv")
+
+    def revise(rows):
+        rows[0][3] = "wrong"
+        rows[1][3] = "assisted"
+        rows[2][1] = ""
+        rows[3][2] = "41"
+        rows[4][4] = "2"
+
+    b = sheet(tmp_path, revise)
+    result = kit.summarize([a, b])
+    assert result["next_steps"] == {
+        "A": "review_error",
+        "B": "repeat_unassisted",
+        "C": "record_missing_pair",
+        "D": "review_time",
+        "E": "review_corrections",
+    }
+    assert result["cases"]["C"]["measured"] == 1
+    assert result["cases"]["D"]["below_target"] == 1
+    assert "time_target" not in result
+    assert kit.summarize([a])["next_steps"] == {}

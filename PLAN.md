@@ -1,5 +1,9 @@
 # PLAN: AP Invoice Exception Agent
 
+## G1–G10 · Review and rehearsal
+
+[Review checks](docs/g1-g10-review.md) cover sleep gaps, scheduled probe evidence, reversed print, supplier separation, field recognition, settlement and ERP review, keyboard search, local rollback objects, distinct recovery records and facilitator actions. Keep the monitored week, protected recovery and participant outcomes open until independently observed.
+
 ## F1–F10 · Independent review
 
 [Review checks](docs/f1-f10-review.md) cover open monitoring incidents, framed synthetic totals, repeat PDF timing, ranking inputs, ERPNext document identity, bank and journal reconciliation, hidden holds, candidate receipts, isolated recovery records and practice feedback. Review branch only. Keep hosted recovery, real supplier and ERP evidence, reviewer sessions and release decisions open.

@@ -66,6 +66,7 @@ def compare_inventories(source, restored):
         report["source_utc"] = stamp.isoformat()
         fingerprints = {}
         counts = []
+        used = {data["archive_sha256"]}
         for part in parts:
             entries = data[part]
             if (
@@ -73,8 +74,10 @@ def compare_inventories(source, restored):
                 or not entries
                 or not all(map(digest, entries))
                 or len(set(entries)) != len(entries)
+                or not used.isdisjoint(entries)
             ):
                 raise ValueError
+            used.update(entries)
             # Each entry already includes its stable logical key. Order is immaterial.
             payload = "|".join([part, *sorted(entries)]).encode("ascii")
             fingerprints[part] = hashlib.sha256(payload).hexdigest()
@@ -117,6 +120,8 @@ def recovery(proof, captured, now):
             type(source) is not dict
             or set(source) != {"database", "auth", "files"}
             or not all(map(digest, source.values()))
+            or len(set(source.values())) != 3
+            or proof["encrypted_sha256"] in source.values()
             or source != proof["restored_sha256"]
         ):
             holds.append("content_mismatch")

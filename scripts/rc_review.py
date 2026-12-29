@@ -96,7 +96,10 @@ def decide(data, gates, now):
         or not all(type(n) is int for n in data["checks"])
     ):
         blockers.add("candidate_checks")
-    if data["rollback_tree"] == data["tree"] or data["schema"] != "verified":
+    if (
+        len({data["rollback_tree"], data["tree"], data["candidate"]}) != 3
+        or data["schema"] != "verified"
+    ):
         blockers.add("rollback")
     captured = datetime.fromisoformat(data["captured"])
     if not captured.tzinfo or not timedelta(0) <= now - captured <= timedelta(hours=24):
@@ -106,7 +109,7 @@ def decide(data, gates, now):
         ("verified_daily", 7),
         ("verified_weekly", 4),
     ]:
-        if gates[key] != count:
+        if type(gates[key]) is not int or gates[key] != count:
             blockers.add(key)
     return {
         "ready_for_review": not blockers,
@@ -155,7 +158,31 @@ def inspect(folder, now):
     ):
         report["ready_for_review"] = False
         report["blockers"].append("workspace")
+    elif not rollback_available(git, meta["rollback_tree"]):
+        report["ready_for_review"] = False
+        report["blockers"].append("rollback_objects")
     return report
+
+
+def rollback_available(git, tree):
+    """Walk the local rollback tree without downloading missing objects."""
+    try:
+        objects = git(
+            "--no-lazy-fetch",
+            "rev-list",
+            "--objects",
+            "--no-object-names",
+            "--missing=print",
+            tree,
+            "--",
+        ).splitlines()
+    except (OSError, subprocess.CalledProcessError):
+        return False
+    return (
+        len(objects) > 1
+        and tree in objects
+        and all(re.fullmatch("[0-9a-f]{40}", obj) for obj in objects)
+    )
 
 
 def release_plan(report, failure=None):

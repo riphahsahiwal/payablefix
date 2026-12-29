@@ -214,6 +214,59 @@ def _later_confirmation(root, data):
     return None
 
 
+def sleep_bounds(raw):
+    """Use only a pair of ordered timestamps. Ignore wake source details."""
+    from xml.etree import ElementTree
+
+    try:
+        if not raw or len(raw) > 65536:
+            return None
+        doc = ElementTree.fromstring(raw)
+        times = []
+        for key in ("SleepTime", "WakeTime"):
+            (entry,) = doc.findall(f".//{{*}}EventData/{{*}}Data[@Name='{key}']")
+            times.append(datetime.fromisoformat(stamp(entry.text)))
+        if times[0] < times[1]:
+            return tuple(times)
+    except (TypeError, ValueError, OverflowError, ElementTree.ParseError):
+        pass
+    return None
+
+
+def last_sleep():
+    """Read the latest system resume record without changing the task or replaying polls."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    import subprocess
+
+    try:
+        path = ctypes.create_unicode_buffer(32768)
+        size = ctypes.windll.kernel32.GetSystemDirectoryW(path, len(path))
+        if not 0 < size < len(path):
+            return None
+        result = subprocess.run(
+            [
+                str(Path(path.value) / "wevtutil.exe"),
+                "qe",
+                "System",
+                "/q:*[System[Provider[@Name='Microsoft-Windows-Power-Troubleshooter'] and EventID=1]]",
+                "/rd:true",
+                "/c:1",
+                "/f:xml",
+            ],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+            timeout=4,
+            check=True,
+        )
+        return sleep_bounds(result.stdout)
+    except (OSError, subprocess.SubprocessError, AttributeError):
+        return None
+
+
 def _local_gap(older, newer, data):
     """Relate elapsed poll time to verified six-hour closures without replay."""
     start = datetime.fromisoformat(older)
@@ -222,6 +275,16 @@ def _local_gap(older, newer, data):
     # Leave five minutes for polling jitter. Only Windows can confirm missed triggers.
     estimate = (minutes - 5) // 30
     unit = "poll" if estimate == 1 else "polls"
+    sleep = last_sleep()
+    note = ""
+    if sleep and start <= sleep[0] < sleep[1] <= end:
+        pause, resume = sleep
+        note = (
+            f"<p>Windows recorded sleep from {local(pause.isoformat())} to "
+            f"{local(resume.isoformat())} PKT. Polling resumed "
+            f"{(end - resume) // timedelta(minutes=1)} minutes after wake. "
+            "No missed poll was replayed.</p>"
+        )
     coverage = "Full GitHub coverage for this gap is unknown."
     if data.get("successful") is not None and data.get("last_closed_utc"):
         step = timedelta(hours=6)
@@ -242,7 +305,7 @@ def _local_gap(older, newer, data):
         '<section class="card"><div class="note"><h2>Latest local gap</h2>'
         f"<p>{local(older)} to {local(newer)} PKT</p>"
         f"<p>{minutes} minutes between checks, about {estimate} local {unit} missed. "
-        f"{coverage} Local gaps do not change the weekly score.</p></div></section>"
+        f"{coverage} Local gaps do not change the weekly score.</p>{note}</div></section>"
     )
 
 
@@ -279,6 +342,17 @@ def render(root, rows, data):
             + " Site health is unknown."
         )
     title = label(kind)
+    if (
+        current["current"] == "success"
+        and current["latest"] in ("failed", "retried", "missed", "late", "incomplete")
+        and kind == current["latest"]
+    ):
+        title = "Current probe passed"
+        why = (
+            "GitHub reports success in the open window. The previous closed window "
+            "still has a gap. Check the individual steps before counting a recovery."
+        )
+        tone = "check"
     delayed = _delayed(current)
     if delayed and kind in ("success", "recovered"):
         title = "Scheduled run delayed"
@@ -367,6 +441,15 @@ def render(root, rows, data):
         if 1 <= remaining <= 28:
             plural = "" if remaining == 1 else "s"
             outlook = f"28/28 requires {remaining} more successful window{plural}. Earliest possible finish {local(earliest.isoformat())} PKT."
+    if (
+        current["current"] in ("failed", "retried", "late")
+        and current["count"] is not None
+    ):
+        earliest = slot + 28 * INTERVAL
+        outlook = (
+            f"A clean week can start with the next window. Earliest possible finish "
+            f"{local(earliest.isoformat())} PKT."
+        )
     mode = (
         "Optional site checks are on. Windows can sample the site once when a run is missing after three hours."
         if site_checks_enabled(root)

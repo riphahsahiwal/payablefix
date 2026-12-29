@@ -387,12 +387,12 @@ def settlements(rows: list[Row], bank: list[Row]) -> list[Row]:
         problem = ""
         chosen: tuple[str, ...] = ()
         paid: Decimal | None = None
-        if not linked:
-            problem = "Missing deposit"
-        elif any(d["currency"] != c for d in linked):
+        if any(d["currency"] != c for d in linked):
             problem = "Currency mismatch"
         elif expected <= 0 or gross <= 0:
             problem = "Verify gross and deductions"
+        elif not linked:
+            problem = "Missing deposit"
         elif len(linked) > 10:
             problem = "Too many candidates"
         else:
@@ -557,19 +557,23 @@ def tokens(s: str) -> set[str]:
 
 def mapping(data: Tables) -> list[Row]:
     chart = {r["account"]: r for r in data["accounts"] if r["active"] == "yes"}
+    examples: dict[str, list[tuple[str, str, set[str]]]] = defaultdict(list)
+    for example in data["examples"]:
+        key = example["account"]
+        if key in chart:
+            examples[chart[key]["currency"]].append(
+                (key, example["reference"], tokens(example["memo"]))
+            )
     output = []
     for r in data["requests"]:
         words = tokens(r["memo"])
         scores: dict[str, tuple[Decimal, str]] = {}
-        for example in data["examples"]:
-            key = example["account"]
-            if key not in chart or chart[key]["currency"] != r["currency"]:
+        for key, reference, prior in examples[r["currency"]]:
+            matched = words & prior
+            if not matched:
                 continue
-            prior = tokens(example["memo"])
-            if not words & prior:
-                continue
-            score = Decimal(len(words & prior)) / len(words | prior)
-            scores[key] = max(scores.get(key, (ZERO, "")), (score, example["reference"]))
+            score = Decimal(len(matched)) / len(words | prior)
+            scores[key] = max(scores.get(key, (ZERO, "")), (score, reference))
         ordered = sorted(scores, key=lambda k: (-scores[k][0], k))
         qualify = len(ordered) >= 3 and (
             len(ordered) == 3 or scores[ordered[2]][0] > scores[ordered[3]][0]

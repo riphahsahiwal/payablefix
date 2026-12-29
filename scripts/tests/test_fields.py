@@ -357,3 +357,46 @@ def test_frame_does_not_remove_sign_or_second_label():
             page.paste(fr.fixture(value, 2, True, english=True), (25, 20 + 520 * n))
         ImageDraw.Draw(page).rectangle((7, 7, 922, 1092), outline=0)
         assert fr.read_page(page)["candidate"] is None
+
+
+@pytest.mark.parametrize("english", [True, False])
+@pytest.mark.parametrize("angle", [0, 90, 180, 270])
+def test_reversed_print_keeps_source_coordinates_and_conflicts(english, angle):
+    import field_review as fr
+    from PIL import ImageChops
+
+    line = fr.fixture(
+        "3210.50" if english else "۳۲۱۰٫۵۰", with_label=True, english=english
+    )
+    page = Image.new("L", (line.width + 60, line.height * 3), 255)
+    page.paste(line, (20, 15))
+    original = fr.read_page(page.rotate(angle, expand=True))
+    negative = ImageChops.invert(page).point(lambda p: 25 + p * 0.69)
+    found = fr.read_page(negative.rotate(angle, expand=True))
+    assert found["candidate"] == "3210.50"
+    assert found["pixels"] == original["pixels"] and found["manual_review"]
+    page.paste(line, (20, line.height * 2))
+    assert (
+        fr.read_page(ImageChops.invert(page).rotate(angle, expand=True))["candidate"]
+        is None
+    )
+
+
+def test_repeated_glyphs_are_scored_once_per_field(monkeypatch):
+    import field_review as fr
+
+    fr.alphabet(True, "serif")
+    calls = []
+    original = fr.feature
+
+    def count(glyph):
+        calls.append((glyph.size, glyph.tobytes()))
+        return original(glyph)
+
+    monkeypatch.setattr(fr, "feature", count)
+    page = fr.fixture("111111.11", english=True)
+    assert fr.read_field(page, english=True)["candidate"] == "111111.11"
+    assert len(calls) == len(set(calls)) and calls
+    before = len(calls)
+    fr.read_field(page, english=True)
+    assert len(calls) == 2 * before

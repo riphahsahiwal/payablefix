@@ -113,6 +113,13 @@ if (process.env.NEXT_PUBLIC_RESEARCH_ENABLED === "true") {
     await search.fill("١٢٣٤٥٫٦٧");
     await expect(grid).toContainText("۱۲٬۳۴۵٫۶۷");
     await expect(grid).not.toContainText("Freight");
+    await search.fill("\u200f۱۲\u202f۳۴۵٫۶۷\u200e");
+    await expect(grid).toContainText("۱۲٬۳۴۵٫۶۷");
+    await expect(grid).not.toContainText("Freight");
+    await search.press("Escape");
+    await expect(search).toHaveValue("");
+    await expect(search).toBeFocused();
+    await expect(grid).toContainText("Freight");
     await search.fill("not-a-real-reference");
     await expect(page.getByText("No rows match these filters.")).toBeVisible();
     await press("Clear filters");

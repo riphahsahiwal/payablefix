@@ -68,7 +68,12 @@ def _monitor_checks(report, now):
             expected, report.get("open_window"), end
         ):
             raise ValueError("Inconsistent open window")
-        if report["open_window"]["status"] in ("failed", "retried", "late"):
+        if report["open_window"]["status"] in (
+            "failed",
+            "retried",
+            "late",
+            "unverified",
+        ):
             blockers.append("open_incident")
     if end != evidence.monitor.window_start(now):
         blockers.append("stale_monitoring")

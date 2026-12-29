@@ -267,3 +267,36 @@ def test_invoice_rows_can_survive_exactly_one_direct_amendment(old_first):
     docs["Purchase Invoice", "V3"] = dict(new, name="V3")
     with pytest.raises(Stopped):
         snapshot()
+
+
+@pytest.mark.parametrize("across_pages", [False, True])
+@pytest.mark.parametrize("recheck", [False, True])
+def test_snapshot_requires_stable_order_even_with_exact_manifest(across_pages, recheck):
+    docs = fixture()
+    serve = server(docs, [])
+    pages = set()
+
+    def disordered(request):
+        response = serve(request)
+        if "limit_start" not in request.url.params:
+            return response
+        if recheck and str(request.url) not in pages:
+            pages.add(str(request.url))
+            return response
+        page = response.json()["data"]
+        if not page:
+            return response
+        start = int(request.url.params["limit_start"])
+        if not across_pages:
+            page.reverse()
+        else:
+            kind = request.url.path.split("/")[3]
+            names = sorted(k for dt, k in docs if dt == kind)
+            # Each page is still sorted, but the two pages overlap in key range.
+            page[-1 if not start else 0]["name"] = names[9 if start else 10]
+        return httpx.Response(200, json={"data": page})
+
+    reader = Reader(httpx.MockTransport(disordered))
+    with pytest.raises(Stopped):
+        reader.snapshot({k: d["modified"] for k, d in docs.items()})
+    assert reader.stopped

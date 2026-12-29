@@ -126,6 +126,7 @@ class Reader:
             ) as client:
                 for kind in KINDS:
                     offset = 0
+                    previous = ""
                     while True:
                         page = self._get(client, kind, offset=offset)
                         require(isinstance(page, list) and len(page) <= 10)
@@ -134,6 +135,8 @@ class Reader:
                                 isinstance(summary, dict) and set(summary) == {"name", "modified"}
                             )
                             name = identifier(summary["name"])
+                            require(name > previous)
+                            previous = name
                             key = (kind, name)
                             require(
                                 key not in seen
@@ -195,6 +198,7 @@ class Reader:
                 # support an allocation, even when all of its original IDs exist.
                 for kind in KINDS:
                     cursor = 0
+                    previous = ""
                     confirmed: set[str] = set()
                     while True:
                         summaries = self._get(client, kind, offset=cursor)
@@ -204,6 +208,8 @@ class Reader:
                                 isinstance(record, dict) and set(record) == {"name", "modified"}
                             )
                             name = identifier(record["name"])
+                            require(name > previous)
+                            previous = name
                             require(
                                 name not in confirmed and record["modified"] == manifest[kind, name]
                             )

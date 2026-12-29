@@ -35,6 +35,7 @@ def test_release():
         {"ci": "d" * 40},
         {"checks": [17, 3]},
         {"rollback_tree": data["tree"]},
+        {"rollback_tree": data["candidate"]},
         {"destination_approved": False},
         {"no_cost": False},
         {"isolated_restore": False},
@@ -44,6 +45,7 @@ def test_release():
         result = decide(dict(data, **change), gates, now)
         assert not result["ready_for_review"] and not result["release_authorized"]
     for change in (
+        {"verified_windows": 28.0},
         {"verified_windows": 27},
         {"verified_daily": 6},
         {"verified_weekly": 3},
@@ -72,12 +74,16 @@ def test_candidate_needs_matching_protected_generation(tmp_path, monkeypatch):
         "HEAD": meta["candidate"],
         "HEAD^{tree}": meta["tree"],
         "--porcelain": "",
+        "--": meta["rollback_tree"] + "\n" + "f" * 40,
         meta["rollback_tree"] + "^{tree}": meta["rollback_tree"],
     }
     monkeypatch.setattr(
         rc.subprocess, "check_output", lambda args, **kwargs: git[args[-1]]
     )
     assert rc.inspect(tmp_path, seed.NOW)["ready_for_review"]
+    git["--"] += "\n?" + "e" * 40
+    assert "rollback_objects" in rc.inspect(tmp_path, seed.NOW)["blockers"]
+    git["--"] = git["--"].split("\n?")[0]
     meta["captured"] = (seed.NOW - timedelta(minutes=1)).isoformat()
     (tmp_path / "candidate.json").write_text(json.dumps(meta))
     assert "capture_mismatch" in rc.inspect(tmp_path, seed.NOW)["blockers"]
@@ -239,6 +245,7 @@ def test_operator_decision_cannot_accept_prior_restore(tmp_path, monkeypatch):
         "HEAD": meta["candidate"],
         "HEAD^{tree}": meta["tree"],
         "--porcelain": "",
+        "--": meta["rollback_tree"] + "\n" + "f" * 40,
         meta["rollback_tree"] + "^{tree}": meta["rollback_tree"],
     }
     monkeypatch.setattr(
@@ -304,6 +311,8 @@ def test_equal_counts_are_not_sufficient_recovery_evidence():
         {},
         {"database": "a" * 64},
         dict.fromkeys(("database", "auth", "files"), "bad"),
+        dict.fromkeys(("database", "auth", "files"), "1" * 64),
+        dict(proof["source_sha256"], files=proof["encrypted_sha256"]),
     ):
         assert "content_mismatch" in rr.recovery(
             proof | {"source_sha256": invalid, "restored_sha256": invalid},
@@ -373,6 +382,9 @@ def test_private_inventory_diff_is_order_independent_and_links_each_part():
         "files": ["e" * 64],
     }
     second = first | {"role": "restore", "database": list(reversed(first["database"]))}
+    for entry in (first["database"][0], first["archive_sha256"]):
+        with pytest.raises(ValueError):
+            compare_inventories(first | {"files": [entry]}, second | {"files": [entry]})
     report = compare_inventories(first, second)
     now = datetime.fromisoformat(stamp)
     assert (

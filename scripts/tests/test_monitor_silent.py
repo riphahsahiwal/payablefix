@@ -272,6 +272,48 @@ class TestSilent(unittest.TestCase):
         self.assertIn("history", self.page().lower())
         self.assertTrue(any(self.root.glob("history-damaged*")))
 
+    def test_resume_matches_only_a_gap_spanning_the_actual_sleep(self):
+        before = "2026-12-29T06:27:01+00:00"
+        after = "2026-12-29T09:05:00+00:00"
+        event = b'<Event xmlns="urn:example"><EventData><Data Name="SleepTime">2026-12-29T06:34:03.9449079Z</Data><Data Name="WakeTime">2026-12-29T09:02:03.8716494Z</Data><Data Name="WakeSourceText">private</Data></EventData></Event>'
+        sleep = ui.sleep_bounds(event)
+        with patch.object(ui, "last_sleep", return_value=sleep):
+            html = ui._local_gap(before, after, {})
+            self.assertIn("about 5 local polls", html)
+            self.assertIn("Windows recorded sleep", html)
+            self.assertIn("11:34 AM", html)
+            self.assertIn("2:02 PM", html)
+            self.assertNotIn("private", html)
+            self.assertNotIn(
+                "recorded sleep", ui._local_gap(before, "2026-12-29T08:27:01+00:00", {})
+            )
+        for invalid in [
+            b"",
+            b"<Event/>",
+            event.replace(b"09:02", b"03:02"),
+            event.replace(b"WakeTime", b"SleepTime"),
+        ]:
+            self.assertIsNone(ui.sleep_bounds(invalid))
+
+    def test_open_success_after_failure_does_not_clear_the_gap(self):
+        data = report(True)
+        data["workflow_runs"][1]["conclusion"] = "failure"
+        ui.poll(self.root, NOW, fetch=lambda _: data)
+        self.assertIn("Current probe passed", self.page())
+        self.assertIn("27 / 28", self.page())
+        self.assertEqual(self.state()["latest"], "failed")
+        self.assertIn("Scheduled check failed", self.page())
+
+    def test_failed_open_probe_forecast_excludes_current_window(self):
+        data = report(True)
+        data["workflow_runs"][0]["conclusion"] = "failure"
+        ui.poll(self.root, NOW, fetch=lambda _: data)
+        self.assertIn("28 / 28", self.page())
+        finish = ui.window_start(NOW) + 29 * ui.INTERVAL
+        self.assertIn(ui.local(finish.isoformat()), self.page())
+        self.assertIn("next window", self.page())
+        self.assertNotIn("Closed windows passed", self.page())
+
 
 if __name__ == "__main__":
     unittest.main()

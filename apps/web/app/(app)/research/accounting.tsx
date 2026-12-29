@@ -151,7 +151,12 @@ function Downloads({
 
 function searchable(value: string) {
   return value
-    .normalize("NFC")
+    .replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "")
+    .replace(
+      /([0-9۰-۹٠-٩０-９])[\u00a0\u2009\u202f](?=[0-9۰-۹٠-٩０-９]{3}(?![0-9۰-۹٠-٩０-９]))/g,
+      "$1",
+    )
+    .normalize("NFKC")
     .toLowerCase()
     .replace(/[۰-۹٠-٩]/g, (digit) => String(digit.charCodeAt(0) & 15))
     .replace(/٫/g, ".")
@@ -280,6 +285,13 @@ function Report({
             dir="auto"
             type="search"
             value={search}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && search && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                setSearch("");
+                setOffset(0);
+              }
+            }}
             onChange={(e) => {
               setOffset(0);
               setSearch(e.target.value);

@@ -179,6 +179,16 @@ def test_rank():
     ]
     labels = {"QA": "L1", "QB": "L2"}
     assert ranking(rows, labels, {"B"})["fixed"]["ties"] == 1
+    for split in (
+        {"QA": "Bill  01", "QB": " bill 01 "},
+        {"QA": "x", "QB": "  "},
+        {"QA": "x"},
+    ):
+        with pytest.raises(ValueError):
+            ranking(rows, labels, {"B"}, split)
+    aliases = [dict(row, vendor="b") if row["vendor"] == "A" else row for row in rows]
+    with pytest.raises(ValueError):
+        ranking(aliases, labels, {"B"})
     for bad in [{"label": "L1"}, {"line": "L2"}, {"vendor": "B"}]:
         with pytest.raises(ValueError):
             ranking([dict(rows[0], **bad), *rows[1:]], labels, {"B"})

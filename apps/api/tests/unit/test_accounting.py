@@ -399,3 +399,26 @@ def test_hold_when_an_invalid_journal_uses_only_unknown_accounts():
     assert result["journals"][0]["Status"] == "Hold"
     row = next(r for r in result["reconciliation"] if r["Currency"] == "USD")
     assert row["Journal holds"] == "1" and row["Status"] == "Hold"
+
+
+def test_deductions_exhausting_batch_are_not_a_missing_deposit():
+    reports = run(batches="B9,PKR,100,0,100,0,0,0")
+    row = next(row for row in reports["settlements"] if row["Batch"] == "B9")
+    assert row["Reason"] == "Verify gross and deductions"
+    assert row["Status"] == "Hold"
+
+
+def test_mapping_prepares_each_example_once_per_review(monkeypatch):
+    from ap_invoice.domain import accounting
+
+    calls = []
+    original = accounting.tokens
+
+    def measured(memo):
+        calls.append(memo)
+        return original(memo)
+
+    monkeypatch.setattr(accounting, "tokens", measured)
+    result = run(examples="E1,101,service income", requests="R1,PKR,service\nR2,PKR,service")
+    assert calls.count("service income") == 1
+    assert all(r["Status"] == "Hold" for r in result["mapping"])

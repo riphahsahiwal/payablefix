@@ -165,6 +165,8 @@ def summarize(paths):
             "wrong": 0,
             "stopped": 0,
             "blank": 0,
+            "measured": 0,
+            "below_target": 0,
             "corrections": 0,
         }
         for key in CASES
@@ -178,15 +180,34 @@ def summarize(paths):
             raise ValueError
         seen.add(key)
         rows, result = _session(path)
-        for case, _, _, outcome, edits in rows:
+        for case, baseline, tool, outcome, edits in rows:
             cases[case][outcome or "blank"] += 1
+            if outcome == "correct" and baseline and tool and edits:
+                cases[case]["measured"] += 1
+                cases[case]["below_target"] += int(5 * int(tool) > 2 * int(baseline))
             cases[case]["corrections"] += int(edits or 0)
         complete += int(result["complete"])
         pairs += result["pairs"]
         met += int(result.get("time_target", False))
     if not seen:
         raise ValueError
+    # A slow case must not hide a stopped or incorrect trial. Keep the
+    # existing session-level time goal separate from facilitator guidance.
+    steps = {}
+    for case, counts in cases.items():
+        for condition, action in (
+            (counts["stopped"], "investigate_stop"),
+            (counts["wrong"], "review_error"),
+            (counts["assisted"], "repeat_unassisted"),
+            (counts["measured"] < len(seen), "record_missing_pair"),
+            (counts["below_target"], "review_time"),
+            (counts["corrections"], "review_corrections"),
+        ):
+            if condition:
+                steps[case] = action
+                break
     report = {
+        "next_steps": steps,
         "sessions": len(seen),
         "complete_sessions": complete,
         "pairs": pairs,

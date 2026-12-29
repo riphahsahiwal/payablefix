@@ -152,16 +152,45 @@ def outlook(projection: dict, current: dict, start: datetime) -> str:
         or set(current) != {"start", "status"}
         or current["start"] != start.isoformat()
         or current["status"]
-        not in ("missed", "incomplete", "failed", "retried", "late", "success")
+        not in (
+            "missed",
+            "incomplete",
+            "failed",
+            "retried",
+            "late",
+            "success",
+            "unverified",
+        )
     ):
         raise ValueError("Invalid open window")
-    if current["status"] in ("failed", "retried", "late"):
+    if current["status"] in ("failed", "retried", "late", "unverified"):
         return (start + 29 * monitor.INTERVAL).isoformat()
     return str(projection["earliest_clean_utc"])
 
 
-def report_for(slots: list[dict], runs: list[dict], now: datetime) -> dict:
-    current = monitor.windows(runs, monitor.window_start(now), 1)[0]
+def report_for(slots: list[dict], runs: list[dict], now: datetime, *, fetch) -> dict:
+    start = monitor.window_start(now)
+    current = monitor.windows(runs, start, 1)[0]
+    if current["status"] == "success":
+        current["status"] = "unverified"
+        try:
+            (probe,) = (
+                run
+                for run in monitor.scheduled_probes(runs)
+                if monitor.window_start(monitor._utc(run["created_at"])) == start
+            )
+            if _confirmed(probe, fetch(probe["id"])):
+                current["status"] = "success"
+        except (
+            OSError,
+            HTTPException,
+            KeyError,
+            ValueError,
+            TypeError,
+            AttributeError,
+            OverflowError,
+        ):
+            pass
     alerts = [slot for slot in slots if slot["status"] != "success"]
     projection = progress(slots)
     return {
@@ -179,8 +208,20 @@ def main() -> int:
     now = datetime.now(UTC)
     try:
         history = monitor.fetch_schedule(now)
-        slots = verify_week(history, now)
-        report = report_for(slots, history["workflow_runs"], now)
+        interrupted = False
+
+        def bounded_fetch(run_id):
+            nonlocal interrupted
+            if interrupted:
+                raise OSError("Earlier GitHub history request failed")
+            try:
+                return fetch_jobs(run_id)
+            except (OSError, HTTPException):
+                interrupted = True
+                raise
+
+        slots = verify_week(history, now, bounded_fetch)
+        report = report_for(slots, history["workflow_runs"], now, fetch=bounded_fetch)
     except (
         OSError,
         HTTPException,
@@ -195,7 +236,8 @@ def main() -> int:
     print(json.dumps(report, indent=2))
     return int(
         bool(report["alerts"])
-        or report["open_window"]["status"] in ("failed", "retried", "late")
+        or report["open_window"]["status"]
+        in ("failed", "retried", "late", "unverified")
     )
 
 

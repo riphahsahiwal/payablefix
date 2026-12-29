@@ -145,10 +145,24 @@ it("finds Urdu and Latin amounts and restores focus when clearing", async () => 
     await screen.findByRole("button", { name: "Language and FX" }),
   );
   const find = screen.getByLabelText("Find a row");
-  for (const query of ["12345.67", "١٢٣٤٥٫٦٧", "12,345.67"]) {
+  for (const query of [
+    "12345.67",
+    "١٢٣٤٥٫٦٧",
+    "12,345.67",
+    "\u200f۱۲\u202f۳۴۵٫۶۷\u200e",
+    "１２\u00a0３４５.６７",
+  ]) {
     fireEvent.change(find, { target: { value: query } });
     expect(screen.getByText("کل رقم").getAttribute("lang")).toBe("ur");
   }
+  fireEvent.change(screen.getByLabelText("Currency"), {
+    target: { value: "PKR" },
+  });
+  fireEvent.keyDown(find, { key: "Escape" });
+  expect((find as HTMLInputElement).value).toBe("");
+  expect((screen.getByLabelText("Currency") as HTMLSelectElement).value).toBe(
+    "PKR",
+  );
   fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
   expect(document.activeElement).toBe(find);
 });

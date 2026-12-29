@@ -139,6 +139,8 @@ def read_field(image, *, english=False, family="serif"):
     ):
         return reject
     symbols = []
+    # Bounded by this field's 18 glyphs. Never share image data between reads.
+    recognized = {}
     for glyph in glyphs(image):
         if (
             len(symbols) >= 18
@@ -146,6 +148,10 @@ def read_field(image, *, english=False, family="serif"):
             or glyph.width > glyph.height * 1.5
         ):
             return reject
+        key = (glyph.size, glyph.tobytes())
+        if key in recognized:
+            symbols.append(recognized[key])
+            continue
         candidate = feature(glyph)
         scores = []
         for symbol, references in alphabet(english, family):
@@ -160,6 +166,7 @@ def read_field(image, *, english=False, family="serif"):
         best, symbol = scores[0]
         if best > 0.14 or scores[1][0] - best < 0.018:
             return reject
+        recognized[key] = symbol
         symbols.append(symbol)
     text = "".join(symbols).translate(str.maketrans(DIGITS, "0123456789.,"))
     if not re.fullmatch(r"(?:[0-9]{1,9}|[0-9]{1,3}(?:,[0-9]{3}){1,2})\.[0-9]{2}", text):
@@ -279,12 +286,25 @@ def locate_rows(page):
     dark, light = page.getextrema()
     if light - dark < 85:
         return
-    lut = [
-        round(255 * (light - i) / (light - dark))
-        if dark <= i <= light and (light - i) * 12 > light - dark
-        else 0
-        for i in range(256)
-    ]
+    # Choose one polarity from clean outer margins, before looking for totals.
+    # Never try a second polarity to rescue an uncertain or competing candidate.
+    width, height = page.size
+    margins = (
+        (0, 0, width, 1),
+        (0, height - 1, width, height),
+        (0, 0, 1, height),
+        (width - 1, 0, width, height),
+    )
+    reverse = all(
+        (page.crop(box).getextrema()[1] - dark) * 12 <= light - dark for box in margins
+    )
+    contrast = light - dark
+    lut = []
+    for i in range(256):
+        ink = i - dark if reverse else light - i
+        lut.append(
+            round(255 * ink / contrast) if contrast < 12 * ink <= 12 * contrast else 0
+        )
     mask = page.point(lut)
     remove_page_rule(mask)
     # Search projection bands on both axes. Map each amount back to the
@@ -382,7 +402,7 @@ def trace_png(path, edit=None):
     data = _png_bytes(path)
     result = _read_image(data, True)
     result.update(
-        parser="calibrated-total/4",
+        parser="calibrated-total/5",
         page=1,
         source_sha256=hashlib.sha256(data).hexdigest(),
         status="hold",

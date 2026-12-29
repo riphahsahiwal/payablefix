@@ -303,6 +303,10 @@ def ranking(rows, labels, held, families=None):
     vendors = {}
     queries = {}
     splits = {}
+    vendor_spellings = {}
+    require(
+        families is None or isinstance(families, dict) and set(families) == set(labels)
+    )
     for r in rows:
         require(
             set(r)
@@ -332,7 +336,10 @@ def ranking(rows, labels, held, families=None):
             queries.setdefault(q, (r["description"], r["qty"], r["rate"]))
             == (r["description"], r["qty"], r["rate"])
         )
+        require(vendor_spellings.setdefault(v.casefold(), v) == v)
         family = families[q] if families is not None else q
+        require(isinstance(family, str) and family.strip())
+        family = " ".join(family.casefold().split())
         require(splits.setdefault(family, v in held) == (v in held))
         a, b = r["description"].casefold(), r["po_desc"].casefold()
         x, y = set(a.split()), set(b.split())

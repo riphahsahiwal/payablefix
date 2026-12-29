@@ -247,7 +247,9 @@ def test_open_probe_cannot_hide_incident_or_fill_closed_windows(outcome, delay):
         {"start": (START - windows.INTERVAL * i).isoformat(), "status": "success"}
         for i in range(28, 0, -1)
     ]
-    report = evidence.report_for(slots, [run], now)
+    report = evidence.report_for(
+        slots, [run], now, fetch=lambda _: {"total_count": 1, "jobs": [sample()[1]]}
+    )
     assert report["verified"] == 28
     assert report["outlook_utc"] == (START + delay * windows.INTERVAL).isoformat()
     assert ("open_incident" in launch_review._monitor_checks(report, now)) == bool(
@@ -257,3 +259,39 @@ def test_open_probe_cannot_hide_incident_or_fill_closed_windows(outcome, delay):
         report["outlook_utc"] = START.isoformat()
         with pytest.raises(ValueError):
             launch_review._monitor_checks(report, now)
+
+
+def test_report_retains_failed_handoff_when_green_probe_finishes_after_cutoff():
+    import launch_review
+
+    run, job = sample()
+    cutoff = START + windows.INTERVAL / 2
+    run["updated_at"] = job["completed_at"] = cutoff.isoformat()
+    job["steps"][-1]["completed_at"] = cutoff.isoformat()
+    slots = [
+        {"start": (START - windows.INTERVAL * i).isoformat(), "status": "success"}
+        for i in range(28, 0, -1)
+    ]
+    now = cutoff + timedelta(minutes=4)
+    report = evidence.report_for(
+        slots, [run], now, fetch=lambda _: {"total_count": 1, "jobs": [job]}
+    )
+    assert report["open_window"]["status"] == "unverified"
+    assert "open_incident" in launch_review._monitor_checks(report, now)
+    assert report["outlook_utc"] == (START + 29 * windows.INTERVAL).isoformat()
+
+
+def test_no_job_request_for_failed_or_pending_open_window():
+    run, _ = sample()
+    slots = [
+        {"start": (START - windows.INTERVAL * i).isoformat(), "status": "success"}
+        for i in range(28, 0, -1)
+    ]
+    for outcome in ["failure", None]:
+        run["conclusion"] = outcome
+        evidence.report_for(
+            slots,
+            [run],
+            START + timedelta(minutes=8),
+            fetch=lambda _: pytest.fail("extra fetch"),
+        )
