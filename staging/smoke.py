@@ -1,6 +1,7 @@
 """Exercise only the disposable PayableFix staging service, using a private test account."""
 
 import os
+import ssl
 import sys
 from urllib.parse import urlparse
 
@@ -8,7 +9,7 @@ import httpx
 
 ORIGIN = sys.argv[1]
 url = urlparse(ORIGIN)
-assert ORIGIN == "http://127.0.0.1:10000" or (
+assert ORIGIN == "https://127.0.0.1:10000" or (
     url.scheme == "https"
     and url.netloc == "payablefix-sandbox-12d1943.onrender.com"
     and not url.path
@@ -17,7 +18,13 @@ assert ORIGIN == "http://127.0.0.1:10000" or (
 )
 email = "tester@payablefix.example"
 with httpx.Client(
-    base_url=ORIGIN, timeout=45, trust_env=False, follow_redirects=False
+    base_url=ORIGIN,
+    verify=ssl.create_default_context(cafile="/ci/server.crt")
+    if url.hostname == "127.0.0.1"
+    else True,
+    timeout=45,
+    trust_env=False,
+    follow_redirects=False,
 ) as client:
 
     def verify(response, code, check):

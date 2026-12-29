@@ -275,14 +275,18 @@ jobs:
         run: |
           set -euo pipefail
           export PF_STAGE_PASSWORD="$(openssl rand -hex 24)"
-          docker run -d --memory 512m --memory-swap 512m --network none --name sandbox -e PF_STAGE_PASSWORD pfstage
+          mkdir -p "$RUNNER_TEMP/tls"
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout "$RUNNER_TEMP/tls/server.key" -out "$RUNNER_TEMP/tls/server.crt" -days 1 -subj /CN=127.0.0.1 -addext 'subjectAltName=IP:127.0.0.1' 2>/dev/null
+          sudo chown 33:33 "$RUNNER_TEMP/tls/server.key"
+          sed 's|listen 0.0.0.0:STAGE_PORT;|listen 0.0.0.0:STAGE_PORT ssl; ssl_certificate /ci/server.crt; ssl_certificate_key /ci/server.key;|' staging/nginx.conf > "$RUNNER_TEMP/tls/nginx.conf"
+          docker run -d --memory 512m --memory-swap 512m --network none --name sandbox -e PF_STAGE_PASSWORD -v "$RUNNER_TEMP/tls:/ci:ro" -v "$RUNNER_TEMP/tls/nginx.conf:/app/staging/nginx.conf:ro" pfstage
           trap 'docker logs sandbox; docker inspect -f "{{.State.OOMKilled}}" sandbox; docker rm -f sandbox' EXIT
           for i in {1..100}; do
             [ "$(docker inspect -f '{{.State.Running}}' sandbox)" = true ] || exit 1
-            if docker exec sandbox python -c "import urllib.request as u; u.urlopen('http://127.0.0.1:10000/stage-ready',timeout=3)" 2>/dev/null; then
+            if docker exec sandbox python -c "import urllib.request as u, ssl; u.urlopen('https://127.0.0.1:10000/stage-ready',context=ssl.create_default_context(cafile='/ci/server.crt'),timeout=3)" 2>/dev/null; then
               break
             fi
             sleep 2
           done
-          docker exec sandbox .venv/bin/python staging/smoke.py http://127.0.0.1:10000
+          docker exec sandbox .venv/bin/python staging/smoke.py https://127.0.0.1:10000
           docker stats --no-stream --format '{{.MemUsage}}' sandbox
