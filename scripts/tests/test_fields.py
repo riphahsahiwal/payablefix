@@ -447,3 +447,40 @@ def test_switching_calibrated_fonts_does_not_evict_warm_templates():
 
     warm = scan()
     assert scan() == warm
+
+
+@pytest.mark.parametrize("label", ["Grand Total: ", "Amount Due: "])
+@pytest.mark.parametrize("family", ["serif", "sans-serif", "monospace"])
+def test_alternate_print_labels_do_not_confuse_subtotals_or_competing_amounts(
+    label, family
+):
+    import field_review as fr
+    import pymupdf
+    from PIL import ImageOps
+
+    def invoice(lines):
+        with pymupdf.open() as doc:
+            page = doc.new_page(width=520, height=310)
+            for n, line in enumerate(lines):
+                page.insert_htmlbox(
+                    pymupdf.Rect(25, 30 + n * 80, 505, 100 + n * 80),
+                    f'<div style="font-family:{family};font-size:24pt">{line}</div>',
+                )
+            pix = page.get_pixmap(
+                matrix=pymupdf.Matrix(2, 2), colorspace=pymupdf.csGRAY
+            )
+            return Image.frombytes("L", (pix.width, pix.height), pix.samples)
+
+    page = invoice(["Invoice 12345", "Subtotal: 99.99", label + "3,210.50"])
+    for angle in (0, 90, 180, 270):
+        found = fr.read_page(ImageOps.invert(page).rotate(angle, expand=True))
+        assert found["candidate"] == "3210.50" and found["manual_review"]
+        assert found["rotate_ccw"] == (-angle) % 360
+    assert fr.read_page(invoice([label + "123.00"]))["candidate"] == "123.00"
+    for lines in [
+        ["Subtotal: 99.99"],
+        [label + "-123.00"],
+        [label + "123.00", "Total: 123.00"],
+        ["Grand Total: 456.00", "Amount Due: 123.00"],
+    ]:
+        assert fr.read_page(invoice(lines))["candidate"] is None, lines

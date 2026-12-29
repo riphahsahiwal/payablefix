@@ -204,6 +204,22 @@ function Report({
   }, [all, rows, tab]);
   const holdControl = useRef<HTMLInputElement>(null);
   const pageRows = rows.slice(offset, offset + PAGE_SIZE);
+  const holdsElsewhere =
+    tab === "summary"
+      ? 0
+      : rows.reduce(
+          (count, row, index) =>
+            count +
+            Number(
+              row.Status === "Hold" &&
+                (index < offset || index >= offset + PAGE_SIZE),
+            ),
+          0,
+        );
+  const nextHold = rows.findIndex(
+    (row, index) => row.Status === "Hold" && index >= offset + PAGE_SIZE,
+  );
+  const firstHold = rows.findIndex((row) => row.Status === "Hold");
   function changePage(next: number) {
     setOffset(next);
     if (results.current) {
@@ -347,6 +363,9 @@ function Report({
         {rows.length > PAGE_SIZE
           ? ` · Showing ${offset + 1}–${offset + pageRows.length}`
           : null}
+        {holdsElsewhere > 0
+          ? ` · ${holdsElsewhere} ${holdsElsewhere === 1 ? "hold" : "holds"} on other pages`
+          : null}
         {hiddenHolds > 0
           ? ` · ${hiddenHolds} ${hiddenHolds === 1 ? "hold" : "holds"} hidden by filters`
           : null}
@@ -370,6 +389,23 @@ function Report({
       ) : null}
       {rows.length > PAGE_SIZE ? (
         <nav className={styles.claims} aria-label="Report pages">
+          {holdsElsewhere > 0 ? (
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() =>
+                changePage(
+                  Math.floor(
+                    (nextHold < 0 ? firstHold : nextHold) / PAGE_SIZE,
+                  ) * PAGE_SIZE,
+                )
+              }
+            >
+              {nextHold === firstHold || nextHold < 0
+                ? "Go to first hold"
+                : "Go to next hold"}
+            </button>
+          ) : null}
           <button
             type="button"
             className="button button-secondary"

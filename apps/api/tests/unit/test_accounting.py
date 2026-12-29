@@ -422,3 +422,23 @@ def test_mapping_prepares_each_example_once_per_review(monkeypatch):
     result = run(examples="E1,101,service income", requests="R1,PKR,service\nR2,PKR,service")
     assert calls.count("service income") == 1
     assert all(r["Status"] == "Hold" for r in result["mapping"])
+
+
+def test_opposite_currency_deposits_cannot_cancel_each_others_holds():
+    reports = run(
+        batches="BP,PKR,100,0,0,0,0,0\nBU,USD,200,0,0,0,0,0",
+        deposits="D1,BP,USD,200\nD2,BU,PKR,100",
+    )
+    for row in reports["settlements"]:
+        assert row["Reason"] == "Currency mismatch"
+        assert row["Unlinked"] in {"D1", "D2"}
+    for row in reports["reconciliation"]:
+        if row["Currency"] in {"PKR", "USD"}:
+            assert row["Unresolved deposits"] == "1" and row["Status"] == "Hold"
+
+
+def test_reconciliation_counts_original_deposits_even_beyond_display_limit():
+    reports = run(deposits="\n".join(f"D{i},P1,PKR,1" for i in range(12)))
+    assert reports["reconciliation"][0]["Unresolved deposits"] == "12"
+    clean = run(deposits="D1,P1,PKR,93000")
+    assert clean["reconciliation"][0]["Unresolved deposits"] == "0"

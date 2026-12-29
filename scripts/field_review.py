@@ -19,11 +19,19 @@ FAMILIES = {True: ("serif", "sans-serif", "monospace"), False: ("serif", "monosp
 TEMPLATE_COUNT = sum(len(families) for families in FAMILIES.values())
 
 
-def fixture(value, scale=2, with_label=False, *, english=False, family="serif"):
+def fixture(
+    value,
+    scale=2,
+    with_label=False,
+    *,
+    english=False,
+    family="serif",
+    heading="Total: ",
+):
     """Render the same typeface as the mixed-language CI scan."""
     with pymupdf.open() as doc:
         page = doc.new_page(width=440, height=260)
-        label = ("Total: " if english else "کل رقم: ") if with_label else ""
+        label = (heading if english else "کل رقم: ") if with_label else ""
         direction = "ltr" if english else "rtl"
         page.insert_htmlbox(
             pymupdf.Rect(22, 74, 412, 222),
@@ -209,8 +217,15 @@ def evaluate():
 def label_templates(english=False, family="serif"):
     templates = []
     for scale in (1.5, 2, 2.5):
-        mask = ImageOps.invert(fixture("", scale, True, english=english, family=family))
-        templates.append(mask.crop(mask.getbbox()).resize((120, 42)))
+        for title in (
+            ("Total: ", "Grand Total: ", "Amount Due: ") if english else ("Total: ",)
+        ):
+            mask = ImageOps.invert(
+                fixture("", scale, True, english=english, family=family, heading=title)
+            )
+            box = mask.getbbox()
+            ratio = (box[2] - box[0]) / (box[3] - box[1])
+            templates.append((ratio, mask.crop(box).resize((120, 42))))
     return templates
 
 
@@ -220,7 +235,7 @@ def find_amount(mask):
     columns = mask.getprojection()[0]
     for english in (False, True):
         for width in range(
-            round(2.45 * height), round((5.5 if english else 3.62) * height)
+            round(2.45 * height), round((12.5 if english else 3.62) * height)
         ):
             split = left + width if english else right - width
             if not left < split < right:
@@ -234,13 +249,19 @@ def find_amount(mask):
             label = mask.crop(
                 (left, 0, split, height) if english else (split, 0, right, height)
             )
-            label = label.crop(label.getbbox()).resize((120, 42))
+            cropped = label.crop(label.getbbox())
+            ratio = cropped.width / cropped.height
+            label = cropped.resize((120, 42))
             # Choose a typeface from the label alone. Never shop for a
             # different answer by trying the amount with multiple alphabets.
             error, family = min(
-                (sum(ImageChops.difference(label, ref).tobytes()), family)
-                for family in FAMILIES[english]
-                for ref in label_templates(english, family)
+                (
+                    (sum(ImageChops.difference(label, ref).tobytes()), family)
+                    for family in FAMILIES[english]
+                    for reference_ratio, ref in label_templates(english, family)
+                    if abs(reference_ratio - ratio) <= 0.12 * reference_ratio
+                ),
+                default=(255 * 120 * 42, ""),
             )
             if error < 0.085 * 255 * 120 * 42:
                 bounds = (
@@ -405,7 +426,7 @@ def trace_png(path, edit=None):
     data = _png_bytes(path)
     result = _read_image(data, True)
     result.update(
-        parser="calibrated-total/5",
+        parser="calibrated-total/6",
         page=1,
         source_sha256=hashlib.sha256(data).hexdigest(),
         status="hold",

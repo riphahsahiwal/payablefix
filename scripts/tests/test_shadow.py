@@ -178,7 +178,25 @@ def test_rank():
         for vendor in ("A", "B")
     ]
     labels = {"QA": "L1", "QB": "L2"}
-    assert ranking(rows, labels, {"B"})["fixed"]["ties"] == 1
+    result = ranking(rows, labels, {"B"})
+    assert result["fixed"]["ties"] == 1
+    assert result["evidence"]["cases"]["QB"]["reason"] == "ambiguous"
+    unique = [dict(row, po_desc="bolt") if row["line"] == "L1" else row for row in rows]
+    check = ranking(unique, labels, {"B"})["evidence"]
+    assert check["suggested"] == check["correct"] == 1 and check["held"] == 0
+    assert check["cases"]["QB"]["suggestion"] == "L2"
+    changed = [dict(row, po_qty="3") if row["line"] == "L2" else row for row in unique]
+    held = ranking(changed, labels, {"B"})["evidence"]
+    assert held["held"] == 1 and held["cases"]["QB"]["suggestion"] is None
+    assert held["cases"]["QB"]["reason"] == "insufficient"
+
+    for key in ("description", "fixed", "learned"):
+        assert result[key]["correct"] == 0
+        assert result[key]["cases"]["QB"]["choice"] is None
+        assert sorted(result[key]["cases"]["QB"]["leaders"]) == ["L1", "L2"]
+        assert result[key]["cases"]["QB"]["margin"] == 0
+        assert result[key]["wrong_unique"] == 0
+    assert ranking(list(reversed(rows)), labels, {"B"})["fixed"] == result["fixed"]
     for split in (
         {"QA": "Bill  01", "QB": " bill 01 "},
         {"QA": "x", "QB": "  "},
@@ -380,3 +398,26 @@ def test_ranking_rejects_invalid_purchase_evidence(bad):
         row.update(bad)
     with pytest.raises(ValueError):
         ranking(rows, {"A": "1", "B": "2"}, {"B"})
+
+
+def test_offline_profile_covers_complete_review_and_reports_real_peak():
+    import review_profile as bench
+
+    result = bench.profile(2)
+    assert result["synthetic"] and result["warm_runs"] == 2
+    assert result["peak_process_bytes"] > 0
+    assert result["peak_process_bytes"] >= result["cold_peak_bytes"]
+    assert result["peak_process_bytes"] >= result["warm_peak_bytes"]
+    assert (
+        result["cold_ms"] > 0 and 0 < result["warm_median_ms"] <= result["warm_p95_ms"]
+    )
+    assert result["review"] == {
+        "cases": 100,
+        "sales": 200,
+        "scans": 1,
+        "verified_exports": 2,
+    }
+    assert result["financial_actions"] is False
+    for invalid in [True, 0, -1, 101, 1.2]:
+        with pytest.raises(ValueError):
+            bench.profile(invalid)

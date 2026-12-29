@@ -67,15 +67,18 @@ def shell(tmp_path, body, scenario, step=1):
     script = STEPS[step]["run"].replace("/tmp/", "./")
     bash = "C:/Program Files/Git/bin/bash.exe" if os.name == "nt" else "bash"
     result = subprocess.run(
-        [bash, "-c", prefix + script],
+        [bash, "--noprofile", "--norc", "-c", prefix + script],
         cwd=tmp_path,
         env={
-            **os.environ,
+            **{k: v for k, v in os.environ.items() if k not in {"BASH_ENV", "ENV"}},
             "MODE": scenario,
             "GITHUB_RUN_ID": os.getenv("GITHUB_RUN_ID", "51752202265"),
             "GITHUB_EVENT_NAME": os.getenv("GITHUB_EVENT_NAME", "workflow_dispatch"),
         },
-        timeout=15,
+        # Git Bash plus child processes took over 34 s on the Windows PC.
+        # This watchdog only bounds the offline harness. Fake curl and sleep
+        # still exercise the workflow's original limits and exact call counts.
+        timeout=90 if os.name == "nt" else 15,
         capture_output=True,
         text=True,
         check=False,
@@ -250,3 +253,19 @@ def test_scheduled_limit_never_retries_even_after_spreading(
     assert shell(tmp_path, HEALTH, "limited") != 0
     assert (tmp_path / "counts").read_text().splitlines() == ["attempt"]
     assert 65 <= int((tmp_path / "waits").read_text()) <= 145
+
+
+def test_offline_shell_is_bounded_and_ignores_user_startup_files(monkeypatch, tmp_path):
+    monkeypatch.setenv("BASH_ENV", "should-not-run")
+    monkeypatch.setenv("ENV", "should-not-run")
+    calls = []
+
+    def capture(args, **kw):
+        calls.append(kw)
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.setattr(subprocess, "run", capture)
+    assert shell(tmp_path, HEALTH, "cold") == 0
+    assert len(calls) == 1
+    assert not {"BASH_ENV", "ENV"} & calls[0]["env"].keys()
+    assert calls[0]["timeout"] == (90 if os.name == "nt" else 15)

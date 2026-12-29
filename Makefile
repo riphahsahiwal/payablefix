@@ -210,3 +210,7 @@ review-monitor: ## Classify a saved monitoring report without making requests
 .PHONY: review-inventories
 review-inventories: ## Compare source and restored fingerprint lists offline
 	@python3 scripts/readiness_report.py inventories "$(SOURCE)" --restored "$(RESTORED)"
+
+.PHONY: profile-review
+profile-review: ## Cold and warm synthetic reconciliation including native peak memory
+	$(SHADOW_ENV) $(API)/.venv/bin/python scripts/review_profile.py

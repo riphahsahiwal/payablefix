@@ -26,7 +26,7 @@ if (process.env.NEXT_PUBLIC_RESEARCH_ENABLED === "true") {
     const sales = Array.from(
       { length: 200 },
       (_, i) =>
-        `LINE${i + 1},C1,PKR,K${i + 1},2026-12-31,250,yes,gross,D${i + 1}:10,-,-`,
+        `LINE${i + 1},C1,PKR,K${i + 1},2026-12-31,250,${i === 199 ? "no" : "yes"},gross,D${i + 1}:10,-,-`,
     );
     await field.fill([header, ...sales].join("\n"));
     const recalc = Date.now();
@@ -48,6 +48,12 @@ if (process.env.NEXT_PUBLIC_RESEARCH_ENABLED === "true") {
       page.getByRole("button", { name: "Next rows" }),
     ).toBeDisabled();
     await press("Previous rows");
+    await expect(page.getByText(/1 hold on other pages/)).toBeVisible();
+    await press("Go to first hold");
+    await expect(grid).toContainText("Incomplete delivery evidence");
+    await expect(
+      page.getByRole("region", { name: "Billing results" }),
+    ).toBeFocused();
     await page.getByLabel("Find a row").fill("line200");
     await expect(grid.getByRole("row")).toHaveCount(2);
     await expect(grid.getByText("LINE200", { exact: true })).toBeVisible();

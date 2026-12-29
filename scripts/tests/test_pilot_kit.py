@@ -172,3 +172,21 @@ def test_facilitator_reruns_missing_evidence_and_separates_harm_from_delay(tmp_p
     assert result["cases"]["D"]["below_target"] == 1
     assert "time_target" not in result
     assert kit.summarize([a])["next_steps"] == {}
+
+
+def test_facilitator_summary_marks_between_one_and_three_complete_sessions(tmp_path):
+    def worksheet(index, edit=None):
+        return sheet(tmp_path, edit).rename(tmp_path / f"{index}.csv")
+
+    group = [worksheet(i) for i in range(3)]
+    result = kit.summarize(group)
+    assert result["practice"] == {
+        "within_size": True,
+        "ready_for_debrief": True,
+        "invited": False,
+        "release_authorized": False,
+    }
+    extra = worksheet(4)
+    assert not kit.summarize([*group, extra])["practice"]["ready_for_debrief"]
+    incomplete = worksheet(5, lambda r: r[1].__setitem__(3, "stopped"))
+    assert not kit.summarize([group[0], incomplete])["practice"]["ready_for_debrief"]

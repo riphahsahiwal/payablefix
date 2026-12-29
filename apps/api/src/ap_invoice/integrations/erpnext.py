@@ -64,7 +64,22 @@ class Reader:
             }
         for attempt in range(2):
             try:
-                response = client.get(path, params=params)
+                with client.stream("GET", path, params=params) as response:
+                    if response.status_code == 200:
+                        require(
+                            response.headers.get("content-type", "").split(";")[0].strip().lower()
+                            == "application/json"
+                        )
+                        require(
+                            response.headers.get("content-encoding", "identity").lower()
+                            == "identity"
+                        )
+                        payload = bytearray()
+                        for chunk in response.iter_bytes():
+                            require(len(payload) + len(chunk) <= 256000)
+                            payload.extend(chunk)
+            except httpx.DecodingError:
+                raise Stopped("Invalid sandbox encoding.") from None
             except httpx.TransportError:
                 if attempt == 0:
                     continue
@@ -75,10 +90,10 @@ class Reader:
                 and not attempt
             ):
                 continue
-            require(response.status_code == 200 and len(response.content) <= 256000)
+            require(response.status_code == 200)
             try:
                 body = json.loads(
-                    response.content,
+                    payload,
                     object_pairs_hook=unique,
                     parse_constant=reject_number,
                     parse_float=reject_number,

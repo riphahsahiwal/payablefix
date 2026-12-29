@@ -500,6 +500,7 @@ def register_for(backup):
     "defect",
     [
         "repeat",
+        "cross_role",
         "wrong_download",
         "wrong_source",
         "oversize",
@@ -524,7 +525,11 @@ def test_archive_receipts_must_bind_generation_and_isolated_drill(tmp_path, defe
     proof = contents() | {"source_utc": seed.NOW.isoformat()}
     assert rr.archive_issues(backup, reg, proof) == []
     record = reg["copies"][2]
-    if defect == "repeat":
+    if defect == "cross_role":
+        record["receipt"]["content"] = record["source_sha256"] = reg["copies"][1][
+            "returned_sha256"
+        ]
+    elif defect == "repeat":
         record["receipt"]["archive"] = record["returned_sha256"] = "4" * 64
     elif defect == "wrong_download":
         record["returned_sha256"] = "1" * 64

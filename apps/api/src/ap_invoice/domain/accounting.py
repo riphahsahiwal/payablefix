@@ -921,6 +921,12 @@ def reconcile(data: Tables, reports: Tables) -> list[Row]:
     for r in data["deposits"]:
         totals[r["currency"]]["bank"] += amount(r, "amount")
     settlement_holds = {r["Currency"] for r in reports["settlements"] if r["Status"] == "Hold"}
+    # Count original deposits in their own currencies, even when the
+    # processor batch currency disagrees or its displayed list is truncated.
+    reviewed_batches = {r["Batch"] for r in reports["settlements"] if r["Status"] == "Review"}
+    unresolved = Counter(
+        d["currency"] for d in data["deposits"] if d["batch"] not in reviewed_batches
+    )
     # A held journal may reference no known account, or span currencies.
     # Preserve the hold in every affected currency even without a balance row.
     blocked_journals = {r["Journal"] for r in reports["journals"] if r["Status"] == "Hold"}
@@ -953,7 +959,7 @@ def reconcile(data: Tables, reports: Tables) -> list[Row]:
         cash = t["incoming"] - t["proposed"] - t["unapplied"]
         issues = []
         bank = t["net"] - t["bank"]
-        if bank or c in settlement_holds:
+        if bank or c in settlement_holds or unresolved[c]:
             issues.append("Review deposits")
         if ledger_holds[c] or journal_holds[c] or t["movement"]:
             issues.append("Review ledger")
@@ -979,6 +985,7 @@ def reconcile(data: Tables, reports: Tables) -> list[Row]:
                 "Net settlements": fmt(t["net"], c),
                 "Bank deposits": fmt(t["bank"], c),
                 "Bank difference": fmt(bank, c),
+                "Unresolved deposits": str(unresolved[c]),
                 "Ledger holds": str(ledger_holds[c]),
                 "Journal holds": str(len(journal_holds[c])),
                 "Status": "Hold" if issues else "Review",

@@ -300,3 +300,37 @@ def test_snapshot_requires_stable_order_even_with_exact_manifest(across_pages, r
     with pytest.raises(Stopped):
         reader.snapshot({k: d["modified"] for k, d in docs.items()})
     assert reader.stopped
+
+
+def test_stream_stops_before_reading_an_oversized_reply():
+    consumed = []
+
+    def chunks():
+        for n in range(20):
+            consumed.append(n)
+            yield b"x" * 64000
+
+    def reply(request):
+        return httpx.Response(
+            200, headers={"Content-Type": "application/json"}, content=chunks()
+        )
+
+    reader = Reader(httpx.MockTransport(reply))
+    with pytest.raises(Stopped):
+        reader.snapshot({("Purchase Order", "O1"): "t"})
+    assert reader.stopped
+    assert len(consumed) == 5
+
+
+def test_wrong_content_type_cannot_supply_a_complete_snapshot():
+    docs = fixture()
+    serve = server(docs, [])
+
+    def reply(req):
+        response = serve(req)
+        response.headers["content-type"] = "text/html"
+        return response
+
+    reader = Reader(httpx.MockTransport(reply))
+    with pytest.raises(Stopped):
+        reader.snapshot({k: d["modified"] for k, d in docs.items()})

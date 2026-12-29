@@ -326,6 +326,15 @@ def main() -> int:
             allowed, deadline = select_run(args.select_run, lambda: datetime.now(UTC))
             if args.handoff:
                 deadline -= INTERVAL / 2
+                # Each of the two site GETs has a 60 s budget. Fail the
+                # election explicitly when there is no longer room for both.
+                # A successful no-op would mask a missed first probe.
+                if allowed and datetime.now(UTC) + timedelta(seconds=120) >= deadline:
+                    print(
+                        "Insufficient time before desktop handoff. No site requests.",
+                        file=sys.stderr,
+                    )
+                    return 2
             print("probe=yes" if allowed else "probe=no")
             print(f"deadline={int(deadline.timestamp())}")
             return 0

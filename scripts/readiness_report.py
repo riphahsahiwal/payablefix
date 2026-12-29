@@ -172,6 +172,7 @@ def archive_issues(backup, register, proof):
     }
     actual = {}
     archives = set()
+    inventories = set()
     problems = set()
     for item in register["copies"]:
         if (
@@ -207,6 +208,9 @@ def archive_issues(backup, register, proof):
             problems.add("inventory_fingerprint")
         actual[stamp] = r
         archives.add(r["archive"])
+        inventories.add(r["content"])
+    if archives & inventories:
+        problems.add("reused_fingerprint")
     if not expected or actual.keys() != expected:
         problems.add("receipt_coverage")
     drill = actual.get(timestamp(proof["source_utc"]))

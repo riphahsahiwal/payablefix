@@ -75,6 +75,8 @@ def _monitor_checks(report, now):
             "unverified",
         ):
             blockers.append("open_incident")
+    else:
+        blockers.append("missing_open_window")
     if end != evidence.monitor.window_start(now):
         blockers.append("stale_monitoring")
     if report["verified"] != 28:

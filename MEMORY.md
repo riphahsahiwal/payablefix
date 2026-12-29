@@ -2,6 +2,8 @@
 
 ## Review lessons
 
+- **H1–H10** — Offline Git Bash tests on Windows sometimes took more than 34 seconds with mocked requests and waits. Separate their process deadline from production request limits. Count tied candidates as abstentions even when the first ID matches a label. A deposit can carry a different currency from its processor batch. Count each affected original deposit even when the displayed list is truncated.
+
 - **Calibrated print** — Derive the reference cache size from the supported typefaces. A fifth family with four slots evicted every label on mixed scans. Check cache misses on a second pass, independently of scan accuracy.
 
 - **G1–G10** — Local polls can stop while Windows sleeps. Check resume timestamps and scheduled job steps separately. A complete ERP document list can still arrive out of order. A Git tree ID can resolve when a required blob is missing. Recovery fingerprints include logical keys and component names, so duplicates across components need investigation.

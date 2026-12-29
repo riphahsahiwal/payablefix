@@ -29,6 +29,8 @@ def inputs(tmp_path):
             "expected": 28,
             "alerts": [],
             "projection_if_all_pass": evidence.progress(slots),
+            "open_window": {"start": end.isoformat(), "status": "success"},
+            "outlook_utc": end.isoformat(),
         },
         "budget": {
             "bytes_left": 10000,
@@ -176,3 +178,10 @@ def test_release_must_verify_current_hosting_evidence(tmp_path):
                 "blockers"
             ]
         )
+
+
+def test_missing_open_window_is_not_release_evidence(tmp_path):
+    docs = inputs(tmp_path)
+    for k in ("open_window", "outlook_utc"):
+        docs["monitor"].pop(k, None)
+    assert "missing_open_window" in assess(tmp_path, docs)["blockers"]

@@ -1,5 +1,9 @@
 # PLAN: AP Invoice Exception Agent
 
+## H1–H10 · Local reliability and release evidence
+
+[Run the review](docs/h1-h10-review.md) to check the Windows probe harness, desktop handoff, process memory, extra invoice labels, tie handling, streamed ERP reads, currency holds, keyboard navigation, recovery receipts and pilot debrief. Review branch only. Keep live monitoring, customer consent, private recovery and actual participant outcomes open.
+
 ## G1–G10 · Review and rehearsal
 
 [Review checks](docs/g1-g10-review.md) cover sleep gaps, scheduled probe evidence, reversed print, supplier separation, field recognition, settlement and ERP review, keyboard search, local rollback objects, distinct recovery records and facilitator actions. Keep the monitored week, protected recovery and participant outcomes open until independently observed.

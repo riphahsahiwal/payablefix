@@ -217,6 +217,17 @@ it("pages long reports, searches the full report and resets page on each filter"
   const grid = screen.getByRole("table");
   expect(within(grid).getAllByRole("row")).toHaveLength(51);
   expect(screen.queryByText("REF-125")).toBeNull();
+  expect(screen.getByRole("status").textContent).toContain(
+    "1 hold on other pages",
+  );
+  press("Go to first hold");
+  expect(screen.getByText("REF-125")).toBeTruthy();
+  expect(document.activeElement?.getAttribute("aria-label")).toBe(
+    "Billing results",
+  );
+  expect(screen.queryByRole("button", { name: "Go to first hold" })).toBeNull();
+  press("Previous rows");
+  press("Previous rows");
   press("Next rows");
   expect(screen.getByRole("status").textContent).toContain("51–100");
   expect(document.activeElement?.getAttribute("aria-label")).toBe(

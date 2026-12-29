@@ -208,6 +208,12 @@ def summarize(paths):
                 break
     report = {
         "next_steps": steps,
+        "practice": {
+            "within_size": 1 <= len(seen) <= 3,
+            "ready_for_debrief": 1 <= len(seen) <= 3 and complete == len(seen),
+            "invited": False,
+            "release_authorized": False,
+        },
         "sessions": len(seen),
         "complete_sessions": complete,
         "pairs": pairs,

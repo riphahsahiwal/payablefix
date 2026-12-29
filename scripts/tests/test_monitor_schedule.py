@@ -228,6 +228,13 @@ def test_scheduled_requests_end_before_the_first_possible_desktop_sample(
     monkeypatch.setattr(
         sys, "argv", ["monitor_windows.py", "--select-run", "3", "--handoff"]
     )
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return START
+
+    monkeypatch.setattr(windows, "datetime", Clock)
     end = START + timedelta(hours=6)
     monkeypatch.setattr(windows, "select_run", lambda *_: (True, end))
     assert windows.main() == 0
@@ -437,3 +444,45 @@ def test_late_duplicate_cannot_unlock_an_early_failure(tmp_path):
         silent=True,
     )
     assert calls == []
+
+
+@pytest.mark.parametrize("seconds,expected", [(121, 0), (120, 2), (0, 2), (-1, 2)])
+def test_handoff_does_not_start_two_site_checks_without_time(
+    monkeypatch, capsys, seconds, expected
+):
+    cutoff = START + timedelta(hours=3)
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cutoff - timedelta(seconds=seconds)
+
+    monkeypatch.setattr(windows, "datetime", Clock)
+    monkeypatch.setattr(windows, "fetch_schedule", lambda now: history(candidate(3)))
+    monkeypatch.setattr(
+        sys, "argv", ["monitor_windows.py", "--select-run", "3", "--handoff"]
+    )
+    assert windows.main() == expected
+    message = capsys.readouterr()
+    if expected:
+        assert not message.out and "handoff" in message.err
+    else:
+        assert "probe=yes" in message.out
+
+
+def test_late_duplicate_stays_skipped_without_invalidating_earlier_success(
+    monkeypatch, capsys
+):
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return NOW
+
+    monkeypatch.setattr(windows, "datetime", Clock)
+    monkeypatch.setattr(
+        windows, "fetch_schedule", lambda now: history(candidate(3), candidate(4, 210))
+    )
+    monkeypatch.setattr(
+        sys, "argv", ["monitor_windows.py", "--select-run", "4", "--handoff"]
+    )
+    assert windows.main() == 0 and "probe=no" in capsys.readouterr().out

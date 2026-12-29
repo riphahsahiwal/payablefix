@@ -386,10 +386,19 @@ def ranking(rows, labels, held, families=None):
             if vendors[q] not in held:
                 continue
             scores = sorted((-fn(f), line) for line, f in pairs)
-            tied = scores[0][0] == scores[1][0]
+            # A tie is an abstention. Never credit the lexical order of IDs.
+            best = scores[0][0]
+            leaders = [
+                line
+                for score, line in scores
+                if math.isclose(score, best, abs_tol=1e-12)
+            ]
+            choice = leaders[0] if len(leaders) == 1 else None
             results[q] = {
-                "correct": scores[0][1] == labels[q],
-                "choice": None if tied else scores[0][1],
+                "correct": choice == labels[q],
+                "choice": choice,
+                "leaders": leaders,
+                "margin": scores[1][0] - best if choice is not None else 0,
             }
         report[name] = {
             "total": len(results),
@@ -398,8 +407,33 @@ def ranking(rows, labels, held, families=None):
             "unique_correct": sum(
                 v["correct"] and v["choice"] is not None for v in results.values()
             ),
+            "wrong_unique": sum(
+                not v["correct"] and v["choice"] is not None for v in results.values()
+            ),
             "cases": results,
         }
+    # Separate advisory baseline. Require identical text, quantity and rate
+    # together. Assess against the answer key only after choosing or abstaining.
+    evidence = {}
+    for q, pairs in groups.items():
+        if vendors[q] not in held:
+            continue
+        matches = [
+            line for line, features in pairs if features[1] == 1 and all(features[3:])
+        ]
+        choice = matches[0] if len(matches) == 1 else None
+        evidence[q] = {
+            "suggestion": choice,
+            "reason": "exact" if choice else "ambiguous" if matches else "insufficient",
+        }
+    suggested = sum(row["suggestion"] is not None for row in evidence.values())
+    report["evidence"] = {
+        "total": len(evidence),
+        "suggested": suggested,
+        "correct": sum(row["suggestion"] == labels[q] for q, row in evidence.items()),
+        "held": len(evidence) - suggested,
+        "cases": evidence,
+    }
     report["regressions"] = [
         q
         for q, v in report["fixed"]["cases"].items()

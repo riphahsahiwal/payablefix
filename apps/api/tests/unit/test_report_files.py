@@ -46,3 +46,15 @@ def test_empty_and_bad_reports():
     for file, key in [("csv", "cash"), ("xlsx", "other")]:
         with pytest.raises(Invalid):
             export(file, key, "2026-12-21", {"cash": []})
+
+
+@pytest.mark.parametrize("marker", ["=", "+", "-", "@", "\t="])
+def test_sheet_keeps_control_like_memos_as_text_and_pdf_has_no_actions(marker: str) -> None:
+    label = marker + 'SUM(1,2) <a href="https://example.invalid">Synthetic</a>'
+    rows = {"mapping": [{"Memo": label, "Status": "Hold"}]}
+    with ZipFile(BytesIO(export("xlsx", "mapping", "2026-12-29", rows))) as z:
+        worksheet = ET.fromstring(z.read("xl/worksheets/sheet1.xml"))
+        assert worksheet.findall(".//{*}row")[-1].findall(".//{*}t")[0].text == label
+        assert not worksheet.findall(".//{*}f")
+    with pymupdf.open(stream=export("pdf", "mapping", "2026-12-29", rows), filetype="pdf") as pdf:
+        assert all(not page.get_links() for page in pdf)
