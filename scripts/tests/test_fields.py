@@ -400,3 +400,25 @@ def test_repeated_glyphs_are_scored_once_per_field(monkeypatch):
     before = len(calls)
     fr.read_field(page, english=True)
     assert len(calls) == 2 * before
+
+
+@pytest.mark.parametrize("scale", [1.5, 2, 2.5])
+def test_urdu_monospace_sign_grouping_and_polarity(scale):
+    import field_review as fr
+    from PIL import ImageOps
+
+    for amount, expected in [
+        ("3,210.50", "3210.50"),
+        ("123.45", "123.45"),
+        ("0.00", "0.00"),
+        ("111.11", "111.11"),
+        ("-123.00", None),
+        ("12,34.00", None),
+        ("123.450", None),
+        ("123.00+", None),
+    ]:
+        text = amount.translate(str.maketrans("0123456789.,", fr.DIGITS))
+        page = fr.fixture(text, scale, True, family="monospace")
+        for source in (page, ImageOps.invert(page)):
+            row = fr.read_page(source)
+            assert row["manual_review"] and row["candidate"] == expected, (amount, row)

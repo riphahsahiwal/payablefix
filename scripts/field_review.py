@@ -233,7 +233,11 @@ def find_amount(mask):
             label = label.crop(label.getbbox()).resize((120, 42))
             # Choose a typeface from the label alone. Never shop for a
             # different answer by trying the amount with multiple alphabets.
-            families = ("serif", "sans-serif", "monospace") if english else ("serif",)
+            families = (
+                ("serif", "sans-serif", "monospace")
+                if english
+                else ("serif", "monospace")
+            )
             error, family = min(
                 (sum(ImageChops.difference(label, ref).tobytes()), family)
                 for family in families
