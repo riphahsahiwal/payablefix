@@ -422,3 +422,28 @@ def test_urdu_monospace_sign_grouping_and_polarity(scale):
         for source in (page, ImageOps.invert(page)):
             row = fr.read_page(source)
             assert row["manual_review"] and row["candidate"] == expected, (amount, row)
+
+
+def test_switching_calibrated_fonts_does_not_evict_warm_templates():
+    import field_review as fr
+
+    pages = [
+        fr.fixture(
+            "123.45" if english else "۱۲۳٫۴۵", 2, True, english=english, family=family
+        )
+        for english, family in [
+            (True, "serif"),
+            (True, "sans-serif"),
+            (True, "monospace"),
+            (False, "serif"),
+            (False, "monospace"),
+        ]
+    ]
+
+    def scan():
+        for page in pages:
+            assert fr.read_page(page)["candidate"] == "123.45"
+        return tuple(f.cache_info().misses for f in (fr.label_templates, fr.alphabet))
+
+    warm = scan()
+    assert scan() == warm

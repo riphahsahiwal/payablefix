@@ -2,6 +2,8 @@
 
 ## Review lessons
 
+- **Calibrated print** — Derive the reference cache size from the supported typefaces. A fifth family with four slots evicted every label on mixed scans. Check cache misses on a second pass, independently of scan accuracy.
+
 - **G1–G10** — Local polls can stop while Windows sleeps. Check resume timestamps and scheduled job steps separately. A complete ERP document list can still arrive out of order. A Git tree ID can resolve when a required blob is missing. Recovery fingerprints include logical keys and component names, so duplicates across components need investigation.
 
 - **F1–F10** — A failed open probe moves the earliest clean week even before the window closes. Keep closed-window evidence separate. Distinct timestamps alone cannot identify independent archived generations. Bind the returned bytes and the specific restore to each receipt. A zero bank difference can hide offsetting orphans. An invalid journal can have no known accounts.

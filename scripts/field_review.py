@@ -13,6 +13,10 @@ import pymupdf
 from PIL import Image, ImageChops, ImageFilter, ImageOps
 
 DIGITS = "۰۱۲۳۴۵۶۷۸۹٫٬"
+# Cache only calibrated references, never page data. The label search can
+# visit every supported family on a single scan.
+FAMILIES = {True: ("serif", "sans-serif", "monospace"), False: ("serif", "monospace")}
+TEMPLATE_COUNT = sum(len(families) for families in FAMILIES.values())
 
 
 def fixture(value, scale=2, with_label=False, *, english=False, family="serif"):
@@ -107,7 +111,7 @@ def feature(glyph):
     return ImageOps.pad(glyph, (32, 32), method=Image.Resampling.BILINEAR)
 
 
-@lru_cache(maxsize=4)
+@lru_cache(maxsize=TEMPLATE_COUNT)
 def alphabet(english=False, family="serif"):
     symbols = "0123456789.," if english else DIGITS
     result = []
@@ -201,7 +205,7 @@ def evaluate():
     return result
 
 
-@lru_cache(maxsize=4)
+@lru_cache(maxsize=TEMPLATE_COUNT)
 def label_templates(english=False, family="serif"):
     templates = []
     for scale in (1.5, 2, 2.5):
@@ -233,14 +237,9 @@ def find_amount(mask):
             label = label.crop(label.getbbox()).resize((120, 42))
             # Choose a typeface from the label alone. Never shop for a
             # different answer by trying the amount with multiple alphabets.
-            families = (
-                ("serif", "sans-serif", "monospace")
-                if english
-                else ("serif", "monospace")
-            )
             error, family = min(
                 (sum(ImageChops.difference(label, ref).tobytes()), family)
-                for family in families
+                for family in FAMILIES[english]
                 for ref in label_templates(english, family)
             )
             if error < 0.085 * 255 * 120 * 42:
