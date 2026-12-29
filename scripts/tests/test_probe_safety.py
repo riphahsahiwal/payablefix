@@ -125,7 +125,7 @@ def test_spread_scheduled_checks_without_extra_requests(tmp_path, monkeypatch):
     monkeypatch.setenv("FAKE_BOUNDARY", "1")
     assert shell(tmp_path, HEALTH, "ok") == 0
     assert (tmp_path / "counts").read_text().splitlines() == ["attempt"]
-    assert 15 <= int((tmp_path / "waits").read_text()) <= 45
+    assert 65 <= int((tmp_path / "waits").read_text()) <= 145
 
 
 @pytest.mark.parametrize("delay,wait", [("30", "90"), ("117", "117"), ("180", "180")])
@@ -237,3 +237,16 @@ def test_scheduled_probe_refuses_to_start_with_less_than_request_budget(
     monkeypatch.setenv("FAKE_BOUNDARY", "1")
     assert shell(tmp_path, HEALTH, "ok") != 0
     assert not (tmp_path / "counts").exists()
+
+
+@pytest.mark.parametrize("identity", ["52430192650", "1", "999999999999999999"])
+def test_scheduled_limit_never_retries_even_after_spreading(
+    tmp_path, monkeypatch, identity
+):
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "schedule")
+    monkeypatch.setenv("GITHUB_RUN_ID", identity)
+    monkeypatch.setenv("PROBE_DEADLINE", "2000000000")
+    monkeypatch.setenv("FAKE_BOUNDARY", "1")
+    assert shell(tmp_path, HEALTH, "limited") != 0
+    assert (tmp_path / "counts").read_text().splitlines() == ["attempt"]
+    assert 65 <= int((tmp_path / "waits").read_text()) <= 145

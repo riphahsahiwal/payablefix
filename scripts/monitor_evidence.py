@@ -88,6 +88,11 @@ def _confirmed(run: dict, data: dict) -> bool:
             return False
         previous_number = number
         previous_end = monitor._utc(step["completed_at"])
+    # Run cleanup may finish later, but the final scheduled network step
+    # must precede the desktop handoff. Legacy probes had no such deadline.
+    if run.get("display_title") == monitor.GUARDED:
+        start = monitor.window_start(monitor._utc(run["created_at"]))
+        return previous_end < start + monitor.INTERVAL / 2
     return True
 
 
