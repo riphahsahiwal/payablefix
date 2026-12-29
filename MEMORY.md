@@ -2,6 +2,8 @@
 
 ## Review lessons
 
+- **F1–F10** — A failed open probe moves the earliest clean week even before the window closes. Keep closed-window evidence separate. Distinct timestamps alone cannot identify independent archived generations. Bind the returned bytes and the specific restore to each receipt. A zero bank difference can hide offsetting orphans. An invalid journal can have no known accounts.
+
 The previous rehearsal used day 35 twice, once daily and once weekly. Compare the actual restored generations against the calendar, even when the slot count is correct. A successful wrapper cannot establish scheduled coverage if its network steps finish after the desktop handoff. A 429 ends that probe.
 
 A recent claimed capture time can mask an older protected archive. Compare it with the latest verified generation. Recompute reports from source files at download time and preserve spreadsheet identifiers as literal text.

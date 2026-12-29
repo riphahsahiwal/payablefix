@@ -373,3 +373,29 @@ def test_settlement_candidates_scale_and_do_not_guess():
     assert all(r["Status"] == "Review" and r["Residual"] == "0" for r in settlements(batches, bank))
     batches[0]["collected"] = "10"
     assert settlements(batches, bank)[0]["Reason"] == "Ambiguous combinations"
+
+
+def test_reconciliation_tracks_net_deposits_and_keeps_orphans_on_hold():
+    result = run(
+        batches="X,JPY,100,4,2,3,1,0", deposits="D,X,JPY,80\nE,UNKNOWN,JPY,10\nF,Y,AED,3.25"
+    )
+    by_currency = {r["Currency"]: r for r in result["reconciliation"]}
+    assert by_currency["JPY"]["Net settlements"] == "90"
+    assert by_currency["JPY"]["Bank deposits"] == "90"
+    assert by_currency["JPY"]["Bank difference"] == "0"
+    assert by_currency["JPY"]["Status"] == "Hold"
+    assert by_currency["AED"]["Bank difference"] == "-3.25"
+    assert by_currency["AED"]["Status"] == "Hold"
+
+
+def test_reconciliation_never_nets_unbalanced_ledger_accounts():
+    result = run(accounts="AC,A,USD,0,10,yes\nBC,B,USD,10,0,yes")
+    row = next(r for r in result["reconciliation"] if r["Currency"] == "USD")
+    assert row["Ledger holds"] == "2" and row["Status"] == "Hold"
+
+
+def test_hold_when_an_invalid_journal_uses_only_unknown_accounts():
+    result = run(entries="X,2026-12-05,USD,UNKNOWN,10,0\nX,2026-12-05,USD,OTHER,0,10")
+    assert result["journals"][0]["Status"] == "Hold"
+    row = next(r for r in result["reconciliation"] if r["Currency"] == "USD")
+    assert row["Journal holds"] == "1" and row["Status"] == "Hold"

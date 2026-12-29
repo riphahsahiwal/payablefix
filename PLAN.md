@@ -1,5 +1,9 @@
 # PLAN: AP Invoice Exception Agent
 
+## F1–F10 · Independent review
+
+[Review checks](docs/f1-f10-review.md) cover open monitoring incidents, framed synthetic totals, repeat PDF timing, ranking inputs, ERPNext document identity, bank and journal reconciliation, hidden holds, candidate receipts, isolated recovery records and practice feedback. Review branch only. Keep hosted recovery, real supplier and ERP evidence, reviewer sessions and release decisions open.
+
 ## D1 and D2 · Scan, browser and release checks
 
 [Review instructions](docs/d1-d2-review.md) cover calibrated scan layouts, OCR memory, full sales sheets, expired sessions, ERPNext response handling, hosting evidence, monitoring and recovery. Review branch only. Real supplier accuracy, the live monitoring streak, hosting readings and an authorized isolated recovery still need independent evidence.

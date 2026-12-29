@@ -214,3 +214,29 @@ def test_erp_respects_retry_after_on_transient_error():
     with pytest.raises(Stopped):
         reader.read({("Purchase Order", "O1"): "t"})
     assert calls == ["GET"]
+
+
+@pytest.mark.parametrize("issue", ["unknown_kind", "unpaired_key", "empty_name"])
+def test_invalid_manifest_rejected_before_first_request(issue):
+    docs = fixture()
+    requests = []
+    manifest = {k: d["modified"] for k, d in docs.items()}
+    extra = {
+        "unknown_kind": ("Sales Order", "O"),
+        "unpaired_key": "PO",
+        "empty_name": ("Purchase Order", ""),
+    }[issue]
+    manifest[extra] = "rev"
+    reader = Reader(httpx.MockTransport(server(docs, requests)))
+    with pytest.raises(Stopped):
+        reader.snapshot(manifest)
+    assert reader.stopped and not requests
+
+
+def test_snapshot_rejects_duplicate_child_even_between_parents():
+    docs = fixture()
+    docs["Purchase Receipt", "G2"]["items"][0]["name"] = "REC1"
+    reader = Reader(httpx.MockTransport(server(docs, [])))
+    with pytest.raises(Stopped):
+        reader.snapshot({k: d["modified"] for k, d in docs.items()})
+    assert reader.stopped

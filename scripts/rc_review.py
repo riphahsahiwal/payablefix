@@ -88,10 +88,13 @@ def decide(data, gates, now):
         raise ValueError("Invalid decision fields")
     blockers = set(gates["blockers"])
     blockers.update(f for f in flags if not data[f])
-    if not data["ci"] == data["docker"] == data["candidate"] or data["checks"] != [
-        17,
-        4,
-    ]:
+    if any(data[key] == "0" * 40 for key in hashes):
+        blockers.add("placeholder_revision")
+    if (
+        not data["ci"] == data["docker"] == data["candidate"]
+        or data["checks"] != [17, 4]
+        or not all(type(n) is int for n in data["checks"])
+    ):
         blockers.add("candidate_checks")
     if data["rollback_tree"] == data["tree"] or data["schema"] != "verified":
         blockers.add("rollback")

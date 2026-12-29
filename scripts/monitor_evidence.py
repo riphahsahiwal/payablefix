@@ -145,10 +145,42 @@ def verify_week(history: dict, now: datetime, fetch=fetch_jobs) -> list[dict]:
     return slots
 
 
+def outlook(projection: dict, current: dict, start: datetime) -> str:
+    """Keep closed evidence intact and include known first-attempt failures."""
+    if (
+        type(current) is not dict
+        or set(current) != {"start", "status"}
+        or current["start"] != start.isoformat()
+        or current["status"]
+        not in ("missed", "incomplete", "failed", "retried", "late", "success")
+    ):
+        raise ValueError("Invalid open window")
+    if current["status"] in ("failed", "retried", "late"):
+        return (start + 29 * monitor.INTERVAL).isoformat()
+    return str(projection["earliest_clean_utc"])
+
+
+def report_for(slots: list[dict], runs: list[dict], now: datetime) -> dict:
+    current = monitor.windows(runs, monitor.window_start(now), 1)[0]
+    alerts = [slot for slot in slots if slot["status"] != "success"]
+    projection = progress(slots)
+    return {
+        "as_of": now.isoformat(),
+        "expected": len(slots),
+        "verified": len(slots) - len(alerts),
+        "projection_if_all_pass": projection,
+        "alerts": alerts,
+        "open_window": current,
+        "outlook_utc": outlook(projection, current, monitor.window_start(now)),
+    }
+
+
 def main() -> int:
     now = datetime.now(UTC)
     try:
-        slots = verify_week(monitor.fetch_schedule(now), now)
+        history = monitor.fetch_schedule(now)
+        slots = verify_week(history, now)
+        report = report_for(slots, history["workflow_runs"], now)
     except (
         OSError,
         HTTPException,
@@ -160,20 +192,11 @@ def main() -> int:
     ):
         print("Unable to verify monitoring evidence.", file=sys.stderr)
         return 2
-    alerts = [slot for slot in slots if slot["status"] != "success"]
-    print(
-        json.dumps(
-            {
-                "as_of": now.isoformat(),
-                "expected": len(slots),
-                "verified": len(slots) - len(alerts),
-                "projection_if_all_pass": progress(slots),
-                "alerts": alerts,
-            },
-            indent=2,
-        )
+    print(json.dumps(report, indent=2))
+    return int(
+        bool(report["alerts"])
+        or report["open_window"]["status"] in ("failed", "retried", "late")
     )
-    return int(bool(alerts))
 
 
 if __name__ == "__main__":

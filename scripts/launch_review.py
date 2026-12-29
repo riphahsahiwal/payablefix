@@ -63,6 +63,13 @@ def _monitor_checks(report, now):
     ):
         raise ValueError("Inconsistent monitoring totals")
     blockers = []
+    if "open_window" in report or "outlook_utc" in report:
+        if report.get("outlook_utc") != evidence.outlook(
+            expected, report.get("open_window"), end
+        ):
+            raise ValueError("Inconsistent open window")
+        if report["open_window"]["status"] in ("failed", "retried", "late"):
+            blockers.append("open_incident")
     if end != evidence.monitor.window_start(now):
         blockers.append("stale_monitoring")
     if report["verified"] != 28:

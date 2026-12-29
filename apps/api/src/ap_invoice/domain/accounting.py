@@ -910,6 +910,25 @@ def reconcile(data: Tables, reports: Tables) -> list[Row]:
             t[key] += amount(r, key)
     for r in data["payments"]:
         totals[r["currency"]]["incoming"] += amount(r, "amount")
+    for r in data["batches"]:
+        totals[r["currency"]]["net"] += amount(r, "collected") - sum(
+            (amount(r, k) for k in ("refunds", "fees", "withheld", "reserve", "tax")), ZERO
+        )
+    for r in data["deposits"]:
+        totals[r["currency"]]["bank"] += amount(r, "amount")
+    settlement_holds = {r["Currency"] for r in reports["settlements"] if r["Status"] == "Hold"}
+    # A held journal may reference no known account, or span currencies.
+    # Preserve the hold in every affected currency even without a balance row.
+    blocked_journals = {r["Journal"] for r in reports["journals"] if r["Status"] == "Hold"}
+    journal_holds: dict[str, set[str]] = defaultdict(set)
+    for line in data["entries"]:
+        if line["journal"] in blocked_journals:
+            journal_holds[line["currency"]].add(line["journal"])
+    ledger_holds: Counter[str] = Counter()
+    for r in reports["balances"]:
+        currency = r["Currency"]
+        ledger_holds[currency] += int(r["Status"] == "Hold")
+        totals[currency]["movement"] += Decimal(r["Movement"])
     for r in reports["receivables"]:
         t = totals[r["Currency"]]
         balance = Decimal(r["Open"])
@@ -924,10 +943,16 @@ def reconcile(data: Tables, reports: Tables) -> list[Row]:
         if r["Status"] == "Hold":
             held.add(r["Currency"])
     output = []
-    for c, t in sorted(totals.items()):
+    for c in sorted(totals.keys() | journal_holds.keys()):
+        t = totals[c]
         ar = t["gross"] - t["credits"] - t["settled"] - t["outstanding"] + t["excess"]
         cash = t["incoming"] - t["proposed"] - t["unapplied"]
         issues = []
+        bank = t["net"] - t["bank"]
+        if bank or c in settlement_holds:
+            issues.append("Review deposits")
+        if ledger_holds[c] or journal_holds[c] or t["movement"]:
+            issues.append("Review ledger")
         if ar or cash:
             issues.append("Totals differ")
         if c in held:
@@ -947,6 +972,11 @@ def reconcile(data: Tables, reports: Tables) -> list[Row]:
                 "Proposed": fmt(t["proposed"], c),
                 "Unapplied": fmt(t["unapplied"], c),
                 "Cash difference": fmt(cash, c),
+                "Net settlements": fmt(t["net"], c),
+                "Bank deposits": fmt(t["bank"], c),
+                "Bank difference": fmt(bank, c),
+                "Ledger holds": str(ledger_holds[c]),
+                "Journal holds": str(len(journal_holds[c])),
                 "Status": "Hold" if issues else "Review",
                 "Reason": ", ".join(issues) or "Totals agree",
             }

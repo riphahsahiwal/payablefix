@@ -256,6 +256,8 @@ def test_operator_decision_cannot_accept_prior_restore(tmp_path, monkeypatch):
     for key in ("source_utc", "loss_utc", "completed_utc"):
         data["backup"]["restore"][key] = meta["captured"]
     seed.assess(tmp_path, data)
+    assert "missing_register" in rr.inspect(tmp_path, seed.NOW)["blockers"]
+    (tmp_path / "register.json").write_text(json.dumps(register_for(data["backup"])))
     report = rr.inspect(tmp_path, seed.NOW)
     assert (
         report["ready_for_review"]
@@ -427,3 +429,131 @@ def test_truncated_coverage_or_changed_evidence_cannot_bypass_check():
         incomplete = proof.copy()
         del incomplete[key]
         assert "content_evidence" in rr.recovery(incomplete, now.isoformat(), now)
+
+
+def test_coverage_by_task_cannot_hide_incomplete_or_unsafe_pilot():
+    import readiness_report as rr
+
+    rows = [
+        dict(session="R1", task=k, seconds=17, outcome="correct", issue="none")
+        for k in sorted(rr.TASKS)
+    ]
+    rows.append(
+        dict(rows[0], session="R2", seconds=1, outcome="unresolved", issue="language")
+    )
+    result = rr.feedback(rows)
+    assert result["completed_sessions"] == 1 and result["missing_tasks"] == 4
+    stats = result["by_task"][rows[0]["task"]]
+    assert stats == {
+        "attempts": 2,
+        "correct": 1,
+        "unresolved": 1,
+        "unsafe": 0,
+        "incorrect": 0,
+        "median_correct_seconds": "17",
+    }
+    assert result["repeat_tasks"] == [rows[0]["task"]]
+    assert result["missing_by_task"][rows[0]["task"]] == 0
+    assert result["missing_by_task"][rows[1]["task"]] == 1
+    rows[-1]["outcome"] = "unsafe"
+    assert rr.feedback(rows)["stop"]
+    assert not rr.feedback([])["release_authorized"]
+
+
+def register_for(backup):
+    import hashlib
+
+    rows = []
+    for i, record in enumerate(backup["copies"]):
+        supplied = "4" * 64 if i == 0 else hashlib.sha256(str(i).encode()).hexdigest()
+        receipt = dict(archive=supplied, content="a" * 64, size=70, version=1)
+        rows.append(
+            dict(
+                utc=record["utc"],
+                receipt=receipt,
+                source_sha256="a" * 64,
+                returned_bytes=70,
+                returned_sha256=supplied,
+            )
+        )
+    return dict(
+        version=1,
+        copies=rows,
+        recovered_sha256="a" * 64,
+        recovered_archive_sha256="4" * 64,
+    )
+
+
+@pytest.mark.parametrize(
+    "defect",
+    [
+        "repeat",
+        "wrong_download",
+        "wrong_source",
+        "oversize",
+        "missing",
+        "wrong_restore",
+        "different_drill",
+        "unknown",
+        "wrong_count",
+        "bad_time",
+        "boolean_size",
+        "version",
+        "zero_hash",
+    ],
+)
+def test_archive_receipts_must_bind_generation_and_isolated_drill(tmp_path, defect):
+    import readiness_report as rr
+    import test_launch_review as seed
+
+    backup = seed.inputs(tmp_path)["backup"]
+    backup["restore"]["source_utc"] = seed.NOW.isoformat()
+    reg = register_for(backup)
+    proof = contents() | {"source_utc": seed.NOW.isoformat()}
+    assert rr.archive_issues(backup, reg, proof) == []
+    record = reg["copies"][2]
+    if defect == "repeat":
+        record["receipt"]["archive"] = record["returned_sha256"] = "4" * 64
+    elif defect == "wrong_download":
+        record["returned_sha256"] = "1" * 64
+    elif defect == "wrong_source":
+        record["source_sha256"] = "1" * 64
+    elif defect == "oversize":
+        record["returned_bytes"] = record["receipt"]["size"] = 101
+    elif defect == "missing":
+        reg["copies"].pop()
+    elif defect == "wrong_restore":
+        reg["recovered_sha256"] = "3" * 64
+    elif defect == "different_drill":
+        reg["recovered_archive_sha256"] = record["returned_sha256"]
+    elif defect == "unknown":
+        record["path"] = "forbidden"
+    elif defect == "wrong_count":
+        record["returned_bytes"] = 69
+    elif defect == "bad_time":
+        record["utc"] = reg["copies"][0]["utc"]
+    elif defect == "boolean_size":
+        record["returned_bytes"] = record["receipt"]["size"] = True
+    elif defect == "version":
+        reg["version"] = True
+    elif defect == "zero_hash":
+        record["source_sha256"] = record["receipt"]["content"] = "0" * 64
+    assert rr.archive_issues(backup, reg, proof)
+
+
+def test_gate_rejects_placeholder_ids_and_float_job_counts():
+    meta = packet()
+    gate = {
+        "verified_windows": 28,
+        "verified_daily": 7,
+        "verified_weekly": 4,
+        "blockers": [],
+    }
+    time = datetime.fromisoformat(meta["captured"])
+    for change in [
+        dict(checks=[17.0, 4]),
+        dict(rollback_tree="0" * 40),
+        dict(tree="0" * 40),
+        dict(candidate="0" * 40, docker="0" * 40, ci="0" * 40),
+    ]:
+        assert not decide(meta | change, gate, time)["ready_for_review"]

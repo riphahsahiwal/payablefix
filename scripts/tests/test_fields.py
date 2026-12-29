@@ -319,3 +319,41 @@ def test_multifont_page_matrix():
                             counts[family, english] += 1
     print("Synthetic calibrated page totals", sum(counts.values()), "exact out of 960")
     assert len(counts) == 4 and min(counts.values()) >= 228
+
+
+@pytest.mark.parametrize("english", [True, False])
+@pytest.mark.parametrize("angle", [0, 90, 180, 270])
+def test_inset_invoice_rule_preserves_original_pixels(english, angle):
+    import field_review as fr
+    from PIL import ImageDraw
+
+    page = fr.fixture(
+        "3,210.50" if english else "۳٬۲۱۰٫۵۰", 2, True, english=english
+    ).rotate(angle, expand=True)
+    clean = fr.read_page(page)
+    draw = ImageDraw.Draw(page)
+
+    def add(border):
+        draw.rectangle(
+            (border, border, page.width - 1 - border, page.height - 1 - border),
+            outline=0,
+            width=2,
+        )
+
+    add(8)
+    assert clean["candidate"] == "3210.50"
+    assert fr.read_page(page) == clean
+    add(18)
+    assert fr.read_page(page)["candidate"] is None
+
+
+def test_frame_does_not_remove_sign_or_second_label():
+    import field_review as fr
+    from PIL import ImageDraw
+
+    for values in [("-123.00",), ("123.00", "124.00")]:
+        page = Image.new("L", (930, 1100), 255)
+        for n, value in enumerate(values):
+            page.paste(fr.fixture(value, 2, True, english=True), (25, 20 + 520 * n))
+        ImageDraw.Draw(page).rectangle((7, 7, 922, 1092), outline=0)
+        assert fr.read_page(page)["candidate"] is None

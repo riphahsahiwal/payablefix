@@ -239,6 +239,41 @@ def find_amount(mask):
                 yield ImageOps.invert(mask.crop(bounds)), english, bounds, family
 
 
+def remove_page_rule(mask):
+    """Ignore one continuous black outer frame only, with a clear inner margin."""
+    box = mask.getbbox()
+    if not box:
+        return
+    x, y, r, b = box
+    if max(x, y, mask.width - r, mask.height - b) > 24 or min(r - x, b - y) < 240:
+        return
+
+    # Every border pixel must be solid and the complete inner ring blank.
+    # Never crop the image or discard partial strokes and signs.
+    def ring(offset):
+        l, t, right, bottom = x + offset, y + offset, r - offset, b - offset
+        sides = (
+            (l, t, right, t + 1),
+            (l, bottom - 1, right, bottom),
+            (l, t, l + 1, bottom),
+            (right - 1, t, right, bottom),
+        )
+        return [mask.crop(side).getextrema() for side in sides]
+
+    width = 0
+    while width < 3 and all(lo == 255 for lo, _ in ring(width)):
+        width += 1
+    if not width or any(hi for n in range(width, width + 5) for _, hi in ring(n)):
+        return
+    for strip in (
+        (x, y, r, y + width),
+        (x, b - width, r, b),
+        (x, y, x + width, b),
+        (r - width, y, r, b),
+    ):
+        mask.paste(0, strip)
+
+
 def locate_rows(page):
     # One bounded lookup and projection. Rotate small bands instead of the full bitmap.
     dark, light = page.getextrema()
@@ -251,6 +286,7 @@ def locate_rows(page):
         for i in range(256)
     ]
     mask = page.point(lut)
+    remove_page_rule(mask)
     # Search projection bands on both axes. Map each amount back to the
     # untouched PNG in pixels, with an exclusive right and bottom edge.
     columns, rows = mask.getprojection()
@@ -346,7 +382,7 @@ def trace_png(path, edit=None):
     data = _png_bytes(path)
     result = _read_image(data, True)
     result.update(
-        parser="calibrated-total/3",
+        parser="calibrated-total/4",
         page=1,
         source_sha256=hashlib.sha256(data).hexdigest(),
         status="hold",

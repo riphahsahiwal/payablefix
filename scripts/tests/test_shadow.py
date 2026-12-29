@@ -337,3 +337,36 @@ def test_varied_erp_parity_and_interruption():
     rev = dict(events[2], seq=46, docstatus=2)
     engine.page(erp_events([rev], "DEMO"), final=True)
     assert engine.results()["C1"]["quantity_gap"] == "160.00"
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"qty": "-1"},
+        {"rate": "Infinity"},
+        {"po_qty": "NaN"},
+        {"po_rate": "1e20"},
+        {"line": "  "},
+        {"po_qty": "0"},
+    ],
+)
+def test_ranking_rejects_invalid_purchase_evidence(bad):
+    rows = [
+        dict(
+            query=v,
+            vendor=v,
+            description="nut",
+            qty="1",
+            rate="22",
+            po_desc="nut",
+            po_qty="1",
+            po_rate="22",
+            line=k,
+        )
+        for v in ["A", "B"]
+        for k in ["1", "2"]
+    ]
+    for row in rows[:2]:
+        row.update(bad)
+    with pytest.raises(ValueError):
+        ranking(rows, {"A": "1", "B": "2"}, {"B"})

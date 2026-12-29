@@ -37,7 +37,7 @@ const names: Sheet = {
 };
 const descriptions: Sheet = {
   reconciliation:
-    "Check each currency separately. Outstanding excludes excess credits. Incoming cash must equal proposed plus unapplied amounts. A zero difference can still include holds.",
+    "Check each currency separately. Compare incoming cash with proposals and unapplied amounts. Compare net settlements with bank deposits. Review held ledger accounts even when totals agree.",
   exposure:
     "Each row covers one currency. Overdue and largest customer shares use all positive balances, including holds. Unknown due dates are excluded from the overdue amount.",
   aging:
@@ -192,6 +192,12 @@ function Report({
       ),
     [all, held, currency, query],
   );
+  const hiddenHolds = useMemo(() => {
+    const count = (items: typeof all) =>
+      items.filter((item) => item.Status === "Hold").length;
+    return tab === "summary" ? 0 : count(all) - count(rows);
+  }, [all, rows, tab]);
+  const holdControl = useRef<HTMLInputElement>(null);
   const pageRows = rows.slice(offset, offset + PAGE_SIZE);
   function changePage(next: number) {
     setOffset(next);
@@ -299,6 +305,7 @@ function Report({
           <label>
             <input
               type="checkbox"
+              ref={holdControl}
               checked={held}
               onChange={(e) => {
                 setOffset(0);
@@ -328,7 +335,27 @@ function Report({
         {rows.length > PAGE_SIZE
           ? ` · Showing ${offset + 1}–${offset + pageRows.length}`
           : null}
+        {hiddenHolds > 0
+          ? ` · ${hiddenHolds} ${hiddenHolds === 1 ? "hold" : "holds"} hidden by filters`
+          : null}
       </p>
+      {hiddenHolds > 0 ? (
+        <div>
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={() => {
+              setSearch("");
+              setCurrency("");
+              setHeld(true);
+              setOffset(0);
+              holdControl.current?.focus();
+            }}
+          >
+            Show all holds
+          </button>
+        </div>
+      ) : null}
       {rows.length > PAGE_SIZE ? (
         <nav className={styles.claims} aria-label="Report pages">
           <button

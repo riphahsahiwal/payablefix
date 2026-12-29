@@ -232,3 +232,28 @@ def test_guarded_probe_steps_must_finish_before_desktop_handoff():
     assert check(run, [job]) == "unverified"
     job["steps"][-1]["completed_at"] = (cutoff - timedelta(seconds=1)).isoformat()
     assert check(run, [job]) == "success"
+
+
+@pytest.mark.parametrize(
+    "outcome,delay", [("failure", 29), ("cancelled", 29), ("success", 0), (None, 0)]
+)
+def test_open_probe_cannot_hide_incident_or_fill_closed_windows(outcome, delay):
+    import launch_review
+
+    run, _ = sample()
+    run["conclusion"] = outcome
+    now = START + timedelta(minutes=9)
+    slots = [
+        {"start": (START - windows.INTERVAL * i).isoformat(), "status": "success"}
+        for i in range(28, 0, -1)
+    ]
+    report = evidence.report_for(slots, [run], now)
+    assert report["verified"] == 28
+    assert report["outlook_utc"] == (START + delay * windows.INTERVAL).isoformat()
+    assert ("open_incident" in launch_review._monitor_checks(report, now)) == bool(
+        delay
+    )
+    if delay:
+        report["outlook_utc"] = START.isoformat()
+        with pytest.raises(ValueError):
+            launch_review._monitor_checks(report, now)

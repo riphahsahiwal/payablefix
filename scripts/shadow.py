@@ -319,6 +319,14 @@ def ranking(rows, labels, held, families=None):
             }
         )
         q, v = r["query"], r["vendor"]
+        require(all(isinstance(k, str) and ID.fullmatch(k) for k in (q, v, r["line"])))
+        for field in ("qty", "po_qty", "rate", "po_rate"):
+            raw = r[field]
+            require(
+                isinstance(raw, str)
+                and re.fullmatch(r"[0-9]{1,12}(?:\.[0-9]{1,6})?", raw)
+            )
+            require(Decimal(raw) > 0 or field.endswith("rate"))
         require(vendors.setdefault(q, v) == v)
         require(
             queries.setdefault(q, (r["description"], r["qty"], r["rate"]))

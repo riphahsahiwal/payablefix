@@ -108,7 +108,11 @@ class Reader:
         self.stopped = True
         result: list[Data] = []
         seen: set[tuple[str, str]] = set()
-        require(0 < len(manifest) <= 300)
+        require(isinstance(manifest, dict) and 0 < len(manifest) <= 300)
+        children: set[tuple[str, str]] = set()
+        for ref in manifest:
+            require(isinstance(ref, tuple) and len(ref) == 2 and ref[0] in KINDS)
+            identifier(ref[1])
         manifest = manifest.copy()
         require(all(isinstance(v, str) and v.strip() and len(v) <= 128 for v in manifest.values()))
         try:
@@ -157,6 +161,9 @@ class Reader:
                                     and line.get("parenttype", kind) == kind
                                     and line.get("parentfield", "items") == "items"
                                 )
+                                child = (kind, identifier(line.get("name")))
+                                require(child not in children)
+                                children.add(child)
                             result.append(doc)
                         if len(page) < 10:
                             break

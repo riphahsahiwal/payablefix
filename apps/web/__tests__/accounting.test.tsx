@@ -232,3 +232,20 @@ it("pages long reports, searches the full report and resets page on each filter"
   press("Overview");
   expect(screen.getByText("15000.00")).toBeTruthy();
 });
+
+it("announces hidden holds and makes them reachable without editing the report", async () => {
+  render(<Accounting load={vi.fn().mockResolvedValue(packet)} />);
+  await screen.findByText("15000.00");
+  fireEvent.click(screen.getByRole("button", { name: "Billing" }));
+  fireEvent.change(screen.getByLabelText("Find a row"), {
+    target: { value: "S2" },
+  });
+  expect(screen.getByRole("status").textContent).toContain(
+    "1 hold hidden by filters",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Show all holds" }));
+  expect(screen.getByText("Missing contract")).toBeTruthy();
+  expect(screen.queryByText("S2")).toBeNull();
+  expect(screen.getByLabelText("Holds only")).toBe(document.activeElement);
+  expect(screen.queryByRole("button", { name: "Show all holds" })).toBeNull();
+});

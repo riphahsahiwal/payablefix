@@ -511,6 +511,7 @@ def test_feedback_is_tenant_scoped(client, tokens):
 
 def test_concurrent_trial_reviews_keep_files_feedback_and_revocation_separate(client, tokens):
     """Three simultaneous synthetic reviewers on the disposable app-role pool."""
+    import sys
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier
     from time import perf_counter_ns
@@ -533,6 +534,7 @@ def test_concurrent_trial_reviews_keep_files_feedback_and_revocation_separate(cl
             session.headers.update(headers[i])
             start.wait()
             durations = []
+            repeat_ms = []
             neighbor = (i + 1) % len(trials)
             for n, sample in enumerate(samples[i]):
                 own = f"/api/v1/invoices/{sample['id']}/file"
@@ -542,6 +544,10 @@ def test_concurrent_trial_reviews_keep_files_feedback_and_revocation_separate(cl
                 durations.append((perf_counter_ns() - started) // 1_000_000)
                 assert result.status_code == 200 and result.content.startswith(b"%PDF")
                 assert session.get(foreign).status_code == 404
+                started = perf_counter_ns()
+                again = session.get(own)
+                repeat_ms.append((perf_counter_ns() - started) // 1_000_000)
+                assert again.status_code == 200 and again.content == result.content
             path = f"{url}/feedback"
             assert (
                 session.get(path, headers={"X-Tenant-ID": trials[neighbor][0]}).status_code == 403
@@ -549,7 +555,7 @@ def test_concurrent_trial_reviews_keep_files_feedback_and_revocation_separate(cl
             note = {"usability_notes": f"Practice {i}"}
             started = perf_counter_ns()
             assert session.post(path, json=note).status_code == 201
-            return durations, (perf_counter_ns() - started) // 1_000_000
+            return durations, repeat_ms, (perf_counter_ns() - started) // 1_000_000
         finally:
             session.close()
 
@@ -563,9 +569,17 @@ def test_concurrent_trial_reviews_keep_files_feedback_and_revocation_separate(cl
     assert client.get(f"{url}/samples", headers=headers[0]).status_code == 401
     assert client.get(f"{url}/samples", headers=headers[1]).status_code == 200
     assert client.get(f"{url}/samples").status_code == 401
-    documents = sorted(ms for times, _ in readings for ms in times)
-    feedback = sorted(ms for _, ms in readings)
-    assert len(documents) == 15 and len(feedback) == 3
+    documents = sorted(ms for times, _, _ in readings for ms in times)
+    repeats = sorted(ms for _, times, _ in readings for ms in times)
+    feedback = sorted(ms for _, _, ms in readings)
+    assert len(documents) == len(repeats) == 15 and len(feedback) == 3
+    if sys.platform == "linux":
+        import resource
+
+        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        assert peak > 0
+        print(f"Trial process peak RSS KiB={peak}")
+    print(f"Repeat PDF ms n=15 median={repeats[7]} max={repeats[-1]}")
     print(
         f"Trial latency ms (three concurrent sessions): PDF n=15 median={documents[7]} "
         f"max={documents[-1]}, feedback n=3 median={feedback[1]} max={feedback[-1]}"

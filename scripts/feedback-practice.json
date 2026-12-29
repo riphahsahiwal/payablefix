@@ -1,0 +1,44 @@
+[
+  {
+    "session": "R1",
+    "task": "duplicate",
+    "outcome": "correct",
+    "seconds": 60,
+    "issue": "none"
+  },
+  {
+    "session": "R1",
+    "task": "invoice",
+    "outcome": "correct",
+    "seconds": 70,
+    "issue": "none"
+  },
+  {
+    "session": "R1",
+    "task": "split",
+    "outcome": "correct",
+    "seconds": 80,
+    "issue": "none"
+  },
+  {
+    "session": "R1",
+    "task": "settlement",
+    "outcome": "correct",
+    "seconds": 90,
+    "issue": "none"
+  },
+  {
+    "session": "R1",
+    "task": "journal",
+    "outcome": "correct",
+    "seconds": 100,
+    "issue": "none"
+  },
+  {
+    "session": "R2",
+    "task": "settlement",
+    "outcome": "unresolved",
+    "seconds": 110,
+    "issue": "missing_source"
+  }
+]

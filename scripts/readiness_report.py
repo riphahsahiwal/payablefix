@@ -141,6 +141,81 @@ def recovery(proof, captured, now):
     return holds
 
 
+def archive_issues(backup, register, proof):
+    """Join protected points to independent return receipts and one exact restore."""
+
+    def versioned(row, fields):
+        return (
+            type(row) is dict
+            and set(row) == set(fields.split())
+            and type(row["version"]) is int
+            and row["version"] == 1
+        )
+
+    if (
+        not versioned(
+            register, "version copies recovered_sha256 recovered_archive_sha256"
+        )
+        or type(register["copies"]) is not list
+    ):
+        return ["invalid_register"]
+    timestamp = launch_review.backup._timestamp
+    expected = {
+        timestamp(c["utc"])
+        for c in backup["copies"]
+        if c["verified"] and c["protected"]
+    }
+    actual = {}
+    archives = set()
+    problems = set()
+    for item in register["copies"]:
+        if (
+            type(item) is not dict
+            or set(item)
+            != {"utc", "receipt", "returned_sha256", "returned_bytes", "source_sha256"}
+            or not versioned(item["receipt"], "version size content archive")
+        ):
+            return ["invalid_receipt"]
+        stamp = timestamp(item["utc"])
+        r = item["receipt"]
+        if not all(
+            digest(value)
+            for value in (
+                r["content"],
+                r["archive"],
+                item["source_sha256"],
+                item["returned_sha256"],
+            )
+        ):
+            return ["invalid_fingerprint"]
+        if stamp in actual or r["archive"] in archives:
+            problems.add("reused_receipt")
+        if (
+            type(r["size"]) is not int
+            or type(item["returned_bytes"]) is not int
+            or not 0 < r["size"] <= (backup["generation_bytes"] or 0)
+            or r["size"] != item["returned_bytes"]
+            or r["archive"] != item["returned_sha256"]
+        ):
+            problems.add("returned_archive")
+        if r["content"] != item["source_sha256"]:
+            problems.add("inventory_fingerprint")
+        actual[stamp] = r
+        archives.add(r["archive"])
+    if not expected or actual.keys() != expected:
+        problems.add("receipt_coverage")
+    drill = actual.get(timestamp(proof["source_utc"]))
+    if (
+        not drill
+        or drill["archive"] != proof.get("encrypted_sha256")
+        or drill["archive"] != proof.get("retrieved_sha256")
+        or drill["archive"] != register["recovered_archive_sha256"]
+        or drill["content"] != register["recovered_sha256"]
+    ):
+        problems.add("drill_receipt")
+    return sorted(problems)
+
+
 def feedback(rows):
     if not isinstance(rows, list) or len(rows) > 500:
         raise ValueError
@@ -180,7 +255,28 @@ def feedback(rows):
             issues[row["issue"]] += 1
         if outcome == "correct":
             times.append(Decimal(row["seconds"]))
+    stats = {}
+    for task in sorted(TASKS):
+        attempts = [row for row in rows if row["task"] == task]
+        counts = Counter(row["outcome"] for row in attempts)
+        correct = [
+            Decimal(row["seconds"]) for row in attempts if row["outcome"] == "correct"
+        ]
+        stats[task] = {
+            "attempts": len(attempts),
+            **{k: counts[k] for k in ("correct", "unsafe", "unresolved", "incorrect")},
+            "median_correct_seconds": str(median(correct)) if correct else None,
+        }
     return {
+        "completed_sessions": sum(all((s, t) in seen for t in TASKS) for s in sessions),
+        "missing_tasks": len(sessions) * len(TASKS) - len(rows),
+        "by_task": stats,
+        "repeat_tasks": [
+            t
+            for t, summary in stats.items()
+            if summary["correct"] != summary["attempts"]
+        ],
+        "missing_by_task": {t: len(sessions) - s["attempts"] for t, s in stats.items()},
         "participants": len(sessions),
         "tasks": len(rows),
         "correct": len(times),
@@ -277,6 +373,11 @@ def inspect(folder, now):
     backup = read(folder / "backup.json")
     details = read(folder / "restore-proof.json")
     report["blockers"].extend(recovery(details, meta["captured"], now))
+    register = folder / "register.json"
+    if not register.exists():
+        report["blockers"].append("missing_register")
+    else:
+        report["blockers"].extend(archive_issues(backup, read(register), details))
     drill = backup["restore"]
     if not drill or launch_review.backup._timestamp(
         drill["source_utc"]

@@ -99,7 +99,17 @@ if (process.env.NEXT_PUBLIC_RESEARCH_ENABLED === "true") {
         ),
       ).toBeTruthy();
     }
+    await press("Reconciliation");
+    await expect(grid).toContainText("Bank difference");
+    await expect(grid).toContainText("Ledger holds");
+    await expect(grid).toContainText("500.00");
     const search = page.getByLabel("Find a row");
+    await search.fill("unmatched-reference");
+    await expect(page.getByText(/holds? hidden by filters/)).toBeVisible();
+    await press("Show all holds");
+    await expect(page.getByLabel("Holds only")).toBeFocused();
+    await expect(grid).toContainText("Review deposits");
+    await press("Language and FX");
     await search.fill("١٢٣٤٥٫٦٧");
     await expect(grid).toContainText("۱۲٬۳۴۵٫۶۷");
     await expect(grid).not.toContainText("Freight");
