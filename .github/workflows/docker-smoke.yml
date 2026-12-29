@@ -260,3 +260,29 @@ jobs:
           grep -q '^    plan: free$' render.yaml
           grep -q '^    autoDeploy: false$' render.yaml
           echo "render.yaml references OK (dockerfilePath, dockerContext, healthCheckPath, plan, autoDeploy)"
+
+  staging:
+    name: Disposable staging / full stack
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/synthetic-staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the isolated image
+        run: docker build -f staging/Dockerfile -t pfstage .
+      - name: Test under the free service memory limit
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PF_STAGE_PASSWORD="$(openssl rand -hex 24)"
+          docker run -d --memory 512m --memory-swap 512m --network none --name sandbox -e PF_STAGE_PASSWORD pfstage
+          trap 'docker logs sandbox; docker inspect -f "{{.State.OOMKilled}}" sandbox; docker rm -f sandbox' EXIT
+          for i in {1..100}; do
+            [ "$(docker inspect -f '{{.State.Running}}' sandbox)" = true ] || exit 1
+            if docker exec sandbox python -c "import urllib.request as u; u.urlopen('http://127.0.0.1:10000/stage-ready',timeout=3)" 2>/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+          docker exec sandbox .venv/bin/python staging/smoke.py http://127.0.0.1:10000
+          docker stats --no-stream --format '{{.MemUsage}}' sandbox
