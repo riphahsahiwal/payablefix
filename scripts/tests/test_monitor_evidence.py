@@ -3,8 +3,8 @@
 import gzip
 import json
 import sys
-from io import BytesIO
 from datetime import UTC, datetime, timedelta
+from io import BytesIO
 from pathlib import Path
 
 import pytest
@@ -220,3 +220,15 @@ def test_job_transfer_requires_whole_bounded_response(monkeypatch, fault):
     week = evidence.verify_week({"total_count": 1, "workflow_runs": [run]}, END)
     assert week[-1]["status"] == ("success" if fault is None else "unverified")
     assert calls == [f"{evidence.JOBS}/31/attempts/1/jobs?per_page=10"]
+
+
+def test_guarded_probe_steps_must_finish_before_desktop_handoff():
+    run, job = sample()
+    cutoff = START + windows.INTERVAL / 2
+    run["updated_at"] = job["completed_at"] = (
+        cutoff + timedelta(minutes=1)
+    ).isoformat()
+    job["steps"][-1]["completed_at"] = cutoff.isoformat()
+    assert check(run, [job]) == "unverified"
+    job["steps"][-1]["completed_at"] = (cutoff - timedelta(seconds=1)).isoformat()
+    assert check(run, [job]) == "success"

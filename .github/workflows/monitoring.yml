@@ -102,7 +102,9 @@ jobs:
           # Spread the first call across runner start bursts. Never add a probe.
           if [[ "$GITHUB_EVENT_NAME" = schedule ]]; then
             [[ "${GITHUB_RUN_ID:-}" =~ ^[0-9]{1,18}$ ]] || exit 1
-            spread=$((15 + 10#$GITHUB_RUN_ID % 31))
+            # Wait past the first minute, with a bounded 81-second spread.
+            # A 429 is final even if it supplies Retry-After.
+            spread=$((65 + 10#$GITHUB_RUN_ID % 81))
             [[ "$PROBE_DEADLINE" =~ ^[0-9]{10}$ ]] && (( $(date +%s) + spread + 60 < 10#$PROBE_DEADLINE )) || exit 1
             sleep "$spread"
           fi
