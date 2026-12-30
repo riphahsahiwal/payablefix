@@ -13,7 +13,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
         <div>
           <span className="auth-logo">
             <BrandMark size={28} />
-            Payable<b>Fix</b>
+            <span>Payable<b>Fix</b></span>
           </span>
           {children}
         </div>
@@ -37,10 +37,9 @@ export function AuthLayout({ children }: { children: ReactNode }) {
             <circle cx="94" cy="58" r="11" fill="var(--pink)" stroke="none" />
             <path d="m88.5 58 4 4 7-8" stroke="#0a0a0c" strokeWidth="2.4" />
           </svg>
-          <h2 style={{ marginTop: 20 }}>Every mismatch, explained</h2>
+          <h2 style={{ marginTop: 20 }}>Check each invoice against the order</h2>
           <p className="muted" style={{ maxWidth: "34ch", margin: "8px auto 0", fontSize: 13 }}>
-            Rule-based matching shows the evidence behind each exception. Nothing
-            is converted or guessed.
+            Compare prices, quantities and totals. Open a flagged item to see exactly where the figures differ.
           </p>
         </div>
       </div>

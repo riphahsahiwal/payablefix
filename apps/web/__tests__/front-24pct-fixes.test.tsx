@@ -56,14 +56,14 @@ describe("F2 formatMoney never renders negative zero", () => {
   });
 });
 
-describe("F3 exceptions search says it covers only the loaded page", () => {
+describe("F3 exceptions search requests all matching pages", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     navMocks.pathname = "/exceptions";
     navMocks.params = {};
   });
 
-  it("keeps the first-25 hint while searching and scopes the empty state", async () => {
+  it("sends the search to the API and scopes the empty state", async () => {
     const fetchMock = installFetchMock();
     fetchMock.routes.push({
       match: (url) => url.includes("/exceptions"),
@@ -90,19 +90,18 @@ describe("F3 exceptions search says it covers only the loaded page", () => {
     renderPage(<ExceptionsPage />, { user: APPROVER_USER });
 
     await waitFor(() => {
-      expect(screen.getByText("Price above contract")).toBeDefined();
+      expect(screen.getByRole("link", {name:"Price above contract"})).toBeDefined();
     });
 
-    // A search that matches nothing in the loaded page.
+    expect(screen.getByRole("button", {name: "Next"})).toBeDefined();
+    fetchMock.routes.unshift({match: u => u.includes("q=zzz-no-such-invoice"), response:{items:[],next_cursor:null}});
     fireEvent.change(screen.getByLabelText(/Search/), {
       target: { value: "zzz-no-such-invoice" },
     });
 
     await waitFor(() => {
-      // The bare "No exceptions" empty state would claim no
-      // exceptions exist; the search only covered the loaded page.
-      expect(screen.queryByText(/^No exceptions\./)).toBeNull();
-      expect(screen.getByText(/only the first 25|first 25.*loaded/i)).toBeDefined();
+      expect(screen.getByText(/No exceptions match these filters/i)).toBeDefined();
+      expect(screen.queryByRole("button", {name:"Next"})).toBeNull();
     });
   });
 });
@@ -114,7 +113,7 @@ describe("F4 approvals list says when more than 100 are waiting", () => {
     navMocks.params = {};
   });
 
-  it("shows a truncation note when a next page exists", async () => {
+  it("offers navigation when a next page exists", async () => {
     const fetchMock = installFetchMock();
     fetchMock.routes.push({
       match: (url) => url.includes("/exceptions"),
@@ -139,7 +138,7 @@ describe("F4 approvals list says when more than 100 are waiting", () => {
 
     await waitFor(() => {
       expect(screen.getByText("Price above contract")).toBeDefined();
-      expect(screen.getByText(/first 100/i)).toBeDefined();
+      expect(screen.getByRole("button", {name: "Next"})).toBeDefined();
     });
   });
 });

@@ -41,6 +41,36 @@ describe("Exceptions queue page", () => {
     navMocks.params = {};
   });
 
+  it("never transfers a reason or approval to a different exception", async () => {
+    const http = installFetchMock();
+    http.routes.push({ match: (url) => url.includes("/exceptions"), response: EXCEPTIONS });
+    renderPage(<ExceptionsPage />, { user: APPROVER_USER });
+    fireEvent.click(await screen.findByRole("button", {name:/Approve \(A\)/}));
+    fireEvent.change(screen.getByLabelText(/Reason \(required\)/), {target: {value: "Invoice 1 only"}});
+    fireEvent.click(screen.getByRole("button", {name:/Review decision/i}));
+    fireEvent.keyDown(window, {key:"j"});
+    expect(screen.queryByText("Invoice 1 only")).toBeNull();
+    expect((screen.getByLabelText(/Reason \(required\)/) as HTMLTextAreaElement).value).toBe("");
+    expect(screen.getByRole("button", {name:/Approve \(A\)/}).getAttribute("aria-pressed")).toBe("false");
+    expect(http.calls.some(c => c.url.includes("/decision"))).toBe(false);
+  });
+
+  it("pages forward and back and searches the whole queue", async () => {
+    const http = installFetchMock();
+    http.routes.push(
+      {match: u => u.includes("cursor=second") || u.includes("q=Tax"), response: {items:[EXCEPTIONS.items[1]], next_cursor:null}},
+      {match: u => u.includes("/exceptions"), response: {items:[EXCEPTIONS.items[0]], next_cursor:"second"}},
+    );
+    renderPage(<ExceptionsPage />);
+    fireEvent.click(await screen.findByRole("button",{name:"Next"}));
+    await screen.findByRole("link",{name:"Tax mismatch"});
+    fireEvent.click(screen.getByRole("button",{name:"Previous"}));
+    await screen.findByRole("link",{name:"Price above contract"});
+    fireEvent.change(screen.getByLabelText(/Search/),{target:{value:"  Tax  "}});
+    await screen.findByRole("link",{name:"Tax mismatch"});
+    expect(http.calls.some(c => c.url.includes("q=Tax") && !c.url.includes("cursor="))).toBe(true);
+  });
+
   it("keeps queue navigation while financial decisions are on hold", async () => {
     const fetchMock = installFetchMock();
     fetchMock.routes.push({ match: (url) => url.includes("/exceptions"), response: EXCEPTIONS });

@@ -168,6 +168,17 @@ describe("Invoice detail page", () => {
     });
   });
 
+  it("reads invoice-specific exceptions even outside the newest 100", async () => {
+    const http = installFetchMock();
+    http.routes.push({match:u=>u.includes("/invoices/inv-1"),response:{
+      ...INVOICE, exceptions:[{id:"older",invoice_id:"inv-1",reason_code:"TAX_MISMATCH",status:"open",severity:"high"}],
+    }});
+    renderPage(<InvoiceDetailPage />);
+    expect((await screen.findByRole("link",{name:"Tax mismatch"})).getAttribute("href")).toBe("/exceptions/older");
+    expect(http.calls.some(c=>c.url.includes("/exceptions?"))).toBe(false);
+    expect(screen.getByRole("region",{name:"Extracted invoice text"}).tabIndex).toBe(0);
+  });
+
   it("does not flash 'No exceptions' while exception data loads", async () => {
     const fetchMock = installFetchMock();
     fetchMock.routes.push({
@@ -290,7 +301,7 @@ describe("Phase 5 financial policy (FR-07 / FR-08 / FR-30 / FR-33)", () => {
       response: { invoice_id: "inv-1", status: "posted", draft_id: "D-1" },
     });
 
-    renderPage(<InvoiceDetailPage />);
+    renderPage(<InvoiceDetailPage />, {user:APPROVER_USER});
 
     await waitFor(() => {
       expect(
@@ -323,7 +334,7 @@ describe("Phase 5 financial policy (FR-07 / FR-08 / FR-30 / FR-33)", () => {
       },
     });
 
-    renderPage(<InvoiceDetailPage />);
+    renderPage(<InvoiceDetailPage />, {user:APPROVER_USER});
 
     await waitFor(() => {
       expect(screen.getByText("AS-2291")).toBeDefined();
@@ -403,11 +414,33 @@ describe("Phase 5 financial policy (FR-07 / FR-08 / FR-30 / FR-33)", () => {
     });
   });
 
+  it("keeps destructive changes behind a confirmation for this invoice", async () => {
+    const http = installFetchMock();
+    mockInvoice(http, INVOICE);
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    try {
+      renderPage(<InvoiceDetailPage />, {user:APPROVER_USER});
+      fireEvent.click(await screen.findByRole("button", {name:"Void invoice"}));
+      fireEvent.click(screen.getByRole("button", {name:"Mark disputed"}));
+      expect(confirm).toHaveBeenCalledTimes(2);
+      expect(confirm.mock.calls.every(([message]) => message?.includes("AS-2291"))).toBe(true);
+      expect(http.calls.some(c=>c.url.endsWith("/void") || c.url.endsWith("/dispute"))).toBe(false);
+    } finally { confirm.mockRestore(); }
+  });
+
+  it("keeps approver controls out of the clerk workspace", async () => {
+    const http = installFetchMock();
+    mockInvoice(http, { ...INVOICE, status:"approved" });
+    renderPage(<InvoiceDetailPage />);
+    await screen.findByText("AS-2291");
+    expect(screen.queryByRole("button",{name:/Void invoice|Mark disputed|Post draft to ERP/})).toBeNull();
+  });
+
   it("marks disputed and voided invoices, and offers both actions (FR-08)", async () => {
     const fetchMock = installFetchMock();
     mockInvoice(fetchMock, { ...INVOICE, status: "exception" });
 
-    renderPage(<InvoiceDetailPage />);
+    renderPage(<InvoiceDetailPage />, {user:APPROVER_USER});
 
     await waitFor(() => {
       expect(

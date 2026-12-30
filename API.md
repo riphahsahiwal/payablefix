@@ -269,7 +269,9 @@ What the previous version got wrong here: no HTTP 422 response carries an `EXTRA
 
 ## 7. Pagination, filtering, sorting
 
-Cursor pagination: `?limit=25&cursor=<opaque>` (limit 1–100, default 25; out-of-range limit → 400 `VALIDATION_ERROR`; bad cursor → 400 `VALIDATION_ERROR`). The cursor is an opaque base64 offset. Response: `{ "items": [...], "next_cursor": "..." | null }` — there is no `total` in the response envelope. Filters per endpoint: invoices `status`, `vendor_id`, `date_from`, `date_to`, `q`; exceptions `status`, `reason_code`. There is no `sort` parameter — results come in the service's default order (newest first for invoices). The previous version's `sort=-created_at` was invented.
+Cursor pagination: `?limit=25&cursor=<opaque>` (limit 1–100, default 25; out-of-range limit → 400 `VALIDATION_ERROR`; bad cursor → 400 `VALIDATION_ERROR`). The cursor is an opaque base64 offset. Response: `{ "items": [...], "next_cursor": "..." | null }` — there is no `total` in the response envelope. Filters per endpoint: invoices `status`, `vendor_id`, `date_from`, `date_to`, `q`; exceptions `status`, `reason_code`, `q`.
+
+Invoice lists accept `sort=-created_at` (newest first, the default) or `sort=created_at` (oldest first). IDs break ties in the same direction. The exception queue searches invoice number, invoice ID and reason before applying pagination. The optional `q` accepts up to 200 characters. Results are newest first, with ID as the tie breaker. These query parameters appear in the FastAPI OpenAPI schema. Clients should restart pagination whenever a filter or sort changes.
 
 ## 8. Rate limits
 

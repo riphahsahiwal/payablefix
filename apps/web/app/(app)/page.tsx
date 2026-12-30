@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import { FileText, AlertTriangle, Receipt } from "lucide-react";
 
 import { ApiError, formatMoney, getMetrics, listExceptions } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
@@ -41,7 +42,7 @@ export default function DashboardPage() {
 
   const role = membership?.role;
   const subtitle = membership?.is_trial
-    ? "Review the supplied examples. Leave all decisions and payments on hold."
+    ? "Explore the samples. Approvals and payments are on hold."
     : role === "approver"
       ? "Open exceptions, decisions, and what has already been approved."
       : "Review what is waiting, upload new invoices, and prepare exceptions for approval.";
@@ -109,29 +110,33 @@ export default function DashboardPage() {
           <div>
             <h2>Your first invoice review</h2>
             <ol>
-              <li>Choose a practice invoice. Use only the samples provided.</li>
-              <li>Select “Show Total on page 1” and compare the highlighted amount with the invoice.</li>
-              <li>Check the matching results. What would you ask a colleague to verify?</li>
+              <li>Open a practice invoice, such as “Split quantity”.</li>
+              <li>Select “Show Total on page 1” to check the highlighted amount.</li>
+              <li>Review the matching results and open any flagged issue.</li>
             </ol>
-            <p className="muted">Feedback is optional. If a sample is missing, contact your trial organizer.</p>
+            <p className="muted">Missing a sample? Contact your trial organizer.</p>
           </div>
           <Link className="button" href="/invoices">Open practice invoices</Link>
         </section>
       )}
       <div className="grid-3">
         <MetricCard
+          icon={FileText}
           label="Total invoices"
           value={totalInvoices}
+          sub="One invoice can have several exceptions."
         />
         <MetricCard
+          icon={AlertTriangle}
           label="Open exceptions"
           value={openCount}
           sub={`Exception rate: ${exceptionRate}`}
         />
         <MetricCard
+          icon={Receipt}
           label="Flagged overcharge"
           value={formatMoney(data.flagged_savings ?? null)}
-          sub="Sum of price-above-contract variances on open exceptions, as recorded. Variances may span currencies — this sum is not converted, so do not read it as a single-currency total."
+          sub="Open contract overcharges. Currencies are not converted. Check each invoice before using this figure."
           tone="accent"
         />
       </div>
@@ -165,7 +170,8 @@ export default function DashboardPage() {
           />
         ) : (
           <div className="table-wrap">
-            <table>
+            {attention.data.next_cursor && <p className="muted">Showing {attention.data.items.length} of {openCount} open exceptions.</p>}
+            <table className="attention-list">
               <thead>
                 <tr>
                   <th scope="col">Exception</th>

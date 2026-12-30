@@ -9,6 +9,9 @@ import {
   FileText,
   LayoutDashboard,
   LogOut,
+  Menu,
+  X,
+  MessageSquare,
   ScrollText,
   Settings,
   ShieldCheck,
@@ -55,6 +58,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const { mode, setMode } = useTheme();
   const pathname = usePathname();
   const router = useRouter();
+  const [menuOpen, setMenuOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
 
   useEffect(() => {
@@ -62,8 +66,7 @@ export function Shell({ children }: { children: ReactNode }) {
     // A session that ended (expired / revoked) routes with
     // ?session=ended so the login page can say so; a fresh visit
     // with no session at all gets the bare sign-in form.
-    else if (user === undefined)
-      router.replace(sessionEnded ? "/login?session=ended" : "/login");
+    else if (user === undefined) router.replace(sessionEnded ? "/login?session=ended" : "/login");
   }, [user, mfaRequired, sessionEnded, router]);
 
   useEffect(() => {
@@ -106,7 +109,29 @@ export function Shell({ children }: { children: ReactNode }) {
       <a className="skip-link" href="#main-content">
         Skip to main content
       </a>
-      <aside className="sidebar" aria-label="Main navigation">
+      <aside
+        className={menuOpen ? "sidebar menu-open" : "sidebar"}
+        aria-label="Main navigation"
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && menuOpen) {
+            setMenuOpen(false);
+            document.getElementById("menu-trigger")?.focus();
+          }
+        }}
+        onClick={(event) => {
+          if ((event.target as HTMLElement).closest("a")) setMenuOpen(false);
+        }}
+      >
+        <button
+          id="menu-trigger"
+          type="button"
+          className="button button-secondary menu-trigger"
+          aria-controls="site-nav account-tools"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen(!menuOpen)}
+        >
+          {menuOpen ? <X size={18} aria-hidden /> : <Menu size={18} aria-hidden />} Menu
+        </button>
         <button
           type="button"
           className="sidebar-collapse-btn"
@@ -127,12 +152,20 @@ export function Shell({ children }: { children: ReactNode }) {
           </span>
         </div>
         <div className="sidebar-tagline">Invoice exception management</div>
-        <nav>
+        <nav id="site-nav">
           {NAV.map(({ href, label, Icon }) => {
             const active =
-              href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+              href === "/"
+                ? pathname === "/"
+                : pathname === href || pathname.startsWith(`${href}/`);
             return (
-              <Link key={href} href={href} aria-current={active ? "page" : undefined}>
+              <Link
+                key={href}
+                href={href}
+                aria-label={label}
+                title={collapsed ? label : undefined}
+                aria-current={active ? "page" : undefined}
+              >
                 <Icon size={20} aria-hidden="true" />
                 <span>{label}</span>
               </Link>
@@ -142,7 +175,12 @@ export function Shell({ children }: { children: ReactNode }) {
           membership &&
           !membership.is_trial &&
           ["admin", "ap_clerk", "approver"].includes(membership.role) ? (
-            <Link href="/research" aria-current={pathname === "/research" ? "page" : undefined}>
+            <Link
+              href="/research"
+              aria-label="Evidence review"
+              title={collapsed ? "Evidence review" : undefined}
+              aria-current={pathname === "/research" ? "page" : undefined}
+            >
               <Files size={20} aria-hidden="true" />
               <span>Evidence review</span>
             </Link>
@@ -152,9 +190,11 @@ export function Shell({ children }: { children: ReactNode }) {
           {membership?.is_trial ? (
             <Link
               href="/feedback"
+              aria-label="Feedback"
+              title={collapsed ? "Feedback" : undefined}
               aria-current={pathname === "/feedback" ? "page" : undefined}
             >
-              <ScrollText size={20} aria-hidden="true" />
+              <MessageSquare size={20} aria-hidden="true" />
               <span>Feedback</span>
             </Link>
           ) : null}
@@ -162,25 +202,22 @@ export function Shell({ children }: { children: ReactNode }) {
               dashboard — admins of non-trial tenants only; trial
               tenants never see it (they have no admin, and the API
               403s them on the dashboard endpoint). */}
-          {(membership?.role === "admin" || membership?.role === "evaluation_operator") && !membership.is_trial ? (
+          {(membership?.role === "admin" || membership?.role === "evaluation_operator") &&
+          !membership.is_trial ? (
             <Link
               href="/admin/feedback"
-              aria-current={
-                pathname === "/admin/feedback" ? "page" : undefined
-              }
+              aria-label="Feedback (admin)"
+              title={collapsed ? "Feedback (admin)" : undefined}
+              aria-current={pathname === "/admin/feedback" ? "page" : undefined}
             >
               <ScrollText size={20} aria-hidden="true" />
               <span>Feedback (admin)</span>
             </Link>
           ) : null}
         </nav>
-        <div className="sidebar-footer">
+        <div className="sidebar-footer" id="account-tools">
           <div className="sidebar-theme">
-            <div
-              className="seg"
-              role="radiogroup"
-              aria-label="Theme"
-            >
+            <div className="seg" role="radiogroup" aria-label="Theme">
               {THEME_OPTIONS.map(({ mode: m, label }) => (
                 <button
                   key={m}
@@ -205,19 +242,20 @@ export function Shell({ children }: { children: ReactNode }) {
               {membership ? (
                 <small className="muted">Role: {roleLabel(membership.role)}</small>
               ) : null}
-              {membership?.approval_limit ? (
+              {membership?.approval_limit &&
+              (membership.role === "approver" || membership.role === "admin") ? (
                 <small className="muted">
                   Approval limit:{" "}
-                  <span className="amount">
-                    {formatMoney(membership.approval_limit, "PKR")}
-                  </span>
+                  <span className="amount">{formatMoney(membership.approval_limit, "PKR")}</span>
                 </small>
               ) : null}
             </div>
           </div>
-          <span className="sidebar-demo">Restricted demo</span>
+
           <button
             type="button"
+            aria-label="Sign out"
+            title="Sign out"
             className="button button-ghost"
             onClick={() => {
               logout();

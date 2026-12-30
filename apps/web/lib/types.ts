@@ -53,6 +53,7 @@ export interface Finding {
 }
 
 export interface Invoice {
+  exceptions?: ApiException[];
   id: string;
   status: InvoiceStatus | string;
   vendor?: { id?: string; name?: string } | null;
@@ -174,6 +175,7 @@ export interface Contract {
 }
 
 export interface AuditEvent {
+  occurred_at?: string | null;
   id: number;
   event_type: string;
   actor?: string | null;

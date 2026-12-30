@@ -31,6 +31,25 @@ const INVOICES = {
 };
 
 describe("Invoices list page", () => {
+  it("trims pasted numbers, blocks reversed dates and clears filters", async () => {
+    const http = installFetchMock();
+    http.routes.push({match: u => u.includes("/invoices"), response:INVOICES});
+    renderPage(<InvoicesPage />);
+    await screen.findByText("AS-2291");
+    const search = screen.getByLabelText("Search") as HTMLInputElement;
+    fireEvent.change(search,{target:{value:" AS-2291 "}});
+    await waitFor(() => expect(http.calls.some(c => c.url.includes("q=AS-2291&"))).toBe(true));
+    fireEvent.click(screen.getByRole("button",{name:/More filters/}));
+    fireEvent.change(screen.getByLabelText("From date"),{target:{value:"2026-11-04"}});
+    fireEvent.change(screen.getByLabelText("To date"),{target:{value:"2026-11-01"}});
+    expect(screen.getByText(/on or after the start date/i)).toBeDefined();
+    expect(screen.getByRole("button",{name:"Download CSV"}).hasAttribute("disabled")).toBe(true);
+    expect(http.calls.some(c => c.url.includes("date_to=2026-11-01"))).toBe(false);
+    fireEvent.click(screen.getByRole("button",{name:"Clear filters"}));
+    expect(search.value).toBe("");
+    expect(screen.queryByText(/on or after the start date/i)).toBeNull();
+  });
+
   it("only offers approved sample links to a trial member", async () => {
     const mock = installFetchMock();
     mock.routes.push(

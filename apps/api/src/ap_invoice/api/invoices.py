@@ -209,6 +209,7 @@ def list_invoices(
     date_from: Annotated[date | None, Query()] = None,
     date_to: Annotated[date | None, Query()] = None,
     q: Annotated[str | None, Query()] = None,
+    sort: Annotated[Literal["created_at", "-created_at"], Query()] = "-created_at",
     limit: Annotated[int, Query()] = 25,
     cursor: Annotated[str | None, Query()] = None,
 ) -> dict[str, object]:
@@ -226,6 +227,7 @@ def list_invoices(
             date_from=date_from,
             date_to=date_to,
             q=q,
+            oldest_first=sort == "created_at",
         )
     return page_response(items, total, page_limit, offset)
 

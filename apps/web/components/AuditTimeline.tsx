@@ -14,12 +14,23 @@ export function AuditTimeline({ events }: { events: AuditEvent[] }) {
           style={{ borderLeft: "2px solid var(--border)", padding: "0 0 16px 16px" }}
         >
           <div>
-            <strong>{event.event_type}</strong>
+            <strong>
+              {event.event_type.includes("_")
+                ? event.event_type.charAt(0).toUpperCase() +
+                  event.event_type.slice(1).replaceAll("_", " ")
+                : event.event_type}
+            </strong>
             {event.actor ? <span className="muted"> · {event.actor}</span> : null}
           </div>
           <div>
             <small className="muted">
-              {event.created_at ? formatDateTime(event.created_at) : "—"}
+              {event.occurred_at || event.created_at ? (
+                <time dateTime={event.occurred_at ?? event.created_at ?? undefined}>
+                  {formatDateTime(event.occurred_at ?? event.created_at)}
+                </time>
+              ) : (
+                "Time unavailable"
+              )}
               {event.entity_type && event.entity_id
                 ? ` · ${event.entity_type} ${event.entity_id}`
                 : ""}

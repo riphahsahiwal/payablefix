@@ -1,5 +1,10 @@
 # MEMORY: Decisions, Lessons, Gotchas
 
+## Invoice review and queue navigation
+
+Use the invoice detail response for its complete exception list. A tenant queue page can omit older rows. Audit times arrive in `occurred_at`. Key the decision panel to the exception ID so selection changes discard the reason and confirmation. Keep both collapsed and phone navigation in accessibility tests.
+
+
 ## Review lessons
 
 - **H1–H10** — Offline Git Bash tests on Windows sometimes took more than 34 seconds with mocked requests and waits. Separate their process deadline from production request limits. Count tied candidates as abstentions even when the first ID matches a label. A deposit can carry a different currency from its processor batch. Count each affected original deposit even when the displayed list is truncated.

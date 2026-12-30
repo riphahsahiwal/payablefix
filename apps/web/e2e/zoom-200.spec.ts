@@ -65,7 +65,14 @@ test('200% zoom (640px): dashboard, invoices and exceptions', async ({ browser }
   const { ctx, page } = await pageAsZoom(browser, 'clerk', 640);
   try {
     await expectZoomOk(page, 'dashboard @640');
+    const menu = page.getByRole('button', { name: 'Menu' });
+    await expect(menu).toHaveAttribute('aria-expanded', 'false');
+    await menu.click();
     await expect(page.getByRole('button', { name: /sign out/i })).toBeVisible();
+    await expectZoomOk(page, 'open navigation @640');
+    await menu.press('Escape');
+    await expect(menu).toBeFocused();
+    await expect(menu).toHaveAttribute('aria-expanded', 'false');
 
     await page.goto('/invoices');
     await expectZoomOk(page, 'invoices @640');

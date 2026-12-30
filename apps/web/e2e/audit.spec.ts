@@ -29,7 +29,7 @@ test('audit log lists events and the hash chain verifies intact', async ({ brows
     await page.goto('/audit');
     await expect(page.getByRole('heading', { name: 'Audit log' })).toBeVisible();
     // The approval is audited as exception_decided.
-    await expect(page.getByText('exception_decided').first()).toBeVisible();
+    await expect(page.getByText('Exception decided').first()).toBeVisible();
     await page.getByRole('button', { name: /verify chain/i }).click();
     await expect(page.getByText(/Chain intact — \d+ events checked/)).toBeVisible();
   } finally {

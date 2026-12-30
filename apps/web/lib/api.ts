@@ -453,6 +453,7 @@ export function exportInvoicesCsvUrl(filters: InvoiceFilters): string {
 /* --- Exceptions ---------------------------------------------------- */
 
 export interface ExceptionFilters {
+  q?: string;
   status?: string;
   reason_code?: string;
   limit?: number;
@@ -464,6 +465,7 @@ export async function listExceptions(
 ): Promise<Page<ApiException>> {
   return apiFetch<Page<ApiException>>(
     `/exceptions${buildQuery({
+      q: filters.q,
       status: filters.status,
       reason_code: filters.reason_code,
       limit: filters.limit ? String(filters.limit) : undefined,

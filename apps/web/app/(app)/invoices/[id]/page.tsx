@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useState, useRef, useEffect, type FormEvent } from "react";
 
 import {
   ApiError,
@@ -21,6 +21,8 @@ import {
   rematchInvoice,
   voidInvoice,
 } from "../../../../lib/api";
+import { activeMembership } from "../../../../lib/membership";
+import { canDecide } from "../../../../lib/sod";
 import { useAuth } from "../../../../lib/auth";
 import { formatDate } from "../../../../lib/dates";
 import type { Invoice } from "../../../../lib/types";
@@ -51,10 +53,17 @@ function DocumentPreview({
   source: Source;
   close: () => void;
 }) {
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const trigger = document.activeElement;
+    panel.current?.focus();
+    return () => { if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus(); };
+  }, []);
   const [zoom, setZoom] = useState(100);
   const [failed, setFailed] = useState(false);
   return (
-    <div className="invoice-preview">
+    <div className="invoice-preview" role="region" aria-label="Document preview" ref={panel}
+      tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape") close(); }}>
       <div className="preview-controls">
         <strong aria-live="polite">
           {source.label} · Page {source.page}
@@ -139,7 +148,7 @@ function FieldRow({
             onClick={() => show({ label, field, page: bbox.page + 1 })}
             aria-label={`Show ${label} on page ${bbox.page + 1}`}
           >
-            Page {bbox.page + 1}
+            Show {label} on page {bbox.page + 1}
           </button>
         ) : null}
       </td>
@@ -149,7 +158,11 @@ function FieldRow({
 
 export default function InvoiceDetailPage() {
   const params = useParams();
-  const held = useAuth().user?.financial_action_hold;
+  const { user } = useAuth();
+  const membership = activeMembership(user);
+  const held = user?.financial_action_hold || membership?.is_trial;
+  const approver = canDecide(membership?.role) && !membership?.is_trial;
+  const editable = approver || (membership?.role === "ap_clerk" && !membership.is_trial);
   const id = String(params.id);
   const queryClient = useQueryClient();
   const { showToast } = useToast();
@@ -204,12 +217,14 @@ export default function InvoiceDetailPage() {
         : false,
   });
 
-  const { data: exceptionsData, isPending: exceptionsPending } = useQuery({
+  // Older responses may omit the nested list. Never infer a clear invoice
+  // from an incomplete or failed queue request.
+  const { data: exceptionsData, isPending: exceptionsPending, isError: exceptionsFailed } = useQuery({
     queryKey: ["exceptions", "invoice", id],
     queryFn: () => listExceptions({ limit: 100 }),
-    enabled: !!invoice,
+    enabled: !!invoice && !Array.isArray(invoice.exceptions),
   });
-  const exceptions = (exceptionsData?.items ?? []).filter(
+  const exceptions = invoice?.exceptions ?? (exceptionsData?.items ?? []).filter(
     (e) => e.invoice_id === id,
   );
 
@@ -353,7 +368,7 @@ export default function InvoiceDetailPage() {
                 {downloading ? "Downloading…" : "Download original"}
               </button>
             ) : null}
-            <button
+            {editable && <><button
               type="button"
               className="button button-secondary"
               onClick={() => setShowForm((v) => !v)}
@@ -367,11 +382,11 @@ export default function InvoiceDetailPage() {
               onClick={() => rematch.mutate()}
             >
               Re-run match
-            </button>
+            </button></>}
             {invoice.status === "approved" && held ? (
               <span className="banner" role="status">ERP posting is on hold, including retries.</span>
             ) : null}
-            {invoice.status === "approved" && !held ? (
+            {approver && invoice.status === "approved" && !held ? (
               <button
                 type="button"
                 className="button"
@@ -381,7 +396,7 @@ export default function InvoiceDetailPage() {
                 Post draft to ERP
               </button>
             ) : null}
-            {invoice.status === "approved" && !held &&
+            {approver && invoice.status === "approved" && !held &&
             invoice.latest_posting?.status === "failed" &&
             invoice.latest_posting.transient === true &&
             invoice.latest_posting.idempotency_key ? (
@@ -397,7 +412,7 @@ export default function InvoiceDetailPage() {
                 Retry posting (same key)
               </button>
             ) : null}
-            {[
+            {approver && [
               "uploaded",
               "extracting",
               "extracted",
@@ -410,13 +425,15 @@ export default function InvoiceDetailPage() {
                 type="button"
                 className="button button-secondary"
                 disabled={dispute.isPending}
-                onClick={() => dispute.mutate()}
+                onClick={() => {
+                  if (window.confirm(`Mark invoice ${invoice.invoice_number ?? id} as disputed? This blocks approval and posting.`)) dispute.mutate();
+                }}
                 title="Disputed invoices cannot be posted or decided until the dispute is resolved."
               >
                 Mark disputed
               </button>
             ) : null}
-            {[
+            {approver && [
               "uploaded",
               "extracting",
               "extracted",
@@ -430,7 +447,9 @@ export default function InvoiceDetailPage() {
                 type="button"
                 className="button button-secondary"
                 disabled={voidIt.isPending}
-                onClick={() => voidIt.mutate()}
+                onClick={() => {
+                  if (window.confirm(`Void invoice ${invoice.invoice_number ?? id}? This releases reserved quantities and cannot be undone.`)) voidIt.mutate();
+                }}
                 title="Voiding is terminal and releases the reserved quantities."
               >
                 Void invoice
@@ -488,7 +507,7 @@ export default function InvoiceDetailPage() {
           )}
         </div>
       ) : null}
-      {!invoice.original_invoice_id &&
+      {editable && !invoice.original_invoice_id &&
       invoice.document_type === "credit_note" ? (
         <form
           className="card"
@@ -550,7 +569,7 @@ export default function InvoiceDetailPage() {
             />
           )}
           {invoice.raw_text ? (
-            <div className="doc-panel">{invoice.raw_text}</div>
+            <div className="doc-panel" role="region" aria-label="Extracted invoice text" tabIndex={0}>{invoice.raw_text}</div>
           ) : (
             <p className="muted">
               No extracted text available for this invoice.
@@ -723,15 +742,7 @@ export default function InvoiceDetailPage() {
             </div>
           )}
 
-          <div
-            style={{ display: "flex", gap: 8, marginTop: 16, flexWrap: "wrap" }}
-          >
-            <p className="muted" style={{ margin: 0 }}>
-              Corrections re-run the deterministic match and are recorded in the
-              audit trail.
-            </p>
-          </div>
-          {showForm ? (
+          {editable && showForm ? (
             <CorrectFieldsForm
               invoice={invoice}
               onDone={() => setShowForm(false)}
@@ -752,6 +763,7 @@ export default function InvoiceDetailPage() {
           ) : null}
         </h2>
         <p className="muted">
+          PO means purchase order. GRN means goods receipt note.<br />
           Engine {invoice.match?.engine_version ?? "—"} · Rules{" "}
           {invoice.match?.rules_version ?? "—"}
         </p>
@@ -821,7 +833,9 @@ export default function InvoiceDetailPage() {
 
       <section className="card" aria-label="Exceptions for this invoice">
         <h2>Exceptions</h2>
-        {exceptionsPending ? (
+        {!invoice.exceptions && (exceptionsFailed || exceptionsData?.next_cursor) ? (
+          <p role="alert">The full list is unavailable. <Link href="/exceptions">Review the exceptions queue</Link></p>
+        ) : !invoice.exceptions && exceptionsPending ? (
           <LoadingSkeleton />
         ) : exceptions.length === 0 ? (
           <EmptyState message="No exceptions on this invoice." />

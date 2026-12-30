@@ -7,15 +7,17 @@ import { ApiError, listAudit, verifyAuditChain } from "../../../lib/api";
 import { AuditTimeline } from "../../../components/AuditTimeline";
 import { EmptyState } from "../../../components/EmptyState";
 import { LoadingSkeleton } from "../../../components/LoadingSkeleton";
+import { Pagination, usePages } from "../../../components/Pagination";
 import { PageHeader } from "../../../components/PageHeader";
 
 /** Audit log (PRD US-7): append-only hash-chained events + Verify chain.
  *  Verify reports "intact" or the first broken link — tamper detection. */
 export default function AuditPage() {
   const [verifyResult, setVerifyResult] = useState<string | null>(null);
-  const { data, isPending, isError, error } = useQuery({
-    queryKey: ["audit"],
-    queryFn: () => listAudit(100),
+  const pages = usePages();
+  const { data, isPending, isError, error, refetch } = useQuery({
+    queryKey: pages.cursor ? ["audit", pages.cursor] : ["audit"],
+    queryFn: () => listAudit(100, pages.cursor),
   });
 
   const verify = useMutation({
@@ -40,7 +42,7 @@ export default function AuditPage() {
     <div>
       <PageHeader
         title="Audit log"
-        subtitle="Every state change writes an audit event in the same transaction. Events are append-only and hash-chained; the chain can be verified at any time."
+        subtitle="Review account and invoice activity. Verify the chain to check whether any recorded event has changed."
         actions={
           <button
             type="button"
@@ -62,7 +64,7 @@ export default function AuditPage() {
       ) : isError ? (
         <div className="error-box" role="alert">
           Audit events could not be loaded.
-          {error instanceof ApiError && error.requestId ? ` Request ${error.requestId}.` : ""}
+          {error instanceof ApiError && error.requestId ? ` Request ${error.requestId}.` : ""} <button className="button button-secondary" onClick={() => void refetch()}>Retry</button>
         </div>
       ) : data.items.length === 0 ? (
         <EmptyState message="No audit events yet." />
@@ -71,6 +73,7 @@ export default function AuditPage() {
           <AuditTimeline events={data.items} />
         </section>
       )}
+      {!isPending && <Pagination pages={pages} next={data?.next_cursor} />}
     </div>
   );
 }

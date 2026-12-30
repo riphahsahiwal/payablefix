@@ -18,7 +18,8 @@ import {
 import { formatDate } from "../../../lib/dates";
 import { useAuth } from "../../../lib/auth";
 import { activeMembership } from "../../../lib/membership";
-import { TrialSamples } from "../../../components/TrialSamples";
+import { Pagination, usePages } from "../../../components/Pagination";
+import { TrialSamples, useTrialSamples } from "../../../components/TrialSamples";
 import { EmptyState } from "../../../components/EmptyState";
 import { LoadingSkeleton } from "../../../components/LoadingSkeleton";
 import { PageHeader } from "../../../components/PageHeader";
@@ -56,8 +57,12 @@ export default function InvoicesPage() {
   const [showMoreFilters, setShowMoreFilters] = useState(false);
   const activeDateFilters = (dateFrom ? 1 : 0) + (dateTo ? 1 : 0);
   const [sort, setSort] = useState("-created_at");
-  const [cursor, setCursor] = useState<string | undefined>(undefined);
-  const [cursorStack, setCursorStack] = useState<string[]>([]);
+  const pages = usePages();
+  const samples = useTrialSamples(membership?.is_trial ? membership.tenant_id : undefined);
+  const sampleById = new Map(samples.data?.items.map(({id,label}) => [id,label]));
+  const badDates = !!dateFrom && !!dateTo && dateTo < dateFrom;
+  const filtered = !!(query || status || activeDateFilters || sort !== "-created_at");
+  const canUpload = membership && ["ap_clerk", "approver", "admin"].includes(membership.role) && !membership.is_trial;
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -70,6 +75,7 @@ export default function InvoicesPage() {
   // can be downloaded; the BFF proxy attaches the session's Bearer
   // token server-side, so no token is needed here.
   async function handleExportCsv() {
+    if (badDates) return;
     setExportError(null);
     setExporting(true);
     try {
@@ -83,7 +89,7 @@ export default function InvoicesPage() {
       anchor.click();
       URL.revokeObjectURL(url);
     } catch {
-      setExportError("CSV export failed. Check the API is running and try again.");
+      setExportError("CSV export failed. Check your connection and try again.");
     } finally {
       setExporting(false);
     }
@@ -91,14 +97,15 @@ export default function InvoicesPage() {
 
   const filters: InvoiceFilters = {
     status: status || undefined,
-    q: query || undefined,
+    q: query.trim() || undefined,
     date_from: dateFrom || undefined,
     date_to: dateTo || undefined,
     sort,
     limit: 25,
-    cursor,
+    cursor: pages.cursor,
   };
-  const { data, isPending, isError, error } = useQuery({
+  const { data, isPending, isError, error, refetch } = useQuery({
+    enabled: !badDates,
     queryKey: ["invoices", filters],
     queryFn: () => listInvoices(filters),
   });
@@ -183,39 +190,33 @@ export default function InvoicesPage() {
       } else if (err instanceof ApiError) {
         setUploadError(`${err.message}${err.requestId ? ` (request ${err.requestId})` : ""}`);
       } else {
-        setUploadError("Upload failed. Check the API is running and try again.");
+        setUploadError("Upload failed. Check your connection and try again.");
       }
     } finally {
       setUploading(false);
     }
   }
 
-  function nextPage() {
-    if (data?.next_cursor) {
-      setCursorStack((prev) => [...prev, cursor ?? ""]);
-      setCursor(data.next_cursor);
-    }
-  }
-
-  function prevPage() {
-    setCursorStack((prev) => {
-      const next = [...prev];
-      const last = next.pop();
-      setCursor(last || undefined);
-      return next;
-    });
+  function reset() {
+    setStatus("");
+    setQuery("");
+    setSort("-created_at");
+    setDateFrom("");
+    setDateTo("");
+    setExportError(null);
+    pages.reset();
   }
 
   return (
     <div>
       <PageHeader
         title="Invoices"
-        subtitle={membership?.is_trial ? "Explore the sample invoices and review the evidence." : "Upload, search, and review supplier invoices."}
+        subtitle={canUpload ? "Upload or find a supplier invoice to review." : "Open an invoice to check its details and matching results."}
         actions={
           <button
             type="button"
             className="button button-secondary"
-            disabled={exporting}
+            disabled={exporting || badDates}
             onClick={handleExportCsv}
           >
             {exporting ? "Preparing CSV…" : "Download CSV"}
@@ -228,7 +229,7 @@ export default function InvoicesPage() {
         </p>
       ) : null}
 
-      {membership?.is_trial ? <TrialSamples tenant={membership.tenant_id} /> : membership ? (
+      {membership?.is_trial ? <TrialSamples samples={samples} /> : canUpload ? (
       <section className="card" aria-label="Upload an invoice">
         <h2>Upload an invoice</h2>
         <form onSubmit={handleUpload}>
@@ -292,7 +293,7 @@ export default function InvoicesPage() {
       </section>
 
       ) : null}
-      <section className="card" aria-label="Filter invoices">
+      <section className="card filters" aria-label="Filter invoices">
         <div className="grid-3">
           <div className="field">
             <label htmlFor="filter-status">Status</label>
@@ -301,8 +302,7 @@ export default function InvoicesPage() {
               value={status}
               onChange={(e) => {
                 setStatus(e.target.value);
-                setCursor(undefined);
-                setCursorStack([]);
+                pages.reset();
               }}
             >
               <option value="">All statuses</option>
@@ -324,8 +324,7 @@ export default function InvoicesPage() {
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
-                setCursor(undefined);
-                setCursorStack([]);
+                pages.reset();
               }}
             />
           </div>
@@ -336,8 +335,7 @@ export default function InvoicesPage() {
               value={sort}
               onChange={(e) => {
                 setSort(e.target.value);
-                setCursor(undefined);
-                setCursorStack([]);
+                pages.reset();
               }}
             >
               <option value="-created_at">Newest first</option>
@@ -345,7 +343,7 @@ export default function InvoicesPage() {
             </select>
           </div>
         </div>
-        <div style={{ marginTop: 12 }}>
+        <div className="filter-options">
           <button
             type="button"
             className="button button-secondary"
@@ -355,6 +353,7 @@ export default function InvoicesPage() {
           >
             More filters{activeDateFilters ? ` (${activeDateFilters})` : ""}
           </button>
+          {filtered && <button type="button" className="button button-ghost" onClick={reset}>Clear filters</button>}
         </div>
         {showMoreFilters ? (
           <div id="more-filters" className="grid-3" style={{ marginTop: 12 }}>
@@ -366,8 +365,7 @@ export default function InvoicesPage() {
                 value={dateFrom}
                 onChange={(e) => {
                   setDateFrom(e.target.value);
-                  setCursor(undefined);
-                  setCursorStack([]);
+                  pages.reset();
                 }}
               />
             </div>
@@ -375,12 +373,13 @@ export default function InvoicesPage() {
               <label htmlFor="filter-to">To date</label>
               <input
                 id="filter-to"
+                aria-invalid={badDates || undefined}
+                aria-describedby={badDates ? "date-warning" : undefined}
                 type="date"
                 value={dateTo}
                 onChange={(e) => {
                   setDateTo(e.target.value);
-                  setCursor(undefined);
-                  setCursorStack([]);
+                  pages.reset();
                 }}
               />
             </div>
@@ -388,20 +387,22 @@ export default function InvoicesPage() {
         ) : null}
       </section>
 
-      {isPending ? (
+      {badDates ? (
+        <p role="alert" className="error-box" id="date-warning">Choose an end date on or after the start date.</p>
+      ) : isPending ? (
         <LoadingSkeleton />
       ) : isError ? (
         <div className="error-box" role="alert">
-          Invoices could not be loaded.
+          Invoices could not be loaded. <button type="button" className="button button-secondary" onClick={() => void refetch()}>Retry</button>
           {error instanceof ApiError && error.requestId ? ` Request ${error.requestId}.` : ""}
         </div>
       ) : data.items.length === 0 ? (
-        <EmptyState message={membership?.is_trial ? "No matching samples. Clear the filters or use the practice links above." : "No invoices match these filters. Upload an invoice to begin."} />
+        <EmptyState message={membership?.is_trial ? "No matching samples. Clear the filters or use the practice links above." : "No invoices match. Try another number or clear the filters."} />
       ) : (
         <section aria-live="polite">
           <p className="muted">Showing {data.items.length} invoice{data.items.length === 1 ? "" : "s"}{data.next_cursor ? " — more invoices match these filters; use Next to see them." : ""}.</p>
           <div className="table-wrap">
-            <table>
+            <table className="invoice-list">
               <thead>
                 <tr>
                   <th scope="col">Invoice</th>
@@ -419,10 +420,11 @@ export default function InvoicesPage() {
                     <td>
                       <Link href={`/invoices/${invoice.id}`}>
                         {invoice.invoice_number ?? invoice.id}
+                        {sampleById.has(invoice.id) && <small className="sample-label">{sampleById.get(invoice.id)}</small>}
                       </Link>
                     </td>
                     <td>
-                      {invoice.vendor?.name ??
+                      <span className="compact-label">Vendor</span>{invoice.vendor?.name ??
                         (invoice.vendor_id ? (
                           // While the vendors lookup is still loading,
                           // the name is unknown — not "Unknown vendor".
@@ -439,9 +441,9 @@ export default function InvoicesPage() {
                           <span className="muted">Not identified</span>
                         ))}
                     </td>
-                    <td>{invoice.invoice_date ? formatDate(invoice.invoice_date) : "—"}</td>
+                    <td><span className="compact-label">Date</span>{invoice.invoice_date ? formatDate(invoice.invoice_date) : "—"}</td>
                     <td className="amount" style={{ textAlign: "right" }}>
-                      {formatMoney(invoice.total, invoice.currency)}
+                      <span className="compact-label">Total</span>{formatMoney(invoice.total, invoice.currency)}
                     </td>
                     <td>
                       <StatusBadge status={invoice.status} />
@@ -451,26 +453,9 @@ export default function InvoicesPage() {
               </tbody>
             </table>
           </div>
-          <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-            <button
-              type="button"
-              className="button button-secondary"
-              disabled={cursorStack.length === 0}
-              onClick={prevPage}
-            >
-              Previous
-            </button>
-            <button
-              type="button"
-              className="button button-secondary"
-              disabled={!data.next_cursor}
-              onClick={nextPage}
-            >
-              Next
-            </button>
-          </div>
         </section>
       )}
+      {!badDates && !isPending && <Pagination pages={pages} next={data?.next_cursor} />}
     </div>
   );
 }

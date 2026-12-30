@@ -38,10 +38,11 @@ def list_exceptions(
     ctx: Annotated[RequestContext, Depends(get_context)],
     status: Annotated[str | None, Query()] = None,
     reason_code: Annotated[str | None, Query()] = None,
+    q: Annotated[str | None, Query(max_length=200)] = None,
     limit: Annotated[int, Query()] = 25,
     cursor: Annotated[str | None, Query()] = None,
 ) -> dict[str, object]:
-    """Exception queue (filter by status / reason code)."""
+    """Search invoice numbers, invoice IDs and reasons before paginating the queue."""
     page_limit, offset = parse_pagination(limit, cursor)
     with get_conn() as conn:
         set_rls_context(conn, ctx.user.id)
@@ -52,6 +53,7 @@ def list_exceptions(
             offset,
             status=status,
             reason_code=reason_code,
+            q=q,
         )
     return page_response(items, total, page_limit, offset)
 

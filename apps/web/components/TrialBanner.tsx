@@ -21,16 +21,23 @@ export function TrialBanner({ membership }: { membership: Membership | undefined
     : null;
   return (
     <div className="trial-banner" role="note">
-      <strong>Evaluation only</strong> — this workspace uses synthetic
-      data. Real financial records and live ERP connections are NOT
-      supported in this evaluation.
-      {expires ? (
-        <>
-          {" "}
-          This evaluation expires on <time dateTime={membership.trial_expires_at ?? undefined}>{expires}</time>.
-        </>
-      ) : null}{" "}
-      {trialRetention}
+      <div>
+        <strong>Evaluation only</strong>
+        <span>
+          Use synthetic data only. Real financial records and live ERP connections are NOT
+          supported.
+        </span>
+      </div>
+      <details>
+        <summary>Trial details</summary>
+        {expires ? (
+          <>
+            This evaluation expires on{" "}
+            <time dateTime={membership.trial_expires_at ?? undefined}>{expires}</time>.{" "}
+          </>
+        ) : null}
+        {trialRetention}
+      </details>
     </div>
   );
 }

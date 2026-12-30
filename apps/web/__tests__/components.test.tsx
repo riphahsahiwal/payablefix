@@ -125,7 +125,8 @@ describe("Shell", () => {
     );
     expect(screen.getByLabelText("PayableFix")).toBeDefined();
     expect(screen.getByText("Invoice exception management")).toBeDefined();
-    expect(screen.getByText("Restricted demo")).toBeDefined();
+    expect(screen.queryByText("Restricted demo")).toBeNull();
+    expect(screen.getByRole("button", { name: "Menu" })).toBeDefined();
     expect(screen.getByRole("button", { name: /Collapse sidebar/i })).toBeDefined();
     expect(screen.getByText("clerk@demo.test")).toBeDefined();
     expect(screen.getByText("Role: AP Clerk")).toBeDefined();

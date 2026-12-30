@@ -91,6 +91,8 @@ test("evaluation: invite -> redeem -> trial workspace -> feedback", async ({
   await expect(page).toHaveURL("/invoices");
   const kit = page.getByRole("region", { name: "Practice invoices" });
   await expect(kit.getByRole("link")).toHaveCount(5);
+  await expect(page.getByRole("link", { name: /TRIAL-INV-001.*Duplicate invoice/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /TRIAL-INV-001.*Correct invoice/ })).toBeVisible();
   await expect(page.locator('input[type="file"]')).toHaveCount(0);
   await page.setViewportSize({ width: 360, height: 800 });
   await expect(kit.getByRole("link", { name: "Duplicate invoice" })).toBeVisible();
@@ -102,6 +104,8 @@ test("evaluation: invite -> redeem -> trial workspace -> feedback", async ({
   await split.focus();
   await split.press("Enter");
   await expect(page.getByRole("heading", { name: /Invoice TRIAL-INV-005/ })).toBeVisible();
+  await expect(page.getByRole("button", {name: /Void invoice|Mark disputed|Correct fields/})).toHaveCount(0);
+  await expect(page.getByRole("region",{name:"Extracted invoice text"})).toHaveAttribute("tabindex", "0");
   await page.getByRole("button", { name: "Show Total on page 1", exact: true }).click();
   const preview = page.getByRole("img", { name: "Total highlighted on page 1" });
   await expect.poll(() => preview.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBeGreaterThan(0);

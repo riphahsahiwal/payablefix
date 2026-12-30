@@ -10,6 +10,7 @@ import { reasonLabel } from "../../../lib/reasons";
 import { formatVariance } from "../../../lib/variance";
 import { EmptyState } from "../../../components/EmptyState";
 import { LoadingSkeleton } from "../../../components/LoadingSkeleton";
+import { Pagination, usePages } from "../../../components/Pagination";
 import { PageHeader } from "../../../components/PageHeader";
 import { SeverityBadge } from "../../../components/SeverityBadge";
 import { StatusBadge } from "../../../components/StatusBadge";
@@ -19,9 +20,10 @@ import { StatusBadge } from "../../../components/StatusBadge";
  *  so it is clear which items they can decide. */
 export default function ApprovalsPage() {
   const { user } = useAuth();
-  const { data, isPending, isError, error } = useQuery({
-    queryKey: ["exceptions", "open"],
-    queryFn: () => listExceptions({ status: "open", limit: 100 }),
+  const pages = usePages();
+  const { data, isPending, isError, error, refetch } = useQuery({
+    queryKey: ["exceptions", "open", pages.cursor],
+    queryFn: () => listExceptions({ status: "open", limit: 100, cursor: pages.cursor }),
   });
 
   if (isPending) {
@@ -38,7 +40,7 @@ export default function ApprovalsPage() {
         <PageHeader title="Approvals" />
         <div className="error-box" role="alert">
           Pending approvals could not be loaded.
-          {error instanceof ApiError && error.requestId ? ` Request ${error.requestId}.` : ""}
+          {error instanceof ApiError && error.requestId ? ` Request ${error.requestId}.` : ""} <button className="button button-secondary" onClick={() => void refetch()}>Retry</button>
         </div>
       </div>
     );
@@ -52,7 +54,7 @@ export default function ApprovalsPage() {
       <PageHeader
         title="Approvals"
         subtitle={
-          user
+          user?.financial_action_hold || membership?.is_trial ? "Decisions are on hold. Open an exception to review its evidence." : user
             ? `Signed in as ${user.email}${membership ? ` (${roleLabel(membership.role)})` : ""}. ` +
               (role === "approver"
                 ? `${decisionLimitText(membership?.approval_limit, role)}. Approving an exception you uploaded or edited is blocked by segregation of duties.`
@@ -72,7 +74,7 @@ export default function ApprovalsPage() {
         />
       ) : (
         <>
-        <div className="table-wrap"><table aria-live="polite">
+        <div className="table-wrap"><table className="queue-list" aria-live="polite">
           <thead>
             <tr>
               <th scope="col">Reason</th>
@@ -112,17 +114,9 @@ export default function ApprovalsPage() {
             ))}
           </tbody>
         </table></div>
-        {/* The list fetches limit=100 with no pagination: when a
-         * next page exists, more open exceptions are waiting than
-         * are shown — say so instead of silently truncating. */}
-        {data.next_cursor ? (
-          <p className="muted">
-            Showing the first 100 open exceptions — more are waiting. Refine the
-            exceptions queue filters to see them.
-          </p>
-        ) : null}
         </>
       )}
+      <Pagination pages={pages} next={data.next_cursor} />
     </div>
   );
 }

@@ -1099,6 +1099,7 @@ def list_invoices(
     date_from: date | None = None,
     date_to: date | None = None,
     q: str | None = None,
+    oldest_first: bool = False,
 ) -> tuple[list[dict[str, Any]], int]:
     """Filtered invoice list + total count (for cursor pagination)."""
     where = ["tenant_id = %s"]
@@ -1119,6 +1120,8 @@ def list_invoices(
         where.append("invoice_number ILIKE %s")
         params.append(f"%{q}%")
     clause = " AND ".join(where)
+    # Synthetic imports can share one creation time. Keep page boundaries deterministic.
+    order = "created_at ASC, id ASC" if oldest_first else "created_at DESC, id DESC"
     with conn.cursor() as cur:
         cur.execute(
             f"SELECT count(*) AS n FROM public.invoices WHERE {clause}",
@@ -1126,8 +1129,7 @@ def list_invoices(
         )
         total = int((cur.fetchone() or {"n": 0})["n"])
         cur.execute(
-            f"SELECT * FROM public.invoices WHERE {clause}"
-            " ORDER BY created_at DESC LIMIT %s OFFSET %s",
+            f"SELECT * FROM public.invoices WHERE {clause} ORDER BY {order} LIMIT %s OFFSET %s",
             tuple(params) + (limit, offset),
         )
         rows = [dict(r) for r in cur.fetchall()]

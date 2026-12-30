@@ -69,6 +69,7 @@ def list_exceptions(
     offset: int,
     status: str | None = None,
     reason_code: str | None = None,
+    q: str | None = None,
 ) -> tuple[list[dict[str, Any]], int]:
     """Open/closed exception queue with invoice context."""
     where = ["e.tenant_id = %s"]
@@ -79,19 +80,25 @@ def list_exceptions(
     if reason_code:
         where.append("e.reason_code = %s")
         params.append(reason_code)
-    clause = " AND ".join(where)
-    with conn.cursor() as cur:
-        cur.execute(
-            f"SELECT count(*) AS n FROM public.exceptions e WHERE {clause}",
-            tuple(params),
+    if q and (term := q.strip().lower()):
+        # Literal substring search includes spaces in user-facing reason labels.
+        words = term.replace("-", " ").replace("_", " ").replace("quantity", "qty")
+        where.append(
+            "(strpos(lower(i.invoice_number), %s) > 0 OR strpos(e.invoice_id::text, %s) > 0"
+            " OR strpos(replace(lower(e.reason_code::text), '_', ' '), %s) > 0)"
         )
+        params.extend([term, term, words])
+    source = (
+        " FROM public.exceptions e JOIN public.invoices i"
+        " ON i.id = e.invoice_id AND i.tenant_id = e.tenant_id WHERE " + " AND ".join(where)
+    )
+    with conn.cursor() as cur:
+        cur.execute("SELECT count(*) AS n" + source, tuple(params))
         total = int((cur.fetchone() or {"n": 0})["n"])
         cur.execute(
             "SELECT e.*, i.invoice_number, i.total AS invoice_total,"
             " i.currency AS invoice_currency"
-            " FROM public.exceptions e"
-            " JOIN public.invoices i ON i.id = e.invoice_id"
-            f" WHERE {clause} ORDER BY e.created_at DESC"
+            f"{source} ORDER BY e.created_at DESC, e.id DESC"
             " LIMIT %s OFFSET %s",
             tuple(params) + (limit, offset),
         )

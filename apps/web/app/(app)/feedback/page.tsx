@@ -121,14 +121,9 @@ function ParticipantFeedback({ identity }: { identity: string }) {
     <div>
       <PageHeader
         title="Evaluation feedback"
-        subtitle="Optional — answer as much or as little as you like. Nothing here blocks using the evaluation, and no interview is required."
+        subtitle="Answer any questions you like. You can skip the rest."
       />
-      <p className="muted" style={{ fontSize: 13 }}>
-        Evaluation only — this workspace uses synthetic data. Real
-        financial records and live ERP connections are NOT supported in
-        this evaluation.
-      </p>
-      <p className="muted" style={{ fontSize: 13 }}>
+      <p className="muted">
         The program administrator can see your feedback. It becomes eligible
         for cleanup with your trial data 30 days after the evaluation expires.
       </p>

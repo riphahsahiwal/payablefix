@@ -832,3 +832,38 @@ def test_invalid_cursor_400(client, tokens, bad_cursor):
         headers=auth_headers(tokens["clerk@demo.test"]),
     )
     assert resp.status_code == 400
+
+
+def test_invoice_order_and_exception_search_across_pages(client, tokens, monkeypatch):
+    """Both directions and filtered cursors must agree with the matching rows."""
+    make_master_data()
+    token = tokens["clerk@demo.test"]
+    headers = auth_headers(token)
+    for number in ("EARLY-001", "LATE-002"):
+        monkeypatch.setattr(
+            invoice_service,
+            "_extract_file",
+            lambda path, ext, n=number: extraction_dict(
+                unit_price="1300", qty="20", invoice_number=n
+            ),
+        )
+        assert upload_invoice(client, token, content=number.encode()).status_code == 202
+    url = "/api/v1/invoices"
+    for sort, number in (("created_at", "EARLY-001"), ("-created_at", "LATE-002")):
+        response = client.get(url, headers=headers, params={"sort": sort, "limit": 1})
+        assert response.json()["items"][0]["invoice_number"] == number
+    assert client.get(url, headers=headers, params={"sort": "invalid"}).status_code == 422
+    url = "/api/v1/exceptions"
+    params = {"q": "early-001", "limit": 1}
+    first = client.get(url, headers=headers, params=params).json()
+    assert first["items"][0]["invoice_number"] == "EARLY-001"
+    assert first["next_cursor"]
+    second = client.get(
+        url, headers=headers, params={**params, "cursor": first["next_cursor"]}
+    ).json()
+    assert second["items"][0]["id"] != first["items"][0]["id"]
+    assert second["items"][0]["invoice_number"] == "EARLY-001"
+    assert second["next_cursor"] is None
+    assert not client.get(url, headers=headers, params={"q": "absent"}).json()["items"]
+    result = client.get(url, headers=headers, params={"q": "price above contract"}).json()
+    assert len(result["items"]) == 2

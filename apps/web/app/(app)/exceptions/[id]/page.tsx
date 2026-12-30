@@ -74,6 +74,8 @@ export default function ExceptionDetailPage() {
       showToast(`Exception ${result.status}.`);
       void queryClient.invalidateQueries({ queryKey: ["exception", id] });
       void queryClient.invalidateQueries({ queryKey: ["exceptions"] });
+      void queryClient.invalidateQueries({ queryKey: ["invoice", exception?.invoice_id] });
+      void queryClient.invalidateQueries({ queryKey: ["metrics"] });
     },
     onError: (err) => {
       if (err instanceof ApiError) {
@@ -198,7 +200,7 @@ export default function ExceptionDetailPage() {
                 <td>
                   {exception.invoice_id ? (
                     <Link href={`/invoices/${exception.invoice_id}`}>
-                      {invoice?.invoice_number ?? exception.invoice_id}
+                      {invoice?.invoice_number ?? exception.invoice_number ?? "Open invoice"}
                     </Link>
                   ) : (
                     "—"
@@ -207,7 +209,7 @@ export default function ExceptionDetailPage() {
               </tr>
               <tr>
                 <th scope="row">Vendor</th>
-                <td>{invoice?.vendor?.name ?? "—"}</td>
+                <td>{invoice ? invoice.vendor?.name ?? "Not identified" : "See invoice"}</td>
               </tr>
               <tr>
                 <th scope="row">Created</th>

@@ -1,5 +1,12 @@
 # PLAN: AP Invoice Exception Agent
 
+## Client workflow review
+
+- [x] Fix invoice ordering, complete exception search, invoice-specific evidence and audit dates.
+- [x] Keep decisions tied to one item, ask before void or dispute, and simplify navigation and trial guidance.
+- [ ] Recheck hosted behavior separately before a production release. Local results cover synthetic records only.
+
+
 ## H1–H10 · Local reliability and release evidence
 
 [Run the review](docs/h1-h10-review.md) to check the Windows probe harness, desktop handoff, process memory, extra invoice labels, tie handling, streamed ERP reads, currency holds, keyboard navigation, recovery receipts and pilot debrief. Review branch only. Keep live monitoring, customer consent, private recovery and actual participant outcomes open.

@@ -11,6 +11,14 @@ describe("Audit log page", () => {
     navMocks.params = {};
   });
 
+  it("displays the timestamp supplied by PostgreSQL and allows older events", async () => {
+    const http = installFetchMock();
+    http.routes.push({match:u=>u.includes("/audit"),response:{items:[{id:1,event_type:"invoice_downloaded",occurred_at:"2026-11-14T10:00:00Z"}], next_cursor:"more"}});
+    renderPage(<AuditPage />);
+    await screen.findByText(/2026/);
+    expect(screen.getByRole("button",{name:"Next"})).toBeDefined();
+  });
+
   it("lists audit events with hashes and verifies the chain", async () => {
     const fetchMock = installFetchMock();
     fetchMock.routes.push({
