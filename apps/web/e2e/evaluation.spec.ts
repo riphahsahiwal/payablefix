@@ -110,6 +110,10 @@ test("evaluation: invite -> redeem -> trial workspace -> feedback", async ({
   const preview = page.getByRole("img", { name: "Total highlighted on page 1" });
   await expect.poll(() => preview.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBeGreaterThan(0);
   await page.getByRole("button", { name: "Close preview" }).click();
+  await expect(page.getByRole("button", {name: "Show Total on page 1", exact: true})).toBeFocused();
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect(page.getByRole("region", { name: "Match comparisons" })).toHaveAttribute("tabindex", "0");
+  await page.setViewportSize({ width: 1280, height: 900 });
 
   // 4. Feedback is optional, tenant-scoped, and lists after submit.
   await page.getByRole("link", { name: "Feedback" }).click();

@@ -75,6 +75,7 @@ describe("Invoice detail page", () => {
     expect(
       screen.queryByRole("button", { name: /show currency on/i }),
     ).toBeNull();
+    source.focus();
     fireEvent.click(source);
     const image = screen.getByRole("img", {
       name: /total highlighted on page 2/i,
@@ -85,6 +86,10 @@ describe("Invoice detail page", () => {
     fireEvent.error(image);
     expect(screen.getByText(/preview unavailable/i)).toBeDefined();
     expect(screen.getByText("Original page text")).toBeDefined();
+    const preview = screen.getByRole("region", {name:"Document preview"});
+    expect(document.activeElement).toBe(preview);
+    fireEvent.keyDown(preview, {key:"Escape"});
+    expect(document.activeElement).toBe(source);
   });
   beforeEach(() => {
     vi.clearAllMocks();

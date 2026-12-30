@@ -1851,7 +1851,20 @@ input[type="radio"] {
 .compact-label { display: none; }
 .page-header > div, .page-actions { min-width: 0; overflow-wrap: anywhere; }
 .doc-panel:focus-visible { outline-offset: -4px; }
-.source-link { white-space: normal; text-align: start; }
+.source-link {
+  display: block;
+  white-space: normal;
+  min-height: 36px;
+  margin: 2px 0;
+  padding-inline: 0;
+  color: var(--link);
+  text-align: start;
+}
+.line-sku { min-width: 9rem; white-space: normal; overflow-wrap: anywhere; }
+.line-sku .source-link { width: max-content; max-width: 100%; }
+.table-wrap:focus-visible { outline-offset: -2px; }
+.invoice-preview:focus-visible { outline-offset: 3px; }
+
 @media (min-width: 1100px) {
   .filters:has(.filter-options) {
     display: grid;

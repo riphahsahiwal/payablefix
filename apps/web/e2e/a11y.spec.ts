@@ -21,6 +21,10 @@ test('dashboard has no accessibility violations', async ({ browser }) => {
     // once the dashboard data loads).
     await expect(page.locator('.metric-value').first()).toBeVisible({ timeout: 30000 });
     await expectNoViolations(page);
+    await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+    await expect(page.getByRole('link', { name: 'Invoices', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    await expectNoViolations(page);
   } finally {
     await ctx.close();
   }

@@ -55,9 +55,7 @@ function DocumentPreview({
 }) {
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const trigger = document.activeElement;
     panel.current?.focus();
-    return () => { if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus(); };
   }, []);
   const [zoom, setZoom] = useState(100);
   const [failed, setFailed] = useState(false);
@@ -123,7 +121,7 @@ function FieldRow({
   show,
 }: {
   field: string;
-  show: (source: Source) => void;
+  show: (source: Source, trigger: HTMLButtonElement) => void;
   label: string;
   value: string;
   confidence?: number;
@@ -145,7 +143,7 @@ function FieldRow({
           <button
             type="button"
             className="source-link"
-            onClick={() => show({ label, field, page: bbox.page + 1 })}
+            onClick={(event) => show({ label, field, page: bbox.page + 1 }, event.currentTarget)}
             aria-label={`Show ${label} on page ${bbox.page + 1}`}
           >
             Show {label} on page {bbox.page + 1}
@@ -174,9 +172,15 @@ export default function InvoiceDetailPage() {
   const [selection, setSelection] = useState<(Source & { id: string }) | null>(
     null,
   );
-  function showSource(source: Source) {
+  const sourceTrigger = useRef<HTMLButtonElement | null>(null);
+  function showSource(source: Source, trigger: HTMLButtonElement) {
+    sourceTrigger.current = trigger;
     setSelection({ ...source, id });
-    document.getElementById("invoice-source")?.focus();
+  }
+  function closePreview() {
+    setSelection(null);
+    sourceTrigger.current?.focus();
+    sourceTrigger.current = null;
   }
 
   async function handleDownloadOriginal() {
@@ -565,7 +569,7 @@ export default function InvoiceDetailPage() {
               key={selection.field}
               id={id}
               source={selection}
-              close={() => setSelection(null)}
+              close={closePreview}
             />
           )}
           {invoice.raw_text ? (
@@ -598,7 +602,7 @@ export default function InvoiceDetailPage() {
 
         <section className="card" aria-label="Extracted fields">
           <h2>Extracted fields</h2>
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="Extracted values">
             <table>
               <thead>
                 <tr>
@@ -684,7 +688,7 @@ export default function InvoiceDetailPage() {
           {(invoice.lines ?? []).length === 0 ? (
             <p className="muted">No lines extracted.</p>
           ) : (
-            <div className="table-wrap">
+            <div className="table-wrap" tabIndex={0} role="region" aria-label="Invoice line items">
               <table>
                 <thead>
                   <tr>
@@ -701,13 +705,13 @@ export default function InvoiceDetailPage() {
                   {invoice.lines?.map((line) => (
                     <tr key={line.line_no}>
                       <td>{line.line_no}</td>
-                      <td className="nowrap">
+                      <td className="line-sku">
                         {line.sku ?? "—"}
                         {invoice.field_bbox?.[`lines.${line.line_no}.sku`] && (
                           <button
                             type="button"
                             className="source-link"
-                            onClick={() => {
+                            onClick={(event) => {
                               const field = `lines.${line.line_no}.sku`;
                               const box = invoice.field_bbox?.[field];
                               if (box)
@@ -715,7 +719,7 @@ export default function InvoiceDetailPage() {
                                   field,
                                   label: `Line ${line.line_no}`,
                                   page: box.page + 1,
-                                });
+                                }, event.currentTarget);
                             }}
                           >
                             Show line {line.line_no}
@@ -775,7 +779,7 @@ export default function InvoiceDetailPage() {
           </p>
         ) : null}
         {findings.length === 0 ? (
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="Match checks">
             <table>
               <thead>
                 <tr>
@@ -796,7 +800,7 @@ export default function InvoiceDetailPage() {
             </table>
           </div>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="Match comparisons">
             <table>
               <thead>
                 <tr>
@@ -840,7 +844,7 @@ export default function InvoiceDetailPage() {
         ) : exceptions.length === 0 ? (
           <EmptyState message="No exceptions on this invoice." />
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="Exception results">
             <table>
               <thead>
                 <tr>
@@ -1083,7 +1087,7 @@ function CorrectFieldsForm({
       {lines.length === 0 ? (
         <p className="muted">No lines — add one below.</p>
       ) : (
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Line corrections">
           <table>
             <thead>
               <tr>
